@@ -15,7 +15,10 @@ export interface PackEntry {
 
 export const CATALOG = {
   occasion: [{ id: "birthday", name: "Birthday", status: "active" }],
-  scenery: [{ id: "meadow", name: "Meadow", status: "active" }],
+  scenery: [
+    { id: "meadow", name: "Meadow", status: "active" },
+    { id: "snowy-night", name: "Snowy night", status: "active" },
+  ],
   character: [
     { id: "pup", name: "Pup", status: "active" },
     { id: "cat", name: "Cat", status: "active" },
