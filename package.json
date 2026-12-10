@@ -19,6 +19,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
+    "@prisma/client": "6.19.3",
     "@types/pngjs": "6.0.5",
     "pngjs": "7.0.0",
     "prisma": "6.19.3"
