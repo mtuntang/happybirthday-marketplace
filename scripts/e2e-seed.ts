@@ -1,0 +1,36 @@
+// Test-only seeding for the e2e suite. It goes straight to the database through @hbm/db, because
+// payment (stage 4) has no HTTP route yet and the app must never expose one for tests.
+//
+//   bun scripts/e2e-seed.ts pay <cardId> [daysAgo]   a paid order, paid `daysAgo` days ago (default 0)
+//   bun scripts/e2e-seed.ts refund <cardId>          refund the card's paid order
+//
+// `pay 8` gives an edit window that closed a day ago. Prints one JSON line.
+import { createDb, createPendingOrder, markOrderPaid, markOrderRefunded } from "../packages/db/src";
+import { e2eDatabaseUrl } from "./e2e-env";
+
+const DAY = 86_400_000;
+const [command, cardId, daysAgo = "0"] = process.argv.slice(2);
+if (!command || !cardId) throw new Error("usage: e2e-seed.ts pay <cardId> [daysAgo] | refund <cardId>");
+
+const db = createDb(e2eDatabaseUrl());
+try {
+  if (command === "pay") {
+    const card = await db.card.findUniqueOrThrow({ where: { id: cardId }, select: { ownerId: true } });
+    const stripeSessionId = `cs_e2e_${crypto.randomUUID()}`;
+    const order = await createPendingOrder(db, { cardId, userId: card.ownerId, stripeSessionId, amountCents: 500, currency: "cad" });
+    if (!order.ok) throw new Error(`card ${cardId} is already live`);
+    const paidAt = new Date(Date.now() - Number(daysAgo) * DAY);
+    const { changed } = await markOrderPaid(db, { stripeSessionId, paidAt, receiptUrl: null });
+    if (!changed) throw new Error("markOrderPaid changed nothing");
+    console.log(JSON.stringify({ stripeSessionId, paidAt }));
+  } else if (command === "refund") {
+    const paid = await db.order.findFirstOrThrow({ where: { cardId, status: "paid" }, select: { stripeSessionId: true } });
+    const { changed } = await markOrderRefunded(db, paid.stripeSessionId);
+    if (!changed) throw new Error("markOrderRefunded changed nothing");
+    console.log(JSON.stringify({ stripeSessionId: paid.stripeSessionId }));
+  } else {
+    throw new Error(`unknown command ${command}`);
+  }
+} finally {
+  await db.$disconnect();
+}

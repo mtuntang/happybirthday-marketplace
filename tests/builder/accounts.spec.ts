@@ -1,0 +1,224 @@
+import { DRAFT_KEY, openDesign, preview } from "./helpers";
+import { PASSWORD, api, bodyOf, createCard, expect, freshContext, seed, signUpViaApi, signUpViaUi, specFor, test, uniqueEmail } from "./accounts";
+
+const nameField = (page: import("@playwright/test").Page) => page.getByLabel("Name", { exact: true });
+
+test("sign up, sign out, and sign in again", async ({ page }) => {
+  const { email } = await signUpViaUi(page, "Ada");
+  const nav = page.getByRole("navigation", { name: "Account" });
+  await expect(nav).toContainText("Ada");
+  await expect(page.getByText("No cards yet")).toBeVisible();
+
+  await nav.getByRole("button", { name: "Sign out" }).click();
+  await expect(nav.getByRole("link", { name: "Sign in" })).toBeVisible();
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/sign-in/);
+
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill("not the password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.locator("form [role='alert']")).toContainText(/invalid/i);
+  await expect(page).toHaveURL(/\/sign-in/);
+
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/); // `?next=/dashboard` brought the buyer back
+  await expect(nav).toContainText("Ada");
+});
+
+test("a design saved to the account comes back from the server, not from localStorage", async ({ page }) => {
+  await signUpViaUi(page);
+  await openDesign(page);
+  await nameField(page).fill("Maya");
+  await expect(preview(page).locator("#greeting")).toContainText(/maya/i);
+  await page.getByRole("button", { name: "Save to my account" }).click();
+
+  await expect(page).toHaveURL(/\/design\?card=[0-9a-f-]{36}$/);
+  await expect(page.locator(".save-status")).toHaveText("Saved to your account");
+  expect(await page.evaluate((k) => localStorage.getItem(k), DRAFT_KEY)).toBeNull(); // saved, so the browser copy is gone
+
+  // Plant a different draft in localStorage. If the page read it, the name would change.
+  await page.evaluate(([k, v]) => localStorage.setItem(k!, v!), [DRAFT_KEY, JSON.stringify(specFor("LOCALONLY"))]);
+  await page.reload();
+  await expect(nameField(page)).toHaveValue("Maya");
+  await expect(preview(page).locator("#greeting")).toContainText(/maya/i);
+  expect(JSON.parse((await page.evaluate((k) => localStorage.getItem(k), DRAFT_KEY))!).recipient.name).toBe("LOCALONLY"); // untouched
+
+  await page.goto("/dashboard");
+  const row = page.locator(".card-row");
+  await expect(row).toHaveCount(1);
+  await expect(row).toContainText("Maya");
+  await expect(row).toContainText("Birthday");
+  await expect(row).toContainText("draft");
+  await expect(row.getByRole("link", { name: "Edit" })).toHaveAttribute("href", /\/design\?card=/);
+});
+
+test("signed out, the builder still works from localStorage and offers sign-in", async ({ page }) => {
+  await openDesign(page);
+  await nameField(page).fill("Solo");
+  await expect(page.getByRole("button", { name: "Save to my account" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Sign in" }).first()).toBeVisible();
+  await expect.poll(() => page.evaluate((k) => localStorage.getItem(k), DRAFT_KEY)).toContain("Solo");
+  await page.reload();
+  await expect(nameField(page)).toHaveValue("Solo");
+});
+
+test("after signing in, the browser draft is offered once and cleared when saved", async ({ page, request, baseURL }) => {
+  await openDesign(page);
+  await nameField(page).fill("Carry");
+  await expect.poll(() => page.evaluate((k) => localStorage.getItem(k), DRAFT_KEY)).toContain("Carry");
+
+  await signUpViaApi(page.request, baseURL);
+  await page.goto("/design");
+  await expect(nameField(page)).toHaveValue("Carry");
+  await expect(page.getByText("This draft is only in this browser.")).toBeVisible();
+  await page.getByRole("button", { name: "Save to my account" }).click();
+  await expect(page).toHaveURL(/\/design\?card=/);
+  expect(await page.evaluate((k) => localStorage.getItem(k), DRAFT_KEY)).toBeNull();
+
+  await page.goto("/design"); // a new card starts from the default, the saved one is not offered again
+  await expect(nameField(page)).toHaveValue("");
+});
+
+test("autosave persists an edit, and only a valid spec is sent", async ({ page, baseURL }) => {
+  await signUpViaApi(page.request, baseURL);
+  const card = await createCard(page.request, baseURL, specFor("Before"));
+  await openDesign(page, `/design?card=${card.id}`);
+  const puts: string[] = [];
+  page.on("request", (r) => r.method() === "PUT" && puts.push(r.postData() ?? ""));
+
+  const saved = page.waitForResponse((r) => r.request().method() === "PUT" && r.url().endsWith(card.id));
+  await nameField(page).fill("After");
+  await expect(page.locator(".save-status")).toHaveText(/Saving|Saved/);
+  expect((await saved).status()).toBe(200);
+  await expect(page.locator(".save-status")).toHaveText("Saved to your account");
+  expect((await api(page.request, baseURL).get(card.id).then((r) => r.json())).spec.recipient.name).toBe("After");
+
+  const sent = puts.length;
+  await nameField(page).fill("After~"); // the pixel font cannot draw "~"
+  await page.waitForTimeout(1600); // longer than the autosave pause
+  expect(puts.length).toBe(sent);
+  expect((await api(page.request, baseURL).get(card.id).then((r) => r.json())).spec.recipient.name).toBe("After");
+
+  await nameField(page).fill("Later");
+  await expect.poll(async () => (await api(page.request, baseURL).get(card.id).then((r) => r.json())).spec.recipient.name).toBe("Later");
+  await page.reload();
+  await expect(nameField(page)).toHaveValue("Later");
+});
+
+test("a second user gets 404 on the first user's card, and does not see it", async ({ page, browser, baseURL }) => {
+  await signUpViaApi(page.request, baseURL, "Alice");
+  const card = await createCard(page.request, baseURL, specFor("Alpha"));
+
+  const other = await freshContext(browser, baseURL);
+  await signUpViaApi(other.request, baseURL, "Bob");
+  const bob = api(other.request, baseURL);
+  const missing = crypto.randomUUID();
+
+  const get = await bodyOf(await bob.get(card.id));
+  expect(get).toEqual({ status: 404, body: { error: "not_found" } });
+  expect(await bodyOf(await bob.get(missing))).toEqual(get); // a missing id answers the same, so ids cannot be probed
+  expect(await bodyOf(await bob.put(card.id, specFor("Hijack")))).toEqual(get);
+  expect(await bodyOf(await bob.put(missing, specFor("Hijack")))).toEqual(get);
+
+  const owner = await api(page.request, baseURL).get(card.id).then((r) => r.json());
+  expect(owner.spec.recipient.name).toBe("Alpha"); // Bob's PUT changed nothing
+
+  const bobPage = await other.newPage();
+  await bobPage.goto("/dashboard");
+  await expect(bobPage.getByText("No cards yet")).toBeVisible();
+  await expect(bobPage.getByText("Alpha")).toHaveCount(0);
+  const design = await bobPage.goto(`/design?card=${card.id}`);
+  expect(design?.status()).toBe(404);
+  await other.close();
+
+  const stranger = await freshContext(browser, baseURL);
+  expect((await api(stranger.request, baseURL).get(card.id)).status()).toBe(401);
+  await stranger.close();
+});
+
+test("signed-out access to /dashboard and to a saved card redirects to sign-in", async ({ page }) => {
+  await page.goto("/dashboard");
+  await expect(page).toHaveURL(/\/sign-in\?next=%2Fdashboard$/);
+  await page.goto("/design?card=whatever");
+  await expect(page).toHaveURL(/\/sign-in\?next=%2Fdesign%3Fcard%3Dwhatever$/);
+
+  const email = uniqueEmail();
+  await page.goto("/sign-up?next=//evil.example"); // an off-site `next` is ignored
+  await page.getByLabel("Name", { exact: true }).fill("Eve");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+});
+
+test("mutating calls need JSON and a same-site Origin", async ({ page, baseURL }) => {
+  await signUpViaApi(page.request, baseURL);
+  const card = await createCard(page.request, baseURL, specFor("Guarded"));
+  const mine = api(page.request, baseURL);
+  const refused = (res: Awaited<ReturnType<typeof mine.post>>) => bodyOf(res).then((r) => [r.status, r.body.error]);
+
+  expect(await refused(await mine.post(specFor("X"), { "content-type": "text/plain" }))).toEqual([415, "unsupported_media_type"]);
+  expect(await refused(await mine.put(card.id, specFor("X"), { "content-type": "application/x-www-form-urlencoded" }))).toEqual([415, "unsupported_media_type"]);
+  expect(await refused(await mine.post(specFor("X"), { origin: "https://evil.example" }))).toEqual([403, "forbidden_origin"]);
+  expect(await refused(await mine.put(card.id, specFor("X"), { origin: "https://evil.example" }))).toEqual([403, "forbidden_origin"]);
+  const noOrigin = await page.request.post("/api/cards", { headers: { "content-type": "application/json" }, data: JSON.stringify(specFor("X")) });
+  expect(await refused(noOrigin)).toEqual([403, "forbidden_origin"]);
+  const notJson = await page.request.post("/api/cards", { headers: { origin: new URL(baseURL!).origin, "content-type": "application/json" }, data: Buffer.from("{not json") });
+  expect(await refused(notJson)).toEqual([400, "invalid_json"]);
+  expect(await refused(await mine.post({ ...specFor("X"), v: 2 }))).toEqual([422, "invalid_spec"]);
+
+  const signedOut = await freshContext(page.context().browser()!, baseURL);
+  expect(await refused(await api(signedOut.request, baseURL).post(specFor("X")))).toEqual([401, "unauthorized"]);
+  await signedOut.close();
+
+  await page.goto("/dashboard"); // none of the refused calls created or changed a card
+  await expect(page.locator(".card-row")).toHaveCount(1);
+  await expect(page.locator(".card-row")).toContainText("Guarded");
+});
+
+test("a closed card is read-only in the builder, refused by the API, and final on the dashboard", async ({ page, baseURL }) => {
+  await signUpViaApi(page.request, baseURL);
+  const card = await createCard(page.request, baseURL, specFor("Locked"));
+  seed("pay", card.id, 8); // paid 8 days ago, so the 7-day window ended yesterday
+  const mine = api(page.request, baseURL);
+
+  const put = await mine.put(card.id, specFor("Changed"));
+  expect(await bodyOf(put)).toEqual({ status: 409, body: { error: "closed", reason: "closed" } });
+  const stored = await mine.get(card.id).then((r) => r.json());
+  expect(stored.spec.recipient.name).toBe("Locked");
+  expect(stored.editState).toEqual({ kind: "closed" });
+
+  await openDesign(page, `/design?card=${card.id}`);
+  await expect(nameField(page)).toBeDisabled();
+  await expect(nameField(page)).toHaveValue("Locked");
+  await expect(page.getByRole("button", { name: "Add paragraph" })).toBeDisabled();
+  await expect(page.locator(".save-status")).toContainText("final");
+  await page.waitForTimeout(1200); // an edit attempt must not reach the server
+  await expect(page.getByRole("button", { name: "Save to my account" })).toHaveCount(0);
+
+  await page.goto("/dashboard");
+  await expect(page.locator(".card-row")).toContainText("final");
+  await expect(page.locator(".card-row")).not.toContainText("editable until");
+});
+
+test("while the window is open the builder keeps saving, and the dashboard shows the date and the link", async ({ page, context, baseURL }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await signUpViaApi(page.request, baseURL);
+  const card = await createCard(page.request, baseURL, specFor("Open"));
+  seed("pay", card.id, 0);
+
+  await openDesign(page, `/design?card=${card.id}`);
+  await expect(nameField(page)).toBeEnabled();
+  await expect(page.getByText(/You can edit this card until \d{4}-\d{2}-\d{2}/)).toBeVisible();
+  await nameField(page).fill("Opened");
+  await expect.poll(async () => (await api(page.request, baseURL).get(card.id).then((r) => r.json())).spec.recipient.name).toBe("Opened");
+
+  await page.goto("/dashboard");
+  const row = page.locator(".card-row");
+  await expect(row).toContainText(/editable until \d{4}-\d{2}-\d{2}/);
+  await expect(row.getByRole("link", { name: `/c/${card.slug}` })).toBeVisible();
+  await row.getByRole("button", { name: "Copy link" }).click();
+  await expect(row.getByRole("button", { name: "Copied" })).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${new URL(baseURL!).origin}/c/${card.slug}`);
+});
