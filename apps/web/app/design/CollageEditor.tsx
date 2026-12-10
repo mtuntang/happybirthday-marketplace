@@ -2,7 +2,7 @@
 import { assetPolicy, checkUpload } from "@hbm/spec";
 import { useEffect, useRef, useState, type Dispatch } from "react";
 import type { Action, CollageReward } from "./draft";
-import { prepareImage } from "./images";
+import { MAX_LONG_SIDE, MAX_MB, prepareImage } from "./images";
 import { refusalMessage, uploadPhoto } from "./uploads";
 
 /** A file on its way up, or the reason it did not make it. It leaves the list when it is in the collage or dismissed. */
@@ -81,7 +81,7 @@ export function CollageEditor({
         />
       </label>
       <p className="note">
-        {items.length}/{assetPolicy.maxItemsPerCard} photos. JPEG, PNG and WebP are shrunk to 1600 px. GIFs up to {assetPolicy.maxBytes / (1024 * 1024)} MB keep their animation.
+        {items.length}/{assetPolicy.maxItemsPerCard} photos. JPEG, PNG and WebP are shrunk to {MAX_LONG_SIDE} px. GIFs up to {MAX_MB} MB keep their animation.
       </p>
 
       {transfers.length > 0 && (
