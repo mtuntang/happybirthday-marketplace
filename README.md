@@ -25,7 +25,7 @@ build stages.
 
     bun install
     bunx playwright install chromium   # once
-    bun test                           # packages/spec: schema, hashAnswer, font charset
+    bun test                           # packages/spec: schema, hashAnswer, font charset, pack catalog
     bun run test:e2e                   # engine in a browser
 
 The tests serve `apps/web/public` with `scripts/serve.ts`, which can serve any

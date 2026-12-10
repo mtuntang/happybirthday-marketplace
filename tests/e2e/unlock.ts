@@ -2,7 +2,7 @@
 import type { Page } from "@playwright/test";
 import { advance } from "./determinism";
 
-/** From apps/web/public/play/js/lock.js (ANSWER_HASH is its FNV-1a hash). */
+/** The answer behind `lock.password.hash` in fixtures/site.json (FNV-1a, see `hashAnswer` in @hbm/spec). */
 export const PASSWORD = "COCONUT";
 
 export async function enterPassword(page: Page, password: string) {

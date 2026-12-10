@@ -1,0 +1,94 @@
+import { describe, expect, test } from "bun:test";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { join } from "node:path";
+import { CATALOG, CardSpec, PACK_DIRS, packIds, type PackKind } from "../src";
+
+const PLAY = join(import.meta.dir, "../../../apps/web/public/play");
+const PACKS = join(PLAY, "js/packs");
+const KINDS = Object.keys(CATALOG) as PackKind[];
+const demo = () => JSON.parse(readFileSync(join(PLAY, "fixtures/demo.json"), "utf8"));
+
+/** Run engine scripts the way the page does, against a stub `window`. */
+function loadEngine(files: string[], spec: Record<string, string>) {
+  const win: any = { HB: {} };
+  win.HB.spec = spec;
+  win.HB.packs = { characters: {}, occasions: {}, sceneries: {} };
+  for (const f of files) new Function("window", readFileSync(join(PLAY, "js", f), "utf8"))(win);
+  return win.HB;
+}
+
+describe("catalog", () => {
+  test("ids are unique within a kind and statuses are known", () => {
+    for (const kind of KINDS) {
+      const ids = CATALOG[kind].map((p) => p.id);
+      expect(new Set(ids).size, kind).toBe(ids.length);
+      for (const p of CATALOG[kind]) expect(["active", "retired"]).toContain(p.status);
+    }
+  });
+
+  test("every catalog id has a pack file", () => {
+    for (const kind of KINDS)
+      for (const { id } of CATALOG[kind]) expect(existsSync(join(PACKS, PACK_DIRS[kind], `${id}.js`)), `${kind} ${id}`).toBe(true);
+  });
+
+  test("every pack file is in the catalog", () => {
+    for (const kind of KINDS) {
+      const files = readdirSync(join(PACKS, PACK_DIRS[kind])).filter((f) => f.endsWith(".js"));
+      expect(files.map((f) => f.replace(/\.js$/, "")).sort(), kind).toEqual(CATALOG[kind].map((p) => p.id).sort());
+    }
+    expect(readdirSync(PACKS).sort()).toEqual(Object.values(PACK_DIRS).sort());
+  });
+
+  test("each pack file registers itself under its catalog id", () => {
+    for (const kind of KINDS)
+      for (const { id } of CATALOG[kind]) {
+        const HB = loadEngine([`packs/${PACK_DIRS[kind]}/${id}.js`], {});
+        expect(HB.packs[PACK_DIRS[kind]][id]?.id, `${kind} ${id}`).toBe(id);
+      }
+  });
+
+  test("boot.js maps spec fields to the same folders", () => {
+    const boot = readFileSync(join(PLAY, "js/boot.js"), "utf8");
+    const body = boot.match(/const PACK_DIRS = \{([^}]*)\}/)![1];
+    const dirs = Object.fromEntries([...body.matchAll(/(\w+):\s*"(\w+)"/g)].map((m) => [m[1], m[2]]));
+    expect(dirs).toEqual(PACK_DIRS);
+  });
+});
+
+describe("the schema derives from the catalog", () => {
+  test("every catalog id parses and an unlisted one does not", () => {
+    for (const kind of KINDS) {
+      for (const id of packIds(kind)) expect(CardSpec.safeParse({ ...demo(), [kind]: id }).success, `${kind} ${id}`).toBe(true);
+      expect(CardSpec.safeParse({ ...demo(), [kind]: "nonexistent" }).success, kind).toBe(false);
+    }
+  });
+});
+
+describe("packs.js resolves the spec's packs", () => {
+  const spec = { character: "pup", occasion: "birthday", scenery: "meadow" };
+  const files = ["sprites.js", "packs/characters/pup.js", "packs/occasions/birthday.js", "packs/sceneries/meadow.js", "packs.js"];
+
+  test("HB.pack holds the three the spec names", () => {
+    const HB = loadEngine(files, spec);
+    expect([HB.pack.character.id, HB.pack.occasion.id, HB.pack.scenery.id]).toEqual(["pup", "birthday", "meadow"]);
+  });
+
+  test("a pack that did not register is a clear error", () => {
+    expect(() => loadEngine(files.slice(0, -1).concat("packs.js"), { ...spec, scenery: "ghost" })).toThrow(/no scenery pack "ghost"/);
+  });
+
+  test("a scenery may add palette keys", () => {
+    const win: any = { HB: { spec, packs: { characters: {}, occasions: {}, sceneries: {} } } };
+    for (const f of files.slice(0, -1)) new Function("window", readFileSync(join(PLAY, "js", f), "utf8"))(win);
+    win.HB.packs.sceneries.meadow.palette = { z: "#123456" };
+    new Function("window", readFileSync(join(PLAY, "js/packs.js"), "utf8"))(win);
+    expect(win.HB.PALETTE.z).toBe("#123456");
+  });
+
+  test("a scenery that redefines a base palette key throws at load", () => {
+    const win: any = { HB: { spec, packs: { characters: {}, occasions: {}, sceneries: {} } } };
+    for (const f of files.slice(0, -1)) new Function("window", readFileSync(join(PLAY, "js", f), "utf8"))(win);
+    win.HB.packs.sceneries.meadow.palette = { K: "#000000" };
+    expect(() => new Function("window", readFileSync(join(PLAY, "js/packs.js"), "utf8"))(win)).toThrow(/redefines palette key "K"/);
+  });
+});
