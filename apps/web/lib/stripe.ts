@@ -30,6 +30,9 @@ export const isSessionId = (value: string): boolean => /^cs_[A-Za-z0-9_]{1,200}$
 
 const SESSION_EXPANSION = ["payment_intent.latest_charge"];
 
+/** Retries for a refund that meets Stripe's in-flight idempotency conflict (409). See `refundPayment`. */
+const REFUND_RETRIES = 4;
+
 export function stripeGateway(stripe: Stripe, now: () => number = Date.now): PaymentGateway {
   const retrieve = async (id: string): Promise<SessionFacts | null> => {
     if (!isSessionId(id)) return null;
@@ -83,7 +86,10 @@ export function stripeGateway(stripe: Stripe, now: () => number = Date.now): Pay
 
     async refundPayment(paymentIntentId, idempotencyKey) {
       try {
-        await stripe.refunds.create({ payment_intent: paymentIntentId, reason: "duplicate" }, { idempotencyKey });
+        // While a request with this key is still running, Stripe answers 409 `idempotency_key_in_use` and says to wait and retry with
+        // the same key. The SDK does that, with backoff, but the client's one retry (0.5 s) is shorter than a refund can take, so webhook
+        // retries and the success page that overlap the first caller would fail. Four retries wait about 4 to 7 s in all, then give up.
+        await stripe.refunds.create({ payment_intent: paymentIntentId, reason: "duplicate" }, { idempotencyKey, maxNetworkRetries: REFUND_RETRIES });
       } catch (error) {
         // The key only remembers a refund for a day. A later retry finds the payment already refunded, which is the goal.
         if (error instanceof Stripe.errors.StripeInvalidRequestError && error.code === "charge_already_refunded") return;
