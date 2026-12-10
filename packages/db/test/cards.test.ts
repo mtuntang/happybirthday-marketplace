@@ -3,9 +3,13 @@ import { ZodError } from "zod";
 import {
   createDraft,
   createPendingOrder,
+  findOrderByPaymentIntent,
   getLiveCard,
   getOwnedCard,
   listCards,
+  listPendingSessionIds,
+  markOrderDuplicateRefunded,
+  markOrderExpired,
   markOrderPaid,
   markOrderRefunded,
   saveSpec,
@@ -69,7 +73,7 @@ describe("markOrderPaid", () => {
       paidAt: new Date(paidAt.getTime() + 3 * DAY),
       receiptUrl: "https://stripe.test/r/other",
     });
-    expect(later).toEqual({ changed: false });
+    expect(later).toEqual({ changed: false, reason: "not_pending" });
     const second = await ctx.db.order.findUniqueOrThrow({ where: { stripeSessionId } });
     expect(second).toEqual(first);
   });
@@ -85,6 +89,7 @@ describe("markOrderPaid", () => {
   test("an unknown session changes nothing", async () => {
     expect(await markOrderPaid(ctx.db, { stripeSessionId: "cs_nope", paidAt, receiptUrl: null })).toEqual({
       changed: false,
+      reason: "not_pending",
     });
   });
 });
@@ -101,9 +106,10 @@ describe("one paid order per card", () => {
     });
     await pay();
     const second = await ctx.db.order.findFirstOrThrow({ where: { cardId: card.id, status: "pending" } });
-    await expect(
-      markOrderPaid(ctx.db, { stripeSessionId: second.stripeSessionId, paidAt, receiptUrl: null }),
-    ).rejects.toThrow();
+    expect(await markOrderPaid(ctx.db, { stripeSessionId: second.stripeSessionId, paidAt, receiptUrl: null })).toEqual({
+      changed: false,
+      reason: "double_payment",
+    });
     expect(await ctx.db.order.count({ where: { cardId: card.id, status: "paid" } })).toBe(1);
     expect((await ctx.db.order.findUniqueOrThrow({ where: { id: second.id } })).status).toBe("pending");
   });
@@ -210,6 +216,75 @@ describe("createPendingOrder", () => {
     });
     expect(result).toEqual({ ok: false, reason: "already_live" });
     expect(await ctx.db.order.count({ where: { cardId: card.id } })).toBe(1);
+  });
+});
+
+describe("createPendingOrder ownership", () => {
+  test("a buyer who does not own the card gets not_owner and no order", async () => {
+    const { card } = await setup();
+    const stranger = await makeUser(ctx.db);
+    const result = await createPendingOrder(ctx.db, {
+      cardId: card.id,
+      userId: stranger.id,
+      stripeSessionId: "cs_stranger_" + crypto.randomUUID(),
+      amountCents: 500,
+      currency: "cad",
+    });
+    expect(result).toEqual({ ok: false, reason: "not_owner" });
+    expect(await ctx.db.order.count({ where: { cardId: card.id } })).toBe(1);
+  });
+
+  test("a card that does not exist is not_owner too, so ids cannot be probed", async () => {
+    const owner = await makeUser(ctx.db);
+    const result = await createPendingOrder(ctx.db, {
+      cardId: crypto.randomUUID(),
+      userId: owner.id,
+      stripeSessionId: "cs_ghost_" + crypto.randomUUID(),
+      amountCents: 500,
+      currency: "cad",
+    });
+    expect(result).toEqual({ ok: false, reason: "not_owner" });
+  });
+
+  test("the caller can choose the order id", async () => {
+    const owner = await makeUser(ctx.db);
+    const card = await createDraft(ctx.db, owner.id, demoSpec());
+    const id = crypto.randomUUID();
+    const result = await createPendingOrder(ctx.db, { id, cardId: card.id, userId: owner.id, stripeSessionId: "cs_id_" + id, amountCents: 500, currency: "cad" });
+    expect(result).toEqual({ ok: true, orderId: id });
+  });
+});
+
+describe("payment intents", () => {
+  test("markOrderPaid saves the payment intent, and findOrderByPaymentIntent finds the order", async () => {
+    const { card, stripeSessionId } = await setup();
+    const paymentIntentId = "pi_" + crypto.randomUUID();
+    expect(await markOrderPaid(ctx.db, { stripeSessionId, paidAt, receiptUrl: null, paymentIntentId })).toEqual({ changed: true });
+    expect(await findOrderByPaymentIntent(ctx.db, paymentIntentId)).toMatchObject({ cardId: card.id, stripeSessionId, status: "paid" });
+    expect(await findOrderByPaymentIntent(ctx.db, "pi_unknown")).toBeNull();
+  });
+
+  test("a pending order paid twice over (a duplicate) goes straight to refunded and keeps no window", async () => {
+    const { card, owner, pay } = await setup();
+    const dupe = "cs_dupe_" + crypto.randomUUID();
+    await createPendingOrder(ctx.db, { cardId: card.id, userId: owner.id, stripeSessionId: dupe, amountCents: 500, currency: "cad" });
+    await pay();
+    const paymentIntentId = "pi_" + crypto.randomUUID();
+    const input = { stripeSessionId: dupe, paymentIntentId, receiptUrl: null };
+    expect(await markOrderDuplicateRefunded(ctx.db, input)).toEqual({ changed: true });
+    expect(await markOrderDuplicateRefunded(ctx.db, input)).toEqual({ changed: false });
+    const order = await ctx.db.order.findUniqueOrThrow({ where: { stripeSessionId: dupe } });
+    expect(order).toMatchObject({ status: "refunded", paymentIntentId, paidAt: null, editableUntil: null });
+    expect((await listCards(ctx.db, owner.id)).find((c) => c.id === card.id)!.editState.kind).not.toBe("draft"); // the first payment still holds
+  });
+
+  test("listPendingSessionIds returns this buyer's unpaid sessions for the card, oldest first", async () => {
+    const { card, owner, stripeSessionId } = await setup();
+    const second = "cs_second_" + crypto.randomUUID();
+    await createPendingOrder(ctx.db, { cardId: card.id, userId: owner.id, stripeSessionId: second, amountCents: 500, currency: "cad" });
+    expect(await listPendingSessionIds(ctx.db, { cardId: card.id, userId: owner.id })).toEqual([stripeSessionId, second]);
+    await markOrderExpired(ctx.db, stripeSessionId);
+    expect(await listPendingSessionIds(ctx.db, { cardId: card.id, userId: owner.id })).toEqual([second]);
   });
 });
 

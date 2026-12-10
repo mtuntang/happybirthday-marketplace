@@ -23,7 +23,7 @@ test("a pending order expires once", async () => {
 test("an expired order cannot be paid late", async () => {
   const id = await pending();
   await markOrderExpired(ctx.db, id);
-  expect(await markOrderPaid(ctx.db, { stripeSessionId: id, paidAt: new Date(), receiptUrl: null })).toEqual({ changed: false });
+  expect(await markOrderPaid(ctx.db, { stripeSessionId: id, paidAt: new Date(), receiptUrl: null })).toEqual({ changed: false, reason: "not_pending" });
   expect(await status(id)).toBe("expired");
 });
 
