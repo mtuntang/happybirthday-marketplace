@@ -1,0 +1,27 @@
+{
+  "v": 1,
+  "occasion": "birthday",
+  "scenery": "meadow",
+  "character": "pup",
+  "recipient": { "name": "Shim", "age": null },
+  "message": { "body": "", "from": "" },
+  "lock": {
+    "opensOn": "2026-10-16",
+    "password": {
+      "match": "forgiving",
+      "hint": "WHAT WE LOVE TO DO BUT BANNED BY THE GENEVA CONVENTIONS",
+      "hash": 1169339893,
+      "length": 8
+    }
+  },
+  "reward": {
+    "kind": "letter",
+    "paragraphs": [
+      "Happy birthday, Shim!",
+      "Another trip around the sun, and you're still the best company there is. Thank you for the laughs, the snacks and every plan that somehow works out.",
+      "I hope this year brings you good food, long naps, big wins and plenty more adventures.",
+      "You deserve the best day. Have the best year."
+    ],
+    "sign": "your friend ♥"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "v": 1,
+  "occasion": "birthday",
+  "scenery": "meadow",
+  "character": "pup",
+  "recipient": { "name": "", "age": null },
+  "message": { "body": "", "from": "" },
+  "lock": {
+    "opensOn": "2026-10-12",
+    "password": {
+      "match": "exact",
+      "hint": "THE FLAVOUR OF THE CUPCAKES I BAKED IN 2019",
+      "hash": 900332284
+    }
+  },
+  "reward": {
+    "kind": "collage",
+    "items": [
+      { "src": "fixtures/collage/placeholder-a.png", "alt": "Placeholder pixel pattern A" },
+      { "src": "fixtures/collage/placeholder-c.gif", "alt": "Placeholder animated pattern" },
+      { "src": "fixtures/collage/placeholder-b.png", "alt": "Placeholder pixel pattern B, wide", "wide": true },
+      { "src": "fixtures/collage/placeholder-a.png", "alt": "Placeholder pixel pattern A again" },
+      { "src": "fixtures/collage/placeholder-b.png", "alt": "Placeholder pixel pattern B again" },
+      { "src": "fixtures/collage/placeholder-c.gif", "alt": "Placeholder animated pattern again" }
+    ]
+  }
+}
