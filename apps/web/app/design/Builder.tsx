@@ -1,11 +1,22 @@
 "use client";
 import { CardSpec } from "@hbm/spec";
+import Link from "next/link";
 import { useEffect, useMemo, useReducer, useState } from "react";
+import type { EditStateDTO } from "../../lib/api";
 import { PackPicker } from "../../components/PackPicker";
 import { LockFields } from "./LockFields";
 import { Preview } from "./Preview";
 import { Field } from "./fields";
-import { DRAFT_KEY, KINDS, MAX_PARAGRAPHS, applyPicks, defaultDraft, draftReducer, loadDraft, picksFromQuery, serializeDraft, validate, type PreviewMode } from "./draft";
+import { DRAFT_KEY, KINDS, MAX_PARAGRAPHS, applyPicks, defaultDraft, draftReducer, loadDraft, picksFromQuery, serializeDraft, validate, type Draft, type PreviewMode } from "./draft";
+import { useCardSave, type SaveStatus } from "./useCardSave";
+
+function forgetLocalDraft() {
+  try {
+    localStorage.removeItem(DRAFT_KEY);
+  } catch {
+    // blocked storage: nothing to forget
+  }
+}
 
 const read = (): string | null => {
   try {
@@ -15,21 +26,29 @@ const read = (): string | null => {
   }
 };
 
-export function Builder() {
-  const [draft, dispatch] = useReducer(draftReducer, undefined, defaultDraft);
+/** A card the server loaded for `/design?card=<id>`. Its spec is the source, so `localStorage` is not read. */
+export type BuilderCard = { id: string; spec: Draft; editState: EditStateDTO };
+
+const day = (iso: string) => iso.slice(0, 10);
+
+export function Builder({ signedIn, card }: { signedIn: boolean; card: BuilderCard | null }) {
+  const [draft, dispatch] = useReducer(draftReducer, card, (c) => c?.spec ?? defaultDraft());
   const [loaded, setLoaded] = useState(false);
   const [mode, setMode] = useState<PreviewMode>("party");
 
   // Load the saved draft after hydration (the server cannot see localStorage), then apply the landing page's picks.
+  // A card from the server is already in the reducer. Either way the preview waits until here, so its
+  // `hb:ready` listener exists before the iframe loads.
   useEffect(() => {
+    if (card) return setLoaded(true);
     dispatch({ type: "replace", draft: applyPicks(loadDraft(read()), picksFromQuery(new URLSearchParams(location.search))) });
     setLoaded(true);
-  }, []);
+  }, [card]);
 
   // Drop the picks from the URL once they are in the draft, so a reload does not apply them again.
   useEffect(() => {
-    if (loaded && location.search) history.replaceState(null, "", location.pathname);
-  }, [loaded]);
+    if (loaded && !card && location.search) history.replaceState(null, "", location.pathname);
+  }, [loaded, card]);
 
   const result = useMemo(() => validate(draft), [draft]);
   const errors = result.ok ? {} : result.errors;
@@ -38,14 +57,23 @@ export function Builder() {
   const [lastValid, setLastValid] = useState<CardSpec | null>(null);
   if (result.ok && result.draft !== lastValid) setLastValid(result.draft);
 
+  const save = useCardSave({
+    initialId: card?.id ?? null,
+    baseline: card && JSON.stringify(card.spec),
+    readOnly: card?.editState.kind === "closed",
+    spec: loaded && result.ok ? result.draft : null,
+    onCreated: forgetLocalDraft,
+  });
+
+  // A card in the account lives on the server. Only a card that is not saved yet lives in this browser.
   useEffect(() => {
-    if (!loaded || !result.ok) return;
+    if (!loaded || !result.ok || save.cardId) return;
     try {
       localStorage.setItem(DRAFT_KEY, serializeDraft(result.draft));
     } catch {
       // quota or blocked storage: the draft stays in memory
     }
-  }, [loaded, result]);
+  }, [loaded, result, save.cardId]);
 
   const { recipient, message, reward } = draft;
 
@@ -55,76 +83,79 @@ export function Builder() {
 
       <form className="form" onSubmit={(e) => e.preventDefault()} noValidate>
         <h1 className="form-title">Design your card</h1>
+        <AccountBar signedIn={signedIn} card={card} cardId={save.cardId} status={save.status} canSave={loaded && result.ok} onSave={save.saveNew} />
 
-        <div className="pickers">
-          {KINDS.map((kind) => (
-            <PackPicker key={kind} kind={kind} group="design" value={draft[kind]} onChange={(id) => dispatch({ type: "pick", kind, id })} />
-          ))}
-        </div>
-
-        <fieldset className="group">
-          <legend>For</legend>
-          <Field id="name" label="Name" error={errors["recipient.name"]} note="Drawn in the pixel font: letters, digits and . , ! ? ' - + : / & * ♥">
-            {(props) => <input {...props} type="text" autoComplete="off" value={recipient.name} onChange={(e) => dispatch({ type: "name", name: e.target.value })} />}
-          </Field>
-          <Field id="age" label="Age (optional)" error={errors["recipient.age"]} note="Sets the number of candles.">
-            {(props) => (
-              <input
-                {...props}
-                type="number"
-                inputMode="numeric"
-                value={recipient.age ?? ""}
-                onChange={(e) => dispatch({ type: "age", age: e.target.value === "" ? null : Number(e.target.value) })}
-              />
-            )}
-          </Field>
-        </fieldset>
-
-        <fieldset className="group">
-          <legend>Message</legend>
-          <Field id="body" label="Wish" error={errors["message.body"]} note={`${message.body.length}/240`}>
-            {(props) => <textarea {...props} rows={3} value={message.body} onChange={(e) => dispatch({ type: "message", field: "body", text: e.target.value })} />}
-          </Field>
-          <Field id="from" label="From" error={errors["message.from"]}>
-            {(props) => <input {...props} type="text" autoComplete="off" value={message.from} onChange={(e) => dispatch({ type: "message", field: "from", text: e.target.value })} />}
-          </Field>
-        </fieldset>
-
-        <LockFields lock={draft.lock} errors={errors} dispatch={dispatch} />
-
-        <fieldset className="group">
-          <legend>Reward</legend>
-          <div className="choice" role="radiogroup" aria-label="Reward type">
-            <label>
-              <input type="radio" name="reward" checked readOnly /> Letter
-            </label>
-            <label className="disabled">
-              <input type="radio" name="reward" disabled /> Photo collage (coming soon)
-            </label>
+        <fieldset className="form-body" disabled={save.closed}>
+          <div className="pickers">
+            {KINDS.map((kind) => (
+              <PackPicker key={kind} kind={kind} group="design" value={draft[kind]} onChange={(id) => dispatch({ type: "pick", kind, id })} />
+            ))}
           </div>
-          {reward.paragraphs.map((text, i) => (
-            <Field key={i} id={`paragraph-${i}`} label={`Paragraph ${i + 1}`} error={errors[`reward.paragraphs.${i}`]}>
+
+          <fieldset className="group">
+            <legend>For</legend>
+            <Field id="name" label="Name" error={errors["recipient.name"]} note="Drawn in the pixel font: letters, digits and . , ! ? ' - + : / & * ♥">
+              {(props) => <input {...props} type="text" autoComplete="off" value={recipient.name} onChange={(e) => dispatch({ type: "name", name: e.target.value })} />}
+            </Field>
+            <Field id="age" label="Age (optional)" error={errors["recipient.age"]} note="Sets the number of candles.">
               {(props) => (
-                <>
-                  <textarea {...props} rows={3} value={text} onChange={(e) => dispatch({ type: "paragraph", index: i, text: e.target.value })} />
-                  {reward.paragraphs.length > 1 && (
-                    <button type="button" className="btn" onClick={() => dispatch({ type: "removeParagraph", index: i })}>
-                      Remove paragraph {i + 1}
-                    </button>
-                  )}
-                </>
+                <input
+                  {...props}
+                  type="number"
+                  inputMode="numeric"
+                  value={recipient.age ?? ""}
+                  onChange={(e) => dispatch({ type: "age", age: e.target.value === "" ? null : Number(e.target.value) })}
+                />
               )}
             </Field>
-          ))}
-          <button type="button" className="btn" disabled={reward.paragraphs.length >= MAX_PARAGRAPHS} onClick={() => dispatch({ type: "addParagraph" })}>
-            Add paragraph
-          </button>
-          <Field id="sign" label="Sign-off" error={errors["reward.sign"]}>
-            {(props) => <input {...props} type="text" autoComplete="off" value={reward.sign} onChange={(e) => dispatch({ type: "sign", sign: e.target.value })} />}
-          </Field>
+          </fieldset>
+
+          <fieldset className="group">
+            <legend>Message</legend>
+            <Field id="body" label="Wish" error={errors["message.body"]} note={`${message.body.length}/240`}>
+              {(props) => <textarea {...props} rows={3} value={message.body} onChange={(e) => dispatch({ type: "message", field: "body", text: e.target.value })} />}
+            </Field>
+            <Field id="from" label="From" error={errors["message.from"]}>
+              {(props) => <input {...props} type="text" autoComplete="off" value={message.from} onChange={(e) => dispatch({ type: "message", field: "from", text: e.target.value })} />}
+            </Field>
+          </fieldset>
+
+          <LockFields lock={draft.lock} errors={errors} dispatch={dispatch} />
+
+          <fieldset className="group">
+            <legend>Reward</legend>
+            <div className="choice" role="radiogroup" aria-label="Reward type">
+              <label>
+                <input type="radio" name="reward" checked readOnly /> Letter
+              </label>
+              <label className="disabled">
+                <input type="radio" name="reward" disabled /> Photo collage (coming soon)
+              </label>
+            </div>
+            {reward.paragraphs.map((text, i) => (
+              <Field key={i} id={`paragraph-${i}`} label={`Paragraph ${i + 1}`} error={errors[`reward.paragraphs.${i}`]}>
+                {(props) => (
+                  <>
+                    <textarea {...props} rows={3} value={text} onChange={(e) => dispatch({ type: "paragraph", index: i, text: e.target.value })} />
+                    {reward.paragraphs.length > 1 && (
+                      <button type="button" className="btn" onClick={() => dispatch({ type: "removeParagraph", index: i })}>
+                        Remove paragraph {i + 1}
+                      </button>
+                    )}
+                  </>
+                )}
+              </Field>
+            ))}
+            <button type="button" className="btn" disabled={reward.paragraphs.length >= MAX_PARAGRAPHS} onClick={() => dispatch({ type: "addParagraph" })}>
+              Add paragraph
+            </button>
+            <Field id="sign" label="Sign-off" error={errors["reward.sign"]}>
+              {(props) => <input {...props} type="text" autoComplete="off" value={reward.sign} onChange={(e) => dispatch({ type: "sign", sign: e.target.value })} />}
+            </Field>
+          </fieldset>
         </fieldset>
 
-        <p className="note">Your draft is saved in this browser.</p>
+        <p className="note">{save.cardId ? "Changes to this card save to your account as you type." : "Your draft is saved in this browser."}</p>
         <button type="button" className="btn btn-big" disabled aria-describedby="checkout-note">
           Continue
         </button>
@@ -133,5 +164,49 @@ export function Builder() {
         </p>
       </form>
     </main>
+  );
+}
+
+function statusText(status: SaveStatus): string {
+  switch (status.kind) {
+    case "idle":
+    case "saved":
+      return "Saved to your account";
+    case "saving":
+      return "Saving…";
+    case "failed":
+      return status.message;
+    case "closed":
+      return "This card is final: its edit window has ended, so it can't be changed.";
+  }
+}
+
+/** Where this card lives, and what the buyer can do about it. */
+function AccountBar({ signedIn, card, cardId, status, canSave, onSave }: { signedIn: boolean; card: BuilderCard | null; cardId: string | null; status: SaveStatus; canSave: boolean; onSave: () => void }) {
+  if (!signedIn) {
+    return (
+      <p className="account-bar note">
+        Your draft stays in this browser. <Link href="/sign-in?next=/design">Sign in</Link> or <Link href="/sign-up?next=/design">sign up</Link> to save it to your account.
+      </p>
+    );
+  }
+  if (!cardId) {
+    return (
+      <div className="account-bar">
+        <p className="note">This draft is only in this browser.</p>
+        <button type="button" className="btn btn-pink" disabled={!canSave || status.kind === "saving"} onClick={onSave}>
+          Save to my account
+        </button>
+        {status.kind === "failed" && <p className="field-error" role="alert">{status.message}</p>}
+      </div>
+    );
+  }
+  return (
+    <div className="account-bar">
+      <p className={`save-status ${status.kind}`} role="status">
+        {statusText(status)}
+      </p>
+      {card?.editState.kind === "open" && status.kind !== "closed" && <p className="note">You can edit this card until {day(card.editState.until)}.</p>}
+    </div>
   );
 }
