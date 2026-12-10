@@ -1,6 +1,9 @@
 // The card API's boundary: what a request must look like, and how each failure is reported.
 // Pure functions over `Request` and plain values, so `bun test` covers them without a server.
-import { CardSpec, type EditState } from "@hbm/spec";
+import { CardSpec, type EditState, type UploadCheck } from "@hbm/spec";
+
+/** Why `checkUpload` said no. The builder maps each to a sentence. */
+export type UploadRefusal = Extract<UploadCheck, { ok: false }>["reason"];
 
 /** Every way a card API call can fail. The route handlers return these, and nothing else. */
 export type ApiFailure =
@@ -20,7 +23,11 @@ export type ApiFailure =
   /** An earlier payment for this card is still clearing, so a new one could charge twice. */
   | { kind: "payment_in_progress" }
   /** The server has no Stripe keys, so it cannot take payment. */
-  | { kind: "payments_unavailable" };
+  | { kind: "payments_unavailable" }
+  /** `checkUpload` refused the file. `reason` says why, so the builder can tell the buyer. */
+  | { kind: "upload_refused"; reason: UploadRefusal }
+  /** The saved card still shows this image, so deleting it would break the card. */
+  | { kind: "in_use" };
 
 const STATUS: Record<ApiFailure["kind"], number> = {
   forbidden_origin: 403,
@@ -35,6 +42,8 @@ const STATUS: Record<ApiFailure["kind"], number> = {
   already_live: 409,
   payment_in_progress: 409,
   payments_unavailable: 503,
+  upload_refused: 422,
+  in_use: 409,
 };
 
 /** The status and JSON body for a failure. A `closed` card also says so as `reason`, which the builder reads. */
@@ -42,7 +51,7 @@ export function failureResponse(failure: ApiFailure): Response {
   const body =
     failure.kind === "closed"
       ? { error: "closed", reason: "closed" }
-      : { error: failure.kind, ...("issues" in failure ? { issues: failure.issues } : {}), ...("link" in failure ? { link: failure.link } : {}) };
+      : { error: failure.kind, ...("issues" in failure ? { issues: failure.issues } : {}), ...("link" in failure ? { link: failure.link } : {}), ...("reason" in failure ? { reason: failure.reason } : {}) };
   return Response.json(body, { status: STATUS[failure.kind] });
 }
 
@@ -73,6 +82,8 @@ export function allowedOrigins(request: Request, publicUrl: string | undefined):
 
 /** The most a card or checkout request may send. The largest valid CardSpec is a few KB, so this is generous. */
 export const JSON_BODY_LIMIT = 64 * 1024;
+/** `POST /api/cards/:id/assets` takes `{contentType, bytes}`, so anything near this size is not one. */
+export const UPLOAD_BODY_LIMIT = 1024;
 /** Stripe events are bigger than our own bodies, and they are signed, so the cap only bounds memory. */
 export const WEBHOOK_BODY_LIMIT = 1024 * 1024;
 

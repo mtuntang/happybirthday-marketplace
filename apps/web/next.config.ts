@@ -10,8 +10,8 @@ const config: NextConfig = {
   // The engine (public/play) loads its scripts by relative path, so it must be served at
   // `/play/` with the slash. Next would redirect that to `/play`; turn that redirect off. `proxy.ts` redirects the other way.
   skipTrailingSlashRedirect: true,
-  // @hbm/spec and @hbm/db are TypeScript source in workspace packages.
-  transpilePackages: ["@hbm/spec", "@hbm/db"],
+  // @hbm/spec, @hbm/db and @hbm/storage are TypeScript source in workspace packages.
+  transpilePackages: ["@hbm/spec", "@hbm/db", "@hbm/storage"],
   // Workspace packages live above apps/web.
   turbopack: { root: resolve(import.meta.dirname, "../..") },
   async rewrites() {
