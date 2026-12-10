@@ -1,0 +1,159 @@
+import { PACK_DIRS } from "../../packages/spec/src";
+import { KINDS, activePacks, defaultPicks } from "../../apps/web/app/design/draft";
+import { DRAFT_KEY, expect, openDesign, preview, readEngine, test } from "./helpers";
+
+const group = (page: import("@playwright/test").Page, kind: string) => page.getByRole("group", { name: kind, exact: true });
+const pick = (page: import("@playwright/test").Page, kind: (typeof KINDS)[number], name: string) =>
+  group(page, kind.charAt(0).toUpperCase() + kind.slice(1)).locator("label.pack", { hasText: name }).click();
+
+test("landing shows every active pack, and the picks carry into /design", async ({ page }) => {
+  await page.goto("/");
+  const wanted: Record<string, { id: string; name: string }> = {};
+  for (const kind of KINDS) {
+    const packs = activePacks(kind);
+    const radios = group(page, kind.charAt(0).toUpperCase() + kind.slice(1)).getByRole("radio");
+    await expect(radios).toHaveCount(packs.length);
+    for (const p of packs) await expect(group(page, kind.charAt(0).toUpperCase() + kind.slice(1)).getByText(p.name, { exact: true })).toBeVisible();
+    const last = packs[packs.length - 1]!;
+    wanted[kind] = last;
+    await pick(page, kind, last.name);
+  }
+  await page.getByRole("link", { name: "Design your card" }).click();
+  await expect(page).toHaveURL(/\/design/);
+  for (const kind of KINDS) {
+    const name = wanted[kind]!.name;
+    await expect(group(page, kind.charAt(0).toUpperCase() + kind.slice(1)).getByRole("radio", { name, checked: true })).toBeVisible();
+  }
+  await expect(page).toHaveURL(/\/design$/); // the picks are applied, then dropped from the URL
+});
+
+test("typing a name updates the preview", async ({ page }) => {
+  await openDesign(page);
+  const greeting = preview(page).locator("#greeting");
+  await expect(greeting).not.toContainText(/zed/i);
+  await page.getByLabel("Name", { exact: true }).fill("Zed");
+  await expect(greeting).toContainText(/zed/i);
+  await expect(preview(page).locator("#start-name")).toContainText(/zed/i);
+});
+
+test("a glyph the pixel font cannot draw shows an error and keeps the last valid preview", async ({ page }) => {
+  await openDesign(page);
+  const name = page.getByLabel("Name", { exact: true });
+  const greeting = preview(page).locator("#greeting");
+  await name.fill("Zed");
+  await expect(greeting).toContainText(/zed/i);
+
+  await name.fill("Zed~");
+  await expect(page.getByText('The pixel font cannot draw "~"')).toBeVisible();
+  await expect(name).toHaveAttribute("aria-invalid", "true");
+  await page.waitForTimeout(900); // longer than the 400 ms debounce: a bad spec must still not reach the engine
+  await expect(greeting).toContainText(/zed/i);
+  await expect(greeting).not.toContainText("~");
+
+  await name.fill("Zed2");
+  await expect(page.getByText("The pixel font cannot draw")).toHaveCount(0);
+  await expect(greeting).toContainText(/zed2/i);
+});
+
+test("a password, the lock-screen preview and its hint", async ({ page }) => {
+  await openDesign(page);
+  await expect(page.getByRole("button", { name: "Lock screen" })).toBeDisabled();
+
+  await page.getByLabel("Password (optional)").fill("coconut");
+  await page.getByLabel("Hint", { exact: true }).fill("A TREAT");
+  await expect(page.getByRole("button", { name: "Lock screen" })).toBeEnabled();
+  await page.getByRole("button", { name: "Lock screen" }).click();
+
+  // The preview reloads about 400 ms after the last edit, and the lock's markup is in the page before
+  // the engine starts. Wait until the reloaded engine is running (HB.game) with the new spec.
+  await expect
+    .poll(() => readEngine(page, () => ((window as any).HB?.game ? (window as any).HB.spec.lock.password?.hint : null), null))
+    .toBe("A TREAT");
+  const frame = preview(page);
+  await expect(frame.locator("#lock")).toBeVisible();
+  await frame.locator("#lock-canvas").press("K");
+  await expect(frame.locator("#keybox")).toBeVisible(); // the hint text is in the DOM before it opens
+  await expect(frame.locator("#keybox-hint")).toContainText("A TREAT");
+
+  await frame.locator("#keybox-input").pressSequentially("WRONG");
+  await frame.locator("#keybox-input").press("Enter");
+  await expect(frame.locator("#keybox-err")).toHaveText("NOPE! TRY AGAIN");
+
+  await frame.locator("#keybox-input").fill("");
+  await frame.locator("#keybox-input").pressSequentially("COCONUT");
+  await frame.locator("#keybox-input").press("Enter");
+  await expect(frame.locator("#lock")).toHaveCount(0, { timeout: 20_000 }); // the key turns and the lock fades in real time
+  await expect(frame.locator("#stage")).toBeVisible();
+
+  // The draft keeps the hash, never the answer.
+  const stored = await page.evaluate((k) => localStorage.getItem(k), DRAFT_KEY);
+  expect(stored).toContain('"hint":"A TREAT"');
+  expect(stored!.toUpperCase()).not.toContain("COCONUT");
+});
+
+test("the preview loads exactly the picked pack files", async ({ page }) => {
+  const loaded: string[] = [];
+  page.on("request", (r) => {
+    const m = new URL(r.url()).pathname.match(/\/play\/js\/packs\/([^/]+)\/([^/]+)\.js$/);
+    if (m) loaded.push(`${m[1]}/${m[2]}`);
+  });
+  await openDesign(page);
+  const picks = defaultPicks();
+  const files = (p: typeof picks) => KINDS.map((kind) => `${PACK_DIRS[kind]}/${p[kind]}`).sort();
+  await expect.poll(() => [...new Set(loaded)].sort()).toEqual(files(picks));
+});
+
+for (const kind of KINDS) {
+  const packs = activePacks(kind);
+  const alt = packs.find((p) => p.id !== defaultPicks()[kind]);
+  test(`choosing another ${kind} reloads the preview with that pack`, async ({ page }) => {
+    test.skip(!alt, `the catalog has one active ${kind} pack`);
+    const loaded: string[] = [];
+    page.on("request", (r) => {
+      const m = new URL(r.url()).pathname.match(/\/play\/js\/packs\/([^/]+)\/([^/]+)\.js$/);
+      if (m) loaded.push(`${m[1]}/${m[2]}`);
+    });
+    await openDesign(page);
+    await expect.poll(() => loaded.length).toBe(KINDS.length);
+    loaded.length = 0;
+
+    await pick(page, kind, alt!.name);
+    await expect.poll(() => loaded).toContain(`${PACK_DIRS[kind]}/${alt!.id}`);
+    expect(loaded).not.toContain(`${PACK_DIRS[kind]}/${defaultPicks()[kind]}`);
+    await expect.poll(() => readEngine(page, (k) => (window as any).HB?.spec?.[k], kind)).toBe(alt!.id);
+  });
+}
+
+test("a reload keeps the draft", async ({ page }) => {
+  await openDesign(page);
+  await page.getByLabel("Name", { exact: true }).fill("Zed");
+  await page.getByLabel("From", { exact: true }).fill("Ann");
+  await expect.poll(() => page.evaluate((k) => localStorage.getItem(k), DRAFT_KEY)).toContain('"name":"Zed"');
+
+  await page.reload();
+  await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Zed");
+  await expect(page.getByLabel("From", { exact: true })).toHaveValue("Ann");
+  await expect(preview(page).locator("#greeting")).toContainText(/zed/i);
+});
+
+for (const [label, value] of [
+  ["not JSON", "{oops"],
+  ["JSON that is not a card", '{"v":1}'],
+  ["a card with a collage reward", JSON.stringify({ v: 1, occasion: "birthday", scenery: "meadow", character: "pup", recipient: { name: "Evil", age: null }, message: { body: "", from: "" }, lock: { opensOn: null, password: null }, reward: { kind: "collage", items: [{ src: "https://example.com/a.png", alt: "a" }] } })],
+] as const) {
+  test(`corrupted storage (${label}) falls back to the default draft`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on("pageerror", (e) => errors.push(e.message));
+    await page.goto("/design");
+    await page.evaluate(([k, v]) => localStorage.setItem(k, v), [DRAFT_KEY, value] as const);
+    await page.reload();
+
+    await expect(page.getByLabel("Name", { exact: true })).toHaveValue("");
+    await expect(preview(page).locator("#greeting")).toBeAttached();
+    for (const kind of KINDS) {
+      const name = activePacks(kind).find((p) => p.id === defaultPicks()[kind])!.name;
+      await expect(group(page, kind.charAt(0).toUpperCase() + kind.slice(1)).getByRole("radio", { name, checked: true })).toBeVisible();
+    }
+    expect(errors).toEqual([]);
+  });
+}

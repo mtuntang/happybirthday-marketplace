@@ -1,0 +1,200 @@
+import { describe, expect, test } from "bun:test";
+import { CATALOG, hashAnswer, parseCardSpec, type PackKind } from "@hbm/spec";
+import {
+  DRAFT_KEY,
+  KINDS,
+  applyPicks,
+  MAX_PARAGRAPHS,
+  activePacks,
+  defaultDraft,
+  defaultPicks,
+  draftReducer,
+  loadDraft,
+  picksFromQuery,
+  previewSpec,
+  serializeDraft,
+  unsupportedChars,
+  validate,
+  type Action,
+  type Draft,
+  type Picks,
+} from "../app/design/draft";
+
+const run = (draft: Draft, ...actions: Action[]) => actions.reduce(draftReducer, draft);
+
+describe("default draft", () => {
+  test("passes parseCardSpec", () => {
+    expect(() => parseCardSpec(defaultDraft())).not.toThrow();
+  });
+
+  test("passes parseCardSpec for every combination of active packs", () => {
+    const ids = (kind: PackKind) => activePacks(kind).map((p) => p.id);
+    let combos = 0;
+    for (const occasion of ids("occasion"))
+      for (const scenery of ids("scenery"))
+        for (const character of ids("character")) {
+          const picks = { occasion, scenery, character } as Picks;
+          expect(() => parseCardSpec(defaultDraft(picks)), JSON.stringify(picks)).not.toThrow();
+          combos++;
+        }
+    expect(combos).toBeGreaterThan(0);
+  });
+});
+
+describe("draftReducer", () => {
+  const base = defaultDraft();
+
+  test("pick changes one pack and leaves the rest", () => {
+    for (const kind of KINDS) {
+      const id = activePacks(kind).at(-1)!.id;
+      const next = run(base, { type: "pick", kind, id });
+      expect<string>(next[kind]).toBe(id);
+      for (const other of KINDS.filter((k) => k !== kind)) expect<string>(next[other]).toBe(base[other]);
+    }
+  });
+
+  test("pick ignores an id that is not an active pack", () => {
+    expect(run(base, { type: "pick", kind: "occasion", id: "nope" })).toBe(base);
+  });
+
+  test("name, age, message and date edit their own field", () => {
+    const next = run(
+      base,
+      { type: "name", name: "Zed" },
+      { type: "age", age: 9 },
+      { type: "message", field: "body", text: "Hi" },
+      { type: "message", field: "from", text: "Ann" },
+      { type: "opensOn", date: "2027-01-02" },
+    );
+    expect(next.recipient).toEqual({ name: "Zed", age: 9 });
+    expect(next.message).toEqual({ body: "Hi", from: "Ann" });
+    expect(next.lock.opensOn).toBe("2027-01-02");
+    expect(base.recipient.name).toBe(""); // the input is not mutated
+  });
+
+  test("password stores the hash and the hint, never the answer", () => {
+    const hash = hashAnswer("coconut", "exact");
+    const next = run(base, { type: "password", hash }, { type: "hint", hint: "A TREAT" });
+    expect(next.lock.password).toEqual({ match: "exact", hash: hash.hash, hint: "A TREAT" });
+    expect(serializeDraft(next).toUpperCase()).not.toContain("COCONUT");
+    expect(validate(next).ok).toBe(true);
+  });
+
+  test("a forgiving password keeps its length", () => {
+    const next = run(base, { type: "password", hash: hashAnswer("ice cream", "forgiving") }, { type: "hint", hint: "H" });
+    expect(next.lock.password).toMatchObject({ match: "forgiving", length: 8 });
+  });
+
+  test("changing the answer keeps the hint, and null removes the password", () => {
+    const set = run(base, { type: "password", hash: hashAnswer("a", "exact") }, { type: "hint", hint: "H" });
+    const changed = run(set, { type: "password", hash: hashAnswer("b", "exact") });
+    expect(changed.lock.password?.hint).toBe("H");
+    expect(run(changed, { type: "password", hash: null }).lock.password).toBeNull();
+  });
+
+  test("a hint with no password is ignored", () => {
+    expect(run(base, { type: "hint", hint: "H" })).toBe(base);
+  });
+
+  test("reward edits: paragraphs, sign, add and remove", () => {
+    let next = run(base, { type: "paragraph", index: 0, text: "One" }, { type: "addParagraph" }, { type: "paragraph", index: 1, text: "Two" }, { type: "sign", sign: "Me" });
+    expect(next.reward).toEqual({ kind: "letter", paragraphs: ["One", "Two"], sign: "Me" });
+    next = run(next, { type: "removeParagraph", index: 0 });
+    expect(next.reward.paragraphs).toEqual(["Two"]);
+    expect(run(next, { type: "removeParagraph", index: 0 }).reward.paragraphs).toEqual(["Two"]); // keeps one
+    let many = base;
+    for (let i = 0; i < MAX_PARAGRAPHS + 3; i++) many = run(many, { type: "addParagraph" });
+    expect(many.reward.paragraphs).toHaveLength(MAX_PARAGRAPHS);
+  });
+});
+
+describe("validate", () => {
+  const base = defaultDraft();
+
+  test("names the bad character in a name the pixel font cannot draw", () => {
+    const result = validate(run(base, { type: "name", name: "Zoë~" }));
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.errors["recipient.name"]).toBe('The pixel font cannot draw "ë", "~"');
+  });
+
+  test("lowercase names are fine because the font folds case", () => {
+    expect(validate(run(base, { type: "name", name: "zed" })).ok).toBe(true);
+  });
+
+  test("keys errors by field", () => {
+    const result = validate(
+      run(base, { type: "name", name: "A".repeat(21) }, { type: "age", age: 0 }, { type: "message", field: "body", text: "x".repeat(241) }, { type: "addParagraph" }, { type: "password", hash: hashAnswer("a", "exact") }),
+    );
+    expect(result.ok).toBe(false);
+    if (!result.ok)
+      expect(result.errors).toEqual({
+        "recipient.name": "At most 20 characters",
+        "recipient.age": "At least 1",
+        "message.body": "At most 240 characters",
+        "lock.password.hint": "Required",
+        "reward.paragraphs.1": "Required",
+      });
+  });
+
+  test("unsupportedChars lists each character once", () => {
+    expect(unsupportedChars("a~b~%")).toEqual(["~", "%"]);
+  });
+});
+
+describe("loadDraft", () => {
+  const fallback = defaultDraft();
+  const saved = run(fallback, { type: "name", name: "Zed" });
+
+  test("round-trips a saved draft", () => {
+    expect(loadDraft(serializeDraft(saved))).toEqual(saved);
+  });
+
+  test("falls back to the default draft for missing, corrupt or invalid storage", () => {
+    const bad = [null, "", "{not json", "null", "[]", "{}", '{"v":1}', JSON.stringify({ ...saved, v: 2 }), JSON.stringify({ ...saved, extra: 1 }), JSON.stringify({ ...saved, recipient: { name: "~", age: null } })];
+    for (const raw of bad) expect(loadDraft(raw), String(raw)).toEqual(fallback);
+  });
+
+  test("falls back for a pack that is not in the catalog or is retired", () => {
+    expect(loadDraft(JSON.stringify({ ...saved, character: "dragon" }))).toEqual(fallback);
+    const retired = CATALOG.occasion.filter((p) => p.status !== "active");
+    for (const p of retired) expect(loadDraft(JSON.stringify({ ...saved, occasion: p.id }))).toEqual(fallback);
+  });
+
+  test("falls back for a collage reward, which the builder cannot edit yet", () => {
+    const collage = { ...saved, reward: { kind: "collage", items: [{ src: "https://example.com/x.png", alt: "x" }] } };
+    expect(() => parseCardSpec(collage)).not.toThrow(); // valid spec, unsupported draft
+    expect(loadDraft(JSON.stringify(collage))).toEqual(fallback);
+  });
+
+  test("the storage key names the format version", () => {
+    expect(DRAFT_KEY).toBe("hbm:draft:v1");
+  });
+});
+
+describe("picksFromQuery", () => {
+  test("keeps active ids and drops the rest", () => {
+    const picks = defaultPicks();
+    const query = new URLSearchParams({ occasion: picks.occasion, scenery: "nope", character: picks.character });
+    expect(picksFromQuery(query)).toEqual({ occasion: picks.occasion, character: picks.character });
+  });
+});
+
+describe("applyPicks", () => {
+  test("changes the picked packs and keeps the buyer's text", () => {
+    const named = run(defaultDraft(), { type: "name", name: "Zed" });
+    const picks = defaultPicks();
+    expect(applyPicks(named, picks)).toEqual(named);
+    expect(applyPicks(named, {})).toBe(named);
+  });
+});
+
+describe("previewSpec", () => {
+  test("party drops the password, lock keeps it", () => {
+    const withPassword = run(defaultDraft(), { type: "password", hash: hashAnswer("a", "exact") }, { type: "hint", hint: "H" }, { type: "opensOn", date: "2027-01-02" });
+    expect(previewSpec(withPassword, "lock")).toEqual(withPassword);
+    const party = previewSpec(withPassword, "party");
+    expect(party.lock).toEqual({ opensOn: "2027-01-02", password: null });
+    expect(() => parseCardSpec(party)).not.toThrow();
+    expect(withPassword.lock.password).not.toBeNull(); // the draft is untouched
+  });
+});

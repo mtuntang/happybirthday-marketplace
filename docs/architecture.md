@@ -23,7 +23,7 @@ The engine loads the same way in every context:
 
 | Context      | Spec source                                 |
 | ------------ | ------------------------------------------- |
-| Builder      | `iframe /play?preview`, spec sent with `postMessage` |
+| Builder      | `iframe /play/?preview`, spec sent with `postMessage` |
 | Paid card    | `/c/<slug>`, spec embedded as `window.CARD_SPEC` |
 | Tests, dev   | `/play/?spec=<url>`                          |
 
@@ -113,6 +113,35 @@ pack's id or content, comments included.
 A pack is `active` or `retired`. A retired pack leaves the builder but keeps
 rendering. Old links depend on that rule, so packs are never deleted.
 
+## The builder
+
+`apps/web` is a Next.js App Router app around the engine. `/` shows the three pick-lists with a
+thumbnail per pack, and `/design` is the builder. The engine stays in `public/play/`, and Next
+serves it at `/play/` with the trailing slash, because the engine loads its scripts by relative
+path. `next.config.ts` turns off Next's trailing-slash redirect and rewrites `/play/` to
+`/play/index.html`, and `proxy.ts` redirects `/play` to `/play/`.
+
+The builder's state is one `CardSpec` and a reducer, `draftReducer` in
+`apps/web/app/design/draft.ts`. The reducer and its helpers are pure, so `bun test` covers them.
+The form never stores the password the buyer types. It turns the answer into `{hash, length?}`
+with `hashAnswer` as they type, and the draft keeps only that and the hint.
+
+Two boundaries run through `parseCardSpec`:
+
+- `localStorage` (`hbm:draft:v1`) is untrusted. A draft that is missing, corrupt, outdated, or
+  not editable here (a collage reward, a retired pack) falls back to the default draft.
+- A spec reaches the preview only if it parses. Otherwise the form shows an error on each bad
+  field and the preview keeps the last valid card. The name field says which character the pixel
+  font cannot draw.
+
+The preview is `<iframe src="/play/?preview">`. When the engine posts `hb:ready`, the builder
+answers with `hb:spec`. A valid change, debounced by 400 ms, changes the iframe's `key`, which
+reloads the engine with the new spec. "Party" sends the same spec with `lock.password: null`, so
+the buyer sees the party without typing the password.
+
+Every option comes from `catalog.ts`, and only `active` packs are listed. A test fails when an
+active pack has no thumbnail. `bun run thumbs` renders them with the engine itself.
+
 ## Persistence
 
 `packages/db` (`@hbm/db`) holds the Prisma 6 schema for PostgreSQL 17, its
@@ -201,10 +230,10 @@ Each stage ships as its own pull request and leaves the product working.
 1. Pack seams. Two characters, two occasions, and two sceneries render in
    every combination. The seams exist, with one pack of each kind; the second
    packs are next.
-2. Builder at `/design` with a live iframe preview and drafts in
+2. Next.js app with the builder at `/design`: a live iframe preview and drafts in
    `localStorage`.
-3. Next.js, Postgres, Prisma, and Better Auth. Saved drafts and `/c/<slug>`.
+3. Postgres, Prisma, and Better Auth. Saved drafts and `/c/<slug>`.
    3a (done): `@hbm/db`, the data layer with tests against a real Postgres.
-   The Next.js app and Better Auth wiring are next.
+   Better Auth wiring and the pages are next.
 4. Stripe Checkout, `fulfill`, the edit window, and the dashboard.
 5. Collage photo uploads to object storage.

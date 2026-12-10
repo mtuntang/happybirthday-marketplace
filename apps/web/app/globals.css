@@ -1,0 +1,116 @@
+/* App styles. The palette, .btn, .sr-only and the page background come from /play/style.css (see layout.tsx). */
+
+:root {
+  --frame: 0 -3px 0 0 var(--ink), 0 3px 0 0 var(--ink), -3px 0 0 0 var(--ink), 3px 0 0 0 var(--ink);
+}
+
+body { font-size: 10px; line-height: 1.8; overflow-x: hidden; }
+
+.site-header { padding: 14px clamp(12px, 3vw, 28px); }
+.site-logo { color: var(--ink); text-decoration: none; font-size: 11px; }
+.site-logo:hover { color: var(--rose); }
+.site-logo:focus-visible { outline: 3px dashed var(--cornflower); outline-offset: 5px; }
+
+.page { width: min(100%, 1120px); margin: 0 auto; padding: 8px clamp(12px, 3vw, 28px) 56px; }
+
+/* ---- landing ---- */
+.hero { text-align: center; padding: 16px 0 24px; }
+.hero-title {
+  font-size: clamp(18px, 5vw, 40px);
+  line-height: 1.4;
+  color: var(--cream);
+  text-shadow: -3px 0 0 var(--ink), 3px 0 0 var(--ink), 0 -3px 0 var(--ink), 0 3px 0 var(--ink), 6px 6px 0 var(--rose);
+}
+.lede { max-width: 640px; margin: 18px auto 0; font-size: 11px; }
+.cta { text-align: center; margin-top: 32px; }
+
+/* ---- pick-lists ---- */
+.pickers { display: grid; gap: 24px; }
+.picker { border: 0; min-width: 0; }
+.picker legend, .group legend { font-size: 11px; color: var(--ink); padding: 0 0 10px; }
+.picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px; }
+
+.pack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px;
+  background: var(--cream);
+  box-shadow: var(--frame), inset -3px -3px 0 0 var(--lavender), inset 3px 3px 0 0 #fff;
+  cursor: pointer;
+  text-align: center;
+}
+.pack:hover { background: var(--ice); }
+.pack:has(input:checked) { background: var(--bubblegum); box-shadow: var(--frame), 0 0 0 6px var(--rose), inset 3px 3px 0 0 #fff; }
+.pack:has(input:focus-visible) { outline: 3px dashed var(--cornflower); outline-offset: 6px; }
+.pack-thumb { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; image-rendering: pixelated; background: var(--ice); }
+.pack-name { font-size: 9px; }
+
+/* ---- builder ---- */
+.builder { display: grid; gap: 28px; align-items: start; }
+.form { display: grid; gap: 22px; min-width: 0; }
+.form-title { font-size: 16px; color: var(--cream); text-shadow: 3px 3px 0 var(--ink); }
+.group { border: 0; min-width: 0; display: grid; gap: 12px; padding: 14px; background: rgba(255, 250, 242, 0.7); box-shadow: var(--frame); }
+.group legend { padding: 0 8px; background: var(--cream); box-shadow: 0 0 0 3px var(--cream); }
+
+.field { display: grid; gap: 6px; min-width: 0; }
+.field label, .label { font-size: 10px; }
+.field input[type="text"], .field input[type="number"], .field input[type="date"], .field textarea {
+  width: 100%;
+  min-width: 0;
+  font: 12px/1.6 var(--font-pixel);
+  color: var(--ink);
+  background: #fff;
+  border: 0;
+  padding: 10px;
+  box-shadow: var(--frame), inset 3px 3px 0 0 var(--lavender);
+  border-radius: 0;
+}
+.field input:focus-visible, .field textarea:focus-visible { outline: 3px dashed var(--cornflower); outline-offset: 4px; }
+.field input[aria-invalid="true"], .field textarea[aria-invalid="true"] { background: #fff0f5; box-shadow: 0 -3px 0 0 var(--rose), 0 3px 0 0 var(--rose), -3px 0 0 0 var(--rose), 3px 0 0 0 var(--rose); }
+.field .btn { justify-self: start; margin-top: 4px; }
+.field-error { color: #c2306d; min-height: 1.8em; }
+.field-error:empty { min-height: 0; }
+.note { color: var(--mauve); font-size: 9px; }
+
+.choice { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.choice label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.choice label.disabled { opacity: 0.6; cursor: not-allowed; }
+.choice input { accent-color: var(--rose); width: 16px; height: 16px; }
+.choice input:focus-visible { outline: 3px dashed var(--cornflower); outline-offset: 3px; }
+
+.btn:disabled, .btn[aria-disabled="true"] { background: var(--lavender); color: var(--mauve); cursor: not-allowed; }
+.btn:disabled:hover { background: var(--lavender); }
+.btn:disabled:active { transform: none; }
+.form .btn { justify-self: start; }
+
+/* ---- preview ---- */
+.preview { display: grid; gap: 10px; min-width: 0; }
+.preview-bar { display: flex; flex-wrap: wrap; gap: 12px; }
+.preview-frame {
+  display: block;
+  width: 100%;
+  height: min(72dvh, 560px);
+  border: 0;
+  background: var(--bubblegum);
+  box-shadow: var(--frame), 0 0 0 6px var(--cream), 0 0 0 9px var(--ink);
+  margin: 6px 0;
+}
+
+/* The landing page lines the three lists up side by side. */
+@media (min-width: 900px) {
+  .pickers-row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; align-items: start; }
+}
+
+/* Phones: the preview sits above the form (it comes first in the DOM). Desktop: beside it. */
+@media (min-width: 900px) {
+  .builder { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 40px; }
+  .builder .preview { grid-column: 2; grid-row: 1; position: sticky; top: 16px; }
+  .builder .form { grid-column: 1; grid-row: 1; }
+  .preview-frame { height: min(78dvh, 640px); }
+}
+
+@media (max-width: 560px) {
+  .field input[type="text"], .field input[type="number"], .field input[type="date"], .field textarea { font-size: 16px; } /* stops iOS zooming on focus */
+  .picker-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+}

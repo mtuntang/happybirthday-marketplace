@@ -22,36 +22,41 @@ const TYPES: Record<string, string> = {
   ".woff2": "font/woff2",
 };
 
-const root = resolve(process.argv[2] ?? process.env.SERVE_ROOT ?? ".");
-const port = Number(process.argv[3] ?? process.env.PORT ?? 4173);
+/** Serve `dir` on 127.0.0.1:`port` (0 picks a free port). */
+export function serve(dir: string, port: number) {
+  const root = resolve(dir);
+  return Bun.serve({
+    port,
+    hostname: "127.0.0.1",
+    async fetch(req) {
+      let path: string;
+      try {
+        path = decodeURIComponent(new URL(req.url).pathname);
+      } catch {
+        return new Response("Bad request", { status: 400 });
+      }
+      let file = resolve(join(root, normalize(path)));
+      if (file !== root && !file.startsWith(root + sep)) return new Response("Forbidden", { status: 403 });
 
-const server = Bun.serve({
-  port,
-  hostname: "127.0.0.1",
-  async fetch(req) {
-    let path: string;
-    try {
-      path = decodeURIComponent(new URL(req.url).pathname);
-    } catch {
-      return new Response("Bad request", { status: 400 });
-    }
-    let file = resolve(join(root, normalize(path)));
-    if (file !== root && !file.startsWith(root + sep)) return new Response("Forbidden", { status: 403 });
+      // A directory serves its index.html; `/play` redirects to `/play/` so relative URLs resolve.
+      if (await Bun.file(join(file, "index.html")).exists()) {
+        if (!path.endsWith("/")) return Response.redirect(new URL(`${path}/`, req.url).toString(), 301);
+        file = join(file, "index.html");
+      }
+      const f = Bun.file(file);
+      if (!(await f.exists())) return new Response("Not found", { status: 404 });
+      return new Response(f, {
+        headers: {
+          "content-type": TYPES[extname(file).toLowerCase()] ?? "application/octet-stream",
+          "cache-control": "no-store",
+        },
+      });
+    },
+  });
+}
 
-    // A directory serves its index.html; `/play` redirects to `/play/` so relative URLs resolve.
-    if (await Bun.file(join(file, "index.html")).exists()) {
-      if (!path.endsWith("/")) return Response.redirect(new URL(`${path}/`, req.url).toString(), 301);
-      file = join(file, "index.html");
-    }
-    const f = Bun.file(file);
-    if (!(await f.exists())) return new Response("Not found", { status: 404 });
-    return new Response(f, {
-      headers: {
-        "content-type": TYPES[extname(file).toLowerCase()] ?? "application/octet-stream",
-        "cache-control": "no-store",
-      },
-    });
-  },
-});
-
-console.log(`serving ${root} at http://127.0.0.1:${server.port}/`);
+if (import.meta.main) {
+  const dir = process.argv[2] ?? process.env.SERVE_ROOT ?? ".";
+  const server = serve(dir, Number(process.argv[3] ?? process.env.PORT ?? 4173));
+  console.log(`serving ${resolve(dir)} at http://127.0.0.1:${server.port}/`);
+}
