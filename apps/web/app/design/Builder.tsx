@@ -1,13 +1,15 @@
 "use client";
 import { CardSpec, EDIT_WINDOW_DAYS, priceFor } from "@hbm/spec";
 import Link from "next/link";
-import { useEffect, useMemo, useReducer, useState } from "react";
+import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { EditStateDTO } from "../../lib/api";
 import { PackPicker } from "../../components/PackPicker";
+import { CollageEditor } from "./CollageEditor";
 import { LockFields } from "./LockFields";
 import { Preview } from "./Preview";
 import { Field } from "./fields";
-import { DRAFT_KEY, KINDS, MAX_PARAGRAPHS, applyPicks, defaultDraft, draftReducer, loadDraft, picksFromQuery, serializeDraft, validate, type Draft, type PreviewMode } from "./draft";
+import { DRAFT_KEY, KINDS, MAX_PARAGRAPHS, applyPicks, defaultDraft, defaultLetter, draftReducer, emptyCollage, loadDraft, picksFromQuery, serializeDraft, validate, type CollageReward, type Draft, type LetterReward, type PreviewMode } from "./draft";
+import { useAssetCleanup } from "./useAssetCleanup";
 import { requestCheckout } from "./checkout";
 import { useCardSave, type SaveStatus } from "./useCardSave";
 
@@ -96,6 +98,27 @@ export function Builder({ signedIn, card }: { signedIn: boolean; card: BuilderCa
     setCheckout(outcome);
   }
 
+  const discard = useAssetCleanup(save.cardId, save.savedBody);
+
+  // Switching the reward must not throw away what the buyer typed or uploaded, so the one switched out is kept for the way back.
+  const stash = useRef<{ letter?: LetterReward; collage?: CollageReward }>({});
+  const [uploading, setUploading] = useState(false);
+  const chooseReward = (kind: Draft["reward"]["kind"]) => {
+    if (kind === draft.reward.kind) return;
+    if (draft.reward.kind === "letter") stash.current.letter = draft.reward;
+    else stash.current.collage = draft.reward;
+    dispatch({ type: "reward", reward: kind === "letter" ? (stash.current.letter ?? defaultLetter()) : (stash.current.collage ?? emptyCollage()) });
+  };
+  const onBusy = useCallback(setUploading, []);
+  // Photos are uploaded to a saved card, so a draft that lives only in this browser cannot hold a collage yet.
+  const photosNote = !signedIn ? (
+    <p className="note">
+      <Link href="/sign-in?next=/design">Sign in</Link> to add photos
+    </p>
+  ) : !save.cardId ? (
+    <p className="note">Save this draft to your account to add photos</p>
+  ) : null;
+
   const { recipient, message, reward } = draft;
 
   return (
@@ -146,40 +169,47 @@ export function Builder({ signedIn, card }: { signedIn: boolean; card: BuilderCa
           <fieldset className="group">
             <legend>Reward</legend>
             <div className="choice" role="radiogroup" aria-label="Reward type">
-              <label>
-                <input type="radio" name="reward" checked readOnly /> Letter
+              <label className={uploading ? "disabled" : undefined}>
+                <input type="radio" name="reward" checked={reward.kind === "letter"} disabled={uploading} onChange={() => chooseReward("letter")} /> Letter
               </label>
-              <label className="disabled">
-                <input type="radio" name="reward" disabled /> Photo collage (coming soon)
+              <label className={save.cardId ? undefined : "disabled"}>
+                <input type="radio" name="reward" checked={reward.kind === "collage"} disabled={!save.cardId} onChange={() => chooseReward("collage")} /> Photo collage
               </label>
             </div>
-            {reward.paragraphs.map((text, i) => (
-              <Field key={i} id={`paragraph-${i}`} label={`Paragraph ${i + 1}`} error={errors[`reward.paragraphs.${i}`]}>
-                {(props) => (
-                  <>
-                    <textarea {...props} rows={3} value={text} onChange={(e) => dispatch({ type: "paragraph", index: i, text: e.target.value })} />
-                    {reward.paragraphs.length > 1 && (
-                      <button type="button" className="btn" onClick={() => dispatch({ type: "removeParagraph", index: i })}>
-                        Remove paragraph {i + 1}
-                      </button>
+            {photosNote}
+            {reward.kind === "collage" && save.cardId ? (
+              <CollageEditor cardId={save.cardId} reward={reward} dispatch={dispatch} onRemove={discard} onBusy={onBusy} />
+            ) : reward.kind === "letter" ? (
+              <>
+                {reward.paragraphs.map((text, i) => (
+                  <Field key={i} id={`paragraph-${i}`} label={`Paragraph ${i + 1}`} error={errors[`reward.paragraphs.${i}`]}>
+                    {(props) => (
+                      <>
+                        <textarea {...props} rows={3} value={text} onChange={(e) => dispatch({ type: "paragraph", index: i, text: e.target.value })} />
+                        {reward.paragraphs.length > 1 && (
+                          <button type="button" className="btn" onClick={() => dispatch({ type: "removeParagraph", index: i })}>
+                            Remove paragraph {i + 1}
+                          </button>
+                        )}
+                      </>
                     )}
-                  </>
-                )}
-              </Field>
-            ))}
-            <button type="button" className="btn" disabled={reward.paragraphs.length >= MAX_PARAGRAPHS} onClick={() => dispatch({ type: "addParagraph" })}>
-              Add paragraph
-            </button>
-            <Field id="sign" label="Sign-off" error={errors["reward.sign"]}>
-              {(props) => <input {...props} type="text" autoComplete="off" value={reward.sign} onChange={(e) => dispatch({ type: "sign", sign: e.target.value })} />}
-            </Field>
+                  </Field>
+                ))}
+                <button type="button" className="btn" disabled={reward.paragraphs.length >= MAX_PARAGRAPHS} onClick={() => dispatch({ type: "addParagraph" })}>
+                  Add paragraph
+                </button>
+                <Field id="sign" label="Sign-off" error={errors["reward.sign"]}>
+                  {(props) => <input {...props} type="text" autoComplete="off" value={reward.sign} onChange={(e) => dispatch({ type: "sign", sign: e.target.value })} />}
+                </Field>
+              </>
+            ) : null}
           </fieldset>
         </fieldset>
 
         <p className="note">{save.cardId ? "Changes to this card save to your account as you type." : "Your draft is saved in this browser."}</p>
         {!paidFor && (
           <>
-            <button type="button" className="btn btn-big btn-pink" disabled={!loaded || !result.ok || save.closed || checkout.kind === "working"} aria-describedby="checkout-note" onClick={continueToCheckout}>
+            <button type="button" className="btn btn-big btn-pink" disabled={!loaded || !result.ok || save.closed || uploading || checkout.kind === "working"} aria-describedby="checkout-note" onClick={continueToCheckout}>
               {checkout.kind === "working" ? "Opening checkout…" : "Continue to checkout"}
             </button>
             <p id="checkout-note" className="note">

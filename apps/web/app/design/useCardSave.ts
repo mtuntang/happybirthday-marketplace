@@ -23,6 +23,7 @@ export function useCardSave({ initialId, baseline, readOnly, spec, onCreated }: 
   const body = spec && JSON.stringify(spec);
 
   const saved = useRef(baseline); // what the server has
+  const [savedBody, setSavedBody] = useState(baseline); // the same, for the effects that follow it
   const latest = useRef(body); // what the form has
   latest.current = body;
   const queue = useRef<Promise<void>>(Promise.resolve()); // one request at a time, so saves land in order
@@ -34,7 +35,10 @@ export function useCardSave({ initialId, baseline, readOnly, spec, onCreated }: 
       queue.current = queue.current.then(async () => {
         if (saved.current === body) return; // a `flush` already saved it
         const outcome = await updateCard(cardId, spec);
-        if (outcome.kind === "saved") saved.current = body;
+        if (outcome.kind === "saved") {
+          saved.current = body;
+          setSavedBody(body);
+        }
         // A newer edit is waiting, so its own save will report. Say nothing about this one.
         if (latest.current !== body) return;
         setStatus(statusOf(outcome));
@@ -54,6 +58,7 @@ export function useCardSave({ initialId, baseline, readOnly, spec, onCreated }: 
       return null;
     }
     saved.current = body;
+    setSavedBody(body);
     setCardId(outcome.id);
     setStatus({ kind: "saved" });
     history.replaceState(null, "", `/design?card=${encodeURIComponent(outcome.id)}`);
@@ -75,13 +80,15 @@ export function useCardSave({ initialId, baseline, readOnly, spec, onCreated }: 
     queue.current = queue.current.then(async () => {
       if (saved.current === body) return;
       const outcome = await updateCard(cardId, spec);
-      if (outcome.kind === "saved") saved.current = body;
-      else ok = false;
+      if (outcome.kind === "saved") {
+        saved.current = body;
+        setSavedBody(body); // the asset cleanup follows the saved card
+      } else ok = false;
       setStatus(statusOf(outcome));
     });
     await queue.current;
     return ok ? cardId : null;
   }, [spec, body, cardId, create]);
 
-  return { cardId, status, saveNew, flush, closed: status.kind === "closed" };
+  return { cardId, status, saveNew, flush, savedBody, closed: status.kind === "closed" };
 }
