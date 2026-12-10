@@ -2,11 +2,16 @@
   "name": "happybirthday-marketplace",
   "private": true,
   "packageManager": "bun@1.4.2",
+  "workspaces": ["packages/*"],
   "scripts": {
+    "test": "bun test",
     "test:e2e": "playwright test",
-    "serve": "bun scripts/serve.ts"
+    "serve": "bun scripts/serve.ts",
+    "record-goldens": "bun scripts/record-goldens.ts"
   },
   "devDependencies": {
-    "@playwright/test": "^1.55.0"
+    "@playwright/test": "1.65.2",
+    "@types/pngjs": "6.0.5",
+    "pngjs": "7.0.0"
   }
 }

@@ -14,7 +14,8 @@
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <!-- Date lock: shown until Oct 12 2026 (see js/lock.js), removed after -->
+  <!-- Lock screen: only the key box password opens it; the date only changes its copy.
+       Removed when the spec has no password (see js/lock.js) -->
   <div id="lock" class="lock" role="dialog" aria-modal="true" aria-labelledby="lock-title">
     <h2 id="lock-title" class="lock-title">A PRESENT FOR YOU!</h2>
     <canvas id="lock-canvas" tabindex="0" aria-label="A PIXEL-ART PRESENT WRAPPED IN CHAINS WITH A PADLOCK, AND A SMALL KEY BOX BESIDE IT. CLICK THE PRESENT, OR CLICK THE KEY BOX (OR PRESS K) TO ENTER A PASSWORD."></canvas>
@@ -26,7 +27,7 @@
       <form id="keybox-form" class="keybox-card" role="dialog" aria-modal="true" aria-labelledby="keybox-title">
         <h3 id="keybox-title">KEY BOX</h3>
         <p id="keybox-hint" class="keybox-hint"></p>
-        <input id="keybox-input" class="keybox-input" type="text" maxlength="20" autocomplete="off"
+        <input id="keybox-input" class="keybox-input" type="text" maxlength="40" autocomplete="off"
           autocapitalize="characters" spellcheck="false" aria-label="PASSWORD" placeholder="PASSWORD" />
         <p id="keybox-err" class="keybox-err" aria-live="polite"></p>
         <div class="row">
@@ -101,7 +102,7 @@
     </div>
   </dialog>
 
-  <!-- Final reward: photo + gif collage in a pixel photo frame -->
+  <!-- Final reward in a pixel photo frame: a photo collage or a letter, per spec.reward.kind (see js/ui.js) -->
   <dialog id="collage" class="collage-dialog" aria-labelledby="collage-title">
     <div class="photo-frame">
       <span class="frame-heart tl" aria-hidden="true"></span>
@@ -110,24 +111,17 @@
       <span class="frame-heart br" aria-hidden="true"></span>
       <div class="frame-mat">
         <h2 id="collage-title" class="collage-title">Happy Birthday ♥</h2>
-        <div id="collage-grid" class="collage-grid"></div>
+        <div id="collage-grid" class="collage-grid" hidden></div>
+        <div id="reward-letter" class="reward-letter" hidden></div>
         <p id="collage-note" class="collage-note">you did every party goal. here's to you!</p>
       </div>
       <div class="frame-plaque">
-        <a id="btn-save-gif" class="btn btn-gold" href="assets/happy-birthday-card.gif" download="happy-birthday-card.gif">⬇ Save as GIF</a>
         <button class="btn btn-pink" type="button" data-close>Close</button>
       </div>
     </div>
   </dialog>
 
-  <audio id="welcome-song" src="kojima-bday-mgsv-pp.m4a" preload="auto"></audio>
-
-  <!-- Plain scripts (not modules) so the page also works from file:// -->
-  <script src="js/sprites.js"></script>
-  <script src="js/font.js"></script>
-  <script src="js/audio.js"></script>
-  <script src="js/lock.js"></script>
-  <script src="js/ui.js"></script>
-  <script src="js/party.js"></script>
+  <!-- boot.js resolves the CardSpec, then loads the engine scripts in order. -->
+  <script src="js/boot.js"></script>
 </body>
 </html>

@@ -23,9 +23,14 @@ The engine loads the same way in every context:
 
 | Context      | Spec source                                 |
 | ------------ | ------------------------------------------- |
-| Builder      | `iframe /play`, spec sent with `postMessage` |
-| Paid card    | `/c/<slug>`, spec embedded from the database |
+| Builder      | `iframe /play?preview`, spec sent with `postMessage` |
+| Paid card    | `/c/<slug>`, spec embedded as `window.CARD_SPEC` |
 | Tests, dev   | `/play/?spec=<url>`                          |
+
+With none of these, the engine renders `fixtures/demo.json`. `js/boot.js`
+resolves the spec in the order `window.CARD_SPEC`, `?spec`, `postMessage`, demo.
+In preview mode the engine posts `{type: "hb:ready"}` to its parent, and the
+parent answers with `{type: "hb:spec", spec}`.
 
 The iframe is the boundary that keeps the engine cheap. The engine uses
 globals and DOM IDs. To re-render with a new spec, the builder reloads the
@@ -33,25 +38,35 @@ iframe. The engine never needs a teardown path.
 
 ## The CardSpec
 
-`packages/spec` owns the schema. Every read parses through it, so the engine
-and the server trust the result.
+`packages/spec` owns the schema. The server and the builder parse through it, so
+the engine trusts the spec it is handed and does no validation of its own.
 
 	v: 1
 	occasion:  OccasionId     birthday | christmas | ...
 	scenery:   SceneryId      meadow | snowy-night | ...
 	character: CharacterId    pup | cat | ...
-	recipient: { name: FontSafe<20>, age?: 1..120 }
+	recipient: { name: FontSafe<20>, age: 1..120 | null }
 	message:   { body: Text<240>, from: Text<24> }
 	lock: {
 	  opensOn:  LocalDate | null
-	  password: { hint, hash, match: exact | forgiving } | null
+	  password: null
+	          | { match: exact,     hint, hash: uint32 }
+	          | { match: forgiving, hint, hash: uint32, length: int }
 	}
-	reward: { kind: letter, body, sign }
-	      | { kind: collage, items: AssetRef[] }
+	reward: { kind: letter, paragraphs: string[], sign: string }
+	      | { kind: collage, items: { src, alt, wide? }[] }
 
 - `lock` is a product type. The date and the password vary independently.
   The date changes only the lock-screen copy. The password opens the card.
-- `reward` is a tagged union because each kind carries different data.
+- `reward` is a tagged union because each kind carries different data. A
+  letter is a list of paragraphs plus a sign-off, so the builder edits it as
+  separate fields and the engine needs no text parsing.
+- `exact` hashes the trimmed, upper-cased answer. `forgiving` keeps letters
+  only, upper-cases them, and accepts any window of `length` letters that
+  hashes to `hash`, so plurals and extra words still open the card.
+  `hashAnswer` in `@hbm/spec` builds both objects.
+- A card with no date opens as if the date has passed. A card with no password
+  has no lock screen.
 - `FontSafe` names contain only glyphs that the 3x5 bitmap font can draw. The
   engine drops a name that fails `font.supports`, so the builder rejects it as
   the buyer types.

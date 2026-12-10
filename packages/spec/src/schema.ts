@@ -1,0 +1,65 @@
+import { z } from "zod";
+import { fontSupports } from "./font";
+
+const codePoints = (s: string) => [...s].length;
+
+/** A real calendar day, `YYYY-MM-DD`. */
+const localDate = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "expected YYYY-MM-DD")
+  .refine((s) => {
+    const [y, m, d] = s.split("-").map(Number);
+    const t = new Date(Date.UTC(y, m - 1, d));
+    return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+  }, "not a real date");
+
+const uint32 = z.number().int().min(0).max(0xffffffff);
+const hint = z.string().min(1).max(80);
+
+const password = z.discriminatedUnion("match", [
+  z.strictObject({ match: z.literal("exact"), hint, hash: uint32 }),
+  z.strictObject({ match: z.literal("forgiving"), hint, hash: uint32, length: z.number().int().min(1).max(40) }),
+]);
+
+const reward = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("letter"),
+    paragraphs: z.array(z.string().min(1).max(500)).min(1).max(10),
+    sign: z.string().max(40),
+  }),
+  z.strictObject({
+    kind: z.literal("collage"),
+    items: z
+      .array(
+        z.strictObject({
+          src: z.string().min(1).max(500),
+          alt: z.string().max(200),
+          wide: z.boolean().optional(),
+        }),
+      )
+      .min(1)
+      .max(24),
+  }),
+]);
+
+export const CardSpec = z.strictObject({
+  v: z.literal(1),
+  occasion: z.enum(["birthday"]),
+  scenery: z.enum(["meadow"]),
+  character: z.enum(["pup"]),
+  recipient: z.strictObject({
+    name: z
+      .string()
+      .refine((s) => codePoints(s) <= 20, "at most 20 characters")
+      .refine(fontSupports, "contains a character the pixel font cannot draw"),
+    age: z.number().int().min(1).max(120).nullable(),
+  }),
+  message: z.strictObject({ body: z.string().max(240), from: z.string().max(24) }),
+  lock: z.strictObject({ opensOn: localDate.nullable(), password: password.nullable() }),
+  reward,
+});
+
+export type CardSpec = z.infer<typeof CardSpec>;
+
+/** Parse untrusted JSON. Throws a `ZodError` that names the bad field. */
+export const parseCardSpec = (input: unknown): CardSpec => CardSpec.parse(input);

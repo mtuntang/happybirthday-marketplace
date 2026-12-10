@@ -1,7 +1,7 @@
 /* ==========================================================================
    PAGE UI — everything outside the canvas
-   URL params, title screen + welcome song, toolbar buttons, dialogs,
-   rotating hints. Loaded BEFORE party.js, which calls back into HB.ui.
+   spec -> params, title screen + optional welcome song, toolbar buttons,
+   dialogs, the reward, rotating hints. Loaded BEFORE party.js, which calls back into HB.ui.
    ========================================================================== */
 window.HB = window.HB || {};
 
@@ -10,15 +10,13 @@ window.HB = window.HB || {};
 
   const $ = (id) => document.getElementById(id);
 
-  /* ---------------- URL params: ?name=Sam&age=7&msg=...&from=Alex ---- */
-  const qs = new URLSearchParams(window.location.search);
-  const clean = (s, n) => (s || "").replace(/[\u0000-\u001f<>]/g, "").trim().slice(0, n);
-  const ageNum = parseInt(qs.get("age"), 10);
+  /* ---------------- the card: HB.spec -> the params party.js reads ---- */
+  const spec = HB.spec;
   const params = {
-    name: clean(qs.get("name"), 20),
-    age: ageNum >= 1 && ageNum <= 120 ? ageNum : null,
-    msg: clean(qs.get("msg"), 240),
-    from: clean(qs.get("from"), 24),
+    name: spec.recipient.name,
+    age: spec.recipient.age,
+    msg: spec.message.body,
+    from: spec.message.from,
   };
   HB.params = params;
 
@@ -30,21 +28,25 @@ window.HB = window.HB || {};
     : "a tiny pixel party, just for you";
   $("start-name").textContent = params.name ? `for ${params.name}` : "a pixel party";
 
-  /* ---------------- welcome song (the .m4a in the repo) -------------- */
+  /* ---------------- welcome song (optional: no <audio id="welcome-song">, no song) */
   const song = $("welcome-song");
   const songBtn = $("btn-song");
+  songBtn.hidden = !song;
   const soundBtn = $("btn-sound");
 
   function setSongBtn(playing) {
     songBtn.setAttribute("aria-pressed", String(playing));
     songBtn.textContent = playing ? "♪ Stop song" : "♪ Replay song";
   }
-  song.addEventListener("play", () => setSongBtn(true));
-  song.addEventListener("pause", () => setSongBtn(false));
-  song.addEventListener("ended", () => setSongBtn(false));
-  song.muted = HB.audio.isMuted();
+  if (song) {
+    song.addEventListener("play", () => setSongBtn(true));
+    song.addEventListener("pause", () => setSongBtn(false));
+    song.addEventListener("ended", () => setSongBtn(false));
+    song.muted = HB.audio.isMuted();
+  }
 
   function playWelcome(fromStart) {
+    if (!song) return;
     if (fromStart) song.currentTime = 0;
     const p = song.play();
     // if a phone still blocks it, make the Replay button wiggle so it's obvious
@@ -55,7 +57,7 @@ window.HB = window.HB || {};
      play+pause "unlocks" the <audio> element on iOS so the later, delayed
      playWelcome() is allowed. */
   function primeSong() {
-    if (HB.audio.isMuted()) return;
+    if (!song || HB.audio.isMuted()) return;
     song.muted = true;
     const p = song.play();
     const done = () => { song.pause(); song.currentTime = 0; song.muted = HB.audio.isMuted(); };
@@ -74,7 +76,7 @@ window.HB = window.HB || {};
   }
   soundBtn.addEventListener("click", () => {
     HB.audio.setMuted(!HB.audio.isMuted());
-    song.muted = HB.audio.isMuted();
+    if (song) song.muted = HB.audio.isMuted();
     setSoundBtn();
   });
   setSoundBtn();
@@ -191,47 +193,51 @@ window.HB = window.HB || {};
     openDialog($("goals"));
   });
 
-  /* ---------------- final reward: collage in a pixel photo frame ---- */
-  // Photos were converted from HEIC to JPEG and the videos to looping GIFs
-  // (see README). Order mixes clips between photos; "wide" spans 2 columns.
-  const COLLAGE = [
-    { src: "photo-3182.jpg", alt: "Holding a small tan dog" },
-    { src: "clip-1.gif",     alt: "Video clip: sipping a drink" },
-    { src: "photo-1523.jpg", alt: "Lounging on a couch", wide: true },
-    { src: "lp_image.jpg",   alt: "Big excited selfie" },
-    { src: "photo-8694.jpg", alt: "On a bike with a helmet" },
-    { src: "clip-2.gif",     alt: "Video clip: snuggled in a blanket with a banana" },
-    { src: "photo-9395.jpg", alt: "Sipping a chocolate drink through a straw" },
-    { src: "photo-3211.jpg", alt: "Waving from the car" },
-    { src: "photo-2258.jpg", alt: "Funny face selfie: current status, dying" },
-    { src: "clip-3.gif",     alt: "Video clip: laughing with a friend" },
-    { src: "photo-3867.jpg", alt: "Cosy in a scarf at a restaurant" },
-    { src: "photo-7555.jpg", alt: "Big bowl of noodle soup" },
-    { src: "photo-9970.jpg", alt: "Digging into a bibimbap lunch" },
-    { src: "photo-3809.jpg", alt: "Car selfie in a scarf" },
-  ];
-  let rewardOpen = false, collageBuilt = false;
+  /* ---------------- final reward: a collage or a letter, in a pixel photo frame ---- */
+  // spec.reward is a union: { kind: "collage", items } or { kind: "letter", paragraphs, sign }.
+  const reward = spec.reward;
+  let rewardOpen = false, rewardBuilt = false;
   const rewardBtn = $("btn-reward");
 
+  // "wide" items span 2 columns; GIFs get a little badge.
   function buildCollage() {
-    if (collageBuilt) return;
-    collageBuilt = true;
     const grid = $("collage-grid");
-    COLLAGE.forEach((item, i) => {
+    grid.hidden = false;
+    reward.items.forEach((item, i) => {
       const fig = document.createElement("figure");
       fig.className = "polaroid" + (item.wide ? " wide" : "") + (/\.gif$/.test(item.src) ? " is-gif" : "");
       fig.style.setProperty("--tilt", `${[-2, 1.5, -1, 2, -1.5, 1][i % 6]}deg`);
       fig.style.setProperty("--delay", `${i * 70}ms`);
       const img = document.createElement("img");
-      img.src = `assets/collage/${item.src}`;
+      img.src = item.src;
       img.alt = item.alt;
       img.decoding = "async";
       fig.appendChild(img);
       grid.appendChild(fig);
     });
   }
+  // One paragraph per string; `from` (when given) replaces the sign-off.
+  function buildLetter() {
+    const box = $("reward-letter");
+    box.hidden = false;
+    $("collage").classList.add("is-letter");
+    reward.paragraphs.forEach((text, i) => {
+      const p = document.createElement("p");
+      p.textContent = text;
+      p.style.setProperty("--delay", `${i * 180}ms`);
+      box.appendChild(p);
+    });
+    const sign = document.createElement("p");
+    sign.className = "letter-sign";
+    sign.textContent = params.from ? `with love, ${params.from}` : reward.sign;
+    sign.style.setProperty("--delay", `${reward.paragraphs.length * 180}ms`);
+    box.appendChild(sign);
+  }
   function openCollage() {
-    buildCollage();
+    if (!rewardBuilt) {
+      rewardBuilt = true;
+      if (reward.kind === "collage") buildCollage(); else buildLetter();
+    }
     $("collage-title").textContent = params.name ? `Happy Birthday, ${params.name} ♥` : "Happy Birthday ♥";
     openDialog($("collage"));
   }
@@ -246,32 +252,6 @@ window.HB = window.HB || {};
   rewardBtn.addEventListener("click", () => {
     if (rewardOpen) openCollage();
     else { updateGoals(game().GOALS, game().goals()); openDialog($("goals")); }
-  });
-  // Save the animated card GIF (made by tools/make_card_gif.py). Hosted: the
-  // <a download> link just works. From file:// browsers ignore `download`, so
-  // load the base64 copy via <script> and download it as a blob instead.
-  $("btn-save-gif").addEventListener("click", (e) => {
-    HB.audio.sfx.unlock();
-    if (location.protocol !== "file:") return;
-    e.preventDefault();
-    const save = () => {
-      const [head, b64] = window.HB_CARD_GIF.split(",");
-      const bin = atob(b64), bytes = new Uint8Array(bin.length);
-      for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-      const url = URL.createObjectURL(new Blob([bytes], { type: head.slice(5, -7) }));
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "happy-birthday-card.gif";
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 2000);
-    };
-    if (window.HB_CARD_GIF) return save();
-    const s = document.createElement("script");
-    s.src = "assets/happy-birthday-card.gif.js";
-    s.onload = save;
-    document.head.appendChild(s);
   });
   $("btn-open-reward").addEventListener("click", () => { $("goals").close(); openCollage(); });
 
@@ -307,6 +287,6 @@ window.HB = window.HB || {};
 
   HB.ui = {
     openCard, updateGoals, announce, unlockReward, primeSong,
-    songPlaying: () => !song.paused,
+    songPlaying: () => !!song && !song.paused,
   };
 })(window.HB);
