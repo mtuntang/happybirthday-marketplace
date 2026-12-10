@@ -2,6 +2,7 @@
 // with nearest neighbour and labelled, so a reviewer can judge the art at a glance.
 //   bun scripts/contact-sheet.ts [out.png]      (default test-results/contact-sheet.png)
 //   COMBOS=christmas-snowy-night-cat,... bun scripts/contact-sheet.ts   (only these rows)
+//   PACK=bunny bun scripts/contact-sheet.ts docs/screens/contact-sheet-bunny.png   (every combination with that pack)
 // It captures with the same code as the e2e goldens (tests/e2e/checkpoints.ts), at the desktop viewport.
 import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
@@ -14,7 +15,9 @@ const SCALE = 3;
 const STEPS: Step[] = ["lock", "party", "flyby"];
 const out = resolve(process.argv[2] ?? "test-results/contact-sheet.png");
 const only = process.env.COMBOS?.split(",");
-const combos = only ? COMBOS.filter((c) => only.includes(c.id)) : COMBOS;
+const pack = process.env.PACK;
+const combos = COMBOS.filter((c) => (only ? only.includes(c.id) : true) && (pack ? [c.occasion, c.scenery, c.character].includes(pack) : true));
+if (!combos.length) throw new Error(`no combination matches COMBOS=${only} PACK=${pack}`);
 
 const freePort = () =>
   new Promise<number>((ok) => {

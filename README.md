@@ -29,7 +29,8 @@ one through `js/boot.js`: `window.CARD_SPEC`, else `?spec=<url>`, else a
 `postMessage` from the parent when `?preview` is set, else
 `fixtures/demo.json`. `fixtures/site.json` and `fixtures/shim.json` reproduce
 the two original cards. `fixtures/christmas-cat-snowy.json` is a Christmas card
-with a cat on a snowy night. Try one:
+with a cat on a snowy night, and `fixtures/anniversary-bunny-beach.json` an
+anniversary card with a bunny on a sunset beach (password SUNSET). Try one:
 
     bun run serve apps/web/public     # then open /play/?spec=fixtures/shim.json
 
@@ -228,9 +229,11 @@ file recorded on Windows is compared unchanged on Linux CI.
 catalog. Each combination plays one scripted session through real clicks (sun or
 moon, sparkles, pets, presents, fetch, balloons, the flyer and its roll, every
 candle) and must reach the reward with no console errors. It also checks the
-candle age rule per occasion, that the snowy night's snow stops under
-`prefers-reduced-motion`, and the lock, party and flyby of the seven combinations
-that parity does not pin, against `tests/e2e/__screenshots__/packs.spec.ts/`.
+candle age rule per occasion, that every scenery's sky moves and then stops under
+`prefers-reduced-motion`, the moon's and the beach sun's gags, and the lock, party and
+flyby of the 26 combinations that parity does not pin, against
+`tests/e2e/__screenshots__/packs.spec.ts/`. A scenery with a sun or moon needs a row in
+`CELESTIAL` in that file, and the test says so when it is missing.
 Those goldens freeze the art. Re-record them after a deliberate art change:
 
     bunx playwright test packs.spec.ts --update-snapshots
@@ -239,6 +242,7 @@ To judge the art by eye, write one labelled PNG of every combination at the lock
 the party and the flyby, upscaled 3x:
 
     bun scripts/contact-sheet.ts         # test-results/contact-sheet.png
+    PACK=bunny bun scripts/contact-sheet.ts docs/screens/contact-sheet-bunny.png   # the nine with one pack
 
 ### Pixel parity and re-recording goldens
 
