@@ -11,13 +11,15 @@ export interface PackEntry {
   id: string;
   name: string;
   status: PackStatus;
+  /** Occasions only: what the age field means, when "Age" would read oddly (an anniversary counts years together). */
+  ageLabel?: string;
 }
 
 export const CATALOG = {
   occasion: [
     { id: "birthday", name: "Birthday", status: "active" },
     { id: "christmas", name: "Christmas", status: "active" },
-    { id: "anniversary", name: "Anniversary", status: "active" },
+    { id: "anniversary", name: "Anniversary", status: "active", ageLabel: "Years together (optional)" },
   ],
   scenery: [
     { id: "meadow", name: "Meadow", status: "active" },
