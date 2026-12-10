@@ -22,6 +22,7 @@ export const CATALOG = {
   scenery: [
     { id: "meadow", name: "Meadow", status: "active" },
     { id: "snowy-night", name: "Snowy night", status: "active" },
+    { id: "beach-sunset", name: "Beach sunset", status: "active" },
   ],
   character: [
     { id: "pup", name: "Pup", status: "active" },
