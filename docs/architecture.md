@@ -113,6 +113,20 @@ id has a file and every file is in the catalog. A second test fails if
 mention a pack's id or content, comments included. The page's static text is
 neutral and `ui.js` words it from the occasion pack at load.
 
+The catalog today:
+
+| Kind      | Id            | Name        | What it is                                                         |
+| --------- | ------------- | ----------- | ------------------------------------------------------------------ |
+| character | `pup`         | Pup         | A peach puppy with droopy ears. Treat: a bone.                     |
+| character | `cat`         | Cat         | A lilac cat with pointy ears. Voice: MEOW, MRRP, PRRR. Treat: a fish. |
+| occasion  | `birthday`    | Birthday    | A cake with candles, a party hat, the F-14 flyby, "Happy Birthday". |
+| occasion  | `christmas`   | Christmas   | An advent wreath with candles, a Santa hat, Santa's sleigh, "We Wish You a Merry Christmas". |
+| scenery   | `meadow`      | Meadow      | A pastel day with clouds, bunting, butterflies and a ticklish sun. |
+| scenery   | `snowy-night` | Snowy night | A violet night with stars, falling snow, fairy lights and a sleepy moon. |
+
+Every combination plays the same game. `tests/e2e/packs.spec.ts` plays all of
+them, and `bun scripts/contact-sheet.ts` tiles them in one image for review.
+
 A pack is `active` or `retired`. A retired pack leaves the builder but keeps
 rendering. Old links depend on that rule, so packs are never deleted.
 
@@ -231,8 +245,7 @@ Each stage ships as its own pull request and leaves the product working.
 0. Spec-driven engine. Both original cards render from JSON specs with pixel
    parity.
 1. Pack seams. Two characters, two occasions, and two sceneries render in
-   every combination. The seams exist, with one pack of each kind; the second
-   packs are next.
+   every combination.
 2. Next.js app with the builder at `/design`: a live iframe preview and drafts in
    `localStorage`.
 3. Postgres, Prisma, and Better Auth. Saved drafts and `/c/<slug>`.
