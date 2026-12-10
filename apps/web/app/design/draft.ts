@@ -1,19 +1,28 @@
 // The builder's state: one CardSpec, changed by a reducer. Everything here is pure, so it
 // runs under `bun test`. The React components in this folder only dispatch actions.
-import { CATALOG, CardSpec, fontSupports, type PackEntry, type PackId, type PackKind, type PasswordHash } from "@hbm/spec";
+import { CATALOG, CardSpec, assetPolicy, fontSupports, type PackEntry, type PackId, type PackKind, type PasswordHash } from "@hbm/spec";
 
 /** `localStorage` key. The `v1` is the draft format, so a later format can ignore old drafts. */
 export const DRAFT_KEY = "hbm:draft:v1";
 
 export const KINDS = Object.keys(CATALOG) as PackKind[];
 
-type LetterReward = Extract<CardSpec["reward"], { kind: "letter" }>;
+export type LetterReward = Extract<CardSpec["reward"], { kind: "letter" }>;
+export type CollageReward = Extract<CardSpec["reward"], { kind: "collage" }>;
 
 /**
- * What the builder can edit today: a CardSpec whose reward is a letter. Collage rewards need
- * uploads, so a stored draft with one is rejected rather than shown half-editable.
+ * A CardSpec the builder is still editing. A collage draft may have no photos yet, which the schema
+ * refuses, so `validate` keeps it out of the preview and the save until the first photo is in.
  */
-export type Draft = Omit<CardSpec, "reward"> & { reward: LetterReward };
+export type Draft = Omit<CardSpec, "reward"> & { reward: LetterReward | CollageReward };
+
+export const defaultLetter = (): LetterReward => ({
+  kind: "letter",
+  paragraphs: ["Happy day! I hope it is full of cake, friends and good surprises."],
+  sign: "with love ♥",
+});
+
+export const emptyCollage = (): CollageReward => ({ kind: "collage", items: [] });
 
 export type Picks = { [K in PackKind]: PackId<K> };
 
@@ -58,11 +67,7 @@ export function defaultDraft(picks: Picks = defaultPicks()): Draft {
     recipient: { name: "", age: null },
     message: { body: "", from: "" },
     lock: { opensOn: null, password: null },
-    reward: {
-      kind: "letter",
-      paragraphs: ["Happy day! I hope it is full of cake, friends and good surprises."],
-      sign: "with love ♥",
-    },
+    reward: defaultLetter(),
   };
 }
 
@@ -82,12 +87,33 @@ export type Action =
   | { type: "paragraph"; index: number; text: string }
   | { type: "addParagraph" }
   | { type: "removeParagraph"; index: number }
-  | { type: "sign"; sign: string };
+  | { type: "sign"; sign: string }
+  /** Swap the whole reward. The builder keeps the one it swapped out, so switching back does not lose it. */
+  | { type: "reward"; reward: Draft["reward"] }
+  // Photos are named by `src`, not by position: an upload that finishes after a reorder still lands on the right item.
+  | { type: "addPhoto"; src: string }
+  | { type: "photoAlt"; src: string; alt: string }
+  | { type: "photoWide"; src: string; wide: boolean }
+  | { type: "movePhoto"; src: string; by: -1 | 1 }
+  | { type: "removePhoto"; src: string };
 
 export const MAX_PARAGRAPHS = 10;
 
+type CollageItem = CollageReward["items"][number];
+
+/** The collage's items after `change`. A letter has none, so an action for photos does nothing to it. */
+const withItems = (draft: Draft, change: (items: CollageItem[]) => CollageItem[]): Draft => {
+  if (draft.reward.kind !== "collage") return draft;
+  const items = change(draft.reward.items);
+  return items === draft.reward.items ? draft : { ...draft, reward: { ...draft.reward, items } };
+};
+
+const mapItem = (src: string, change: (item: CollageItem) => CollageItem) => (items: CollageItem[]) => items.map((item) => (item.src === src ? change(item) : item));
+
+/** The same letter after `change`. A collage has no text, so an action for the letter does nothing to it. */
+const withLetter = (draft: Draft, change: (letter: LetterReward) => LetterReward): Draft => (draft.reward.kind === "letter" ? { ...draft, reward: change(draft.reward) } : draft);
+
 export function draftReducer(draft: Draft, action: Action): Draft {
-  const { reward } = draft;
   switch (action.type) {
     case "pick":
       return isActive(action.kind, action.id) ? ({ ...draft, [action.kind]: action.id } as Draft) : draft;
@@ -109,13 +135,36 @@ export function draftReducer(draft: Draft, action: Action): Draft {
     case "hint":
       return draft.lock.password ? { ...draft, lock: { ...draft.lock, password: { ...draft.lock.password, hint: action.hint } } } : draft;
     case "paragraph":
-      return { ...draft, reward: { ...reward, paragraphs: reward.paragraphs.map((p, i) => (i === action.index ? action.text : p)) } };
+      return withLetter(draft, (r) => ({ ...r, paragraphs: r.paragraphs.map((p, i) => (i === action.index ? action.text : p)) }));
     case "addParagraph":
-      return reward.paragraphs.length >= MAX_PARAGRAPHS ? draft : { ...draft, reward: { ...reward, paragraphs: [...reward.paragraphs, ""] } };
+      return withLetter(draft, (r) => (r.paragraphs.length >= MAX_PARAGRAPHS ? r : { ...r, paragraphs: [...r.paragraphs, ""] }));
     case "removeParagraph":
-      return reward.paragraphs.length <= 1 ? draft : { ...draft, reward: { ...reward, paragraphs: reward.paragraphs.filter((_, i) => i !== action.index) } };
+      return withLetter(draft, (r) => (r.paragraphs.length <= 1 ? r : { ...r, paragraphs: r.paragraphs.filter((_, i) => i !== action.index) }));
     case "sign":
-      return { ...draft, reward: { ...reward, sign: action.sign } };
+      return withLetter(draft, (r) => ({ ...r, sign: action.sign }));
+    case "reward":
+      return { ...draft, reward: action.reward };
+    case "addPhoto":
+      // The same photo twice would be one bucket object with two owners, and deleting one would break the other.
+      return withItems(draft, (items) => (items.length >= assetPolicy.maxItemsPerCard || items.some((i) => i.src === action.src) ? items : [...items, { src: action.src, alt: "" }]));
+    case "photoAlt":
+      return withItems(draft, mapItem(action.src, (item) => ({ ...item, alt: action.alt })));
+    case "photoWide":
+      return withItems(
+        draft,
+        mapItem(action.src, ({ wide: _, ...item }) => (action.wide ? { ...item, wide: true } : item)),
+      );
+    case "movePhoto":
+      return withItems(draft, (items) => {
+        const from = items.findIndex((i) => i.src === action.src);
+        const to = from + action.by;
+        if (from < 0 || to < 0 || to >= items.length) return items;
+        const moved = [...items];
+        [moved[from], moved[to]] = [moved[to] as CollageItem, moved[from] as CollageItem];
+        return moved;
+      });
+    case "removePhoto":
+      return withItems(draft, (items) => items.filter((i) => i.src !== action.src));
   }
 }
 
@@ -159,6 +208,7 @@ export function loadDraft(raw: string | null, fallback: () => Draft = defaultDra
   if (raw === null) return fallback();
   try {
     const spec = CardSpec.parse(JSON.parse(raw));
+    // Photos live on the server, in a card that has an id. A browser draft has none, so it cannot hold a collage.
     if (spec.reward.kind !== "letter") return fallback();
     if (!KINDS.every((kind) => isActive(kind, spec[kind]))) return fallback();
     return spec as Draft;

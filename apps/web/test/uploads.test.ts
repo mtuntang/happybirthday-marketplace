@@ -1,0 +1,297 @@
+import { describe, expect, test } from "bun:test";
+import { createDraft, createPendingOrder, markOrderPaid, markOrderRefunded, saveSpec } from "@hbm/db";
+import { CardSpec, assetPolicy, parseAssetKey, type AssetKey } from "@hbm/spec";
+import { makeUser, useTestDb } from "../../../packages/db/test/helpers";
+import { failureResponse } from "../lib/api";
+import { checkNewSpecAssets, checkSpecAssets, discardAsset, issueUpload, assetReadUrl, type AssetStorage } from "../lib/uploads";
+
+const ctx = useTestDb();
+
+/** A bucket in memory. `objects` holds what is "uploaded", and `deleted` the keys asked to go. */
+function fakeStorage() {
+  const objects = new Set<string>();
+  const deleted: string[] = [];
+  const storage: AssetStorage = {
+    presignUpload: async (key, { contentType, contentLength }) => `http://bucket.test/put/${key}?type=${contentType}&len=${contentLength}`,
+    presignRead: async (key, { expiresIn } = {}) => `http://bucket.test/get/${key}?ttl=${expiresIn}`,
+    headAsset: async (key) => (objects.has(key) ? { bytes: 1, contentType: "image/png" } : null),
+    deleteAsset: async (key) => {
+      deleted.push(key);
+      objects.delete(key);
+    },
+  };
+  return { storage, objects, deleted };
+}
+
+const NOW = new Date("2026-12-10T12:00:00.000Z");
+const DAY = 86_400_000;
+const letter = () => ({
+  v: 1,
+  occasion: "birthday",
+  scenery: "meadow",
+  character: "pup",
+  recipient: { name: "Maya", age: 7 },
+  message: { body: "Cake.", from: "Alex" },
+  lock: { opensOn: null, password: null },
+  reward: { kind: "letter", paragraphs: ["Happy day!"], sign: "with love" },
+});
+const collage = (...srcs: string[]) => CardSpec.parse({ ...letter(), reward: { kind: "collage", items: srcs.map((src) => ({ src, alt: "" })) } });
+const srcOf = (key: string) => `/assets/${key}`;
+
+async function setup() {
+  const { storage, objects, deleted } = fakeStorage();
+  const deps = { db: ctx.db, storage, now: NOW };
+  const owner = await makeUser(ctx.db);
+  const { id } = await createDraft(ctx.db, owner.id, letter());
+  const upload = async (contentType = "image/png", bytes = 1000, as = owner.id, cardId = id) => issueUpload(deps, as, cardId, { contentType, bytes });
+  /** Upload a file the way the builder does: ask, then the bytes land in the bucket. */
+  const stored = async (cardId = id) => {
+    const res = await issueUpload(deps, owner.id, cardId, { contentType: "image/png", bytes: 10 });
+    if (!res.ok) throw new Error("upload refused");
+    objects.add(res.upload.key);
+    return res.upload.key;
+  };
+  const pay = async (daysAgo = 0) => {
+    const stripeSessionId = `cs_up_${crypto.randomUUID()}`;
+    await createPendingOrder(ctx.db, { cardId: id, userId: owner.id, stripeSessionId, amountCents: 500, currency: "cad" });
+    await markOrderPaid(ctx.db, { stripeSessionId, paidAt: new Date(NOW.getTime() - daysAgo * DAY), receiptUrl: null });
+    return stripeSessionId;
+  };
+  return { deps, owner, id, objects, deleted, upload, stored, pay };
+}
+
+const failureOf = (res: { ok: boolean; failure?: unknown }) => (res.ok ? null : (res.failure as Parameters<typeof failureResponse>[0]));
+
+describe("issueUpload", () => {
+  test("a draft's owner gets a key under their card, its path, and a URL pinned to the file", async () => {
+    const { id, upload } = await setup();
+    const res = await upload("image/jpeg", 123_456);
+    if (!res.ok) throw new Error("refused");
+    expect(res.upload.key).toMatch(new RegExp(`^cards/${id}/[0-9a-f-]{36}\\.jpg$`));
+    expect(parseAssetKey(res.upload.key)).toBe(res.upload.key);
+    expect(res.upload.src).toBe(`/assets/${res.upload.key}`);
+    expect(res.upload.uploadUrl).toContain(`type=image/jpeg&len=123456`);
+  });
+
+  test("a card inside its edit window takes uploads, and a closed one gets 409", async () => {
+    const open = await setup();
+    await open.pay(1);
+    expect((await open.upload()).ok).toBe(true);
+
+    const closed = await setup();
+    await closed.pay(8);
+    const res = await closed.upload();
+    expect(failureOf(res)).toEqual({ kind: "closed" });
+    expect(failureResponse(failureOf(res)!).status).toBe(409);
+  });
+
+  test("someone else's card and a card that does not exist are the same 404", async () => {
+    const { id, upload } = await setup();
+    const stranger = await makeUser(ctx.db);
+    expect(failureOf(await upload("image/png", 10, stranger.id, id))).toEqual({ kind: "not_found" });
+    expect(failureOf(await upload("image/png", 10, stranger.id, crypto.randomUUID()))).toEqual({ kind: "not_found" });
+    expect(failureOf(await upload("image/png", 10, stranger.id, "not-a-uuid"))).toEqual({ kind: "not_found" });
+  });
+
+  test("checkUpload's refusals come back as 422 with the reason", async () => {
+    const { upload } = await setup();
+    const cases: [string, number, string][] = [
+      ["image/svg+xml", 100, "type"],
+      ["text/html", 100, "type"],
+      ["image/png", 0, "empty"],
+      ["image/png", assetPolicy.maxBytes + 1, "too-large"],
+      ["image/png", -5, "size"],
+      ["image/png", 1.5, "size"],
+    ];
+    for (const [type, bytes, reason] of cases) {
+      const failure = failureOf(await upload(type, bytes));
+      expect(failure).toEqual({ kind: "upload_refused", reason: reason as never });
+      const res = failureResponse(failure!);
+      expect(res.status).toBe(422);
+      expect((await res.json()).reason).toBe(reason);
+    }
+  });
+
+  test("a full collage refuses a 25th photo, counted from the saved card", async () => {
+    const { owner, id, upload } = await setup();
+    const full = collage(...Array.from({ length: assetPolicy.maxItemsPerCard }, () => srcOf(`cards/${id}/${crypto.randomUUID()}.png`)));
+    await saveSpec(ctx.db, { cardId: id, ownerId: owner.id, spec: full, now: NOW });
+    expect(failureOf(await upload())).toEqual({ kind: "upload_refused", reason: "too-many" });
+  });
+
+  test("a body that is not {contentType, bytes} is a 400", async () => {
+    const { deps, owner, id } = await setup();
+    for (const body of [undefined, null, "png", {}, { contentType: "image/png" }, { contentType: 5, bytes: 5 }, { contentType: "image/png", bytes: "5" }]) {
+      expect(failureOf(await issueUpload(deps, owner.id, id, body))).toEqual({ kind: "invalid_json" });
+    }
+  });
+});
+
+describe("checkSpecAssets", () => {
+  test("a spec whose photos are this card's and in the bucket passes", async () => {
+    const { deps, owner, id, stored } = await setup();
+    const spec = collage(srcOf(await stored()), srcOf(await stored()));
+    expect(await checkSpecAssets(deps, owner.id, id, spec)).toBeNull();
+  });
+
+  test("a letter always passes", async () => {
+    const { deps, owner, id } = await setup();
+    expect(await checkSpecAssets(deps, owner.id, id, CardSpec.parse(letter()))).toBeNull();
+  });
+
+  test("another card's photo is refused, even one that exists in the bucket", async () => {
+    const a = await setup();
+    const b = await setup();
+    const theirs = await a.stored();
+    const shared = { ...b.deps, storage: a.deps.storage }; // one bucket, two cards
+    const failure = await checkSpecAssets(shared, b.owner.id, b.id, collage(srcOf(theirs)));
+    expect(failure).toEqual({ kind: "invalid_spec", issues: [{ path: "reward.items.0.src", message: "this photo belongs to another card" }] });
+    expect(failureResponse(failure!).status).toBe(422);
+  });
+
+  test("one foreign photo among good ones names that item", async () => {
+    const a = await setup();
+    const b = await setup();
+    const shared = { ...b.deps, storage: a.deps.storage };
+    const mine = await b.stored();
+    a.objects.add(mine);
+    const foreign = await a.stored();
+    const failure = await checkSpecAssets(shared, b.owner.id, b.id, collage(srcOf(mine), srcOf(foreign)));
+    expect(failure?.kind === "invalid_spec" && failure.issues.map((i) => i.path)).toEqual(["reward.items.1.src"]);
+  });
+
+  test("a photo that was never uploaded is refused", async () => {
+    const { deps, owner, id } = await setup();
+    const failure = await checkSpecAssets(deps, owner.id, id, collage(srcOf(`cards/${id}/${crypto.randomUUID()}.png`)));
+    expect(failure).toEqual({ kind: "invalid_spec", issues: [{ path: "reward.items.0.src", message: "this photo was not uploaded" }] });
+  });
+
+  test("a photo the saved card already shows is not looked up again", async () => {
+    const { deps, owner, id, stored, objects } = await setup();
+    const key = await stored();
+    await saveSpec(ctx.db, { cardId: id, ownerId: owner.id, spec: collage(srcOf(key)), now: NOW });
+    objects.clear(); // gone from the bucket: only a lookup would notice
+    expect(await checkSpecAssets(deps, owner.id, id, collage(srcOf(key)))).toBeNull();
+  });
+
+  test("someone else's card is 404 before any photo is looked at, and a closed card is 409", async () => {
+    const { deps, id, pay, stored } = await setup();
+    const stranger = await makeUser(ctx.db);
+    const spec = collage(srcOf(await stored()));
+    expect(await checkSpecAssets(deps, stranger.id, id, spec)).toEqual({ kind: "not_found" });
+    await pay(8);
+    const owner = await ctx.db.card.findUniqueOrThrow({ where: { id }, select: { ownerId: true } });
+    expect(await checkSpecAssets(deps, owner.ownerId, id, spec)).toEqual({ kind: "closed" });
+  });
+});
+
+describe("checkNewSpecAssets", () => {
+  test("a card being created owns no photos, so any collage is refused and a letter is fine", () => {
+    expect(checkNewSpecAssets(CardSpec.parse(letter()))).toBeNull();
+    const failure = checkNewSpecAssets(collage(srcOf(`cards/${crypto.randomUUID()}/${crypto.randomUUID()}.png`)));
+    expect(failure?.kind).toBe("invalid_spec");
+  });
+});
+
+describe("discardAsset", () => {
+  test("deletes a photo the saved card does not show", async () => {
+    const { deps, owner, id, stored, deleted } = await setup();
+    const key = await stored();
+    expect((await discardAsset(deps, owner.id, id, key.split("/")[2]!)).ok).toBe(true);
+    expect(deleted).toEqual([key]);
+  });
+
+  test("refuses a photo the saved card still shows, so a live card never has a hole", async () => {
+    const { deps, owner, id, stored, deleted } = await setup();
+    const key = await stored();
+    await saveSpec(ctx.db, { cardId: id, ownerId: owner.id, spec: collage(srcOf(key)), now: NOW });
+    expect(failureOf(await discardAsset(deps, owner.id, id, key.split("/")[2]!))).toEqual({ kind: "in_use" });
+    expect(deleted).toEqual([]);
+  });
+
+  test("only the owner, and not after the window closes", async () => {
+    const { deps, owner, id, stored, deleted, pay } = await setup();
+    const key = await stored();
+    const file = key.split("/")[2]!;
+    const stranger = await makeUser(ctx.db);
+    expect(failureOf(await discardAsset(deps, stranger.id, id, file))).toEqual({ kind: "not_found" });
+    await pay(8);
+    expect(failureOf(await discardAsset(deps, owner.id, id, file))).toEqual({ kind: "closed" });
+    expect(deleted).toEqual([]);
+  });
+
+  test("a file name that is not an asset of this card is a 404 and deletes nothing", async () => {
+    const { deps, owner, id, deleted } = await setup();
+    for (const file of ["", "..", "x.png", `${crypto.randomUUID()}.svg`, `${crypto.randomUUID()}.PNG`, "../../cards", encodeURIComponent(`../${crypto.randomUUID()}/${crypto.randomUUID()}.png`)]) {
+      expect(failureOf(await discardAsset(deps, owner.id, id, file))).toEqual({ kind: "not_found" });
+    }
+    expect(deleted).toEqual([]);
+  });
+
+  test("card A's file named under card B deletes nothing of A's", async () => {
+    const a = await setup();
+    const b = await setup();
+    const theirs = (await a.stored()).split("/")[2]!;
+    // The key is built from the card in the URL, so this is `cards/<B>/<A's file>`: a key that holds nothing.
+    await discardAsset({ ...b.deps, storage: a.deps.storage }, b.owner.id, b.id, theirs);
+    expect(a.objects.size).toBe(1);
+    expect(a.deleted).toEqual([`cards/${b.id}/${theirs}`]);
+  });
+});
+
+describe("assetReadUrl", () => {
+  const read = async (s: Awaited<ReturnType<typeof setup>>, userId: string | null, key: string) => assetReadUrl(s.deps, userId, srcOf(key));
+
+  test("an unpaid card's photo is the owner's alone", async () => {
+    const s = await setup();
+    const key = await s.stored();
+    const stranger = await makeUser(ctx.db);
+    expect(await read(s, s.owner.id, key)).toBe(`http://bucket.test/get/${key}?ttl=60`);
+    expect(await read(s, stranger.id, key)).toBeNull();
+    expect(await read(s, null, key)).toBeNull();
+  });
+
+  test("a paid card's photo is open to anyone, and a refund shuts it again", async () => {
+    const s = await setup();
+    const key = await s.stored();
+    const session = await s.pay();
+    expect(await read(s, null, key)).not.toBeNull();
+    await markOrderRefunded(ctx.db, session);
+    expect(await read(s, null, key)).toBeNull();
+    expect(await read(s, s.owner.id, key)).not.toBeNull();
+  });
+
+  test("anything but an exact asset path is null, and never reaches the database", async () => {
+    const s = await setup();
+    const key = await s.stored();
+    const [cardPart, file] = [key.split("/")[1]!, key.split("/")[2]!];
+    for (const path of [
+      "/assets/",
+      "/assets",
+      `/assets/cards/${cardPart}`,
+      `/assets/cards/${cardPart}/`,
+      `/assets/cards/${cardPart}/${file.toUpperCase()}`,
+      `/assets/cards%2F${cardPart}%2F${file}`,
+      `/assets/cards/${cardPart}/../${cardPart}/${file}`,
+      `/assets/cards/${cardPart}/${file}?x=1`,
+      `/assets//cards/${cardPart}/${file}`,
+      `/other/${key}`,
+      `/assets/cards/${cardPart}/${file.replace(/\.png$/, ".svg")}`,
+    ]) {
+      expect(await assetReadUrl(s.deps, s.owner.id, path)).toBeNull();
+    }
+  });
+
+  test("a well-formed key for a card that does not exist is null", async () => {
+    const s = await setup();
+    expect(await read(s, s.owner.id, `cards/${crypto.randomUUID()}/${crypto.randomUUID()}.png`)).toBeNull();
+  });
+});
+
+test("every key the routes hand out is an AssetKey", async () => {
+  const { upload } = await setup();
+  const res = await upload("image/gif", 5);
+  if (!res.ok) throw new Error("refused");
+  const key: AssetKey | null = parseAssetKey(res.upload.key);
+  expect(key).toBe(res.upload.key);
+});

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { CATALOG, hashAnswer, parseCardSpec, type PackKind } from "@hbm/spec";
+import { CATALOG, assetPolicy, hashAnswer, parseCardSpec, type PackKind } from "@hbm/spec";
 import {
   DRAFT_KEY,
   KINDS,
@@ -9,6 +9,7 @@ import {
   defaultDraft,
   defaultPicks,
   draftReducer,
+  emptyCollage,
   loadDraft,
   picksFromQuery,
   previewSpec,
@@ -21,6 +22,7 @@ import {
 } from "../app/design/draft";
 
 const run = (draft: Draft, ...actions: Action[]) => actions.reduce(draftReducer, draft);
+const paragraphsOf = (draft: Draft) => (draft.reward.kind === "letter" ? draft.reward.paragraphs : expect.unreachable("not a letter"));
 
 describe("default draft", () => {
   test("passes parseCardSpec", () => {
@@ -100,11 +102,69 @@ describe("draftReducer", () => {
     let next = run(base, { type: "paragraph", index: 0, text: "One" }, { type: "addParagraph" }, { type: "paragraph", index: 1, text: "Two" }, { type: "sign", sign: "Me" });
     expect(next.reward).toEqual({ kind: "letter", paragraphs: ["One", "Two"], sign: "Me" });
     next = run(next, { type: "removeParagraph", index: 0 });
-    expect(next.reward.paragraphs).toEqual(["Two"]);
-    expect(run(next, { type: "removeParagraph", index: 0 }).reward.paragraphs).toEqual(["Two"]); // keeps one
+    expect(paragraphsOf(next)).toEqual(["Two"]);
+    expect(paragraphsOf(run(next, { type: "removeParagraph", index: 0 }))).toEqual(["Two"]); // keeps one
     let many = base;
     for (let i = 0; i < MAX_PARAGRAPHS + 3; i++) many = run(many, { type: "addParagraph" });
-    expect(many.reward.paragraphs).toHaveLength(MAX_PARAGRAPHS);
+    expect(paragraphsOf(many)).toHaveLength(MAX_PARAGRAPHS);
+  });
+});
+
+describe("collage reward", () => {
+  const A = "/assets/cards/e73dd888-75f6-4908-924e-168d9bd420ba/c4fbef63-865c-4fae-9809-4fdf5f20b65c.png";
+  const B = "/assets/cards/e73dd888-75f6-4908-924e-168d9bd420ba/31961f55-4df2-4bac-92c9-21863b9c07ea.png";
+  const C = "/assets/cards/e73dd888-75f6-4908-924e-168d9bd420ba/2fde62f7-db89-4eb7-a384-085a8fb3300e.gif";
+  const collage = (): Draft => run(defaultDraft(), { type: "reward", reward: emptyCollage() });
+  const itemsOf = (draft: Draft) => (draft.reward.kind === "collage" ? draft.reward.items : expect.unreachable("not a collage"));
+  const srcs = (draft: Draft) => itemsOf(draft).map((i) => i.src);
+
+  test("a new collage has no photos yet, which is not a card: validate refuses it until the first one is in", () => {
+    const empty = collage();
+    expect(itemsOf(empty)).toEqual([]);
+    expect(validate(empty).ok).toBe(false);
+    expect(validate(run(empty, { type: "addPhoto", src: A })).ok).toBe(true);
+  });
+
+  test("a photo is added once, at the end, up to the policy limit", () => {
+    expect(srcs(run(collage(), { type: "addPhoto", src: A }, { type: "addPhoto", src: B }, { type: "addPhoto", src: A }))).toEqual([A, B]);
+    let full = collage();
+    for (let i = 0; i < assetPolicy.maxItemsPerCard + 3; i++) {
+      full = run(full, { type: "addPhoto", src: `/assets/cards/e73dd888-75f6-4908-924e-168d9bd420ba/${crypto.randomUUID()}.png` });
+    }
+    expect(itemsOf(full)).toHaveLength(assetPolicy.maxItemsPerCard);
+  });
+
+  test("alt text and the wide flag follow the photo, not its position", () => {
+    let d = run(collage(), { type: "addPhoto", src: A }, { type: "addPhoto", src: B }, { type: "photoAlt", src: B, alt: "Us at the lake" }, { type: "photoWide", src: B, wide: true });
+    d = run(d, { type: "movePhoto", src: B, by: -1 });
+    expect(itemsOf(d)).toEqual([{ src: B, alt: "Us at the lake", wide: true }, { src: A, alt: "" }]);
+    d = run(d, { type: "photoWide", src: B, wide: false });
+    expect(itemsOf(d)[0]).toEqual({ src: B, alt: "Us at the lake" }); // no `wide: false` left behind
+  });
+
+  test("moving past either end, or a photo that is not there, changes nothing", () => {
+    const d = run(collage(), { type: "addPhoto", src: A }, { type: "addPhoto", src: B });
+    expect(run(d, { type: "movePhoto", src: A, by: -1 })).toBe(d);
+    expect(run(d, { type: "movePhoto", src: B, by: 1 })).toBe(d);
+    expect(srcs(run(d, { type: "movePhoto", src: A, by: 1 }))).toEqual([B, A]);
+    expect(srcs(run(d, { type: "movePhoto", src: C, by: 1 }))).toEqual([A, B]);
+  });
+
+  test("removing a photo drops just that one", () => {
+    const d = run(collage(), { type: "addPhoto", src: A }, { type: "addPhoto", src: B }, { type: "removePhoto", src: A });
+    expect(srcs(d)).toEqual([B]);
+  });
+
+  test("photo actions do nothing to a letter, and letter actions do nothing to a collage", () => {
+    const letter = defaultDraft();
+    expect(run(letter, { type: "addPhoto", src: A })).toBe(letter);
+    const photos = run(collage(), { type: "addPhoto", src: A });
+    expect(run(photos, { type: "paragraph", index: 0, text: "x" }, { type: "addParagraph" }, { type: "sign", sign: "x" })).toEqual(photos);
+  });
+
+  test("a collage with photos passes the same schema the server uses", () => {
+    const d = run(collage(), { type: "addPhoto", src: A }, { type: "addPhoto", src: C }, { type: "photoAlt", src: C, alt: "Dancing" });
+    expect(() => parseCardSpec(d)).not.toThrow();
   });
 });
 
@@ -160,9 +220,9 @@ describe("loadDraft", () => {
     for (const p of retired) expect(loadDraft(JSON.stringify({ ...saved, occasion: p.id }))).toEqual(fallback);
   });
 
-  test("falls back for a collage reward, which the builder cannot edit yet", () => {
+  test("falls back for a collage reward: photos live on a saved card, and a browser draft has no card", () => {
     const collage = { ...saved, reward: { kind: "collage", items: [{ src: "/assets/cards/e73dd888-75f6-4908-924e-168d9bd420ba/c4fbef63-865c-4fae-9809-4fdf5f20b65c.png", alt: "x" }] } };
-    expect(() => parseCardSpec(collage)).not.toThrow(); // valid spec, unsupported draft
+    expect(() => parseCardSpec(collage)).not.toThrow(); // valid spec, but not a browser draft
     expect(loadDraft(JSON.stringify(collage))).toEqual(fallback);
   });
 

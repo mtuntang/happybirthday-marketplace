@@ -18,13 +18,6 @@ export default async function DesignPage({ searchParams }: { searchParams: Promi
   if (!user) redirect(`/sign-in?next=${encodeURIComponent(`/design?card=${id}`)}`);
   const owned = await getOwnedCard(db, user.id, id);
   if (!owned) notFound();
-  if (owned.spec.reward.kind !== "letter") {
-    return (
-      <main className="page">
-        <p className="lede">This card has a photo collage, which the builder cannot edit yet.</p>
-      </main>
-    );
-  }
   const card: BuilderCard = { id: owned.id, spec: owned.spec as Draft, editState: toEditStateDTO(owned.editState) };
   return <Builder signedIn card={card} />;
 }

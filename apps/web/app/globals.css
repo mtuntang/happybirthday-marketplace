@@ -91,6 +91,31 @@ body { font-size: 10px; line-height: 1.8; overflow-x: hidden; }
 .btn:disabled:active { transform: none; }
 .form .btn { justify-self: start; }
 
+/* ---- collage editor ---- */
+.collage-editor { display: grid; gap: 12px; min-width: 0; }
+.file-pick { position: relative; justify-self: start; cursor: pointer; }
+.file-pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.file-pick:has(input:focus-visible) { outline: 3px dashed var(--cornflower); outline-offset: 5px; }
+.file-pick.is-disabled { background: var(--lavender); color: var(--mauve); cursor: not-allowed; }
+.file-pick.is-disabled input { cursor: not-allowed; }
+.transfers, .photos { list-style: none; display: grid; gap: 10px; min-width: 0; }
+.transfer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }
+.transfer-name { overflow-wrap: anywhere; }
+.transfer progress { width: 120px; height: 12px; accent-color: var(--rose); }
+.transfer.failed { grid-template-columns: 1fr; }
+.transfer.failed .field-error { min-height: 0; }
+.photo { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 10px; background: var(--cream); box-shadow: var(--frame); }
+.photo-thumb { width: 96px; height: 96px; object-fit: cover; background: var(--ice); box-shadow: var(--frame); }
+.photo-fields { display: grid; gap: 8px; min-width: 0; align-content: start; }
+.photo-actions { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
+.photo-actions .btn { font-size: 8px; padding: 7px 8px; }
+.photo-wide { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.photo-wide input { accent-color: var(--rose); width: 16px; height: 16px; }
+@media (max-width: 560px) {
+  .photo { grid-template-columns: 64px minmax(0, 1fr); gap: 8px; }
+  .photo-thumb { width: 64px; height: 64px; }
+}
+
 .form-body { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 22px; }
 .account-bar { display: grid; gap: 8px; justify-items: start; }
 .save-status { font-size: 10px; }
