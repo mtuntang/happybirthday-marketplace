@@ -1,0 +1,126 @@
+// Helpers for the photo specs: image files made on the spot, the bucket, and uploads over the API.
+import { PNG } from "pngjs";
+import { parseAssetPath, type AssetKey } from "../../packages/spec/src";
+import { createStorage, storageConfigFromEnv } from "../../packages/storage/src";
+import type { APIRequestContext, Page } from "@playwright/test";
+import { expect } from "./helpers";
+
+/** A solid-colour PNG. */
+export function makePng(width = 48, height = 32, rgb: [number, number, number] = [240, 120, 160]): Buffer {
+  const png = new PNG({ width, height });
+  for (let i = 0; i < width * height; i++) png.data.set([...rgb, 255], i * 4);
+  return PNG.sync.write(png);
+}
+
+/** A JPEG, drawn and encoded by the browser. Big on purpose, so the builder has something to shrink. */
+export async function makeJpeg(page: Page, width = 2400, height = 1200): Promise<Buffer> {
+  const base64 = await page.evaluate(
+    ([w, h]) => {
+      const canvas = document.createElement("canvas");
+      canvas.width = w!;
+      canvas.height = h!;
+      const ctx = canvas.getContext("2d")!;
+      const gradient = ctx.createLinearGradient(0, 0, w!, h!);
+      gradient.addColorStop(0, "#f290b8");
+      gradient.addColorStop(1, "#6aa8ff");
+      ctx.fillStyle = gradient;
+      ctx.fillRect(0, 0, w!, h!);
+      return canvas.toDataURL("image/jpeg", 0.92).split(",")[1]!;
+    },
+    [width, height],
+  );
+  return Buffer.from(base64, "base64");
+}
+
+/**
+ * An animated GIF, two 8x8 frames of different colours that loop forever. The pixel data is "uncompressed" LZW:
+ * a clear code before every pixel keeps the code width at 3 bits, which makes the encoder a few lines.
+ */
+export function makeGif(): Buffer {
+  const SIZE = 8;
+  const palette = [[255, 255, 255], [240, 120, 160], [100, 170, 255], [255, 230, 120]];
+  const le16 = (n: number) => [n & 255, n >> 8];
+
+  const lzw = (pixels: number[]): number[] => {
+    const CLEAR = 4;
+    const EOI = 5;
+    const bits: number[] = [];
+    const put = (code: number) => {
+      for (let b = 0; b < 3; b++) bits.push((code >> b) & 1); // least significant bit first
+    };
+    for (const pixel of pixels) {
+      put(CLEAR);
+      put(pixel);
+    }
+    put(EOI);
+    const bytes: number[] = [];
+    for (let i = 0; i < bits.length; i += 8) bytes.push(bits.slice(i, i + 8).reduce((byte, bit, j) => byte | (bit << j), 0));
+    const blocks: number[] = [];
+    for (let i = 0; i < bytes.length; i += 255) blocks.push(Math.min(255, bytes.length - i), ...bytes.slice(i, i + 255));
+    return [2, ...blocks, 0]; // minimum code size 2, then the data sub-blocks, then the terminator
+  };
+
+  const frame = (colour: number) => [0x21, 0xf9, 4, 0, ...le16(40), 0, 0, 0x2c, ...le16(0), ...le16(0), ...le16(SIZE), ...le16(SIZE), 0, ...lzw(Array(SIZE * SIZE).fill(colour))];
+  return Buffer.from([
+    ...Buffer.from("GIF89a"),
+    ...le16(SIZE), ...le16(SIZE), 0x81, 0, 0,
+    ...palette.flat(),
+    0x21, 0xff, 11, ...Buffer.from("NETSCAPE2.0"), 3, 1, 0, 0, 0, // loop forever
+    ...frame(1),
+    ...frame(2),
+    0x3b,
+  ]);
+}
+
+/** How many frames a GIF made by `makeGif` has: one graphic control extension each. An animated one has more than one. */
+export const gifFrames = (gif: Buffer): number => gif.toString("latin1").split("\x21\xf9\x04").length - 1;
+
+// ---------------------------------------------------------------- the bucket
+
+if (!process.env.S3_ENDPOINT) {
+  try {
+    process.loadEnvFile(".env"); // a developer's machine keeps these in .env, and CI sets them in the job
+  } catch {
+    // no .env: storageConfigFromEnv names what is missing
+  }
+}
+export const bucket = createStorage(storageConfigFromEnv());
+
+export const keyOf = (src: string): AssetKey => parseAssetPath(src) ?? expect.fail(`not an asset path: ${src}`);
+export const headOf = (src: string) => bucket.headAsset(keyOf(src));
+
+// ---------------------------------------------------------------- uploads over the API
+
+const originOf = (baseURL: string | undefined) => new URL(baseURL ?? "http://127.0.0.1").origin;
+const jsonHeaders = (baseURL: string | undefined) => ({ origin: originOf(baseURL), "content-type": "application/json" });
+
+/** Ask for an upload as the builder does. */
+export const requestUpload = (request: APIRequestContext, baseURL: string | undefined, cardId: string, body: unknown) =>
+  request.post(`/api/cards/${cardId}/assets`, { headers: jsonHeaders(baseURL), data: JSON.stringify(body) });
+
+/** Ask for an upload and PUT the bytes to the bucket. Returns the `src` to put in a spec. */
+export async function uploadFile(request: APIRequestContext, baseURL: string | undefined, cardId: string, bytes: Buffer, contentType: string): Promise<string> {
+  const res = await requestUpload(request, baseURL, cardId, { contentType, bytes: bytes.length });
+  expect(res.status()).toBe(200);
+  const { src, uploadUrl } = (await res.json()) as { src: string; uploadUrl: string };
+  const put = await fetch(uploadUrl, { method: "PUT", headers: { "content-type": contentType }, body: bytes });
+  expect(put.status).toBe(200);
+  return src;
+}
+
+export const collageSpec = (name: string, srcs: string[]) => ({
+  v: 1,
+  occasion: "birthday",
+  scenery: "meadow",
+  character: "pup",
+  recipient: { name, age: 7 },
+  message: { body: "Cake, naps and zoomies.", from: "Alex" },
+  lock: { opensOn: null, password: null },
+  reward: { kind: "collage", items: srcs.map((src, i) => ({ src, alt: `Photo ${i + 1}` })) },
+});
+
+export const deleteAsset = (request: APIRequestContext, baseURL: string | undefined, cardId: string, src: string) =>
+  request.delete(`/api/cards/${cardId}/assets/${keyOf(src).split("/")[2]}`, { headers: jsonHeaders(baseURL) });
+
+/** GET without following the redirect, so the test sees the 302 or 404 itself. */
+export const readAsset = (request: APIRequestContext, src: string) => request.get(src, { maxRedirects: 0 });
