@@ -1,0 +1,166 @@
+import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { CreateBucketCommand, HeadBucketCommand, S3Client } from "@aws-sdk/client-s3";
+import { cardPrefix, newAssetKey } from "@hbm/spec";
+import { createStorage, storageConfigFromEnv, type StorageConfig } from "../src";
+
+// Needs a running S3-compatible server: `bun run storage:up` starts MinIO. The defaults are its dev-only credentials.
+const config: StorageConfig = {
+  endpoint: process.env.S3_ENDPOINT ?? "http://localhost:9000",
+  region: process.env.S3_REGION ?? "us-east-1",
+  bucket: process.env.S3_BUCKET ?? "hbm-assets",
+  accessKeyId: process.env.S3_ACCESS_KEY_ID ?? "hbmdev",
+  secretAccessKey: process.env.S3_SECRET_ACCESS_KEY ?? "hbmdev-not-a-secret",
+};
+const storage = createStorage(config);
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const bytes = (n: number) => new Uint8Array(n).fill(7);
+const put = (url: string, body: Uint8Array, contentType: string) =>
+  fetch(url, { method: "PUT", body, headers: { "content-type": contentType } });
+
+const cards: string[] = [];
+const newCard = () => {
+  const id = crypto.randomUUID();
+  cards.push(id);
+  return id;
+};
+
+beforeAll(async () => {
+  // CI starts a bare MinIO. The compose file's init container makes the bucket locally.
+  const s3 = new S3Client({
+    endpoint: config.endpoint,
+    region: config.region,
+    forcePathStyle: true,
+    credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
+  });
+  try {
+    await s3.send(new HeadBucketCommand({ Bucket: config.bucket }));
+  } catch {
+    await s3.send(new CreateBucketCommand({ Bucket: config.bucket }));
+  }
+});
+
+afterAll(async () => {
+  for (const id of cards) await storage.deleteAssets(cardPrefix(id));
+});
+
+describe("presigned upload", () => {
+  test("the right type and length succeeds, and headAsset sees it", async () => {
+    const key = newAssetKey(newCard(), "image/png");
+    const url = await storage.presignUpload(key, { contentType: "image/png", contentLength: 1234 });
+    const res = await put(url, bytes(1234), "image/png");
+    expect(res.status).toBe(200);
+    expect(await storage.headAsset(key)).toEqual({ bytes: 1234, contentType: "image/png" });
+  });
+
+  test("the URL expires in 10 minutes", async () => {
+    const key = newAssetKey(newCard(), "image/png");
+    const url = new URL(await storage.presignUpload(key, { contentType: "image/png", contentLength: 1 }));
+    expect(url.searchParams.get("X-Amz-Expires")).toBe("600");
+  });
+
+  test("a different Content-Type is refused and stores nothing", async () => {
+    const key = newAssetKey(newCard(), "image/png");
+    const url = await storage.presignUpload(key, { contentType: "image/png", contentLength: 50 });
+    const res = await put(url, bytes(50), "image/gif");
+    expect(res.status).toBe(403);
+    expect(await storage.headAsset(key)).toBeNull();
+  });
+
+  test("a different length is refused and stores nothing", async () => {
+    const key = newAssetKey(newCard(), "image/png");
+    const url = await storage.presignUpload(key, { contentType: "image/png", contentLength: 50 });
+    for (const n of [51, 49, 5 * 1024 * 1024]) {
+      const res = await put(url, bytes(n), "image/png");
+      expect(res.status).toBe(403);
+    }
+    expect(await storage.headAsset(key)).toBeNull();
+  });
+
+  test("an expired URL is refused", async () => {
+    const key = newAssetKey(newCard(), "image/png");
+    const url = await storage.presignUpload(key, { contentType: "image/png", contentLength: 10, expiresIn: 1 });
+    await sleep(2100);
+    const res = await put(url, bytes(10), "image/png");
+    expect(res.status).toBe(403);
+    expect(await storage.headAsset(key)).toBeNull();
+  });
+
+  test("a URL for one key cannot write another", async () => {
+    const card = newCard();
+    const key = newAssetKey(card, "image/png");
+    const other = newAssetKey(card, "image/png");
+    const url = (await storage.presignUpload(key, { contentType: "image/png", contentLength: 5 })).replace(key, other);
+    expect((await put(url, bytes(5), "image/png")).status).toBe(403);
+    expect(await storage.headAsset(other)).toBeNull();
+  });
+});
+
+describe("private reads", () => {
+  test("an unsigned GET is refused, even for an object that exists", async () => {
+    const key = newAssetKey(newCard(), "image/gif");
+    await put(await storage.presignUpload(key, { contentType: "image/gif", contentLength: 8 }), bytes(8), "image/gif");
+    expect(await storage.headAsset(key)).not.toBeNull();
+    const res = await fetch(`${config.endpoint}/${config.bucket}/${key}`);
+    expect(res.status).toBe(403);
+  });
+
+  test("presignRead returns the bytes, and lasts 5 minutes", async () => {
+    const key = newAssetKey(newCard(), "image/webp");
+    await put(await storage.presignUpload(key, { contentType: "image/webp", contentLength: 8 }), bytes(8), "image/webp");
+    const url = await storage.presignRead(key);
+    expect(new URL(url).searchParams.get("X-Amz-Expires")).toBe("300");
+    const res = await fetch(url);
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toBe("image/webp");
+    expect(new Uint8Array(await res.arrayBuffer())).toEqual(bytes(8));
+  });
+
+  test("an expired read URL is refused", async () => {
+    const key = newAssetKey(newCard(), "image/png");
+    await put(await storage.presignUpload(key, { contentType: "image/png", contentLength: 8 }), bytes(8), "image/png");
+    const url = await storage.presignRead(key, { expiresIn: 1 });
+    await sleep(2100);
+    expect((await fetch(url)).status).toBe(403);
+  });
+});
+
+describe("headAsset and deleteAssets", () => {
+  test("headAsset is null for a key that was never written", async () => {
+    expect(await storage.headAsset(newAssetKey(newCard(), "image/png"))).toBeNull();
+  });
+
+  test("deleteAssets removes one card's prefix and leaves other cards alone", async () => {
+    const [a, b] = [newCard(), newCard()];
+    const mine = [newAssetKey(a, "image/png"), newAssetKey(a, "image/jpeg"), newAssetKey(a, "image/gif")];
+    const theirs = newAssetKey(b, "image/png");
+    for (const key of [...mine, theirs]) {
+      const type = key.endsWith("png") ? "image/png" : key.endsWith("jpg") ? "image/jpeg" : "image/gif";
+      expect((await put(await storage.presignUpload(key, { contentType: type, contentLength: 3 }), bytes(3), type)).status).toBe(200);
+    }
+    expect(await storage.deleteAssets(cardPrefix(a))).toBe(3);
+    for (const key of mine) expect(await storage.headAsset(key)).toBeNull();
+    expect(await storage.headAsset(theirs)).not.toBeNull();
+    expect(await storage.deleteAssets(cardPrefix(a))).toBe(0); // a rerun is a no-op
+  });
+
+  test("deleteAssets refuses a prefix wider than one card", async () => {
+    for (const p of ["", "cards/", "cards", "/", "cards/x/"]) await expect(storage.deleteAssets(p)).rejects.toThrow();
+  });
+});
+
+describe("storageConfigFromEnv", () => {
+  const full = {
+    S3_ENDPOINT: "http://x",
+    S3_REGION: "auto",
+    S3_BUCKET: "b",
+    S3_ACCESS_KEY_ID: "id",
+    S3_SECRET_ACCESS_KEY: "secret",
+  };
+  test("reads the five variables", () => {
+    expect(storageConfigFromEnv(full)).toEqual({ endpoint: "http://x", region: "auto", bucket: "b", accessKeyId: "id", secretAccessKey: "secret" });
+  });
+  test("names every missing variable", () => {
+    expect(() => storageConfigFromEnv({ S3_BUCKET: "b" })).toThrow(/S3_ENDPOINT, S3_REGION, S3_ACCESS_KEY_ID, S3_SECRET_ACCESS_KEY/);
+  });
+});

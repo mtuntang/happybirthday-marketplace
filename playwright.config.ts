@@ -26,7 +26,8 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `bun scripts/serve.ts ${ROOT} ${PORT}`,
+      // The engine's collage `src` is `/assets/<key>`, which Next will serve. Here the fixtures stand in for it.
+      command: `bun scripts/serve.ts ${ROOT} ${PORT} /assets=${ROOT}/play/fixtures/assets`,
       url: `http://127.0.0.1:${PORT}/play/`,
       reuseExistingServer: !process.env.CI,
     },

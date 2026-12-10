@@ -49,12 +49,23 @@ If port 5432 is taken, set `HBM_DB_PORT` for `docker compose` and use the same p
 `DATABASE_URL`. After you edit `packages/db/prisma/schema.prisma`, run
 `bun run db:migrate:dev` to create a migration. `bun install` runs `prisma generate`.
 
+## Asset storage
+
+Collage photos live in a private S3-compatible bucket (`packages/storage`): MinIO locally, Cloudflare R2 in
+production. Start MinIO, which also creates the `hbm-assets` bucket:
+
+    bun run storage:up         # or: docker compose up -d
+
+The `S3_*` variables in `.env.example` point at it. They are MinIO's dev-only credentials. If port 9000 or
+9001 is taken, set `HBM_S3_PORT` or `HBM_S3_CONSOLE_PORT` for `docker compose` and match `S3_ENDPOINT`.
+The official `minio/minio` image is no longer published, so `docker-compose.yml` pins a frozen Bitnami build.
+
 ## Testing
 
     bun install
     bunx playwright install chromium   # once
-    docker compose up -d               # the @hbm/db tests need Postgres
-    bun test                           # packages/spec (incl. the pack catalog), packages/db and apps/web
+    docker compose up -d               # the @hbm/db tests need Postgres, the @hbm/storage tests need MinIO
+    bun test                           # packages/spec (incl. the pack catalog), packages/db, packages/storage and apps/web
     bun run typecheck
     bun run build                      # the builder suite runs against `next start`
     bun run test:e2e                   # engine suite (tests/e2e) and builder suite (tests/builder)
@@ -63,8 +74,12 @@ The `@hbm/db` tests give each test file its own Postgres schema, migrate it from
 `packages/db/prisma/migrations`, and drop it afterwards. They read `DATABASE_URL`
 and fall back to the one in `.env.example`.
 
+The `@hbm/storage` tests read the `S3_*` variables and fall back to the MinIO dev credentials. They create
+the bucket if it is missing, and each test removes the card prefix it wrote.
+
 The engine suite serves `apps/web/public` with `scripts/serve.ts`, which can serve any
-directory (`bun run serve <dir> [port]`). The builder suite (`tests/builder`) runs against
+directory (`bun run serve <dir> [port] [/prefix=dir ...]`). The `/prefix=dir` arguments mount another directory under a URL
+prefix. The suite mounts `/assets` on `fixtures/assets`, so the site card's collage `src` paths resolve. The builder suite (`tests/builder`) runs against
 `next start` on port 3100. Locally Playwright builds the app before it starts the server, and CI
 builds in a separate step. Run one suite with `bunx playwright test --project=chromium` (engine)
 or `--project=builder`. The builder suite saves screenshots of `/` and `/design` at desktop and

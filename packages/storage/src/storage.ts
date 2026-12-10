@@ -1,0 +1,88 @@
+import {
+  DeleteObjectsCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  ListObjectsV2Command,
+  NotFound,
+  PutObjectCommand,
+  S3Client,
+} from "@aws-sdk/client-s3";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { isCardPrefix, type AssetKey } from "@hbm/spec";
+import type { StorageConfig } from "./config";
+
+export type AssetHead = { bytes: number; contentType: string };
+
+export type Storage = {
+  /**
+   * A PUT URL for `key`. The client must send exactly this `Content-Type` and `Content-Length`: both
+   * are signed headers, so the bucket refuses anything else with 403. `expiresIn` is seconds (default 10 minutes).
+   */
+  presignUpload(key: AssetKey, opts: { contentType: string; contentLength: number; expiresIn?: number }): Promise<string>;
+  /** A GET URL for `key`, valid for 5 minutes by default. The bucket stays private. */
+  presignRead(key: AssetKey, opts?: { expiresIn?: number }): Promise<string>;
+  /** Size and type of the stored object, or null when there is none. */
+  headAsset(key: AssetKey): Promise<AssetHead | null>;
+  /** Deletes every object under a card's prefix (`cards/<uuid>/`) and returns how many. Refuses any wider prefix. */
+  deleteAssets(prefix: string): Promise<number>;
+};
+
+export const UPLOAD_URL_SECONDS = 10 * 60;
+export const READ_URL_SECONDS = 5 * 60;
+const DELETE_BATCH = 1000; // S3's DeleteObjects limit
+
+export function createStorage(config: StorageConfig): Storage {
+  const client = new S3Client({
+    endpoint: config.endpoint,
+    region: config.region,
+    credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
+    forcePathStyle: true, // MinIO and R2 both accept path-style, and it needs no wildcard DNS locally
+    // Newer SDKs add a CRC32 to every PUT, which would make the presigned URL demand a checksum header.
+    requestChecksumCalculation: "WHEN_REQUIRED",
+    responseChecksumValidation: "WHEN_REQUIRED",
+  });
+  const Bucket = config.bucket;
+
+  return {
+    presignUpload(key, { contentType, contentLength, expiresIn = UPLOAD_URL_SECONDS }) {
+      return getSignedUrl(
+        client,
+        new PutObjectCommand({ Bucket, Key: key, ContentType: contentType, ContentLength: contentLength }),
+        { expiresIn, signableHeaders: new Set(["content-type", "content-length"]) },
+      );
+    },
+
+    presignRead(key, { expiresIn = READ_URL_SECONDS } = {}) {
+      return getSignedUrl(client, new GetObjectCommand({ Bucket, Key: key }), { expiresIn });
+    },
+
+    async headAsset(key) {
+      try {
+        const head = await client.send(new HeadObjectCommand({ Bucket, Key: key }));
+        return { bytes: head.ContentLength ?? 0, contentType: head.ContentType ?? "application/octet-stream" };
+      } catch (e) {
+        if (e instanceof NotFound) return null;
+        throw e;
+      }
+    },
+
+    async deleteAssets(prefix) {
+      if (!isCardPrefix(prefix)) throw new Error(`refusing to delete outside one card's prefix: ${prefix}`);
+      let deleted = 0;
+      let ContinuationToken: string | undefined;
+      do {
+        const page = await client.send(
+          new ListObjectsV2Command({ Bucket, Prefix: prefix, ContinuationToken, MaxKeys: DELETE_BATCH }),
+        );
+        const Objects = (page.Contents ?? []).map(({ Key }) => ({ Key }));
+        if (Objects.length) {
+          const res = await client.send(new DeleteObjectsCommand({ Bucket, Delete: { Objects, Quiet: true } }));
+          if (res.Errors?.length) throw new Error(`delete failed for ${res.Errors.length} objects: ${res.Errors[0].Message}`);
+          deleted += Objects.length;
+        }
+        ContinuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
+      } while (ContinuationToken);
+      return deleted;
+    },
+  };
+}

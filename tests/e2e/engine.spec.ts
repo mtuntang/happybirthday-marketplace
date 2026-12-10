@@ -43,7 +43,11 @@ test("collage reward: site figures render, the letter does not", async ({ page }
   await expect(figures).toHaveCount(6);
   await expect(page.locator("#collage-grid figure.wide")).toHaveCount(1);
   await expect(page.locator("#collage-grid figure.is-gif")).toHaveCount(2);
-  await expect(figures.first().locator("img")).toHaveAttribute("src", "fixtures/collage/placeholder-a.png");
+  await expect(figures.first().locator("img")).toHaveAttribute("src", "/assets/cards/e73dd888-75f6-4908-924e-168d9bd420ba/c4fbef63-865c-4fae-9809-4fdf5f20b65c.png");
+  // The `/assets/<key>` paths resolve, so every image decodes.
+  await expect
+    .poll(() => page.locator("#collage-grid img").evaluateAll((imgs) => imgs.map((i) => (i as HTMLImageElement).naturalWidth > 0)))
+    .toEqual(Array(6).fill(true));
   await expect(page.locator("#reward-letter")).toBeHidden();
   await expect(page.locator("#collage-title")).toHaveText("Happy Birthday ♥"); // the site card has no name
   await expect(page.locator("#btn-save-gif")).toHaveCount(0);
