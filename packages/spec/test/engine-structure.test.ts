@@ -1,13 +1,17 @@
 // Core engine files must not mention a pack's id or content. When one does, a
 // new pack either cannot replace it or ships with leftovers of the old one.
 // What a pack owns goes in js/packs/<kind>/<id>.js.
+//
+// `sprites.js` and `font.js` are out of scope on purpose. They are the shared base art (the palette, the shared
+// sprites and the 3x5 pixel font) that every pack draws with, so they are not pack content and may name the art
+// they hold. They have no pack words today. Everything else in the core, `style.css` included, is scanned.
 import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 const PLAY = join(import.meta.dir, "../../../apps/web/public/play");
-// relative to PLAY: the engine scripts and the page they run in
-const CORE = ["index.html", ...["party", "lock", "ui", "audio", "boot", "packs"].map((n) => `js/${n}.js`)];
+// relative to PLAY: the engine scripts, the page they run in and its stylesheet
+const CORE = ["index.html", "style.css", ...["party", "lock", "ui", "audio", "boot", "packs"].map((n) => `js/${n}.js`)];
 
 /**
  * Case-insensitive, so "Birthday" and "BIRTHDAY" both count. `pup` and `cat`
