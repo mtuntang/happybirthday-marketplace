@@ -7,6 +7,20 @@ The engine is the pastel pixel party from
 [happy-birthday-site](https://github.com/mtuntang/happy-birthday-site),
 imported at commit `f374664` into `apps/web/public/play/`.
 
+## Running the app
+
+    bun install
+    bun run dev          # http://localhost:3000, the builder is at /design
+
+`apps/web` is a Next.js app (App Router). `/` is the landing page and `/design` is the card
+builder: pick an occasion, a scenery and a character, fill in the name, message, lock and reward,
+and watch the real engine render the card in a live preview. Drafts stay in this browser's
+`localStorage`. There is no backend, sign-in or payment yet.
+
+For a production build, run `bun run build` and then `bun run start` (port 3000). `bun run
+typecheck` checks `apps/web` and `packages/spec`. After you add a pack to the catalog, run
+`bun run thumbs` to render its thumbnail for the pick-lists, and commit the PNG.
+
 Every card is a JSON `CardSpec` (schema in `packages/spec`). The engine reads
 one through `js/boot.js`: `window.CARD_SPEC`, else `?spec=<url>`, else a
 `postMessage` from the parent when `?preview` is set, else
@@ -39,15 +53,21 @@ If port 5432 is taken, set `HBM_DB_PORT` for `docker compose` and use the same p
     bun install
     bunx playwright install chromium   # once
     docker compose up -d               # the @hbm/db tests need Postgres
-    bun test                           # packages/spec (schema, hashAnswer, editState, priceFor, ...) and packages/db
-    bun run test:e2e                   # engine in a browser
+    bun test                           # packages/spec, packages/db and apps/web
+    bun run typecheck
+    bun run build                      # the builder suite runs against `next start`
+    bun run test:e2e                   # engine suite (tests/e2e) and builder suite (tests/builder)
 
 The `@hbm/db` tests give each test file its own Postgres schema, migrate it from
 `packages/db/prisma/migrations`, and drop it afterwards. They read `DATABASE_URL`
 and fall back to the one in `.env.example`.
 
-The tests serve `apps/web/public` with `scripts/serve.ts`, which can serve any
-directory (`bun run serve <dir> [port]`).
+The engine suite serves `apps/web/public` with `scripts/serve.ts`, which can serve any
+directory (`bun run serve <dir> [port]`). The builder suite (`tests/builder`) runs against
+`next start` on port 3100. Locally Playwright builds the app before it starts the server, and CI
+builds in a separate step. Run one suite with `bunx playwright test --project=chromium` (engine)
+or `--project=builder`. The builder suite saves screenshots of `/` and `/design` at desktop and
+phone size to `test-results/screenshots/`.
 
 The harness compares the canvas's logical pixels, read with `toDataURL`, not
 viewport screenshots. The canvas is integer pixel art, so it renders the same
