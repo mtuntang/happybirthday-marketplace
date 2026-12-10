@@ -76,6 +76,27 @@ Set these in `.env` (`.env.example` has working local values):
 | `DATABASE_URL`       | Postgres, as above. Run `bun run db:migrate` once. |
 | `BETTER_AUTH_SECRET` | Signs sessions. 32 or more random characters: `openssl rand -base64 32`. Production needs its own. |
 | `BETTER_AUTH_URL`    | The origin the app is served from, such as `http://localhost:3000`. It must match the address bar, or sign-in is refused as cross-origin. |
+| `TRUSTED_IP_HEADER`  | Production only. The one header your host sets to the real client IP. See below. Unset by default. |
+
+### Behind a proxy: `TRUSTED_IP_HEADER`
+
+Better Auth rate-limits sign-in and sign-up per client IP. Its own default reads `X-Forwarded-For`, which
+a client can send itself, so every request could claim a new IP and never hit the limit. This app
+therefore trusts no header unless `TRUSTED_IP_HEADER` names one (`apps/web/lib/client-ip.ts`, following
+[Better Auth's rate-limit guide](https://www.better-auth.com/docs/concepts/rate-limit#connecting-ip-address)).
+Unset, nothing can be spoofed, but all visitors share one limit per route, so set it before you deploy.
+Use a header your host sets itself and overwrites on every request, and make sure clients cannot reach
+the app except through that host.
+
+| Host | `TRUSTED_IP_HEADER` | Source |
+| ---- | ------------------- | ------ |
+| Vercel | `x-vercel-forwarded-for` | [Vercel request headers](https://vercel.com/docs/headers/request-headers) |
+| Fly.io | `fly-client-ip` | [Fly.io request headers](https://docs.fly.io/networking/request-headers) |
+| Cloudflare in front of the origin | `cf-connecting-ip` | [Cloudflare HTTP headers](https://developers.cloudflare.com/fundamentals/reference/http-headers/) |
+
+Behind Cloudflare and another host (Cloudflare to Fly, say), use the Cloudflare header: the host's own
+header would hold Cloudflare's address. Playwright sets `TRUSTED_IP_HEADER=x-forwarded-for` because each
+test sends its own `X-Forwarded-For`.
 
 The `.env` lives at the repo root. `apps/web/next.config.ts` loads it, because Next only reads the
 app's own folder. A variable already in the environment wins over the file.

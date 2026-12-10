@@ -63,6 +63,9 @@ export default defineConfig({
         STRIPE_SECRET_KEY: E2E_STRIPE_SECRET_KEY,
         STRIPE_WEBHOOK_SECRET: E2E_WEBHOOK_SECRET,
         STRIPE_API_BASE: E2E_STRIPE_URL,
+        // Each test sends its own x-forwarded-for to get its own rate-limit bucket (tests/builder/accounts.ts).
+        // Production leaves this unset, so no header is trusted.
+        TRUSTED_IP_HEADER: "x-forwarded-for",
       },
     },
   ],
