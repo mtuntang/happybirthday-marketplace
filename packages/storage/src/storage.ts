@@ -1,4 +1,5 @@
 import {
+  DeleteObjectCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
   HeadObjectCommand,
@@ -8,7 +9,7 @@ import {
   S3Client,
 } from "@aws-sdk/client-s3";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { isCardPrefix, type AssetKey } from "@hbm/spec";
+import { isCardPrefix, parseAssetKey, type AssetKey } from "@hbm/spec";
 import type { StorageConfig } from "./config";
 
 export type AssetHead = { bytes: number; contentType: string };
@@ -23,6 +24,8 @@ export type Storage = {
   presignRead(key: AssetKey, opts?: { expiresIn?: number }): Promise<string>;
   /** Size and type of the stored object, or null when there is none. */
   headAsset(key: AssetKey): Promise<AssetHead | null>;
+  /** Deletes one object. Deleting a key that is not there is not an error. Refuses anything that is not an exact `AssetKey`. */
+  deleteAsset(key: AssetKey): Promise<void>;
   /** Deletes every object under a card's prefix (`cards/<uuid>/`) and returns how many. Refuses any wider prefix. */
   deleteAssets(prefix: string): Promise<number>;
 };
@@ -64,6 +67,12 @@ export function createStorage(config: StorageConfig): Storage {
         if (e instanceof NotFound) return null;
         throw e;
       }
+    },
+
+    async deleteAsset(key) {
+      // The type is a brand and not a check, so a cast cannot be told apart from a key. Look at the string.
+      if (parseAssetKey(key) === null) throw new Error(`refusing to delete a key that is not an asset key: ${key}`);
+      await client.send(new DeleteObjectCommand({ Bucket, Key: key }));
     },
 
     async deleteAssets(prefix) {

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { CreateBucketCommand, HeadBucketCommand, S3Client } from "@aws-sdk/client-s3";
-import { cardPrefix, newAssetKey } from "@hbm/spec";
+import { cardPrefix, newAssetKey, type AssetKey } from "@hbm/spec";
 import { createStorage, storageConfigFromEnv, type StorageConfig } from "../src";
 
 // Needs a running S3-compatible server: `bun run storage:up` starts MinIO. The defaults are its dev-only credentials.
@@ -142,6 +142,22 @@ describe("headAsset and deleteAssets", () => {
     for (const key of mine) expect(await storage.headAsset(key)).toBeNull();
     expect(await storage.headAsset(theirs)).not.toBeNull();
     expect(await storage.deleteAssets(cardPrefix(a))).toBe(0); // a rerun is a no-op
+  });
+
+  test("deleteAsset removes one object, leaves its siblings, and is idempotent", async () => {
+    const card = newCard();
+    const [gone, kept] = [newAssetKey(card, "image/png"), newAssetKey(card, "image/png")];
+    for (const key of [gone, kept]) await put(await storage.presignUpload(key, { contentType: "image/png", contentLength: 3 }), bytes(3), "image/png");
+    await storage.deleteAsset(gone);
+    expect(await storage.headAsset(gone)).toBeNull();
+    expect(await storage.headAsset(kept)).not.toBeNull();
+    await storage.deleteAsset(gone); // already gone: no error
+  });
+
+  test("deleteAsset refuses anything that is not an exact asset key", async () => {
+    for (const bad of ["", "cards/", `cards/${crypto.randomUUID()}/`, "cards/x/y.png", `cards/${crypto.randomUUID()}/${crypto.randomUUID()}.PNG`]) {
+      await expect(storage.deleteAsset(bad as AssetKey)).rejects.toThrow();
+    }
   });
 
   test("deleteAssets refuses a prefix wider than one card", async () => {
