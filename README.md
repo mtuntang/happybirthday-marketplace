@@ -11,3 +11,21 @@ out the personal photos, the pre-rendered GIF card, and the welcome song
 
 [docs/architecture.md](docs/architecture.md) explains the design and lists the
 build stages.
+
+## Testing
+
+    bun install
+    bunx playwright install chromium   # once
+    bun run test:e2e
+
+The tests serve `apps/web/public` with `scripts/serve.ts`, which can serve any
+directory (`bun run serve <dir> [port]`).
+
+The harness compares the canvas's logical pixels, read with `toDataURL`, not
+viewport screenshots. The canvas is integer pixel art, so it renders the same
+on every OS, while DOM text does not. A test run is deterministic when two
+fresh pages with the same seed and the same clock advance produce
+byte-identical canvas PNGs. `tests/e2e/determinism.ts` gets there by seeding
+`Math.random`, pausing Playwright's fake clock before the page loads, and
+moving time only with `advance(page, ms)`. Goldens use no platform suffix, so a
+file recorded on Windows is compared unchanged on Linux CI.
