@@ -144,7 +144,7 @@ invalid one) and again when it is read. The link slug is 128 random bits from
 | Function | Result |
 | --- | --- |
 | `createDraft(db, ownerId, spec)` | `{id, slug}` |
-| `saveSpec(db, {cardId, ownerId, spec, now})` | `{ok:true}` or `{ok:false, reason: not_found \| not_owner \| closed}` |
+| `saveSpec(db, {cardId, ownerId, spec, now})` | `{ok:true}` or `{ok:false, reason: not_found, not_owner or closed}` |
 | `getLiveCard(db, slug)` | the parsed spec, or `null` with no paid order |
 | `listCards(db, ownerId, now?)` | cards, newest first, with orders and derived `editState` |
 | `createPendingOrder(db, {...})` | `{ok:true, orderId}` or `{ok:false, reason: already_live}` |
