@@ -11,20 +11,25 @@ export interface PackEntry {
   id: string;
   name: string;
   status: PackStatus;
+  /** Occasions only: what the age field means, when "Age" would read oddly (an anniversary counts years together). */
+  ageLabel?: string;
 }
 
 export const CATALOG = {
   occasion: [
     { id: "birthday", name: "Birthday", status: "active" },
     { id: "christmas", name: "Christmas", status: "active" },
+    { id: "anniversary", name: "Anniversary", status: "active", ageLabel: "Years together (optional)" },
   ],
   scenery: [
     { id: "meadow", name: "Meadow", status: "active" },
     { id: "snowy-night", name: "Snowy night", status: "active" },
+    { id: "beach-sunset", name: "Beach sunset", status: "active" },
   ],
   character: [
     { id: "pup", name: "Pup", status: "active" },
     { id: "cat", name: "Cat", status: "active" },
+    { id: "bunny", name: "Bunny", status: "active" },
   ],
 } as const satisfies Record<string, readonly PackEntry[]>;
 
@@ -36,6 +41,10 @@ export type CharacterId = PackId<"character">;
 
 /** Folder under `js/packs/` that holds each kind's files (and its key in `HB.packs`). */
 export const PACK_DIRS = { occasion: "occasions", scenery: "sceneries", character: "characters" } as const satisfies Record<PackKind, string>;
+
+/** The builder's label for the age field, which the occasion may rename. */
+export const ageLabelFor = (occasion: OccasionId): string =>
+  (CATALOG.occasion as readonly PackEntry[]).find((o) => o.id === occasion)?.ageLabel ?? "Age (optional)";
 
 /** Every id of a kind, shaped for `z.enum`. */
 export const packIds = <K extends PackKind>(kind: K) => CATALOG[kind].map((p) => p.id) as unknown as [PackId<K>, ...PackId<K>[]];

@@ -14,9 +14,9 @@ const PLAY = join(import.meta.dir, "../../../apps/web/public/play");
 const CORE = ["index.html", "style.css", ...["party", "lock", "ui", "audio", "boot", "packs"].map((n) => `js/${n}.js`)];
 
 /**
- * Case-insensitive, so "Birthday" and "BIRTHDAY" both count. `pup` and `cat`
- * match whole words only, because "popup" and "locate" are plain engine
- * vocabulary. Comments count.
+ * Case-insensitive, so "Birthday" and "BIRTHDAY" both count. `pup`, `cat`, `bunny`,
+ * `sea` and `palm` match whole words only, because "popup", "locate", "search" and
+ * "palmistry" are plain vocabulary. Comments count.
  */
 const FORBIDDEN: [string, RegExp][] = [
   ["birthday", /birthday/i],
@@ -36,6 +36,13 @@ const FORBIDDEN: [string, RegExp][] = [
   ["sleigh", /sleigh/i],
   ["snow", /snow/i],
   ["moon", /moon/i],
+  ["anniversary", /anniversary/i],
+  ["bunny", /\bbunn(y|ies)\b/i],
+  ["carrot", /carrot/i],
+  ["beach", /beach/i],
+  ["sea", /\bseas?\b/i],
+  ["palm", /\bpalms?\b/i],
+  ["biplane", /biplane/i],
 ];
 
 describe("core engine files stay free of pack content", () => {

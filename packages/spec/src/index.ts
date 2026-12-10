@@ -1,5 +1,6 @@
 export {
   CATALOG,
+  ageLabelFor,
   PACK_DIRS,
   packIds,
   type CharacterId,

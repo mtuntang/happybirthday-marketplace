@@ -87,6 +87,7 @@ window.HB = window.HB || {};
   HB.packs.characters.cat = {
     id: "cat",
     noun: "cat",       // what occasion copy calls this character
+    plural: "cats",
     look: "a lilac cat", // how the stage's screen-reader label describes it
     sendoff: "purrs", // "with love & ..." on the wish card
     treatName: "FISH",

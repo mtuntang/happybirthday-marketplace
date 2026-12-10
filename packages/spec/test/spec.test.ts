@@ -13,8 +13,8 @@ describe("fixtures", () => {
       expect(CardSpec.safeParse(fixture(file.replace(/\.json$/, ""))).success).toBe(true);
     });
   }
-  test("the four fixtures exist", () => {
-    expect(readdirSync(FIXTURES).filter((f) => f.endsWith(".json")).sort()).toEqual(["christmas-cat-snowy.json", "demo.json", "shim.json", "site.json"]);
+  test("the five fixtures exist", () => {
+    expect(readdirSync(FIXTURES).filter((f) => f.endsWith(".json")).sort()).toEqual(["anniversary-bunny-beach.json", "christmas-cat-snowy.json", "demo.json", "shim.json", "site.json"]);
   });
 });
 
@@ -73,6 +73,7 @@ describe("hashAnswer", () => {
     expect(site).toMatchObject(hashAnswer("COCONUT", "exact"));
     expect(shim).toMatchObject(hashAnswer("WARCRIME", "forgiving"));
     expect(fixture("christmas-cat-snowy").lock.password).toMatchObject(hashAnswer("SNOWBALL", "exact"));
+    expect(fixture("anniversary-bunny-beach").lock.password).toMatchObject(hashAnswer("SUNSET", "exact"));
   });
   test("an empty answer throws", () => {
     expect(() => hashAnswer("  ", "exact")).toThrow();

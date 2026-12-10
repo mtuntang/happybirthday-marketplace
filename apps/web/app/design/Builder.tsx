@@ -1,5 +1,5 @@
 "use client";
-import { CardSpec, EDIT_WINDOW_DAYS, priceFor } from "@hbm/spec";
+import { CardSpec, ageLabelFor, EDIT_WINDOW_DAYS, priceFor } from "@hbm/spec";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { EditStateDTO } from "../../lib/api";
@@ -141,7 +141,7 @@ export function Builder({ signedIn, card }: { signedIn: boolean; card: BuilderCa
             <Field id="name" label="Name" error={errors["recipient.name"]} note="Drawn in the pixel font: letters, digits and . , ! ? ' - + : / & * ♥">
               {(props) => <input {...props} type="text" autoComplete="off" value={recipient.name} onChange={(e) => dispatch({ type: "name", name: e.target.value })} />}
             </Field>
-            <Field id="age" label="Age (optional)" error={errors["recipient.age"]} note="Sets the number of candles.">
+            <Field id="age" label={ageLabelFor(draft.occasion)} error={errors["recipient.age"]} note="Sets the number of candles.">
               {(props) => (
                 <input
                   {...props}

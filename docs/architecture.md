@@ -124,13 +124,24 @@ The catalog today:
 | --------- | ------------- | ----------- | ------------------------------------------------------------------ |
 | character | `pup`         | Pup         | A peach puppy with droopy ears. Treat: a bone.                     |
 | character | `cat`         | Cat         | A lilac cat with pointy ears. Voice: MEOW, MRRP, PRRR. Treat: a fish. |
+| character | `bunny`       | Bunny       | A cream bunny with long ears and a cotton tail. A soft squeak: BOING!, SNIFF SNIFF. Treat: a carrot. |
 | occasion  | `birthday`    | Birthday    | A cake with candles, a party hat, the F-14 flyby, "Happy Birthday". |
 | occasion  | `christmas`   | Christmas   | An advent wreath with candles, a Santa hat, Santa's sleigh, "We Wish You a Merry Christmas". |
+| occasion  | `anniversary` | Anniversary | A two-tier cake with candles for the years together, a tiny top hat, a biplane towing "HAPPY ANNIVERSARY", Pachelbel's Canon in D. |
 | scenery   | `meadow`      | Meadow      | A pastel day with clouds, bunting, butterflies and a ticklish sun. |
 | scenery   | `snowy-night` | Snowy night | A violet night with stars, falling snow, fairy lights and a sleepy moon. |
+| scenery   | `beach-sunset` | Beach sunset | A peach-to-violet sky, a shy sun on the horizon, a shimmering sea, palms, gulls and waves. Tap the sun three times: it sets and a dolphin leaps. |
 
-Every combination plays the same game. `tests/e2e/packs.spec.ts` plays all of
-them, and `bun scripts/contact-sheet.ts` tiles them in one image for review.
+Every combination plays the same game. `tests/e2e/packs.spec.ts` plays all 27 of
+them and freezes the lock, party and flyby of 26 (parity pins the other).
+`bun scripts/contact-sheet.ts` tiles combinations for review. One sheet of all 27
+would be about 13,000 px tall, so `PACK=<id>` tiles the nine that use one pack. The sheets
+for the third pack of each kind are `docs/screens/contact-sheet-<id>.png`, and
+`docs/screens/contact-sheet.png` shows the original two packs of each kind.
+
+An occasion's age field counts what the occasion counts: candles on a birthday, years
+together on an anniversary. A catalog entry may carry `ageLabel` for the builder's label
+when "Age" reads oddly.
 
 A pack is `active` or `retired`. A retired pack leaves the builder but keeps
 rendering. Old links depend on that rule, so packs are never deleted.
@@ -363,8 +374,9 @@ Each stage ships as its own pull request and leaves the product working.
 
 0. Spec-driven engine. Both original cards render from JSON specs with pixel
    parity.
-1. Pack seams. Two characters, two occasions, and two sceneries render in
-   every combination.
+1. Pack seams. Every character, occasion and scenery in the catalog renders in
+   every combination: two of each at first, then a third of each (bunny,
+   anniversary, beach sunset) added by pack files and catalog entries alone.
 2. Next.js app with the builder at `/design`: a live iframe preview and drafts in
    `localStorage`.
 3. Postgres, Prisma, and Better Auth. Saved drafts and `/c/<slug>`.
