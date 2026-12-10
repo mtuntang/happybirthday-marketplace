@@ -22,15 +22,31 @@ jobs:
           --health-timeout 3s
           --health-retries 30
     env:
+      # MinIO dev-only credentials, the same as docker-compose.yml. Not secrets.
+      S3_ENDPOINT: http://localhost:9000
+      S3_REGION: us-east-1
+      S3_BUCKET: hbm-assets
+      S3_ACCESS_KEY_ID: hbmdev
+      S3_SECRET_ACCESS_KEY: hbmdev-not-a-secret
       DATABASE_URL: postgresql://hbm:hbm@localhost:5432/hbm
     steps:
       - uses: actions/checkout@v4
+      # A job service cannot take a command, and MinIO needs `server /data`, so run it here. The storage tests create the bucket.
+      - name: Start MinIO
+        run: |
+          docker run -d --name minio -p 9000:9000 \
+            -e MINIO_ROOT_USER="$S3_ACCESS_KEY_ID" \
+            -e MINIO_ROOT_PASSWORD="$S3_SECRET_ACCESS_KEY" \
+            bitnamilegacy/minio:2025.7.23-debian-12-r3
+          for i in $(seq 30); do curl -fs "$S3_ENDPOINT/minio/health/ready" && exit 0; sleep 1; done
+          docker logs minio
+          exit 1
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium
-      - run: bun test # unit tests and the @hbm/db tests, which each migrate their own schema in the postgres service
+      - run: bun test # unit tests, the @hbm/db tests (each migrates its own schema in the postgres service) and the @hbm/storage tests (against MinIO)
       - run: bun run typecheck
       - run: bun run build
       - run: bun run test:e2e

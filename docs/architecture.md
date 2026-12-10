@@ -54,7 +54,7 @@ the engine trusts the spec it is handed and does no validation of its own.
 	          | { match: forgiving, hint, hash: uint32, length: int }
 	}
 	reward: { kind: letter, paragraphs: string[], sign: string }
-	      | { kind: collage, items: { src, alt, wide? }[] }
+	      | { kind: collage, items: { src: AssetPath, alt, wide? }[] }   1..24 items
 
 - `lock` is a product type. The date and the password vary independently.
   The date changes only the lock-screen copy. The password opens the card.
@@ -72,6 +72,11 @@ the engine trusts the spec it is handed and does no validation of its own.
   the buyer types.
 - `LocalDate` is a `YYYY-MM-DD` string. The card opens at local midnight for
   the recipient.
+
+- `AssetPath` is `/assets/<AssetKey>`, our own asset route, and nothing else (see
+  [Asset storage](#asset-storage)). The schema rejects `data:`, remote hosts,
+  `javascript:` and path tricks with that one rule, so the engine reads `src`
+  unchanged and no card can make a viewer's browser fetch a third-party URL.
 
 The password is a game, not access control. The engine checks an FNV-1a hash
 in the browser. The 128-bit random slug in the link is the real secret.
@@ -238,6 +243,33 @@ again. `saveSpec` calls `editState` and returns `closed` when the window is over
 The server enforces `editState` on card saves (`saveSpec`) and, in stage 5, on
 asset uploads. The builder and the dashboard only display it.
 
+## Asset storage
+
+Collage images are bytes, so they live in a private S3-compatible bucket (Cloudflare R2 in
+production, MinIO locally) and never in Postgres. `@hbm/spec` holds the pure rules and
+`@hbm/storage` wraps the bucket.
+
+	AssetKey   cards/<card uuid v4>/<uuid v4>.<jpg|png|gif|webp>     lower case, exactly this shape
+	src        /assets/<AssetKey>                                     the only `src` the schema accepts
+
+- `parseAssetKey` returns the branded `AssetKey` or null and never normalises, so `%2F`, `..`,
+  `A.PNG` and `cards//x.png` all fail. `newAssetKey(cardId, contentType)` makes a fresh key.
+- `assetPolicy` and `checkUpload({contentType, bytes, currentCount})` decide whether an upload is
+  allowed: `image/jpeg`, `png`, `gif` or `webp` (never SVG, which can carry script), at most 5 MB
+  per file, at most 24 items per card.
+- `createStorage(config)` from `@hbm/storage` reads `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`,
+  `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` (`storageConfigFromEnv`). `presignUpload(key,
+  {contentType, contentLength})` returns a PUT URL valid for 10 minutes. `Content-Type` and
+  `Content-Length` are signed headers, so a PUT with another type or size gets 403.
+  `presignRead(key)` returns a GET URL valid for 5 minutes. `headAsset(key)` returns the size
+  and type or null. `deleteAssets(prefix)` deletes one card's `cards/<uuid>/` prefix and refuses
+  anything wider.
+- The bucket is private and nothing is public-read. A later stage serves `/assets/<key>` from
+  Next, using `presignRead`.
+
+Not built yet: the upload route and builder UI, serving `/assets/...`, `editState` checks on
+uploads, and cleanup of orphans (objects that no saved spec refers to).
+
 ## Build stages
 
 Each stage ships as its own pull request and leaves the product working.
@@ -253,3 +285,5 @@ Each stage ships as its own pull request and leaves the product working.
    Better Auth wiring and the pages are next.
 4. Stripe Checkout, `fulfill`, the edit window, and the dashboard.
 5. Collage photo uploads to object storage.
+   5a (done): `@hbm/storage` and the `AssetKey`, upload policy and `src` rule in
+   `@hbm/spec`. The upload route, the `/assets/...` route and the builder UI are next.
