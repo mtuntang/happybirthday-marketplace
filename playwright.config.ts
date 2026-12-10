@@ -45,7 +45,7 @@ export default defineConfig({
       // A stand-in for Stripe's API. The app reaches it through STRIPE_API_BASE, so no test needs a key.
       command: "bun scripts/fake-stripe.ts",
       url: `${E2E_STRIPE_URL}/__fake/requests`,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: REUSE_SERVER,
       env: { STRIPE_PORT: String(E2E_STRIPE_PORT) },
     },
     {
