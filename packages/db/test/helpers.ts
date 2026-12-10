@@ -55,3 +55,36 @@ export const makeUser = (db: PrismaClient) => {
   n += 1;
   return db.user.create({ data: { id: `u${n}-${crypto.randomUUID()}`, name: `User ${n}`, email: `u${n}-${crypto.randomUUID()}@example.com` } });
 };
+
+/**
+ * A `db` whose `order.updateMany` runs `afterFailure` after the database rejects it and before the
+ * error reaches the caller. That is the one gap a sibling request can use: it pins "another call
+ * moved the order between the unique violation and the code that reads the order to classify it".
+ */
+export function withOrderUpdateRace<T extends object>(db: T, afterFailure: (error: unknown) => Promise<void>): T {
+  const bound = <O extends object>(target: O, override: (name: string | symbol, member: unknown) => unknown): O =>
+    new Proxy(target, {
+      get(_, name) {
+        const member = Reflect.get(target, name);
+        const replaced = override(name, member);
+        if (replaced !== undefined) return replaced;
+        return typeof member === "function" ? member.bind(target) : member;
+      },
+    });
+  return bound(db, (name, order) =>
+    name === "order"
+      ? bound(order as object, (method, fn) =>
+          method === "updateMany"
+            ? async (...args: unknown[]) => {
+                try {
+                  return await (fn as (...a: unknown[]) => Promise<unknown>).apply(order, args);
+                } catch (error) {
+                  await afterFailure(error);
+                  throw error;
+                }
+              }
+            : undefined,
+        )
+      : undefined,
+  );
+}

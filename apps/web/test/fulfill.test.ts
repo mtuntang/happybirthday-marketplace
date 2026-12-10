@@ -1,8 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { getLiveCard } from "@hbm/db";
+import { getLiveCard, markOrderDuplicateRefunded } from "@hbm/db";
 import { fulfill } from "../lib/fulfill";
 import type { LogFields } from "../lib/log";
-import { DAY, FakeGateway, buy, orderOf, useTestDb } from "./support";
+import { DAY, FakeGateway, buy, orderOf, useTestDb, withOrderUpdateRace } from "./support";
 
 const ctx = useTestDb();
 
@@ -88,6 +88,50 @@ describe("fulfill", () => {
     expect(await run(second.sessionId)).toMatchObject({ kind: "settled", orderStatus: "refunded", changed: false });
     expect(gateway.refunds).toHaveLength(before); // already refunded: no new refund call
   });
+
+  test("a sibling refunds the duplicate after this call hit the unique index and before it classified", async () => {
+    const { gateway, lines } = setup();
+    const first = await buy(ctx.db, gateway);
+    const second = await buy(ctx.db, gateway, { id: first.cardId, ownerId: first.owner.id });
+    gateway.pay(first.sessionId);
+    const intent = gateway.pay(second.sessionId);
+    await fulfill({ db: ctx.db, gateway, log: () => {} }, first.sessionId);
+
+    const raced = withOrderUpdateRace(ctx.db, async () => {
+      await gateway.refundPayment(intent, `duplicate-${second.sessionId}`);
+      await markOrderDuplicateRefunded(ctx.db, { stripeSessionId: second.sessionId, paymentIntentId: intent, receiptUrl: null });
+    });
+    const outcome = await fulfill({ db: raced, gateway, log: (l) => lines.push(l) }, second.sessionId);
+
+    expect(outcome).toEqual({ kind: "settled", cardId: first.cardId, orderStatus: "refunded", changed: false });
+    expect(gateway.refunds).toEqual([{ paymentIntentId: intent, key: `duplicate-${second.sessionId}` }]); // the sibling's, none from this call
+    expect(lines).toHaveLength(1);
+  });
+
+  test("20 concurrent settles of a duplicate, 50 times over: one refund key, one log line per call, no error", async () => {
+    const rounds = await Promise.all(
+      Array.from({ length: 50 }, async () => {
+        const { gateway, lines, run } = setup();
+        const first = await buy(ctx.db, gateway);
+        const second = await buy(ctx.db, gateway, { id: first.cardId, ownerId: first.owner.id });
+        gateway.pay(first.sessionId);
+        gateway.pay(second.sessionId);
+        await run(first.sessionId);
+        lines.length = 0;
+        return { gateway, lines, run, first, second };
+      }),
+    );
+    // Every card has 20 settles in flight at once, and the 50 cards share the pool.
+    const outcomes = await Promise.all(rounds.map((r) => Promise.all(Array.from({ length: 20 }, () => r.run(r.second.sessionId)))));
+
+    for (const [i, { gateway, lines, first, second }] of rounds.entries()) {
+      expect(outcomes[i]!.every((o) => o.kind === "duplicate_refunded" || (o.kind === "settled" && o.orderStatus === "refunded" && !o.changed))).toBe(true);
+      expect(new Set(gateway.refunds.map((r) => r.key))).toEqual(new Set([`duplicate-${second.sessionId}`]));
+      expect(lines).toHaveLength(20);
+      expect((await orderOf(ctx.db, second.sessionId)).status).toBe("refunded");
+      expect((await orderOf(ctx.db, first.sessionId)).status).toBe("paid");
+    }
+  }, 5000);
 
   test("a crash after the refund and before the order update is repaired by the next run", async () => {
     const { gateway, run } = setup();
