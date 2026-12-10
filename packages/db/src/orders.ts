@@ -51,20 +51,18 @@ export async function markOrderPaid(
     });
     return count === 1 ? { changed: true } : { changed: false, reason: "not_pending" };
   } catch (error) {
-    // The partial unique index on (cardId) WHERE status = 'paid' fired. Confirm that is why before
-    // calling it a double payment: any other unique violation is a bug and must surface.
-    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002" && (await isDoublePayment(db, input.stripeSessionId))) {
-      return { changed: false, reason: "double_payment" };
-    }
-    throw error;
+    if (!violatesOnePaidOrderPerCard(error)) throw error; // any other unique violation is a bug and must surface
+    // Another order of this card was paid, so this payment can never become the card's paid order.
+    // The violation says nothing about where this order is now: a sibling settle of the same
+    // session may have refunded it already. Only a still-pending order needs the refund.
+    const order = await db.order.findUnique({ where: { stripeSessionId: input.stripeSessionId }, select: { status: true } });
+    return order?.status === "pending" ? { changed: false, reason: "double_payment" } : { changed: false, reason: "not_pending" };
   }
 }
 
-async function isDoublePayment(db: Db, stripeSessionId: string): Promise<boolean> {
-  const order = await db.order.findUnique({ where: { stripeSessionId }, select: { status: true, cardId: true } });
-  if (order?.status !== "pending") return false;
-  return (await db.order.count({ where: { cardId: order.cardId, status: "paid" } })) > 0;
-}
+/** The partial unique index `Order_cardId_paid_key`. Prisma reports it as a violation on `cardId`. */
+const violatesOnePaidOrderPerCard = (error: unknown): boolean =>
+  error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002" && Array.isArray(error.meta?.target) && error.meta.target.includes("cardId");
 
 /** Only a paid order can be refunded. The row keeps `paidAt` and `editableUntil` as history. */
 export async function markOrderRefunded(db: Db, stripeSessionId: string): Promise<Changed> {
