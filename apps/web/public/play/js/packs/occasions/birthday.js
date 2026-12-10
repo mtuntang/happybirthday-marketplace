@@ -145,6 +145,9 @@ window.HB = window.HB || {};
         text: () => "SURPRISE!", color: "L" },
     ],
 
+    // The wrapped present on the lock screen: box [base, light, shade], its polka dots, ribbon [base, light, shade].
+    lockGift: { box: ["p", "W", "m"], dots: "W", ribbon: ["S", "C", "B"] },
+
     /* Towed across the sky after the wish. `tow.y` is where the rope leaves
        the sprite and `tow.bannerY` where the banner's top sits, both from the
        sprite's top. `nozzle.y` is the exhaust row. */
@@ -155,6 +158,11 @@ window.HB = window.HB || {};
       trail: ["p", "C", "Y", "L", "D"],
       flame: ["W", "Y", "O", "O", "R"],
       banner: { edge: "K", fill: "W", trim: "p", ink: "m" },
+      // the pass: a roar swept from `from` to `to` Hz, and one falling note (see sfx.flyer)
+      sound: {
+        noise: { from: 2400, to: 350, q: 0.7, peak: 0.5 },
+        tone: { freq: 1500, type: "sawtooth", vol: 0.035, slide: -1100 },
+      },
     },
 
     /* "Happy Birthday to You" (public domain melody), 3/4 at ~100bpm */
@@ -197,6 +205,13 @@ window.HB = window.HB || {};
       }),
 
       // around the party
+      startTitle: ["Happy", "Birthday!"],   // one entry per line of the title screen
+      // `c` is the character pack, `s` the scenery pack
+      stageLabel: (c, s) =>
+        `Pixel-art birthday party: ${c.look} in a party hat, a cake with candles, presents, balloons and ${s.label}. ` +
+        `An F-14 Tomcat flies by towing a birthday banner. Click things to interact; arrow keys walk the ${c.noun}, space jumps.`,
+      flyerButton: "F-14 flyby",
+      goalsIntro: "Finish <b>all</b> the party goals to unlock a special birthday reward!",
       title: (name) => (name ? `Happy Birthday, ${name}!` : "Happy Birthday!"),
       subtitle: (age) => (age ? `${age} looks good on you!` : "a tiny pixel party, just for you"),
       collageTitle: (name) => (name ? `Happy Birthday, ${name} ♥` : "Happy Birthday ♥"),
@@ -204,11 +219,11 @@ window.HB = window.HB || {};
         "Another trip around the sun! Wishing you a year full of cake, sunny naps, " +
         `happy zoomies and people (and ${c.noun}s) who think you're the very best.`,
       cardFrom: (c) => `with love & ${c.sendoff}`,
-      // `sceneryHint` is the scenery's own tip, or undefined
-      hints: (c, { coarse, sceneryHint }) => [
+      // `ground` is what the scenery's floor is made of; `sceneryHint` is its own tip, or undefined
+      hints: (c, { coarse, ground, sceneryHint }) => [
         "Tap the balloons to pop them",
         `Tap the ${c.noun} for pets`,
-        `Tap the grass and the ${c.noun} trots over`,
+        `Tap the ${ground} and the ${c.noun} trots over`,
         "Tap the ball to play fetch!",
         "Open the presents!",
         "Blow out the candles!",

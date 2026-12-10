@@ -4,7 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#ffc4dd" />
-  <title>Happy Birthday!</title>
+  <title>Pixel party</title>
 
   <!-- Pixel font (falls back to monospace if offline; the canvas uses its own bitmap font) -->
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -42,7 +42,7 @@
   <div id="start" class="start" role="dialog" aria-modal="true" aria-labelledby="start-title">
     <div class="start-card">
       <p class="start-paw" aria-hidden="true">♥ ♥ ♥</p>
-      <h2 id="start-title" class="start-title">Happy<br />Birthday!</h2>
+      <h2 id="start-title" class="start-title"></h2>
       <p id="start-name" class="start-name">a pixel party</p>
       <button id="btn-start" class="btn btn-big" type="button">▶ Press start</button>
       <p class="start-note">(turn your sound on!)</p>
@@ -51,21 +51,20 @@
 
   <main class="scene">
     <header class="header">
-      <h1 id="greeting" class="greeting">Happy Birthday!</h1>
-      <p id="subtitle" class="subtitle">a tiny pixel party, just for you</p>
+      <h1 id="greeting" class="greeting"></h1>
+      <p id="subtitle" class="subtitle"></p>
     </header>
 
     <!-- Everything in here is drawn by js/party.js -->
     <div class="stage-frame">
-      <canvas id="stage" tabindex="0"
-        aria-label="Pixel-art birthday party: a peach puppy in a party hat, a cake with candles, presents, balloons and bunting under a smiling sun. An F-14 Tomcat flies by towing a birthday banner. Click things to interact; arrow keys walk the pup, space jumps."></canvas>
+      <canvas id="stage" tabindex="0"></canvas>
     </div>
 
     <nav class="toolbar" aria-label="Party controls">
       <button id="btn-blow" class="btn" type="button">Blow candles</button>
       <button id="btn-relight" class="btn" type="button">Relight</button>
       <button id="btn-fw" class="btn" type="button">Sparkles!</button>
-      <button id="btn-jet" class="btn" type="button">F-14 flyby</button>
+      <button id="btn-jet" class="btn" type="button">Flyby</button>
       <button id="btn-song" class="btn btn-pink" type="button" aria-pressed="false">♪ Replay song</button>
       <button id="btn-sound" class="btn" type="button" aria-pressed="true">Sound: on</button>
       <button id="btn-snap" class="btn" type="button">Snapshot</button>
@@ -81,7 +80,7 @@
   <!-- Wish card (opens after the candles are blown out) -->
   <dialog id="card" class="dialog card">
     <p class="card-deco" aria-hidden="true">★ ♥ ★</p>
-    <h2 id="card-title">Happy Birthday!</h2>
+    <h2 id="card-title"></h2>
     <p id="card-msg"></p>
     <p id="card-from" class="card-from"></p>
     <button class="btn btn-pink" type="button" data-close>Keep partying</button>
@@ -90,7 +89,7 @@
   <!-- Goals (also pops up 3 s after the party starts to explain the reward) -->
   <dialog id="goals" class="dialog">
     <h2>Party goals</h2>
-    <p class="goal-intro">Finish <b>all</b> the party goals to unlock a special birthday reward!</p>
+    <p class="goal-intro"></p>
     <ul id="goal-list" class="goal-list"></ul>
     <div id="reward-row" class="reward-row">
       <span class="reward-gift" aria-hidden="true"></span>
@@ -110,7 +109,7 @@
       <span class="frame-heart bl" aria-hidden="true"></span>
       <span class="frame-heart br" aria-hidden="true"></span>
       <div class="frame-mat">
-        <h2 id="collage-title" class="collage-title">Happy Birthday ♥</h2>
+        <h2 id="collage-title" class="collage-title"></h2>
         <div id="collage-grid" class="collage-grid" hidden></div>
         <div id="reward-letter" class="reward-letter" hidden></div>
         <p id="collage-note" class="collage-note">you did every party goal. here's to you!</p>

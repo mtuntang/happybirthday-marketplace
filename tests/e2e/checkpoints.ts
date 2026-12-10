@@ -8,7 +8,7 @@ import { engineReady } from "./card";
 import { unlock } from "./unlock";
 
 export interface Variant {
-  name: "site" | "shim";
+  name: string;
   /** Spec fixture the new engine loads. The originals have it baked in. */
   spec: string;
   password: string;
@@ -66,11 +66,12 @@ function pinStageFrame() {
 
 /**
  * Open `url` in a fresh context, drive it to `step`, and read the canvas.
- * `url` is the new engine with `?spec=` or an original repo's index.
+ * `url` is the new engine with `?spec=` or an original repo's index. `spec`
+ * serves a card that has no fixture file at `play/fixtures/inline.json`.
  */
 export async function capture(
   browser: Browser,
-  { url, variant, viewport, step }: { url: string; variant: Variant; viewport: ViewportName; step: Step },
+  { url, variant, viewport, step, spec }: { url: string; variant: Variant; viewport: ViewportName; step: Step; spec?: unknown },
 ): Promise<CanvasShot> {
   const context = await browser.newContext({
     viewport: VIEWPORTS[viewport],
@@ -81,6 +82,8 @@ export async function capture(
   try {
     const page = await context.newPage();
     await page.addInitScript(pinStageFrame);
+    // a spec that exists only for this capture: `url` then points at `fixtures/inline.json`
+    if (spec) await page.route("**/play/fixtures/inline.json", (route) => route.fulfill({ json: spec }));
     await openDeterministic(page, url, { start: step === "lock-after-date" ? AFTER : BEFORE });
     await engineReady(page); // the new engine boots after fetching its spec; the originals are ready at once
     if (step === "party") {

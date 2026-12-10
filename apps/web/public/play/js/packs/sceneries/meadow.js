@@ -65,6 +65,10 @@ window.HB = window.HB || {};
     sprites: { sun: SUN, sunShades: SUN_SHADES, cloud: CLOUD, cloudSmall: CLOUD_SMALL, flag: FLAG, butterfly: BUTTERFLY },
     palette: {},          // extra colours, added to the base palette
     skyTop: "N",          // colour of the extra sky rows on tall screens
+    label: "bunting under a smiling sun", // for the stage's screen-reader label
+    ground: "grass",      // what a tap on the floor lands on, for hints
+    shadow: "T",          // the ground shadow under the character
+    tapSpark: "L",        // the specks a tap on the ground kicks up
     hint: "Psst... the sun is ticklish",
 
     create(env) {

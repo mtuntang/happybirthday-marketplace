@@ -80,15 +80,15 @@
   let candles = [], gifts = [];
   const L = {}; // layout: table, centerpiece, the character's walking range
 
-  const dog = {
+  const hero = {
     x: 30, jy: 0, vy: 0, facing: 1, state: "idle",
     anim: 0, idleT: 3, blinkT: 3, happyT: 0, mouthT: 0,
     target: null, run: false, eatT: 0, zT: 0,
     bubble: null, bubbleT: 0, hat: occasion.hat, manual: 0,
   };
-  const DOG_W = character.width;
-  const dogY = () => FEET - character.height + dog.jy;
-  const headX = () => dog.x + (dog.facing > 0 ? A.head : DOG_W - A.head); // centre of the face
+  const HERO_W = character.width;
+  const heroY = () => FEET - character.height + hero.jy;
+  const headX = () => hero.x + (hero.facing > 0 ? A.head : HERO_W - A.head); // centre of the face
 
   // The scenery's view of the world. LW and SKY change on resize, so they are getters.
   const scenery = sceneryPack.create({
@@ -100,8 +100,8 @@
   function layout() {
     L.table = { x: LW - 36 - 6, y: FEET - 12 };
     L.centerpiece = occasion.centerpiece.layout(L.table);
-    L.dogMin = 2;
-    L.dogMax = LW - (DOG_W + 2);
+    L.heroMin = 2;
+    L.heroMax = LW - (HERO_W + 2);
 
     const giftDefs = occasion.gifts.map((def) => ({ def, kind: def.kind, sw: def.swaps, x: def.x(L.table, LW) }));
     if (!gifts.length) {
@@ -112,7 +112,7 @@
     buildCandles();
     scenery.layout();
 
-    dog.x = clamp(dog.x, L.dogMin, L.dogMax);
+    hero.x = clamp(hero.x, L.heroMin, L.heroMax);
     bakeBackground();
   }
 
@@ -151,7 +151,7 @@
     banners.push({ text, color, t: 0, dur, big });
     if (ui.announce) ui.announce(text.replace(/\*/g, "").trim());
   }
-  function say(text, dur = 1.1) { dog.bubble = text; dog.bubbleT = dur; }
+  function say(text, dur = 1.1) { hero.bubble = text; hero.bubbleT = dur; }
 
   function unlock(id) {
     if (state.goals.has(id)) return;
@@ -200,9 +200,9 @@
       floatText(pick(WISHES), bx + 4, b.y, pick(["W", "Y", "C", "p", "L"]));
     }
     if (state.pops >= TARGET.pop) unlock("pop");
-    if (dog.state === "idle" && Math.abs(bx - dog.x - 12) < 40 && Math.random() < 0.5) {
-      dog.facing = bx > dog.x + 12 ? 1 : -1;
-      bark(voice.alert);
+    if (hero.state === "idle" && Math.abs(bx - hero.x - 12) < 40 && Math.random() < 0.5) {
+      hero.facing = bx > hero.x + 12 ? 1 : -1;
+      speak(voice.alert);
     }
     if (b.ambient && !REDUCED) setTimeout(() => spawnBalloon(), rand(800, 3000));
   }
@@ -222,7 +222,7 @@
       particles.push({ kind: "spark", layer: "sky", x: r.tx, y: r.ty, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 22, drag: 1.4, life: rand(1, 1.6), max: 1.6, ramp: r.ramp, trail: [] });
     }
     particles.push({ kind: "flash", layer: "sky", x: r.tx, y: r.ty, life: 0.1, max: 0.1 });
-    if (dog.state === "idle" && Math.random() < 0.3) bark(pick(voice.fireworks));
+    if (hero.state === "idle" && Math.random() < 0.3) speak(pick(voice.fireworks));
   }
 
   function blowCandle(c) {
@@ -300,11 +300,11 @@
     const bw = font.measure(text) + 10;
     const speed = 62;
     jet = {
-      dir, text, bw, speed, t: 0, roll: 0, barked: false,
+      dir, text, bw, speed, t: 0, roll: 0, noticed: false,
       x: dir > 0 ? -JET_W - 2 : LW + 2,
       y: rand(18, 34) - Math.round(SKY * 0.5), // use the extra sky on tall screens
     };
-    sfx.jet(clamp((LW + JET_W * 2) / speed, 2.5, 5));
+    sfx.flyer(clamp((LW + JET_W * 2) / speed, 2.5, 5));
     return true;
   }
   function rollJet() {
@@ -312,7 +312,7 @@
     jet.roll = ROLL_T;
     sfx.roll();
     floatText(copy.barrelRoll, jet.x + JET_W / 2, jet.y + JET_H + 3, "Y", { vy: 6 });
-    if (dog.state === "idle" || dog.state === "walk") bark(pick(voice.jetRoll));
+    if (hero.state === "idle" || hero.state === "walk") speak(pick(voice.jetRoll));
     unlock("topgun");
   }
   function updateJet(dt) {
@@ -335,9 +335,9 @@
       particles.push({ kind: "puff", layer: "sky", x: nx - j.dir * 3, y: j.y + flyer.nozzle.y + 0.5 + rand(-1, 1), vx: -j.dir * 6, vy: rand(-2, 2), g: 0, drag: 1, life: 1.3, max: 1.3, color: pick(flyer.trail) });
     }
     // the character notices it going overhead
-    if (!j.barked && Math.abs(j.x + JET_W / 2 - (dog.x + DOG_W / 2)) < 16) {
-      j.barked = true;
-      if (dog.state === "idle" || dog.state === "walk") { dog.facing = j.dir; bark(pick(voice.jetPass)); }
+    if (!j.noticed && Math.abs(j.x + JET_W / 2 - (hero.x + HERO_W / 2)) < 16) {
+      j.noticed = true;
+      if (hero.state === "idle" || hero.state === "walk") { hero.facing = j.dir; speak(pick(voice.jetPass)); }
     }
     const tail = j.dir > 0 ? j.x - 12 - j.bw : j.x + JET_W + 12 + j.bw;
     if ((j.dir > 0 && tail > LW + 2) || (j.dir < 0 && tail < -2)) jet = null;
@@ -403,37 +403,37 @@
   }
 
   /* ------------------------------------------------------------------ 5 */
-  function bark(text) {
-    dog.mouthT = 0.35;
+  function speak(text) {
+    hero.mouthT = 0.35;
     say(text);
-    sfx.bark();
+    sfx.voice();
   }
-  function petDog() {
-    if (dog.state === "sleep") {
-      dog.state = "idle";
+  function pat() {
+    if (hero.state === "sleep") {
+      hero.state = "idle";
       say(voice.alert, 0.8);
-      sfx.yip();
+      sfx.alert();
       jump();
       return;
     }
     state.pets++;
-    dog.happyT = 1.6;
-    hearts(headX(), dogY() + A.hearts.dy, 3);
-    if (Math.random() < 0.5) bark(pick(voice.pet));
+    hero.happyT = 1.6;
+    hearts(headX(), heroY() + A.hearts.dy, 3);
+    if (Math.random() < 0.5) speak(pick(voice.pet));
     jump();
     if (state.pets >= TARGET.pet) unlock("pet");
   }
   function jump() {
-    if (dog.state === "jump" || dog.state === "eat") return;
-    dog.state = "jump";
-    dog.vy = -75;
+    if (hero.state === "jump" || hero.state === "eat") return;
+    hero.state = "jump";
+    hero.vy = -75;
     sfx.jump();
   }
   function walkTo(x, run) {
-    if (dog.state === "sleep" || dog.state === "eat") return;
-    dog.target = clamp(x, L.dogMin, L.dogMax);
-    dog.run = !!run;
-    if (dog.state !== "jump") dog.state = "walk";
+    if (hero.state === "sleep" || hero.state === "eat") return;
+    hero.target = clamp(x, L.heroMin, L.heroMax);
+    hero.run = !!run;
+    if (hero.state !== "jump") hero.state = "walk";
   }
 
   /* ---- fetch: tap the ball, the character chases it, carries it back, drops it.
@@ -441,20 +441,20 @@
   const BALL_R = FEET - 5;
   const ball = { x: 0, y: BALL_R, vx: 0, vy: 0, state: "rest", chase: false, home: 0 };
   // where the mouth is, in world x, for the way the character is facing
-  const mouthX = () => dog.x + (dog.facing > 0 ? A.mouth.right : A.mouth.left);
+  const mouthX = () => hero.x + (hero.facing > 0 ? A.mouth.right : A.mouth.left);
   function throwBall() {
     if (ball.state !== "rest") return;
-    if (dog.state === "sleep") { dog.state = "idle"; say(voice.alert, 0.8); sfx.yip(); }
-    if (dog.state === "eat") return;
+    if (hero.state === "sleep") { hero.state = "idle"; say(voice.alert, 0.8); sfx.alert(); }
+    if (hero.state === "eat") return;
     const cx = ball.x + 2;
     const dir = cx < LW / 2 ? 1 : -1;            // throw toward the roomier side
     ball.vx = dir * rand(75, 105);
     ball.vy = rand(-95, -75);
     ball.state = "fly";
     ball.chase = true;
-    ball.home = clamp(dog.x, L.dogMin, L.dogMax);
+    ball.home = clamp(hero.x, L.heroMin, L.heroMax);
     sfx.jump();
-    if (dog.state === "idle" || dog.state === "walk") bark(pick(voice.throw));
+    if (hero.state === "idle" || hero.state === "walk") speak(pick(voice.throw));
   }
   function updateBall(dt) {
     if (ball.state !== "fly") return;
@@ -474,15 +474,15 @@
     ball.x = clamp(mouthX() - 2, 2, LW - 7);
     ball.y = BALL_R;
     state.fetches++;
-    dog.happyT = 2;
-    hearts(headX(), dogY() + A.hearts.dy, 3);
-    bark(state.fetches >= TARGET.fetch ? voice.fetchMany : voice.fetchAgain);
+    hero.happyT = 2;
+    hearts(headX(), heroY() + A.hearts.dy, 3);
+    speak(state.fetches >= TARGET.fetch ? voice.fetchMany : voice.fetchAgain);
     floatText(`FETCH x${state.fetches}`, ball.x + 2, ball.y - 10, "L");
     if (state.fetches >= TARGET.fetch) unlock("fetch");
   }
 
-  function updateDog(dt) {
-    const d = dog;
+  function updateHero(dt) {
+    const d = hero;
     d.anim += dt;
     d.blinkT -= dt;
     if (d.blinkT < -0.12) d.blinkT = rand(2, 5);
@@ -492,7 +492,7 @@
 
     const kdir = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
     if (kdir && d.state !== "eat") {
-      if (d.state === "sleep") { petDog(); return; }
+      if (d.state === "sleep") { pat(); return; }
       d.manual = kdir;
       d.facing = kdir;
       d.target = null;
@@ -512,8 +512,8 @@
         if (d.idleT <= 0) {
           d.idleT = rand(3, 7);
           const r = Math.random();
-          if (r < 0.55) walkTo(rand(L.dogMin, L.dogMax - 30));
-          else if (r < 0.8) bark(pick(voice.idle));
+          if (r < 0.55) walkTo(rand(L.heroMin, L.heroMax - 30));
+          else if (r < 0.8) speak(pick(voice.idle));
           else d.facing *= -1;
         }
         if (!REDUCED && state.t - state.lastInput > 22 && state.partyT <= 0) {
@@ -525,8 +525,8 @@
       case "walk": {
         if (ball.chase && !d.manual) {
           // line the mouth up with the ball (the offset depends on facing)
-          const bc = ball.x + 2, face = bc > d.x + DOG_W / 2 ? 1 : -1;
-          d.target = clamp(bc - (face > 0 ? A.mouth.right : A.mouth.left), L.dogMin, L.dogMax);
+          const bc = ball.x + 2, face = bc > d.x + HERO_W / 2 ? 1 : -1;
+          d.target = clamp(bc - (face > 0 ? A.mouth.right : A.mouth.left), L.heroMin, L.heroMax);
           d.run = true;
           if (ball.y >= BALL_R - 2 && Math.abs(mouthX() - bc) < 4 && d.facing === face) {
             ball.state = "held"; ball.chase = false; ball.vx = ball.vy = 0;
@@ -534,7 +534,7 @@
             d.target = ball.home; d.run = false;
           } else if (Math.abs(d.target - d.x) < 1.5 && Math.abs(mouthX() - bc) >= 4) {
             d.facing = face; // arrived but facing the wrong way: turn around
-            d.x = clamp(d.x + face * 0.5, L.dogMin, L.dogMax);
+            d.x = clamp(d.x + face * 0.5, L.heroMin, L.heroMax);
           }
           if (ball.chase && Math.abs(d.target - d.x) < 1.5) break; // wait for the ball to land
         }
@@ -553,13 +553,13 @@
         }
         if (!dir) { d.state = "idle"; break; }
         d.facing = dir;
-        d.x = clamp(d.x + dir * (d.run ? 46 : 24) * dt, L.dogMin, L.dogMax);
+        d.x = clamp(d.x + dir * (d.run ? 46 : 24) * dt, L.heroMin, L.heroMax);
         break;
       }
       case "jump": {
         d.vy += 260 * dt;
         d.jy += d.vy * dt;
-        if (d.manual) d.x = clamp(d.x + d.manual * 30 * dt, L.dogMin, L.dogMax);
+        if (d.manual) d.x = clamp(d.x + d.manual * 30 * dt, L.heroMin, L.heroMax);
         if (d.jy >= 0) { d.jy = 0; d.vy = 0; d.state = d.target != null || d.manual ? "walk" : "idle"; }
         break;
       }
@@ -569,36 +569,36 @@
         if (Math.floor(before / 0.18) !== Math.floor(d.eatT / 0.18)) {
           d.mouthT = 0.09;
           sfx.chomp();
-          particles.push({ kind: "pix", x: d.x + A.crumbs.x, y: dogY() + A.crumbs.y, vx: rand(-10, 10), vy: -20, g: 120, drag: 0, life: 0.5, max: 0.5, color: "W" });
+          particles.push({ kind: "pix", x: d.x + A.crumbs.x, y: heroY() + A.crumbs.y, vx: rand(-10, 10), vy: -20, g: 120, drag: 0, life: 0.5, max: 0.5, color: "W" });
         }
         if (d.eatT <= 0) {
           const t = nearestTreat();
           if (t) treats.splice(treats.indexOf(t), 1);
           d.state = "idle";
           d.happyT = 2;
-          hearts(headX(), dogY() + A.hearts.dy, 4);
-          bark(voice.eaten);
+          hearts(headX(), heroY() + A.hearts.dy, 4);
+          speak(voice.eaten);
         }
         break;
       }
       case "sleep":
         d.zT -= dt;
-        if (d.zT <= 0) { d.zT = 1.3; floatText("Z", headX() + d.facing * A.snore.dx, dogY() + A.snore.dy, "S", { vy: -8, life: 2 }); }
+        if (d.zT <= 0) { d.zT = 1.3; floatText("Z", headX() + d.facing * A.snore.dx, heroY() + A.snore.dy, "S", { vy: -8, life: 2 }); }
         break;
     }
   }
 
   /* the character is composited into its own small buffer, then blitted
      (flipped when facing left). Origin of the body inside the buffer: */
-  const { ox: DOX, oy: DOY, h: BUF_H } = character.buffer, BUF_W = DOG_W + DOX * 2;
-  const dogBuf = document.createElement("canvas");
-  dogBuf.width = BUF_W; dogBuf.height = BUF_H;
-  const dctx = dogBuf.getContext("2d");
+  const { ox: HOX, oy: HOY, h: BUF_H } = character.buffer, BUF_W = HERO_W + HOX * 2;
+  const heroBuf = document.createElement("canvas");
+  heroBuf.width = BUF_W; heroBuf.height = BUF_H;
+  const hctx = heroBuf.getContext("2d");
 
-  function renderDog() {
-    const d = dog;
-    dctx.clearRect(0, 0, BUF_W, BUF_H);
-    let dy = 0, legs = CS.legs.stand, legY = DOY + A.legs.y;
+  function renderHero() {
+    const d = hero;
+    hctx.clearRect(0, 0, BUF_W, BUF_H);
+    let dy = 0, legs = CS.legs.stand, legY = HOY + A.legs.y;
     const wagRate = d.happyT > 0 || state.partyT > 0 ? 0.08 : 0.22;
     let tail = Math.floor(d.anim / wagRate) % 2;
     let eyes = d.blinkT < 0 ? "closed" : d.happyT > 0 ? "happy" : "open";
@@ -612,54 +612,54 @@
     } else if (d.state === "jump") {
       legs = CS.legs.jump;
     } else if (d.state === "sleep") {
-      dy = 2; legs = CS.legs.sleep; legY = DOY + A.legs.sleepY; eyes = "closed"; tail = 1;
+      dy = 2; legs = CS.legs.sleep; legY = HOY + A.legs.sleepY; eyes = "closed"; tail = 1;
     }
     if (d.state === "eat") dy += Math.floor(d.anim / 0.18) % 2;
 
-    draw(dctx, CS.body, DOX, DOY + dy);
-    draw(dctx, legs, DOX, legY);
-    draw(dctx, CS.tail[tail], DOX + A.tail.x, DOY + A.tail.y + dy);
+    draw(hctx, CS.body, HOX, HOY + dy);
+    draw(hctx, legs, HOX, legY);
+    draw(hctx, CS.tail[tail], HOX + A.tail.x, HOY + A.tail.y + dy);
 
     const { eyes: fe, mouth: fm } = character.face;
-    const ey = DOY + fe.y + dy;
+    const ey = HOY + fe.y + dy;
     for (const ex of fe.xs) {
-      const x0 = DOX + ex;
-      if (eyes === "closed") { dot(dctx, x0, ey, fe.lid); dot(dctx, x0 + 1, ey, fe.lid); }          // _ _
-      if (eyes === "happy") { dot(dctx, x0, ey + 1, fe.lid); dot(dctx, x0 + 1, ey + 1, fe.lid); }   // ‾ ‾
+      const x0 = HOX + ex;
+      if (eyes === "closed") { dot(hctx, x0, ey, fe.lid); dot(hctx, x0 + 1, ey, fe.lid); }          // _ _
+      if (eyes === "happy") { dot(hctx, x0, ey + 1, fe.lid); dot(hctx, x0 + 1, ey + 1, fe.lid); }   // ‾ ‾
     }
     if (d.mouthT > 0) {
-      for (const x of fm.xs) { dot(dctx, DOX + x, DOY + fm.y + dy, fm.open[0]); dot(dctx, DOX + x, DOY + fm.y + 1 + dy, fm.open[1]); }
+      for (const x of fm.xs) { dot(hctx, HOX + x, HOY + fm.y + dy, fm.open[0]); dot(hctx, HOX + x, HOY + fm.y + 1 + dy, fm.open[1]); }
     }
-    if (state.partyT > 0 && state.legend) draw(dctx, CS.shades, DOX + A.shades.x, DOY + A.shades.y + dy);
+    if (state.partyT > 0 && state.legend) draw(hctx, CS.shades, HOX + A.shades.x, HOY + A.shades.y + dy);
     const hat = A[d.hat.anchor];
-    draw(dctx, d.hat.sprite, DOX + hat.x, DOY + hat.y + dy);
+    draw(hctx, d.hat.sprite, HOX + hat.x, HOY + hat.y + dy);
 
-    const bx = Math.round(d.x) - DOX, by = Math.round(dogY()) - DOY;
+    const bx = Math.round(d.x) - HOX, by = Math.round(heroY()) - HOY;
     // soft ground shadow (shrinks while airborne)
     const sw = Math.max(8, A.shadowW + Math.round(d.jy / 3));
-    ctx.fillStyle = P.T;
-    ctx.fillRect(Math.round(d.x + DOG_W / 2 - sw / 2), FEET + 1, sw, 1);
+    ctx.fillStyle = P[sceneryPack.shadow];
+    ctx.fillRect(Math.round(d.x + HERO_W / 2 - sw / 2), FEET + 1, sw, 1);
     if (d.facing < 0) {
-      ctx.save(); ctx.translate(bx + BUF_W, by); ctx.scale(-1, 1); ctx.drawImage(dogBuf, 0, 0); ctx.restore();
-    } else ctx.drawImage(dogBuf, bx, by);
+      ctx.save(); ctx.translate(bx + BUF_W, by); ctx.scale(-1, 1); ctx.drawImage(heroBuf, 0, 0); ctx.restore();
+    } else ctx.drawImage(heroBuf, bx, by);
   }
 
   function renderBubble() {
-    if (dog.bubbleT <= 0 || !dog.bubble) return;
-    const w = font.measure(dog.bubble) + 6, h = 9;
+    if (hero.bubbleT <= 0 || !hero.bubble) return;
+    const w = font.measure(hero.bubble) + 6, h = 9;
     const hx = headX();
-    let x = Math.round(clamp(hx + (dog.facing > 0 ? A.speech.dx : -w - A.speech.dx), 1, LW - w - 1));
-    const y = Math.round(dogY() + A.speech.y);
+    let x = Math.round(clamp(hx + (hero.facing > 0 ? A.speech.dx : -w - A.speech.dx), 1, LW - w - 1));
+    const y = Math.round(heroY() + A.speech.y);
     ctx.fillStyle = P.K;
     ctx.fillRect(x + 1, y, w - 2, h);
     ctx.fillRect(x, y + 1, w, h - 2);
     ctx.fillStyle = P.W;
     ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
     // tail pointing at the character's head
-    const tx = clamp(Math.round(hx + dog.facing * A.speech.dx), x + 2, x + w - 3);
+    const tx = clamp(Math.round(hx + hero.facing * A.speech.dx), x + 2, x + w - 3);
     dot(ctx, tx, y + h - 1, "W"); dot(ctx, tx - 1, y + h - 1, "W");
     dot(ctx, tx, y + h, "K"); dot(ctx, tx - 1, y + h, "K"); dot(ctx, tx - 2, y + h - 1, "K"); dot(ctx, tx + 1, y + h - 1, "K");
-    font.text(ctx, dog.bubble, x + 3, y + 2, { color: "K", outline: null });
+    font.text(ctx, hero.bubble, x + 3, y + 2, { color: "K", outline: null });
   }
 
   /* ------------------------------------------------------------------ 6 */
@@ -729,7 +729,7 @@
     for (const tr of treats) {
       if (tr.landed) continue;
       tr.vy += 200 * dt; tr.x += tr.vx * dt; tr.y += tr.vy * dt;
-      if (tr.y >= FEET - 4) { tr.y = FEET - 4; tr.landed = true; tr.x = clamp(tr.x, L.dogMin + 10, LW - 10); }
+      if (tr.y >= FEET - 4) { tr.y = FEET - 4; tr.landed = true; tr.x = clamp(tr.x, L.heroMin + 10, LW - 10); }
     }
     for (const g of gifts) {
       const l = g.lid;
@@ -742,17 +742,17 @@
       f.t += dt;
       if (f.t >= f.dur) {
         flyers.splice(i, 1);
-        dog.hat = f.def.hat;
-        floatText(f.def.worn(character), headX(), dogY() + A.cheer.dy, "Y");
+        hero.hat = f.def.hat;
+        floatText(f.def.worn(character), headX(), heroY() + A.cheer.dy, "Y");
         sfx.twinkle();
-        dog.happyT = 2;
+        hero.happyT = 2;
       }
     }
 
     for (const c of candles) c.ph += dt;
     updateJet(dt);
     updateBall(dt);
-    updateDog(dt);
+    updateHero(dt);
   }
 
   /* ------------------------------------------------------------------ 7 */
@@ -782,7 +782,7 @@
     }
 
     // table, centerpiece, candles
-    draw(ctx, S.TABLE, L.table.x, L.table.y);
+    draw(ctx, OS.table || S.TABLE, L.table.x, L.table.y); // an occasion may dress the table itself
     for (const p of L.centerpiece.parts) draw(ctx, p.sprite, p.x, p.y);
     for (const c of candles) {
       if (c.kind === "digit") font.text(ctx, c.ch, c.x + 1, c.y + 1, { color: c.color, scale: 2, outline: "K" });
@@ -804,13 +804,13 @@
     for (const pw of paws) if (pw.life > 0.4 || Math.floor(pw.life * 10) % 2) draw(ctx, S.PAW, pw.x - 2, pw.y);
     for (const tr of treats) draw(ctx, CS.treat, tr.x, tr.y);
     for (const f of flyers) {
-      const k = f.t / f.dur, tx = headX() + A.hatLanding.dx, ty = dogY() + A.hatLanding.dy;
+      const k = f.t / f.dur, tx = headX() + A.hatLanding.dx, ty = heroY() + A.hatLanding.dy;
       draw(ctx, f.def.hat.sprite, f.x + (tx - f.x) * k, f.y + (ty - f.y) * k - Math.sin(k * Math.PI) * 24);
     }
 
     if (ball.state !== "held") draw(ctx, S.BALL, ball.x, ball.y);
-    renderDog();
-    if (ball.state === "held") draw(ctx, S.BALL, dog.x + (dog.facing > 0 ? A.carry.right : A.carry.left), dogY() + A.carry.y);
+    renderHero();
+    if (ball.state === "held") draw(ctx, S.BALL, hero.x + (hero.facing > 0 ? A.carry.right : A.carry.left), heroY() + A.carry.y);
     drawParticles("front");
 
     scenery.drawFront(ctx, t);
@@ -914,7 +914,7 @@
     }
     if (ball.state === "rest" && inBox(x, y, ball.x - 3, ball.y - 4, 11, 11)) return throwBall();
     const hit = A.hit;
-    if (inBox(x, y, dog.x + hit.x, dogY() + hit.y, hit.w, hit.h)) return petDog();
+    if (inBox(x, y, hero.x + hit.x, heroY() + hit.y, hit.w, hit.h)) return pat();
     const cp = L.centerpiece.anchor, cph = occasion.centerpiece.hit;
     if (inBox(x, y, cp.x + cph.x, cp.y + cph.y, cph.w, cph.h)) { floatText(pick(copy.centerpiecePokes), cp.x + 12, cp.y - 12, "p"); return; }
     if (y < GROUND - 8) {
@@ -923,9 +923,9 @@
       if (state.fireworks >= TARGET.fw) unlock("fw");
       return;
     }
-    walkTo(x - DOG_W / 2);
+    walkTo(x - HERO_W / 2);
     paws.push({ x: Math.round(x), y: Math.round(clamp(y, GROUND + 2, LH - 6)), life: 1.5 });
-    for (let k = 0; k < 4; k++) particles.push({ kind: "pix", x, y: Math.max(y, GROUND + 1), vx: rand(-15, 15), vy: rand(-15, -5), g: 60, drag: 1, life: 0.4, max: 0.4, color: "L" });
+    for (let k = 0; k < 4; k++) particles.push({ kind: "pix", x, y: Math.max(y, GROUND + 1), vx: rand(-15, 15), vy: rand(-15, -5), g: 60, drag: 1, life: 0.4, max: 0.4, color: sceneryPack.tapSpark });
   });
 
   const keys = {};
@@ -945,7 +945,7 @@
     }
     if (["ArrowLeft", "ArrowRight", "ArrowUp", " "].includes(e.key)) e.preventDefault();
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") keys[e.key] = true;
-    if (e.key === " " || e.key === "ArrowUp") { if (dog.state === "sleep") petDog(); else jump(); }
+    if (e.key === " " || e.key === "ArrowUp") { if (hero.state === "sleep") pat(); else jump(); }
     if (e.key === "j" || e.key === "J") flyby();
     if (e.key === "f" || e.key === "F") { launch(rand(16, LW - 16), rand(10 - SKY * 0.7, 44)); state.fireworks++; if (state.fireworks >= TARGET.fw) unlock("fw"); }
   });
@@ -985,8 +985,8 @@
   else window.addEventListener("resize", resize);
   resize();
   for (let i = 0; i < 6; i++) spawnBalloon({ y: REDUCED ? rand(18, 70) : rand(20, LH + 30) });
-  dog.x = Math.round(LW * 0.3);
-  ball.x = Math.round(dog.x + DOG_W + 10); // ready to throw right away
+  hero.x = Math.round(LW * 0.3);
+  ball.x = Math.round(hero.x + HERO_W + 10); // ready to throw right away
   requestAnimationFrame(loop);
 
   HB.game = {
@@ -994,6 +994,6 @@
     blowAll, relight, snapshot, flyby,
     scheduleFlyby: (sec) => { state.jetT = sec; },
     fireworks: () => { for (let i = 0; i < 4; i++) setTimeout(() => launch(rand(16, LW - 16), rand(10 - SKY * 0.7, 44)), i * 200); state.fireworks += 4; if (state.fireworks >= TARGET.fw) unlock("fw"); },
-    debug: { state, dog, ball, throwBall, jet: () => jet, rollJet, candles: () => candles, gifts: () => gifts, balloons, celebrate, unlock },
+    debug: { state, hero, ball, throwBall, jet: () => jet, rollJet, candles: () => candles, gifts: () => gifts, balloons, celebrate, unlock },
   };
 })(window.HB);

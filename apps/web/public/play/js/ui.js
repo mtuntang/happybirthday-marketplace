@@ -21,7 +21,12 @@ window.HB = window.HB || {};
   };
   HB.params = params;
 
-  const { character, occasion } = HB.pack, copy = occasion.copy;
+  const { character, occasion, scenery } = HB.pack, copy = occasion.copy;
+  // the page's static text is neutral; the occasion pack words it
+  $("start-title").replaceChildren(...copy.startTitle.flatMap((line, i) => (i ? [document.createElement("br"), line] : [line])));
+  $("stage").setAttribute("aria-label", copy.stageLabel(character, scenery));
+  $("btn-jet").textContent = copy.flyerButton;
+  document.querySelector(".goal-intro").innerHTML = copy.goalsIntro;
   const title = copy.title(params.name);
   $("greeting").textContent = title;
   document.title = title;
@@ -256,6 +261,7 @@ window.HB = window.HB || {};
   /* ---------------- rotating hints + screen-reader announcements ---- */
   const HINTS = copy.hints(character, {
     coarse: window.matchMedia("(pointer: coarse)").matches,
+    ground: HB.pack.scenery.ground,
     sceneryHint: HB.pack.scenery.hint,
   });
   let hintI = 0;

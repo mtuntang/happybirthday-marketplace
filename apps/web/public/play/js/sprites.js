@@ -86,11 +86,11 @@ window.HB = window.HB || {};
     "....W....",
   ];
 
-  /* Table with a pink gingham cloth. Width is fixed at 36. */
-  function buildTable() {
+  /* Table with a gingham cloth in colour `cloth` (default bubblegum). Width is fixed at 36. */
+  function buildTable(cloth = "p") {
     const w = 36, iw = w - 2;
     const check = (off) =>
-      Array.from({ length: iw }, (_, i) => (((i >> 1) + off) % 2 ? "p" : "W")).join("");
+      Array.from({ length: iw }, (_, i) => (((i >> 1) + off) % 2 ? cloth : "W")).join("");
     const scallop = Array.from({ length: w }, (_, i) => (i % 4 === 3 ? "." : "K")).join("");
     const rows = [
       "." + "K".repeat(iw) + ".",
@@ -208,6 +208,6 @@ window.HB = window.HB || {};
 
   Object.assign(HB, {
     PALETTE, BALLOON_RAMPS, FIRE_RAMPS, CONFETTI, SPRITES,
-    compileSprite: compile, draw, validateSprites,
+    compileSprite: compile, draw, validateSprites, buildTable,
   });
 })(window.HB);

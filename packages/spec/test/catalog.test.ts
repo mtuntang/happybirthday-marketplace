@@ -42,7 +42,8 @@ describe("catalog", () => {
   test("each pack file registers itself under its catalog id", () => {
     for (const kind of KINDS)
       for (const { id } of CATALOG[kind]) {
-        const HB = loadEngine([`packs/${PACK_DIRS[kind]}/${id}.js`], {});
+        // boot.js loads sprites.js first, and packs may call its helpers (HB.buildTable)
+        const HB = loadEngine(["sprites.js", `packs/${PACK_DIRS[kind]}/${id}.js`], {});
         expect(HB.packs[PACK_DIRS[kind]][id]?.id, `${kind} ${id}`).toBe(id);
       }
   });

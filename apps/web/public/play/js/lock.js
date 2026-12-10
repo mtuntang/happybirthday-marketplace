@@ -29,6 +29,7 @@ window.HB = window.HB || {};
   const DATE_LABEL = opensOn ? `${WEEKDAYS[new Date(Date.UTC(Y, M - 1, D)).getUTCDay()]}, ${MONTHS[M - 1]} ${D}, ${Y}` : "";
   const SHORT_DATE = opensOn ? `${MONTHS[M - 1].slice(0, 3)} ${D}` : "SOON";
   const COPY = HB.pack.occasion.copy.lock;
+  const GIFT = HB.pack.occasion.lockGift; // the colours of the wrapped present
 
   const root = document.getElementById("lock");
   // No password: nothing to unlock, so the page goes straight to the title screen.
@@ -111,6 +112,7 @@ window.HB = window.HB || {};
 
   /* ------------------------------------------------------------ drawing - */
   function drawGift(ox, oy) {
+    const [boxBase, boxLight, boxShade] = GIFT.box, [ribBase, ribLight, ribShade] = GIFT.ribbon;
     const b = { x: BOX.x + ox, y: BOX.y + oy, w: BOX.w, h: BOX.h };
     const l = { x: LID.x + ox, y: LID.y + oy - (breaking ? Math.min(30, breakT * 60) : 0), w: LID.w, h: LID.h };
 
@@ -119,27 +121,27 @@ window.HB = window.HB || {};
 
     // box: pink with left highlight / right shade, plum outline
     rect(b.x - 1, b.y, b.w + 2, b.h + 1, "K");
-    rect(b.x, b.y, b.w, b.h, "p");
-    rect(b.x, b.y, 3, b.h, "W");
-    rect(b.x + b.w - 5, b.y, 5, b.h, "m");
+    rect(b.x, b.y, b.w, b.h, boxBase);
+    rect(b.x, b.y, 3, b.h, boxLight);
+    rect(b.x + b.w - 5, b.y, 5, b.h, boxShade);
     // little polka dots
     for (let yy = 6; yy < b.h - 3; yy += 9)
-      for (let xx = 8 + ((yy / 9) % 2) * 5; xx < b.w - 8; xx += 10) rect(b.x + xx, b.y + yy, 2, 2, "W");
+      for (let xx = 8 + ((yy / 9) % 2) * 5; xx < b.w - 8; xx += 10) rect(b.x + xx, b.y + yy, 2, 2, GIFT.dots);
     // vertical ribbon
     const rx = b.x + b.w / 2 - 4;
     rect(rx - 1, b.y, 10, b.h, "K");
-    rect(rx, b.y, 8, b.h, "S");
-    rect(rx, b.y, 2, b.h, "C");
-    rect(rx + 6, b.y, 2, b.h, "B");
+    rect(rx, b.y, 8, b.h, ribBase);
+    rect(rx, b.y, 2, b.h, ribLight);
+    rect(rx + 6, b.y, 2, b.h, ribShade);
 
     // lid
     rect(l.x - 1, l.y - 1, l.w + 2, l.h + 2, "K");
-    rect(l.x, l.y, l.w, l.h, "p");
-    rect(l.x, l.y, l.w, 2, "W");
-    rect(l.x, l.y + l.h - 2, l.w, 2, "m");
+    rect(l.x, l.y, l.w, l.h, boxBase);
+    rect(l.x, l.y, l.w, 2, boxLight);
+    rect(l.x, l.y + l.h - 2, l.w, 2, boxShade);
     rect(l.x + l.w / 2 - 5, l.y, 10, l.h, "K");
-    rect(l.x + l.w / 2 - 4, l.y, 8, l.h, "S");
-    rect(l.x + l.w / 2 - 4, l.y, 2, l.h, "C");
+    rect(l.x + l.w / 2 - 4, l.y, 8, l.h, ribBase);
+    rect(l.x + l.w / 2 - 4, l.y, 2, l.h, ribLight);
     // bow: two loops + knot, ribbon tails
     const bx = l.x + l.w / 2, by = l.y;
     const loop = (dir) => {  // bow loop: rounded, ~12x10, lit on top
@@ -147,17 +149,17 @@ window.HB = window.HB || {};
       H.forEach((hgt, i) => {
         const xx = dir > 0 ? bx + 3 + i : bx - 4 - i;
         const edge = i === H.length - 1;
-        rect(xx, by - hgt, 1, hgt, edge ? "K" : "S");
+        rect(xx, by - hgt, 1, hgt, edge ? "K" : ribBase);
         dot(xx, by - hgt, "K");
-        if (!edge && i > 0) { dot(xx, by - hgt + 1, "C"); if (hgt > 6) dot(xx, by - 2, "B"); }
-        if (!edge && i > 2 && i < 8 && hgt > 7) dot(xx, by - hgt + 4, "B"); // inner fold
+        if (!edge && i > 0) { dot(xx, by - hgt + 1, ribLight); if (hgt > 6) dot(xx, by - 2, ribShade); }
+        if (!edge && i > 2 && i < 8 && hgt > 7) dot(xx, by - hgt + 4, ribShade); // inner fold
       });
     };
     loop(1); loop(-1);
     rect(bx - 4, by - 7, 8, 7, "K");
-    rect(bx - 3, by - 6, 6, 5, "S");
-    rect(bx - 3, by - 6, 6, 1, "C");
-    rect(bx + 1, by - 5, 2, 4, "B");
+    rect(bx - 3, by - 6, 6, 5, ribBase);
+    rect(bx - 3, by - 6, 6, 1, ribLight);
+    rect(bx + 1, by - 5, 2, 4, ribShade);
   }
 
   // a chain from (x0,y0) to (x1,y1): hollow ring links alternating with
