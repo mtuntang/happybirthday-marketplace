@@ -4,6 +4,7 @@ import {
   createDraft,
   createPendingOrder,
   getLiveCard,
+  getOwnedCard,
   listCards,
   markOrderPaid,
   markOrderRefunded,
@@ -271,5 +272,28 @@ describe("saveSpec", () => {
     const bad = { ...demoSpec(), v: 2 };
     await expect(saveSpec(ctx.db, { cardId: card.id, ownerId: owner.id, spec: bad, now: paidAt })).rejects.toBeInstanceOf(ZodError);
     expect(await nameOf(owner.id, card.id)).toBe("Sam");
+  });
+});
+
+describe("getOwnedCard", () => {
+  test("returns the owner's card with its derived editState", async () => {
+    const { owner, card, pay } = await setup();
+    const draft = await getOwnedCard(ctx.db, owner.id, card.id, paidAt);
+    expect(draft?.id).toBe(card.id);
+    expect(draft?.slug).toBe(card.slug);
+    expect(draft?.editState).toEqual({ kind: "draft" });
+    expect(draft).not.toHaveProperty("ownerId");
+
+    await pay();
+    expect((await getOwnedCard(ctx.db, owner.id, card.id, paidAt))?.editState).toEqual({ kind: "open", until: windowEnd });
+    expect((await getOwnedCard(ctx.db, owner.id, card.id, windowEnd))?.editState).toEqual({ kind: "closed" });
+  });
+
+  test("another user's card and an unknown id are both null", async () => {
+    const { card } = await setup();
+    const stranger = await makeUser(ctx.db);
+    expect(await getOwnedCard(ctx.db, stranger.id, card.id)).toBeNull();
+    expect(await getOwnedCard(ctx.db, stranger.id, crypto.randomUUID())).toBeNull();
+    expect(await getOwnedCard(ctx.db, stranger.id, "not-a-uuid")).toBeNull();
   });
 });
