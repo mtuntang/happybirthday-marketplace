@@ -42,9 +42,9 @@ export type CharacterId = PackId<"character">;
 /** Folder under `js/packs/` that holds each kind's files (and its key in `HB.packs`). */
 export const PACK_DIRS = { occasion: "occasions", scenery: "sceneries", character: "characters" } as const satisfies Record<PackKind, string>;
 
-/** Every id of a kind, shaped for `z.enum`. */
 /** The builder's label for the age field, which the occasion may rename. */
 export const ageLabelFor = (occasion: OccasionId): string =>
   (CATALOG.occasion as readonly PackEntry[]).find((o) => o.id === occasion)?.ageLabel ?? "Age (optional)";
 
+/** Every id of a kind, shaped for `z.enum`. */
 export const packIds = <K extends PackKind>(kind: K) => CATALOG[kind].map((p) => p.id) as unknown as [PackId<K>, ...PackId<K>[]];
