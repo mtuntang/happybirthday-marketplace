@@ -1,0 +1,3 @@
+[test]
+# Playwright owns tests/e2e (*.spec.ts); bun test runs the unit tests only.
+root = "packages"
