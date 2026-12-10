@@ -85,6 +85,7 @@ window.HB = window.HB || {};
   HB.packs.characters.pup = {
     id: "pup",
     noun: "pup",       // what occasion copy calls this character
+    look: "a peach puppy", // how the stage's screen-reader label describes it
     sendoff: "tail wags", // "with love & ..." on the wish card
     treatName: "BONE",
     sprites: { body: DOG_TOP, legs: LEGS, tail: TAIL, shades: SHADES, treat: BONE },
@@ -119,6 +120,15 @@ window.HB = window.HB || {};
     face: {
       eyes: { xs: [11, 15], y: 4, lid: "O" },
       mouth: { xs: [13, 14], y: 7, open: ["K", "m"] },
+    },
+
+    // sounds as data: notes of { freq, dur, slide, vol, at, type }, played by audio.js
+    sounds: {
+      voice: [
+        { freq: 520, dur: 0.07, slide: -180, vol: 0.25 },
+        { freq: 440, dur: 0.09, slide: -200, vol: 0.25, at: 0.1 },
+      ],
+      alert: [{ freq: 700, dur: 0.06, slide: 300, vol: 0.2 }],   // woken up, startled
     },
 
     voice: {

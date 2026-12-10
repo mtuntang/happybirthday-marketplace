@@ -85,16 +85,18 @@ change mechanics. The seven party goals (`wish`, `pop`, `pet`, `gifts`, `fw`,
 - **Character** (`js/packs/characters/<id>.js`): body sprites, leg poses, tail
   frames, width and height, `anchors` (head, mouth, hat, crown, shades, tail,
   legs, tap box, speech bubble, and the other points the engine hangs things
-  on), the face (eyes and open mouth), `voice` lines, and the treat sprite and
-  name. The anchors replace the pup's old hardcoded offsets.
+  on), the face (eyes and open mouth), `voice` lines, its `sounds` (a voice and
+  an alert, as lists of oscillator notes that `audio.js` plays), and the treat
+  sprite and name. The anchors replace the pup's old hardcoded offsets.
 - **Occasion** (`js/packs/occasions/<id>.js`): the centerpiece with its candle
   slots (the age rule lives here), the hat the character wears, the three
-  presents and what they hold, the flyer and its banner, the song, and all
-  copy, including the lock screen's. Copy that names the character takes it as
+  presents and what they hold, the flyer, its banner and the sound of its pass,
+  the song, and all copy, including the lock screen's and the page's own text
+  (title screen, goals intro, the stage's screen-reader label). Copy that names the character takes it as
   an argument, so one occasion works with every character.
 - **Scenery** (`js/packs/sceneries/<id>.js`): the background bake function,
-  ambient effects (clouds, bunting, butterflies), the sun and its click gag, and
-  extra palette colors. A scenery can add palette keys but never redefine one,
+  ambient effects (clouds, bunting, butterflies), the sun and its click gag, the
+  ground shadow and tap-spark colors, and extra palette colors. A scenery can add palette keys but never redefine one,
   so sprites keep their colors. `packs.js` throws at load on a redefinition.
 
 The engine keeps the mechanics: the character's state machine, balloons,
@@ -107,8 +109,9 @@ the core files read.
 Two rules keep the seams honest. `packages/spec/src/catalog.ts` is the only list
 of packs, and the schema's enums derive from it. A test checks that every catalog
 id has a file and every file is in the catalog. A second test fails if
-`party.js`, `lock.js`, `ui.js`, `audio.js`, `boot.js` or `packs.js` mention a
-pack's id or content, comments included.
+`index.html`, `party.js`, `lock.js`, `ui.js`, `audio.js`, `boot.js` or `packs.js`
+mention a pack's id or content, comments included. The page's static text is
+neutral and `ui.js` words it from the occasion pack at load.
 
 A pack is `active` or `retired`. A retired pack leaves the builder but keeps
 rendering. Old links depend on that rule, so packs are never deleted.

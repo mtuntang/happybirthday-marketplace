@@ -68,10 +68,13 @@ window.HB = window.HB || {};
     s.stop(t + dur + 0.02);
   }
 
+  /* a pack's sound, as data: a list of notes { freq, dur, type, vol, slide, at } */
+  const play = (notes) => notes.forEach((n) => tone(n.freq, n.dur, n));
+
   const sfx = {
     pop()    { noise(0.12, { vol: 0.5, freq: 1800, q: 0.7 }); tone(900, 0.06, { slide: -600, vol: 0.15 }); },
-    bark()   { tone(520, 0.07, { slide: -180, vol: 0.25 }); tone(440, 0.09, { slide: -200, vol: 0.25, at: 0.1 }); },
-    yip()    { tone(700, 0.06, { slide: 300, vol: 0.2 }); },
+    voice()  { play(HB.pack.character.sounds.voice); },
+    alert()  { play(HB.pack.character.sounds.alert); },
     jump()   { tone(300, 0.12, { slide: 500, vol: 0.15 }); },
     chomp()  { noise(0.05, { vol: 0.3, freq: 600, q: 2 }); },
     blow()   { noise(0.35, { vol: 0.35, freq: 900, q: 0.4, type: "lowpass" }); },
@@ -83,26 +86,34 @@ window.HB = window.HB || {};
     relight(){ [392, 523].forEach((f, i) => tone(f, 0.1, { type: "triangle", at: 0.06 * i, vol: 0.2 })); },
     clank()  { noise(0.08, { vol: 0.35, freq: 3500, q: 3 }); tone(1900, 0.12, { type: "triangle", vol: 0.12, slide: -300 }); noise(0.08, { vol: 0.25, freq: 2800, q: 3, at: 0.09 }); tone(1600, 0.1, { type: "triangle", vol: 0.1, slide: -250, at: 0.09 }); },
     click()  { tone(1200, 0.03, { vol: 0.08 }); },
-    /* jet roar: looping noise swept high -> low (doppler-ish), swelling in and out */
-    jet(dur = 3.5) {
+    /* The flyer's pass, from HB.pack.occasion.flyer.sound. Any of: `noise`, a looping
+       noise swept `from` -> `to` Hz and swelling in and out (doppler-ish); `tone`, one
+       note over the whole pass; `jingle`, short notes repeated every `gap` s. */
+    flyer(dur = 3.5) {
+      const { noise: n, tone: t1, jingle } = HB.pack.occasion.flyer.sound;
       if (!ensure() || muted) return;
-      const t = ac.currentTime;
-      const s = ac.createBufferSource();
-      s.buffer = noiseBuf;
-      s.loop = true;
-      const f = ac.createBiquadFilter();
-      f.type = "bandpass";
-      f.Q.value = 0.7;
-      f.frequency.setValueAtTime(2400, t);
-      f.frequency.exponentialRampToValueAtTime(350, t + dur);
-      const g = ac.createGain();
-      g.gain.setValueAtTime(0.001, t);
-      g.gain.exponentialRampToValueAtTime(0.5, t + dur * 0.45);
-      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-      s.connect(f).connect(g).connect(master);
-      s.start(t);
-      s.stop(t + dur + 0.05);
-      tone(1500, dur * 0.9, { type: "sawtooth", vol: 0.035, slide: -1100 });
+      if (n) {
+        const t = ac.currentTime;
+        const s = ac.createBufferSource();
+        s.buffer = noiseBuf;
+        s.loop = true;
+        const f = ac.createBiquadFilter();
+        f.type = "bandpass";
+        f.Q.value = n.q;
+        f.frequency.setValueAtTime(n.from, t);
+        f.frequency.exponentialRampToValueAtTime(n.to, t + dur);
+        const g = ac.createGain();
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.exponentialRampToValueAtTime(n.peak, t + dur * 0.45);
+        g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        s.connect(f).connect(g).connect(master);
+        s.start(t);
+        s.stop(t + dur + 0.05);
+      }
+      if (t1) tone(t1.freq, dur * 0.9, t1);
+      if (jingle) {
+        for (let i = 0; i * jingle.gap < dur; i++) tone(jingle.notes[i % jingle.notes.length], jingle.len, { ...jingle, at: i * jingle.gap });
+      }
     },
     roll()   { noise(0.6, { vol: 0.35, freq: 1200, q: 0.5 }); tone(500, 0.5, { type: "sawtooth", vol: 0.05, slide: 600 }); },
     twinkle(){ [1568, 2093, 2637].forEach((f, i) => tone(f, 0.08, { type: "triangle", at: 0.05 * i, vol: 0.1 })); },
