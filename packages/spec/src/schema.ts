@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { packIds } from "./catalog";
 import { fontSupports } from "./font";
 
 const codePoints = (s: string) => [...s].length;
@@ -44,9 +45,9 @@ const reward = z.discriminatedUnion("kind", [
 
 export const CardSpec = z.strictObject({
   v: z.literal(1),
-  occasion: z.enum(["birthday"]),
-  scenery: z.enum(["meadow"]),
-  character: z.enum(["pup"]),
+  occasion: z.enum(packIds("occasion")),
+  scenery: z.enum(packIds("scenery")),
+  character: z.enum(packIds("character")),
   recipient: z.strictObject({
     name: z
       .string()

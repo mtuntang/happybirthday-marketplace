@@ -1,7 +1,8 @@
 /* ==========================================================================
    PAGE UI — everything outside the canvas
    spec -> params, title screen + optional welcome song, toolbar buttons,
-   dialogs, the reward, rotating hints. Loaded BEFORE party.js, which calls back into HB.ui.
+   dialogs, the reward, rotating hints. The words come from the occasion pack
+   (HB.pack.occasion.copy). Loaded BEFORE party.js, which calls back into HB.ui.
    ========================================================================== */
 window.HB = window.HB || {};
 
@@ -20,12 +21,11 @@ window.HB = window.HB || {};
   };
   HB.params = params;
 
-  const title = params.name ? `Happy Birthday, ${params.name}!` : "Happy Birthday!";
+  const { character, occasion } = HB.pack, copy = occasion.copy;
+  const title = copy.title(params.name);
   $("greeting").textContent = title;
   document.title = title;
-  $("subtitle").textContent = params.age
-    ? `${params.age} looks good on you!`
-    : "a tiny pixel party, just for you";
+  $("subtitle").textContent = copy.subtitle(params.age);
   $("start-name").textContent = params.name ? `for ${params.name}` : "a pixel party";
 
   /* ---------------- welcome song (optional: no <audio id="welcome-song">, no song) */
@@ -102,7 +102,7 @@ window.HB = window.HB || {};
     $("stage").focus({ preventScroll: true });
     setTimeout(() => {
       if (!HB.audio.isMuted()) playWelcome(true);
-      // explain the goals + reward. The welcome F-14 flyby waits until that
+      // explain the goals + reward. The welcome flyby waits until that
       // popup is closed so it isn't hidden behind it.
       setTimeout(() => {
         updateGoals(game().GOALS, game().goals());
@@ -162,10 +162,8 @@ window.HB = window.HB || {};
   // wish card, opened after the candles go out
   function openCard() {
     $("card-title").textContent = title;
-    $("card-msg").textContent = params.msg ||
-      "Another trip around the sun! Wishing you a year full of cake, sunny naps, " +
-      "happy zoomies and people (and pups) who think you're the very best.";
-    $("card-from").textContent = params.from ? `with love, ${params.from}` : "with love & tail wags";
+    $("card-msg").textContent = params.msg || copy.cardMessage(character);
+    $("card-from").textContent = params.from ? `with love, ${params.from}` : copy.cardFrom(character);
     openDialog($("card"));
   }
 
@@ -238,7 +236,7 @@ window.HB = window.HB || {};
       rewardBuilt = true;
       if (reward.kind === "collage") buildCollage(); else buildLetter();
     }
-    $("collage-title").textContent = params.name ? `Happy Birthday, ${params.name} ♥` : "Happy Birthday ♥";
+    $("collage-title").textContent = copy.collageTitle(params.name);
     openDialog($("collage"));
   }
   function unlockReward() {
@@ -256,22 +254,10 @@ window.HB = window.HB || {};
   $("btn-open-reward").addEventListener("click", () => { $("goals").close(); openCollage(); });
 
   /* ---------------- rotating hints + screen-reader announcements ---- */
-  const HINTS = [
-    "Tap the balloons to pop them",
-    "Tap the pup for pets",
-    "Tap the grass and the pup trots over",
-    "Tap the ball to play fetch!",
-    "Open the presents!",
-    "Blow out the candles!",
-    "Tap the sky for sparkle bursts",
-    "Tap the F-14 for a barrel roll!",
-    ...(window.matchMedia("(pointer: coarse)").matches
-      ? ["Tap high in the sky for sparkles"]
-      : ["Arrow keys walk the pup, space jumps, J calls the jet"]),
-    "The pup naps if you go quiet...",
-    "Psst... the sun is ticklish",
-    "Finish every party goal for a special reward",
-  ];
+  const HINTS = copy.hints(character, {
+    coarse: window.matchMedia("(pointer: coarse)").matches,
+    sceneryHint: HB.pack.scenery.hint,
+  });
   let hintI = 0;
   const hint = $("hint");
   hint.textContent = HINTS[0];

@@ -9,7 +9,7 @@
    their own slower rates (6–10 fps) for that hand-animated feel.
 
    Sections:
-     1. setup + helpers          5. pup (state machine)
+     1. setup + helpers          5. character (state machine)
      2. state + layout           6. update
      3. background (baked)       7. render
      4. actions (pop, blow...)   8. input, loop, public API
@@ -22,6 +22,10 @@
   const sfx = HB.audio.sfx;
   const params = HB.params || {};
   const ui = HB.ui || {};
+  // the three packs the spec chose (see packs.js): who, what for, and where
+  const { character, occasion, scenery: sceneryPack } = HB.pack;
+  const A = character.anchors, voice = character.voice, copy = occasion.copy, flyer = occasion.flyer;
+  const CS = character.sprites, OS = occasion.sprites;
 
   const canvas = document.getElementById("stage");
   const ctx = canvas.getContext("2d");
@@ -48,118 +52,73 @@
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
   }
-  const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+  const inBox = (x, y, bx, by, bw, bh) =>
+    x >= bx - TOUCH && x < bx + bw + TOUCH && y >= by - TOUCH && y < by + bh + TOUCH;
 
   /* ------------------------------------------------------------------ 2 */
-  const GOALS = [
-    { id: "wish",  name: "MAKE A WISH",  desc: "Blow out every candle" },
-    { id: "pop",   name: "POP STAR",     desc: "Pop 10 balloons" },
-    { id: "pet",   name: "GOOD PUP",     desc: "Pet the pup 5 times" },
-    { id: "gifts", name: "UNWRAPPED",    desc: "Open every present" },
-    { id: "fw",    name: "SKY PAINTER",  desc: "Launch 5 sky sparkles" },
-    { id: "fetch", name: "FETCH!",       desc: "Throw the ball for the pup 3 times" },
-    { id: "topgun", name: "TOP GUN",     desc: "Make the Tomcat do a barrel roll" },
-  ];
+  // The goals are the same for every card; the occasion only names them.
+  const GOAL_IDS = ["wish", "pop", "pet", "gifts", "fw", "fetch", "topgun"];
+  const TARGET = { pop: 10, pet: 5, fw: 5, fetch: 3 }; // what the counting goals count to
+  const goalCopy = copy.goals(character, TARGET);
+  const GOALS = GOAL_IDS.map((id) => ({ id, ...goalCopy[id] }));
 
   const nameOk = params.name && font.supports(params.name);
-  const WISHES = [
-    "YAY!", "BEST DAY EVER", "STAY AWESOME", "MORE CAKE!", "WOOF WOOF",
-    "LEVEL UP!", "HUGS!", "YOU ROCK", "SO LOVED", "PARTY TIME", "WISH BIG",
-    "HIP HIP HOORAY", "♥ ♥ ♥", "CAKE O'CLOCK",
-  ].concat(nameOk ? [`HI ${params.name}!`, `GO ${params.name}!`] : []);
+  const WISHES = copy.wishes(character, nameOk ? params.name : null);
 
   const state = {
     t: 0, lastInput: 0,
     pops: 0, pets: 0, fireworks: 0,
     goals: new Set(),
     partyT: 0, autoFwT: 0,
-    sunClicks: 0, sunCool: false,
     celebrated: false, legend: false, rewarded: false,
     fetches: 0,
-    jetT: Infinity, // countdown to the next automatic F-14 flyby
+    jetT: Infinity, // countdown to the next automatic flyby
   };
 
-  let clouds = [], butterflies = [], flags = [];
   const balloons = [], particles = [], floaters = [], rockets = [];
   const paws = [], treats = [], banners = [], flyers = [];
   let candles = [], gifts = [];
-  const L = {}; // layout: table, plate, cake, sun
+  const L = {}; // layout: table, centerpiece, the character's walking range
 
   const dog = {
     x: 30, jy: 0, vy: 0, facing: 1, state: "idle",
     anim: 0, idleT: 3, blinkT: 3, happyT: 0, mouthT: 0,
     target: null, run: false, eatT: 0, zT: 0,
-    bubble: null, bubbleT: 0, hat: "party", manual: 0,
+    bubble: null, bubbleT: 0, hat: occasion.hat, manual: 0,
   };
-  const dogY = () => FEET - 16 + dog.jy;
-  const DOG_W = 24;
-  const headX = () => dog.x + (dog.facing > 0 ? 14 : DOG_W - 14); // centre of the pup's face
+  const DOG_W = character.width;
+  const dogY = () => FEET - character.height + dog.jy;
+  const headX = () => dog.x + (dog.facing > 0 ? A.head : DOG_W - A.head); // centre of the face
+
+  // The scenery's view of the world. LW and SKY change on resize, so they are getters.
+  const scenery = sceneryPack.create({
+    get LW() { return LW; }, get SKY() { return SKY; },
+    LH, GROUND, REDUCED, state, P, draw, dot, rand, pick, seeded, clamp, inBox,
+    particles, sfx, floatText, burst, rebake: bakeBackground,
+  });
 
   function layout() {
     L.table = { x: LW - 36 - 6, y: FEET - 12 };
-    L.plate = { x: L.table.x + 4, y: L.table.y - 2 };
-    L.cake = { x: L.table.x + 6, y: L.plate.y - 12 };
-    L.sun = { x: Math.round(LW * 0.12), y: 22 };
+    L.centerpiece = occasion.centerpiece.layout(L.table);
     L.dogMin = 2;
-    L.dogMax = LW - 26;
+    L.dogMax = LW - (DOG_W + 2);
 
-    const giftDefs = [
-      { kind: "bone",     sw: { a: "B", b: "S", c: "C", r: "Y", s: "O" }, x: L.table.x - 13 },
-      { kind: "crown",    sw: { a: "m", b: "p", c: "W", r: "S", s: "B" }, x: L.table.x - 26 },
-      { kind: "balloons", sw: { a: "T", b: "G", c: "L", r: "m", s: "P" }, x: LW - 14 },
-    ];
+    const giftDefs = occasion.gifts.map((def) => ({ def, kind: def.kind, sw: def.swaps, x: def.x(L.table, LW) }));
     if (!gifts.length) {
       gifts = giftDefs.map((g) => ({ ...g, y: FEET - 11, open: false, lid: null }));
     } else {
       gifts.forEach((g, i) => { g.x = giftDefs[i].x; });
     }
     buildCandles();
-
-    const r = seeded(7);
-    const prevX = clouds.map((c) => c.x);
-    clouds = Array.from({ length: Math.max(3, Math.round(LW / 55)) + Math.round(SKY / 30) }, (_, i) => ({
-      x: r() * LW, y: 6 + Math.floor(r() * 34) - Math.floor(r() * SKY * 0.85), small: i % 2 === 1, speed: 1.5 + r() * 2.5,
-    }));
-    clouds.forEach((c, i) => { if (prevX[i] != null) c.x = prevX[i]; }); // no jump on resize
-
-    flags = [];
-    const flagCols = [["p", "m"], ["Y", "O"], ["S", "B"], ["L", "G"], ["g", "D"]];
-    for (let x = 3, i = 0; x < LW - 3; x += 8, i++) flags.push({ x, y: wireY(x + 2), sw: { b: flagCols[i % 5][0], a: flagCols[i % 5][1] }, i });
-
-    if (!butterflies.length)
-      butterflies = Array.from({ length: 4 }, (_, i) => ({
-        x: rand(0, LW), y: rand(70, 94), ph: rand(0, 6), vx: rand(6, 12) * (i % 2 ? 1 : -1),
-        sw: { b: ["p", "Y", "S", "D"][i] },
-      }));
+    scenery.layout();
 
     dog.x = clamp(dog.x, L.dogMin, L.dogMax);
     bakeBackground();
   }
 
-  function wireY(x) {
-    const half = LW / 2, u = (x - half) / half;
-    return Math.round(3 + 13 * (1 - u * u));
-  }
-
   function buildCandles() {
     const prev = candles;
-    const age = params.age;
-    const cx = L.cake.x, cy = L.cake.y;
-    candles = [];
-    if (age && age >= 8) {
-      // number candles, one per digit
-      const digits = String(age).slice(0, 3).split("");
-      const w = digits.length * 8 - 2;
-      const x0 = Math.round(cx + 12 - w / 2);
-      digits.forEach((d, i) => candles.push({ kind: "digit", ch: d, x: x0 + i * 8, y: cy - 10, w: 6, color: i % 2 ? "p" : "S", lit: true }));
-    } else {
-      const n = age || 5;
-      const stripes = ["S", "p", "L", "Y", "C", "O", "m"];
-      const slot = 22 / n;
-      for (let i = 0; i < n; i++) {
-        candles.push({ kind: "stick", x: cx + 1 + Math.floor(slot * (i + 0.5)) - 1, y: cy - 6, w: 2, color: stripes[i % stripes.length], lit: true });
-      }
-    }
+    candles = occasion.centerpiece.candles(params.age, L.centerpiece.anchor);
     candles.forEach((c, i) => { if (prev[i]) c.lit = prev[i].lit; c.ph = Math.random() * 3; });
   }
 
@@ -167,74 +126,7 @@
   const bg = document.createElement("canvas");
   function bakeBackground() {
     bg.width = LW; bg.height = LH;
-    const b = bg.getContext("2d");
-    const r = seeded(42);
-
-    // sky: pastel day bands with ordered-dither transitions
-    const bands = [[0, "N"], [20, "S"], [44, "C"], [62, "p"], [72, "Y"]];
-    for (let y = 0; y < GROUND; y++) {
-      for (let x = 0; x < LW; x++) {
-        let col = bands[0][1];
-        for (let i = 0; i < bands.length; i++) {
-          const [by, c] = bands[i];
-          if (y >= by + 3) col = c;
-          else if (y >= by - 3 && i > 0) {
-            const t = (y - (by - 3)) / 6; // 0..1 through the transition
-            col = BAYER[y & 3][x & 3] < t * 16 ? c : bands[i - 1][1];
-            break;
-          } else break;
-        }
-        dot(b, x, y, col);
-      }
-    }
-
-    // secret rainbow, drawn into the sky before the hills cover its feet
-    if (state.sunCool) {
-      const cx = LW * 0.55, cy = GROUND + 6, cols = ["m", "R", "O", "Y", "L", "S", "D"];
-      for (let y = 0; y < GROUND; y++) for (let x = 0; x < LW; x++) {
-        const k = Math.floor((Math.hypot(x - cx, (y - cy) * 1.15) - 48) / 2);
-        if (k >= 0 && k < cols.length) dot(b, x, y, cols[k]);
-      }
-    }
-
-    // far hills + tiny village of pastel cottages
-    const farY = (x) => Math.round(72 + 4 * Math.sin(x * 0.045 + 0.5) + 2 * Math.sin(x * 0.11));
-    for (let x = 0; x < LW; x++) for (let y = farY(x); y < GROUND; y++) dot(b, x, y, "F");
-    for (let i = 0; i < Math.max(2, LW / 60); i++) {
-      const hx = Math.floor(10 + r() * (LW - 20)), hy = farY(hx);
-      b.fillStyle = P.W;
-      b.fillRect(hx - 2, hy - 3, 5, 4);
-      b.fillStyle = P[["m", "S", "R"][Math.floor(r() * 3)]];
-      b.fillRect(hx - 3, hy - 4, 7, 1);
-      b.fillRect(hx - 2, hy - 5, 5, 1);
-      b.fillRect(hx - 1, hy - 6, 3, 1);
-      dot(b, hx - 1, hy - 2, "S");
-      dot(b, hx + 1, hy - 1, "P");
-    }
-    // near hills
-    const nearY = (x) => Math.round(84 + 3 * Math.sin(x * 0.06 + 2) + 1.5 * Math.sin(x * 0.17));
-    for (let x = 0; x < LW; x++) {
-      const ny = nearY(x);
-      for (let y = ny; y < GROUND; y++) dot(b, x, y, y === ny ? "G" : "T");
-    }
-    // ground: lit top edge, dithered fade to teal
-    for (let y = GROUND; y < LH; y++) {
-      for (let x = 0; x < LW; x++) {
-        let col = y === GROUND ? "L" : "G";
-        const d = y - (GROUND + 8);
-        if (d >= 0) col = BAYER[y & 3][x & 3] < Math.min(16, d * 3) ? "T" : "G";
-        dot(b, x, y, col);
-      }
-    }
-    // grass tufts + flowers
-    for (let i = 0; i < LW / 4; i++) {
-      const x = Math.floor(r() * LW), y = GROUND + Math.floor(r() * 14);
-      if (y === GROUND) { dot(b, x, y - 1, "L"); dot(b, x + 2, y - 1, "L"); }
-      else if (r() < 0.25) { dot(b, x, y, pick(["p", "Y", "W"])); dot(b, x, y + 1, "T"); }
-      else dot(b, x, y, "L");
-    }
-    // bunting string
-    for (let x = 0; x < LW; x++) dot(b, x, wireY(x), "D");
+    scenery.bake(bg.getContext("2d"));
   }
 
   /* ------------------------------------------------------------------ 4 */
@@ -307,10 +199,10 @@
     } else {
       floatText(pick(WISHES), bx + 4, b.y, pick(["W", "Y", "C", "p", "L"]));
     }
-    if (state.pops >= 10) unlock("pop");
+    if (state.pops >= TARGET.pop) unlock("pop");
     if (dog.state === "idle" && Math.abs(bx - dog.x - 12) < 40 && Math.random() < 0.5) {
       dog.facing = bx > dog.x + 12 ? 1 : -1;
-      bark("!");
+      bark(voice.alert);
     }
     if (b.ambient && !REDUCED) setTimeout(() => spawnBalloon(), rand(800, 3000));
   }
@@ -330,7 +222,7 @@
       particles.push({ kind: "spark", layer: "sky", x: r.tx, y: r.ty, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, g: 22, drag: 1.4, life: rand(1, 1.6), max: 1.6, ramp: r.ramp, trail: [] });
     }
     particles.push({ kind: "flash", layer: "sky", x: r.tx, y: r.ty, life: 0.1, max: 0.1 });
-    if (dog.state === "idle" && Math.random() < 0.3) bark(pick(["WOW!", "!", "OOH"]));
+    if (dog.state === "idle" && Math.random() < 0.3) bark(pick(voice.fireworks));
   }
 
   function blowCandle(c) {
@@ -345,12 +237,12 @@
   }
   function wind() {
     for (let k = 0; k < 10; k++) {
-      particles.push({ kind: "pix", x: L.cake.x - rand(20, 40), y: L.cake.y - rand(2, 14), vx: rand(60, 90), vy: rand(-4, 4), g: 0, drag: 0, life: 0.6, max: 0.6, color: pick(["W", "g"]) });
+      particles.push({ kind: "pix", x: L.centerpiece.anchor.x - rand(20, 40), y: L.centerpiece.anchor.y - rand(2, 14), vx: rand(60, 90), vy: rand(-4, 4), g: 0, drag: 0, life: 0.6, max: 0.6, color: pick(["W", "g"]) });
     }
   }
   function blowAll() {
     const lit = candles.filter((c) => c.lit);
-    if (!lit.length) { banner("ALL OUT! RELIGHT?", "W", 1.6); return; }
+    if (!lit.length) { banner(copy.allOut, "W", 1.6); return; }
     sfx.blow();
     wind();
     lit.forEach((c, i) => setTimeout(() => blowCandle(c), 120 + i * 110));
@@ -360,14 +252,14 @@
     gifts.forEach((g) => { g.open = false; g.lid = null; });
     state.celebrated = false;
     sfx.relight();
-    banner("PARTY AGAIN!", "p", 1.6);
+    banner(copy.relit, "p", 1.6);
   }
 
   function celebrate() {
     if (state.celebrated) return;
     state.celebrated = true;
     unlock("wish");
-    banner("HAPPY BIRTHDAY!", "p", 3, true);
+    banner(copy.celebrate, "p", 3, true);
     party(6);
     burst(4, FEET, 40, { angle: -Math.PI / 3, spread: 0.4, min: 50, max: 90, up: 0 });
     burst(LW - 4, FEET, 40, { angle: -Math.PI * 2 / 3, spread: 0.4, min: 50, max: 90, up: 0 });
@@ -386,40 +278,25 @@
     g.lid = { x: g.x, y: g.y, vx: rand(-25, 25), vy: -70, rot: 0 };
     sfx.unwrap();
     burst(g.x + 5, g.y + 4, 16, { up: 40 });
-    if (g.kind === "bone") {
+    if (g.kind === "treat") {
       treats.push({ x: g.x + 2, y: g.y - 2, vx: rand(-30, -15), vy: -60, landed: false });
-      floatText("A BONE!", g.x + 5, g.y - 8, "W");
-    } else if (g.kind === "crown") {
-      flyers.push({ grid: S.CROWN, x: g.x + 2, y: g.y - 4, t: 0, dur: 1.1 });
-      floatText("FOR THE PUP?", g.x + 5, g.y - 8, "p");
+    } else if (g.kind === "hat") {
+      flyers.push({ def: g.def, x: g.x + 2, y: g.y - 4, t: 0, dur: 1.1 });
     } else {
       for (let i = 0; i < 6; i++) spawnBalloon({ x: g.x + rand(-6, 6), y: g.y - i * 4, ambient: false });
-      floatText("SURPRISE!", g.x + 5, g.y - 8, "L");
     }
+    floatText(g.def.text(character), g.x + 5, g.y - 8, g.def.color);
     if (gifts.every((x) => x.open)) unlock("gifts");
   }
 
-  function clickSun() {
-    state.sunClicks++;
-    sfx.twinkle();
-    for (let k = 0; k < 6; k++) particles.push({ kind: "pix", layer: "sky", x: L.sun.x + 6, y: L.sun.y + 6, vx: rand(-30, 30), vy: rand(-30, 30), g: 0, drag: 2, life: 0.6, max: 0.6, color: pick(["W", "Y", "O"]) });
-    if (state.sunClicks < 3) { floatText(state.sunClicks === 1 ? "HEHE" : "THAT TICKLES", L.sun.x + 6, L.sun.y + 14, "O"); return; }
-    if (!state.sunCool) {
-      state.sunCool = true;
-      bakeBackground(); // paints the rainbow in
-      floatText("STAY SUNNY!", L.sun.x + 6, L.sun.y + 14, "O");
-      burst(L.sun.x + 6, L.sun.y + 6, 30, { colors: ["Y", "O", "W", "p"] });
-    }
-  }
-
-  /* ---- F-14 Tomcat flyby: tows a birthday banner, leaves a pastel trail,
+  /* ---- flyby: the occasion's flyer tows a banner, leaves a pastel trail,
      does a barrel roll when clicked ---- */
-  const JET_W = 40, JET_H = 15, ROLL_T = 0.9;
+  const JET_W = flyer.w, JET_H = flyer.h, ROLL_T = 0.9;
   let jet = null;
   function flyby() {
     if (jet) return false;
     const dir = Math.random() < 0.7 ? 1 : -1;
-    const text = nameOk ? `HAPPY BIRTHDAY ${params.name}!` : "HAPPY BIRTHDAY!";
+    const text = copy.flyerText(nameOk ? params.name : null);
     const bw = font.measure(text) + 10;
     const speed = 62;
     jet = {
@@ -434,8 +311,8 @@
     if (!jet || jet.roll > 0) return;
     jet.roll = ROLL_T;
     sfx.roll();
-    floatText("BARREL ROLL!", jet.x + JET_W / 2, jet.y + JET_H + 3, "Y", { vy: 6 });
-    if (dog.state === "idle" || dog.state === "walk") bark(pick(["WOW!", "COOL!"]));
+    floatText(copy.barrelRoll, jet.x + JET_W / 2, jet.y + JET_H + 3, "Y", { vy: 6 });
+    if (dog.state === "idle" || dog.state === "walk") bark(pick(voice.jetRoll));
     unlock("topgun");
   }
   function updateJet(dt) {
@@ -455,12 +332,12 @@
     // pastel smoke trail from the nozzles
     if (!REDUCED && Math.random() < dt * 40) {
       const nx = j.dir > 0 ? j.x : j.x + JET_W;
-      particles.push({ kind: "puff", layer: "sky", x: nx - j.dir * 3, y: j.y + 8.5 + rand(-1, 1), vx: -j.dir * 6, vy: rand(-2, 2), g: 0, drag: 1, life: 1.3, max: 1.3, color: pick(["p", "C", "Y", "L", "D"]) });
+      particles.push({ kind: "puff", layer: "sky", x: nx - j.dir * 3, y: j.y + flyer.nozzle.y + 0.5 + rand(-1, 1), vx: -j.dir * 6, vy: rand(-2, 2), g: 0, drag: 1, life: 1.3, max: 1.3, color: pick(flyer.trail) });
     }
-    // the pup notices it going overhead
+    // the character notices it going overhead
     if (!j.barked && Math.abs(j.x + JET_W / 2 - (dog.x + DOG_W / 2)) < 16) {
       j.barked = true;
-      if (dog.state === "idle" || dog.state === "walk") { dog.facing = j.dir; bark(pick(["ZOOM!", "WOW!", "WOOF!"])); }
+      if (dog.state === "idle" || dog.state === "walk") { dog.facing = j.dir; bark(pick(voice.jetPass)); }
     }
     const tail = j.dir > 0 ? j.x - 12 - j.bw : j.x + JET_W + 12 + j.bw;
     if ((j.dir > 0 && tail > LW + 2) || (j.dir < 0 && tail < -2)) jet = null;
@@ -473,10 +350,11 @@
     c = document.createElement("canvas");
     c.width = w; c.height = 11;
     const x = c.getContext("2d");
-    x.fillStyle = P.K; x.fillRect(0, 0, w, 11);
-    x.fillStyle = P.W; x.fillRect(1, 1, w - 2, 9);
-    x.fillStyle = P.p; x.fillRect(1, 1, w - 2, 1); x.fillRect(1, 9, w - 2, 1);
-    font.text(x, text, Math.floor(w / 2), 3, { color: "m", outline: null, align: "center" });
+    const st = flyer.banner;
+    x.fillStyle = P[st.edge]; x.fillRect(0, 0, w, 11);
+    x.fillStyle = P[st.fill]; x.fillRect(1, 1, w - 2, 9);
+    x.fillStyle = P[st.trim]; x.fillRect(1, 1, w - 2, 1); x.fillRect(1, 9, w - 2, 1);
+    font.text(x, text, Math.floor(w / 2), 3, { color: st.ink, outline: null, align: "center" });
     bannerBufs.set(text, c);
     return c;
   }
@@ -489,12 +367,12 @@
     // tow rope + waving banner (drawn in 1px columns offset by a sine wave)
     const gap = 12;
     const bx = j.dir > 0 ? x - gap - j.bw : x + JET_W + gap;
-    const by = y + 4;
+    const by = y + flyer.tow.bannerY;
     const rx0 = j.dir > 0 ? x : x + JET_W - 1;
     const rx1 = j.dir > 0 ? bx + j.bw : bx - 1;
     for (let i = 0; i <= gap; i++) {
       const k = i / gap;
-      dot(ctx, rx0 + (rx1 - rx0) * k, y + 9 + (by + 5 - (y + 9)) * k + Math.sin(k * Math.PI) * 1.5, "D");
+      dot(ctx, rx0 + (rx1 - rx0) * k, y + flyer.tow.y + (by + 5 - (y + flyer.tow.y)) * k + Math.sin(k * Math.PI) * 1.5, flyer.tow.rope);
     }
     const buf = bannerBuf(j.text, j.bw);
     for (let i = 0; i < j.bw; i++) {
@@ -508,13 +386,13 @@
     const len = (j.roll > 0 ? 5 : 2) + fl;
     for (let i = 1; i <= len; i++) {
       const fx = j.dir > 0 ? x - i : x + JET_W - 1 + i;
-      const col = i <= 1 ? "W" : i <= 2 ? "Y" : i <= 4 ? "O" : "R";
-      dot(ctx, fx, y + 8, col);
-      if (i < len - 1) dot(ctx, fx, y + 9, col === "W" ? "Y" : col);
+      const col = flyer.flame[Math.min(i, flyer.flame.length) - 1];
+      dot(ctx, fx, y + flyer.nozzle.y, col);
+      if (i < len - 1) dot(ctx, fx, y + flyer.nozzle.y + 1, col === "W" ? "Y" : col);
     }
 
     // the jet itself; a barrel roll squashes it vertically through +1 .. -1
-    const img = HB.compileSprite(S.F14);
+    const img = HB.compileSprite(flyer.sprite);
     const sy = j.roll > 0 ? Math.cos((1 - j.roll / ROLL_T) * Math.PI * 2) : 1;
     const h = Math.max(1, Math.round(JET_H * Math.abs(sy)));
     ctx.save();
@@ -525,7 +403,7 @@
   }
 
   /* ------------------------------------------------------------------ 5 */
-  function bark(text = "WOOF!") {
+  function bark(text) {
     dog.mouthT = 0.35;
     say(text);
     sfx.bark();
@@ -533,17 +411,17 @@
   function petDog() {
     if (dog.state === "sleep") {
       dog.state = "idle";
-      say("!", 0.8);
+      say(voice.alert, 0.8);
       sfx.yip();
       jump();
       return;
     }
     state.pets++;
     dog.happyT = 1.6;
-    hearts(headX(), dogY() - 4, 3);
-    if (Math.random() < 0.5) bark(pick(["WOOF!", "♥", "ARF!"]));
+    hearts(headX(), dogY() + A.hearts.dy, 3);
+    if (Math.random() < 0.5) bark(pick(voice.pet));
     jump();
-    if (state.pets >= 5) unlock("pet");
+    if (state.pets >= TARGET.pet) unlock("pet");
   }
   function jump() {
     if (dog.state === "jump" || dog.state === "eat") return;
@@ -558,15 +436,15 @@
     if (dog.state !== "jump") dog.state = "walk";
   }
 
-  /* ---- fetch: tap the ball, the pup chases it, carries it back, drops it.
+  /* ---- fetch: tap the ball, the character chases it, carries it back, drops it.
      ball.x/y is the sprite's top-left; it rests with its bottom on FEET. */
   const BALL_R = FEET - 5;
   const ball = { x: 0, y: BALL_R, vx: 0, vy: 0, state: "rest", chase: false, home: 0 };
-  // where the pup's mouth is, in world x, for the way it is facing
-  const mouthX = () => dog.x + (dog.facing > 0 ? 15 : 8);
+  // where the mouth is, in world x, for the way the character is facing
+  const mouthX = () => dog.x + (dog.facing > 0 ? A.mouth.right : A.mouth.left);
   function throwBall() {
     if (ball.state !== "rest") return;
-    if (dog.state === "sleep") { dog.state = "idle"; say("!", 0.8); sfx.yip(); }
+    if (dog.state === "sleep") { dog.state = "idle"; say(voice.alert, 0.8); sfx.yip(); }
     if (dog.state === "eat") return;
     const cx = ball.x + 2;
     const dir = cx < LW / 2 ? 1 : -1;            // throw toward the roomier side
@@ -576,7 +454,7 @@
     ball.chase = true;
     ball.home = clamp(dog.x, L.dogMin, L.dogMax);
     sfx.jump();
-    if (dog.state === "idle" || dog.state === "walk") bark(pick(["!", "BALL!", "WOOF!"]));
+    if (dog.state === "idle" || dog.state === "walk") bark(pick(voice.throw));
   }
   function updateBall(dt) {
     if (ball.state !== "fly") return;
@@ -597,10 +475,10 @@
     ball.y = BALL_R;
     state.fetches++;
     dog.happyT = 2;
-    hearts(headX(), dogY() - 4, 3);
-    bark(state.fetches >= 3 ? "AGAIN!!" : "AGAIN!");
+    hearts(headX(), dogY() + A.hearts.dy, 3);
+    bark(state.fetches >= TARGET.fetch ? voice.fetchMany : voice.fetchAgain);
     floatText(`FETCH x${state.fetches}`, ball.x + 2, ball.y - 10, "L");
-    if (state.fetches >= 3) unlock("fetch");
+    if (state.fetches >= TARGET.fetch) unlock("fetch");
   }
 
   function updateDog(dt) {
@@ -628,14 +506,14 @@
         if (ball.state === "held") { dropBall(); break; }
         if (ball.chase) { walkTo(ball.x, true); d.state = "walk"; break; }
         const t = nearestTreat();
-        if (t) { walkTo(t.x - 18, true); break; }
+        if (t) { walkTo(t.x - A.treatStop, true); break; }
         if (state.partyT > 0 && Math.random() < dt * 2) { jump(); break; }
         d.idleT -= dt;
         if (d.idleT <= 0) {
           d.idleT = rand(3, 7);
           const r = Math.random();
           if (r < 0.55) walkTo(rand(L.dogMin, L.dogMax - 30));
-          else if (r < 0.8) bark(pick(["WOOF!", "ARF!", "YIP!"]));
+          else if (r < 0.8) bark(pick(voice.idle));
           else d.facing *= -1;
         }
         if (!REDUCED && state.t - state.lastInput > 22 && state.partyT <= 0) {
@@ -647,12 +525,12 @@
       case "walk": {
         if (ball.chase && !d.manual) {
           // line the mouth up with the ball (the offset depends on facing)
-          const bc = ball.x + 2, face = bc > d.x + 12 ? 1 : -1;
-          d.target = clamp(bc - (face > 0 ? 15 : 8), L.dogMin, L.dogMax);
+          const bc = ball.x + 2, face = bc > d.x + DOG_W / 2 ? 1 : -1;
+          d.target = clamp(bc - (face > 0 ? A.mouth.right : A.mouth.left), L.dogMin, L.dogMax);
           d.run = true;
           if (ball.y >= BALL_R - 2 && Math.abs(mouthX() - bc) < 4 && d.facing === face) {
             ball.state = "held"; ball.chase = false; ball.vx = ball.vy = 0;
-            d.happyT = 1; sfx.chomp(); say("GOT IT!", 0.8);
+            d.happyT = 1; sfx.chomp(); say(voice.gotBall, 0.8);
             d.target = ball.home; d.run = false;
           } else if (Math.abs(d.target - d.x) < 1.5 && Math.abs(mouthX() - bc) >= 4) {
             d.facing = face; // arrived but facing the wrong way: turn around
@@ -661,13 +539,13 @@
           if (ball.chase && Math.abs(d.target - d.x) < 1.5) break; // wait for the ball to land
         }
         const t = ball.state === "held" ? null : nearestTreat();
-        if (t && !d.manual) { d.target = t.x - 18; d.run = true; }
+        if (t && !d.manual) { d.target = t.x - A.treatStop; d.run = true; }
         let dir = d.manual;
         if (!dir && d.target != null) {
           const dx = d.target - d.x;
           if (Math.abs(dx) < 1.5) {
             d.target = null;
-            if (t && Math.abs(t.x - 18 - d.x) < 3) { d.state = "eat"; d.eatT = 1.4; d.facing = 1; }
+            if (t && Math.abs(t.x - A.treatStop - d.x) < 3) { d.state = "eat"; d.eatT = 1.4; d.facing = 1; }
             else d.state = "idle";
             break;
           }
@@ -691,36 +569,36 @@
         if (Math.floor(before / 0.18) !== Math.floor(d.eatT / 0.18)) {
           d.mouthT = 0.09;
           sfx.chomp();
-          particles.push({ kind: "pix", x: d.x + 20, y: dogY() + 9, vx: rand(-10, 10), vy: -20, g: 120, drag: 0, life: 0.5, max: 0.5, color: "W" });
+          particles.push({ kind: "pix", x: d.x + A.crumbs.x, y: dogY() + A.crumbs.y, vx: rand(-10, 10), vy: -20, g: 120, drag: 0, life: 0.5, max: 0.5, color: "W" });
         }
         if (d.eatT <= 0) {
           const t = nearestTreat();
           if (t) treats.splice(treats.indexOf(t), 1);
           d.state = "idle";
           d.happyT = 2;
-          hearts(headX(), dogY() - 4, 4);
-          bark("YUM!");
+          hearts(headX(), dogY() + A.hearts.dy, 4);
+          bark(voice.eaten);
         }
         break;
       }
       case "sleep":
         d.zT -= dt;
-        if (d.zT <= 0) { d.zT = 1.3; floatText("Z", headX() + d.facing * 6, dogY() + 2, "S", { vy: -8, life: 2 }); }
+        if (d.zT <= 0) { d.zT = 1.3; floatText("Z", headX() + d.facing * A.snore.dx, dogY() + A.snore.dy, "S", { vy: -8, life: 2 }); }
         break;
     }
   }
 
-  /* pup is composited into its own small buffer, then blitted (flipped when
-     facing left). Origin of the 24x17 body inside the buffer: */
-  const DOX = 5, DOY = 10, BUF_W = DOG_W + DOX * 2;
+  /* the character is composited into its own small buffer, then blitted
+     (flipped when facing left). Origin of the body inside the buffer: */
+  const { ox: DOX, oy: DOY, h: BUF_H } = character.buffer, BUF_W = DOG_W + DOX * 2;
   const dogBuf = document.createElement("canvas");
-  dogBuf.width = BUF_W; dogBuf.height = 30;
+  dogBuf.width = BUF_W; dogBuf.height = BUF_H;
   const dctx = dogBuf.getContext("2d");
 
   function renderDog() {
     const d = dog;
-    dctx.clearRect(0, 0, BUF_W, 30);
-    let dy = 0, legs = S.LEGS.stand, legY = DOY + 14;
+    dctx.clearRect(0, 0, BUF_W, BUF_H);
+    let dy = 0, legs = CS.legs.stand, legY = DOY + A.legs.y;
     const wagRate = d.happyT > 0 || state.partyT > 0 ? 0.08 : 0.22;
     let tail = Math.floor(d.anim / wagRate) % 2;
     let eyes = d.blinkT < 0 ? "closed" : d.happyT > 0 ? "happy" : "open";
@@ -729,36 +607,36 @@
       dy = Math.floor(d.anim / 0.6) % 2; // breathing
     } else if (d.state === "walk") {
       const f = Math.floor(d.anim / (d.run ? 0.08 : 0.13)) % 2;
-      legs = f ? S.LEGS.splay : S.LEGS.stand;
+      legs = f ? CS.legs.splay : CS.legs.stand;
       dy = f ? -1 : 0;
     } else if (d.state === "jump") {
-      legs = S.LEGS.jump;
+      legs = CS.legs.jump;
     } else if (d.state === "sleep") {
-      dy = 2; legs = S.LEGS.sleep; legY = DOY + 16; eyes = "closed"; tail = 1;
+      dy = 2; legs = CS.legs.sleep; legY = DOY + A.legs.sleepY; eyes = "closed"; tail = 1;
     }
     if (d.state === "eat") dy += Math.floor(d.anim / 0.18) % 2;
 
-    draw(dctx, S.DOG_TOP, DOX, DOY + dy);
+    draw(dctx, CS.body, DOX, DOY + dy);
     draw(dctx, legs, DOX, legY);
-    draw(dctx, S.TAIL[tail], DOX - 3, DOY + 5 + dy);
+    draw(dctx, CS.tail[tail], DOX + A.tail.x, DOY + A.tail.y + dy);
 
-    // eyes are 2x2 at x = 11 and 15, rows 4-5
-    const ey = DOY + 4 + dy;
-    for (const ex of [11, 15]) {
+    const { eyes: fe, mouth: fm } = character.face;
+    const ey = DOY + fe.y + dy;
+    for (const ex of fe.xs) {
       const x0 = DOX + ex;
-      if (eyes === "closed") { dot(dctx, x0, ey, "O"); dot(dctx, x0 + 1, ey, "O"); }          // _ _
-      if (eyes === "happy") { dot(dctx, x0, ey + 1, "O"); dot(dctx, x0 + 1, ey + 1, "O"); }   // ‾ ‾
+      if (eyes === "closed") { dot(dctx, x0, ey, fe.lid); dot(dctx, x0 + 1, ey, fe.lid); }          // _ _
+      if (eyes === "happy") { dot(dctx, x0, ey + 1, fe.lid); dot(dctx, x0 + 1, ey + 1, fe.lid); }   // ‾ ‾
     }
     if (d.mouthT > 0) {
-      for (const x of [13, 14]) { dot(dctx, DOX + x, DOY + 7 + dy, "K"); dot(dctx, DOX + x, DOY + 8 + dy, "m"); }
+      for (const x of fm.xs) { dot(dctx, DOX + x, DOY + fm.y + dy, fm.open[0]); dot(dctx, DOX + x, DOY + fm.y + 1 + dy, fm.open[1]); }
     }
-    if (state.partyT > 0 && state.legend) draw(dctx, S.SHADES, DOX + 10, DOY + 4 + dy);
-    if (d.hat === "crown") draw(dctx, S.CROWN, DOX + 10, DOY - 5 + dy);
-    else draw(dctx, S.HAT, DOX + 11, DOY - 7 + dy);
+    if (state.partyT > 0 && state.legend) draw(dctx, CS.shades, DOX + A.shades.x, DOY + A.shades.y + dy);
+    const hat = A[d.hat.anchor];
+    draw(dctx, d.hat.sprite, DOX + hat.x, DOY + hat.y + dy);
 
     const bx = Math.round(d.x) - DOX, by = Math.round(dogY()) - DOY;
     // soft ground shadow (shrinks while airborne)
-    const sw = Math.max(8, 18 + Math.round(d.jy / 3));
+    const sw = Math.max(8, A.shadowW + Math.round(d.jy / 3));
     ctx.fillStyle = P.T;
     ctx.fillRect(Math.round(d.x + DOG_W / 2 - sw / 2), FEET + 1, sw, 1);
     if (d.facing < 0) {
@@ -770,15 +648,15 @@
     if (dog.bubbleT <= 0 || !dog.bubble) return;
     const w = font.measure(dog.bubble) + 6, h = 9;
     const hx = headX();
-    let x = Math.round(clamp(hx + (dog.facing > 0 ? 4 : -w - 4), 1, LW - w - 1));
-    const y = Math.round(dogY() - 18);
+    let x = Math.round(clamp(hx + (dog.facing > 0 ? A.speech.dx : -w - A.speech.dx), 1, LW - w - 1));
+    const y = Math.round(dogY() + A.speech.y);
     ctx.fillStyle = P.K;
     ctx.fillRect(x + 1, y, w - 2, h);
     ctx.fillRect(x, y + 1, w, h - 2);
     ctx.fillStyle = P.W;
     ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
-    // tail pointing at the pup's head
-    const tx = clamp(Math.round(hx + dog.facing * 4), x + 2, x + w - 3);
+    // tail pointing at the character's head
+    const tx = clamp(Math.round(hx + dog.facing * A.speech.dx), x + 2, x + w - 3);
     dot(ctx, tx, y + h - 1, "W"); dot(ctx, tx - 1, y + h - 1, "W");
     dot(ctx, tx, y + h, "K"); dot(ctx, tx - 1, y + h, "K"); dot(ctx, tx - 2, y + h - 1, "K"); dot(ctx, tx + 1, y + h - 1, "K");
     font.text(ctx, dog.bubble, x + 3, y + 2, { color: "K", outline: null });
@@ -803,18 +681,7 @@
           if (b.ambient) spawnBalloon();
         }
       }
-      for (const f of butterflies) {
-        f.ph += dt;
-        f.x += (f.vx + Math.sin(f.ph * 0.8) * 6) * dt;
-        f.y += Math.cos(f.ph * 1.7) * 10 * dt;
-        if (f.x < -4) f.x = LW + 2;
-        if (f.x > LW + 4) f.x = -2;
-        f.y = clamp(f.y, 64, 96);
-      }
-      for (const c of clouds) {
-        c.x += c.speed * dt;
-        if (c.x > LW + 2) c.x = -18;
-      }
+      scenery.update(dt);
     }
 
     for (let i = rockets.length - 1; i >= 0; i--) {
@@ -875,8 +742,8 @@
       f.t += dt;
       if (f.t >= f.dur) {
         flyers.splice(i, 1);
-        dog.hat = "crown";
-        floatText("ROYAL PUP!", headX(), dogY() - 14, "Y");
+        dog.hat = f.def.hat;
+        floatText(f.def.worn(character), headX(), dogY() + A.cheer.dy, "Y");
         sfx.twinkle();
         dog.happyT = 2;
       }
@@ -893,34 +760,18 @@
     const t = state.t;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     if (SKY) { // extra sky on tall screens: continues the top band of the gradient
-      ctx.fillStyle = P.N;
+      ctx.fillStyle = P[sceneryPack.skyTop];
       ctx.fillRect(0, 0, LW, SKY);
     }
     ctx.translate(0, SKY); // everything below is drawn in world coordinates
     ctx.drawImage(bg, 0, 0);
 
-    // clouds drift behind everything
-    for (const c of clouds) draw(ctx, c.small ? S.CLOUD_SMALL : S.CLOUD, c.x, c.y);
-
-    // sun with slowly turning rays
-    const sx = L.sun.x + 6, sy = L.sun.y + 6;
-    const spin = REDUCED ? 0 : t * 0.4;
-    for (let k = 0; k < 8; k++) {
-      const a = spin + (k * Math.PI) / 4;
-      for (let r = 8; r < 11; r++) dot(ctx, sx - 0.5 + Math.cos(a) * r, sy - 0.5 + Math.sin(a) * r, r === 8 ? "Y" : "O");
-    }
-    draw(ctx, S.SUN, L.sun.x, L.sun.y);
-    if (state.sunCool) draw(ctx, S.SUN_SHADES, L.sun.x, L.sun.y);
+    scenery.drawBack(ctx, t); // sky, clouds, sun
 
     drawParticles("sky");
     renderJet();
 
-    // bunting: pennants sway; party mode makes them flutter fast
-    const flutter = state.partyT > 0 ? 10 : 2;
-    for (const f of flags) {
-      const sway = REDUCED ? 0 : Math.round(Math.sin(t * flutter + f.i * 0.9) * 0.6);
-      draw(ctx, S.FLAG, f.x + sway, f.y + 1, { swaps: f.sw });
-    }
+    scenery.drawMid(ctx, t);
 
     for (const b of balloons) {
       const x = b.x + (REDUCED ? 0 : Math.sin(t * 1.2 + b.ph) * 2);
@@ -930,16 +781,15 @@
       if (b.gold && Math.sin(t * 6 + b.ph) > 0.5) { dot(ctx, x - 1, b.y + 1, "W"); dot(ctx, x + 9, b.y + 5, "C"); }
     }
 
-    // table, plate, cake, candles
+    // table, centerpiece, candles
     draw(ctx, S.TABLE, L.table.x, L.table.y);
-    draw(ctx, S.PLATE, L.plate.x, L.plate.y);
-    draw(ctx, S.CAKE, L.cake.x, L.cake.y);
+    for (const p of L.centerpiece.parts) draw(ctx, p.sprite, p.x, p.y);
     for (const c of candles) {
       if (c.kind === "digit") font.text(ctx, c.ch, c.x + 1, c.y + 1, { color: c.color, scale: 2, outline: "K" });
-      else draw(ctx, S.CANDLE, c.x, c.y, { swaps: { a: c.color } });
+      else draw(ctx, OS.candle, c.x, c.y, { swaps: { a: c.color } });
       const fx = c.x + Math.floor(c.w / 2) - 2, fy = c.y - 5;
       if (c.lit) {
-        draw(ctx, S.FLAME[Math.floor(c.ph * 8) % S.FLAME.length], fx, fy);
+        draw(ctx, OS.flame[Math.floor(c.ph * 8) % OS.flame.length], fx, fy);
       } else {
         dot(ctx, c.x + Math.floor(c.w / 2), c.y - 1, "K");
       }
@@ -952,22 +802,18 @@
       else if (g.lid) draw(ctx, S.GIFT_LID, g.lid.x, g.lid.y, { swaps: g.sw });
     }
     for (const pw of paws) if (pw.life > 0.4 || Math.floor(pw.life * 10) % 2) draw(ctx, S.PAW, pw.x - 2, pw.y);
-    for (const tr of treats) draw(ctx, S.BONE, tr.x, tr.y);
+    for (const tr of treats) draw(ctx, CS.treat, tr.x, tr.y);
     for (const f of flyers) {
-      const k = f.t / f.dur, tx = headX() - 4, ty = dogY() - 5;
-      draw(ctx, S.CROWN, f.x + (tx - f.x) * k, f.y + (ty - f.y) * k - Math.sin(k * Math.PI) * 24);
+      const k = f.t / f.dur, tx = headX() + A.hatLanding.dx, ty = dogY() + A.hatLanding.dy;
+      draw(ctx, f.def.hat.sprite, f.x + (tx - f.x) * k, f.y + (ty - f.y) * k - Math.sin(k * Math.PI) * 24);
     }
 
     if (ball.state !== "held") draw(ctx, S.BALL, ball.x, ball.y);
     renderDog();
-    if (ball.state === "held") draw(ctx, S.BALL, dog.x + (dog.facing > 0 ? 13 : 6), dogY() + 7);
+    if (ball.state === "held") draw(ctx, S.BALL, dog.x + (dog.facing > 0 ? A.carry.right : A.carry.left), dogY() + A.carry.y);
     drawParticles("front");
 
-    // butterflies
-    for (const f of butterflies) {
-      const frame = REDUCED ? 0 : Math.floor(f.ph * 6) % 2;
-      draw(ctx, S.BUTTERFLY[frame], f.x, f.y, { swaps: f.sw, flip: f.vx < 0 });
-    }
+    scenery.drawFront(ctx, t);
 
     for (const f of floaters) {
       const fade = f.life / f.max;
@@ -981,7 +827,7 @@
     if (b) {
       const s = b.big ? 2 : 1;
       const bounce = Math.max(0, 1 - b.t * 4);
-      const y = Math.round(54 - bounce * 8); // below the F-14 flight band (y 18-50)
+      const y = Math.round(54 - bounce * 8); // below the flyer's flight band (y 18-50)
       if (!(b.t > b.dur - 0.3 && Math.floor(b.t * 20) % 2)) font.text(ctx, b.text, LW / 2, y, { color: b.color, scale: s, align: "center" });
     }
 
@@ -1049,16 +895,13 @@
     const r = canvas.getBoundingClientRect();
     return { x: ((e.clientX - r.left) / r.width) * LW, y: ((e.clientY - r.top) / r.height) * CH - SKY };
   }
-  const inBox = (x, y, bx, by, bw, bh) =>
-    x >= bx - TOUCH && x < bx + bw + TOUCH && y >= by - TOUCH && y < by + bh + TOUCH;
-
   canvas.addEventListener("pointerdown", (e) => {
     HB.audio.ensure();
     state.lastInput = state.t;
     const { x, y } = toWorld(e);
 
     if (jet && inBox(x, y, jet.x - 2, jet.y - 2, JET_W + 4, JET_H + 4)) return rollJet();
-    if (inBox(x, y, L.sun.x - 3, L.sun.y - 3, 18, 18)) return clickSun();
+    if (scenery.click(x, y)) return;
     for (let i = balloons.length - 1; i >= 0; i--) {
       const b = balloons[i], bx = b.x + Math.sin(state.t * 1.2 + b.ph) * 2;
       if (inBox(x, y, bx - 1, b.y - 1, 11, 12)) return popBalloon(b);
@@ -1070,12 +913,14 @@
       if (!g.open && inBox(x, y, g.x, g.y, 11, 12)) return openGift(g);
     }
     if (ball.state === "rest" && inBox(x, y, ball.x - 3, ball.y - 4, 11, 11)) return throwBall();
-    if (inBox(x, y, dog.x - 2, dogY() - 7, DOG_W + 4, 25)) return petDog();
-    if (inBox(x, y, L.cake.x - 2, L.cake.y - 2, 28, 30)) { floatText(pick(["NOT YET!", "AFTER THE WISH", "MMM CAKE"]), L.cake.x + 12, L.cake.y - 12, "p"); return; }
+    const hit = A.hit;
+    if (inBox(x, y, dog.x + hit.x, dogY() + hit.y, hit.w, hit.h)) return petDog();
+    const cp = L.centerpiece.anchor, cph = occasion.centerpiece.hit;
+    if (inBox(x, y, cp.x + cph.x, cp.y + cph.y, cph.w, cph.h)) { floatText(pick(copy.centerpiecePokes), cp.x + 12, cp.y - 12, "p"); return; }
     if (y < GROUND - 8) {
       launch(x, Math.max(6 - SKY, y));
       state.fireworks++;
-      if (state.fireworks >= 5) unlock("fw");
+      if (state.fireworks >= TARGET.fw) unlock("fw");
       return;
     }
     walkTo(x - DOG_W / 2);
@@ -1102,7 +947,7 @@
     if (e.key === "ArrowLeft" || e.key === "ArrowRight") keys[e.key] = true;
     if (e.key === " " || e.key === "ArrowUp") { if (dog.state === "sleep") petDog(); else jump(); }
     if (e.key === "j" || e.key === "J") flyby();
-    if (e.key === "f" || e.key === "F") { launch(rand(16, LW - 16), rand(10 - SKY * 0.7, 44)); state.fireworks++; if (state.fireworks >= 5) unlock("fw"); }
+    if (e.key === "f" || e.key === "F") { launch(rand(16, LW - 16), rand(10 - SKY * 0.7, 44)); state.fireworks++; if (state.fireworks >= TARGET.fw) unlock("fw"); }
   });
   window.addEventListener("keyup", (e) => { keys[e.key] = false; });
   window.addEventListener("blur", () => { keys.ArrowLeft = keys.ArrowRight = false; });
@@ -1117,7 +962,7 @@
       if (!blob) return;
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `happy-birthday${params.name ? "-" + params.name.replace(/[^\w-]+/g, "") : ""}.png`;
+      a.download = `${copy.snapshotFile}${params.name ? "-" + params.name.replace(/[^\w-]+/g, "") : ""}.png`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     });
@@ -1148,7 +993,7 @@
     GOALS, goals: () => state.goals,
     blowAll, relight, snapshot, flyby,
     scheduleFlyby: (sec) => { state.jetT = sec; },
-    fireworks: () => { for (let i = 0; i < 4; i++) setTimeout(() => launch(rand(16, LW - 16), rand(10 - SKY * 0.7, 44)), i * 200); state.fireworks += 4; if (state.fireworks >= 5) unlock("fw"); },
+    fireworks: () => { for (let i = 0; i < 4; i++) setTimeout(() => launch(rand(16, LW - 16), rand(10 - SKY * 0.7, 44)), i * 200); state.fireworks += 4; if (state.fireworks >= TARGET.fw) unlock("fw"); },
     debug: { state, dog, ball, throwBall, jet: () => jet, rollJet, candles: () => candles, gifts: () => gifts, balloons, celebrate, unlock },
   };
 })(window.HB);

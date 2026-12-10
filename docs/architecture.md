@@ -82,14 +82,33 @@ A pack is one choice in the catalog. Packs change art and copy. They never
 change mechanics. The seven party goals (`wish`, `pop`, `pet`, `gifts`, `fw`,
 `fetch`, `topgun`) are the same for every card. An occasion only renames them.
 
-- **Character**: body sprites, leg poses, tail frames, anchor points (head,
-  mouth, hat, shades, tail, legs), voice lines, and the treat sprite. The
-  anchors replace the pup's hardcoded offsets.
-- **Occasion**: the centerpiece and its candle slots, the flyer, the gift
-  items, all copy, and the song.
-- **Scenery**: the background bake function, ambient effects, and extra
-  palette colors. A scenery can add palette keys but never redefine one, so
-  sprites keep their colors.
+- **Character** (`js/packs/characters/<id>.js`): body sprites, leg poses, tail
+  frames, width and height, `anchors` (head, mouth, hat, crown, shades, tail,
+  legs, tap box, speech bubble, and the other points the engine hangs things
+  on), the face (eyes and open mouth), `voice` lines, and the treat sprite and
+  name. The anchors replace the pup's old hardcoded offsets.
+- **Occasion** (`js/packs/occasions/<id>.js`): the centerpiece with its candle
+  slots (the age rule lives here), the hat the character wears, the three
+  presents and what they hold, the flyer and its banner, the song, and all
+  copy, including the lock screen's. Copy that names the character takes it as
+  an argument, so one occasion works with every character.
+- **Scenery** (`js/packs/sceneries/<id>.js`): the background bake function,
+  ambient effects (clouds, bunting, butterflies), the sun and its click gag, and
+  extra palette colors. A scenery can add palette keys but never redefine one,
+  so sprites keep their colors. `packs.js` throws at load on a redefinition.
+
+The engine keeps the mechanics: the character's state machine, balloons,
+particles, fetch, input, the render loop, layout, the table, present and goal
+tracking, and the lock. `boot.js` loads exactly the three pack files the spec
+names. Each registers one object in `HB.packs.{characters,occasions,sceneries}`,
+and `packs.js` resolves them into `HB.pack.{character,occasion,scenery}`, which
+the core files read.
+
+Two rules keep the seams honest. `packages/spec/src/catalog.ts` is the only list
+of packs, and the schema's enums derive from it. A test checks that every catalog
+id has a file and every file is in the catalog. A second test fails if
+`party.js`, `lock.js`, `ui.js`, `audio.js`, `boot.js` or `packs.js` mention a
+pack's id or content, comments included.
 
 A pack is `active` or `retired`. A retired pack leaves the builder but keeps
 rendering. Old links depend on that rule, so packs are never deleted.
@@ -138,7 +157,8 @@ Each stage ships as its own pull request and leaves the product working.
 0. Spec-driven engine. Both original cards render from JSON specs with pixel
    parity.
 1. Pack seams. Two characters, two occasions, and two sceneries render in
-   every combination.
+   every combination. The seams exist, with one pack of each kind; the second
+   packs are next.
 2. Builder at `/design` with a live iframe preview and drafts in
    `localStorage`.
 3. Next.js, Postgres, Prisma, and Better Auth. Saved drafts and `/c/<slug>`.
