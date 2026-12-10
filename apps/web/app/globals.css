@@ -151,3 +151,12 @@ body { font-size: 10px; line-height: 1.8; overflow-x: hidden; }
   .field input[type="text"], .field input[type="password"], .field input[type="number"], .field input[type="date"], .field textarea { font-size: 16px; } /* stops iOS zooming on focus */
   .picker-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
 }
+
+/* Orders on the dashboard, and the notice after a payment. */
+.orders { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 9px; }
+.order { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+.order[data-status="expired"], .order[data-status="refunded"] { color: var(--mauve); }
+.order a { color: var(--ink); }
+.paid-notice { margin: 0; padding: 10px; background: var(--pistachio); font-size: 9px; line-height: 1.8; overflow-wrap: anywhere; }
+.paid-notice a { color: var(--ink); }
+.card-row[data-just-paid] { outline: 3px solid var(--ink); }

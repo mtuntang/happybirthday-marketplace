@@ -32,6 +32,7 @@ export function useCardSave({ initialId, baseline, readOnly, spec, onCreated }: 
     setStatus({ kind: "saving" });
     const timer = setTimeout(() => {
       queue.current = queue.current.then(async () => {
+        if (saved.current === body) return; // a `flush` already saved it
         const outcome = await updateCard(cardId, spec);
         if (outcome.kind === "saved") saved.current = body;
         // A newer edit is waiting, so its own save will report. Say nothing about this one.
@@ -43,21 +44,44 @@ export function useCardSave({ initialId, baseline, readOnly, spec, onCreated }: 
     // `spec` is the value behind `body`, so `body` alone decides when to run.
   }, [cardId, body]);
 
-  /** Create the card from the current spec and move the URL to it. */
-  const saveNew = useCallback(async () => {
-    if (!spec || !body) return;
+  /** Create the card from the current spec and move the URL to it. Gives its id, or null after showing why it could not. */
+  const create = useCallback(async (): Promise<string | null> => {
+    if (!spec || !body) return null;
     setStatus({ kind: "saving" });
     const outcome = await createCard(spec);
     if (outcome.kind !== "created") {
       setStatus(statusOf(outcome));
-      return;
+      return null;
     }
     saved.current = body;
     setCardId(outcome.id);
     setStatus({ kind: "saved" });
     history.replaceState(null, "", `/design?card=${encodeURIComponent(outcome.id)}`);
     onCreated();
+    return outcome.id;
   }, [spec, body, onCreated]);
 
-  return { cardId, status, saveNew, closed: status.kind === "closed" };
+  const saveNew = useCallback(async () => void (await create()), [create]);
+
+  /**
+   * Make the server's copy equal the form's now, without waiting for the autosave pause, and give the
+   * card's id. Checkout charges for what the server holds, so it must hold what the buyer sees.
+   * Null when the form has errors or the save failed, with the reason shown in `status`.
+   */
+  const flush = useCallback(async (): Promise<string | null> => {
+    if (!spec || !body) return null;
+    if (!cardId) return create();
+    let ok = true;
+    queue.current = queue.current.then(async () => {
+      if (saved.current === body) return;
+      const outcome = await updateCard(cardId, spec);
+      if (outcome.kind === "saved") saved.current = body;
+      else ok = false;
+      setStatus(statusOf(outcome));
+    });
+    await queue.current;
+    return ok ? cardId : null;
+  }, [spec, body, cardId, create]);
+
+  return { cardId, status, saveNew, flush, closed: status.kind === "closed" };
 }
