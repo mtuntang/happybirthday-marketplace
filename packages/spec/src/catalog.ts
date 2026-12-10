@@ -17,6 +17,7 @@ export const CATALOG = {
   occasion: [
     { id: "birthday", name: "Birthday", status: "active" },
     { id: "christmas", name: "Christmas", status: "active" },
+    { id: "anniversary", name: "Anniversary", status: "active" },
   ],
   scenery: [
     { id: "meadow", name: "Meadow", status: "active" },
