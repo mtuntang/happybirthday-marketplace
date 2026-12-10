@@ -151,7 +151,8 @@ with `hashAnswer` as they type, and the draft keeps only that and the hint.
 Two boundaries run through `parseCardSpec`:
 
 - `localStorage` (`hbm:draft:v1`) is untrusted. A draft that is missing, corrupt, outdated, or
-  not editable here (a collage reward, a retired pack) falls back to the default draft.
+  not editable here (a collage reward, a retired pack) falls back to the default draft. A collage
+  needs a card id, so it never lives in `localStorage`.
 - A spec reaches the preview only if it parses. Otherwise the form shows an error on each bad
   field and the preview keeps the last valid card. The name field says which character the pixel
   font cannot draw.
@@ -212,7 +213,9 @@ The card API takes a `CardSpec` as its JSON body:
 
 	POST /api/cards       createDraft -> {id, slug}
 	GET  /api/cards/:id   getOwnedCard -> {id, slug, spec, editState}, or 404
-	PUT  /api/cards/:id   saveSpec -> {ok}, 404, or 409 {reason: "closed"}
+	PUT  /api/cards/:id   saveSpec -> {ok}, 404, 409 {reason: "closed"}, or 422
+
+Photo uploads add two more routes under a card, described in [Asset storage](#asset-storage).
 
 Each handler parses the body with `CardSpec.safeParse` at the boundary and answers with one of the
 typed failures in `apps/web/lib/api.ts` (401, 403, 415, 400, 422, 404, 409). A card that is not yours
@@ -294,8 +297,8 @@ policy change does not rewrite past orders.
 beside it. A refunded order counts as not paid, so a refunded card is a draft
 again. `saveSpec` calls `editState` and returns `closed` when the window is over.
 
-The server enforces `editState` on card saves (`saveSpec`) and, in stage 5, on
-asset uploads. The builder and the dashboard only display it.
+The server enforces `editState` on card saves (`saveSpec`), on asset uploads and on asset
+deletes. The builder and the dashboard only display it.
 
 ## Asset storage
 
@@ -318,11 +321,41 @@ production, MinIO locally) and never in Postgres. `@hbm/spec` holds the pure rul
   `presignRead(key)` returns a GET URL valid for 5 minutes. `headAsset(key)` returns the size
   and type or null. `deleteAssets(prefix)` deletes one card's `cards/<uuid>/` prefix and refuses
   anything wider.
-- The bucket is private and nothing is public-read. A later stage serves `/assets/<key>` from
-  Next, using `presignRead`.
+  `deleteAsset(key)` deletes one object and refuses anything that is not an exact `AssetKey`.
+- The bucket is private and nothing is public-read. Next serves `/assets/<key>` with `presignRead`.
 
-Not built yet: the upload route and builder UI, serving `/assets/...`, `editState` checks on
-uploads, and cleanup of orphans (objects that no saved spec refers to).
+### Uploading and serving a photo
+
+	POST   /api/cards/:id/assets {contentType, bytes}  -> {key, src, uploadUrl}, or 401/403/404/409/415/422
+	DELETE /api/cards/:id/assets/:file                 -> {ok}, or 404, or 409 {error: "in_use"} / {reason: "closed"}
+	GET    /assets/cards/<card id>/<file>              -> 302 to a 60 s presigned GET, or 404
+
+The rules live in `apps/web/lib/uploads.ts`, which takes the database and the bucket as arguments, so
+`bun test` runs it against a real Postgres and a fake bucket. The route files only read the request.
+
+- **Upload.** Owner only, and the card must be a draft or inside its edit window (else 409). `checkUpload`
+  runs against the number of photos in the *saved* card, and a refusal is a 422 with its `reason`. The
+  answer is a fresh key under `cards/<this card>/` and a presigned PUT pinned to that type and length.
+  The browser PUTs the bytes straight to the bucket, then adds `{src, alt}` to the spec like any other edit.
+- **Saving.** `PUT /api/cards/:id` refuses a spec whose photo is under another card's prefix, and one whose
+  photo is not in the bucket (`headAsset`). Only photos the saved card does not already show are looked up,
+  so an ordinary autosave makes no bucket call. `POST /api/cards` refuses any collage: a new card owns nothing.
+- **Serving.** `/assets/...` parses the raw path with `parseAssetPath`. It redirects when the card is live
+  (a paid order, open to anyone with the path, as `/c/<slug>` is) or the requester owns it. Every other case
+  is the same 404, and a refund closes the images with the card. The redirect is `private, no-store`.
+- **Deleting.** `DELETE` refuses a photo the saved card still shows (`in_use`), so a live card never has a
+  hole. The builder therefore queues a removed photo and deletes it after the first save that no longer
+  shows it (`useAssetCleanup`).
+- **In the browser.** `app/design/images.ts` redraws JPEG, PNG and WebP on a canvas at 1600 px at most (JPEG
+  at quality 0.85), which drops EXIF, and keeps a GIF of 5 MB or less byte for byte. Larger GIFs, SVG and
+  HEIC are refused with a message. Every number comes from `assetPolicy`.
+- **CORS.** The browser PUTs to the bucket's origin, so the bucket must allow the site's origin to `PUT`
+  with a `Content-Type` header. MinIO allows every origin by default. On R2 add a CORS rule for the site.
+
+Known leaks, left for a cleanup job: a photo uploaded and then never saved (tab closed, or the card is
+saved as a letter and never reopened), a photo queued for deletion when the tab closes, and the photos of
+a card that is deleted (there is no card delete yet). Nothing caps how many presigned URLs one user can
+request, so a quota or a rate limit belongs with that job.
 
 ## Build stages
 
@@ -343,4 +376,5 @@ Each stage ships as its own pull request and leaves the product working.
    "Test with real Stripe" in the README.
 5. Collage photo uploads to object storage.
    5a (done): `@hbm/storage` and the `AssetKey`, upload policy and `src` rule in
-   `@hbm/spec`. The upload route, the `/assets/...` route and the builder UI are next.
+   `@hbm/spec`.
+   5b (done): the upload and delete routes, the `/assets/...` route, and the collage editor in the builder.
