@@ -1,0 +1,21 @@
+# Postgres for local dev and the db tests: `docker compose up -d`.
+# Set HBM_DB_PORT if 5432 is taken, and use the same port in DATABASE_URL.
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_USER: hbm
+      POSTGRES_PASSWORD: hbm
+      POSTGRES_DB: hbm
+    ports:
+      - "${HBM_DB_PORT:-5432}:5432"
+    volumes:
+      - hbm-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U hbm -d hbm"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+volumes:
+  hbm-db:

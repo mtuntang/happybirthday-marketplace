@@ -13,3 +13,14 @@ export {
 export { CardSpec, parseCardSpec } from "./schema";
 export { FONT_CHARS, fontSupports } from "./font";
 export { fnv1a, hashAnswer, type Match, type PasswordHash } from "./hash";
+export {
+  EDIT_WINDOW_DAYS,
+  EDIT_WINDOW_MS,
+  ORDER_STATUSES,
+  editState,
+  editableUntilFor,
+  type EditState,
+  type OrderFacts,
+  type OrderStatus,
+} from "./edit-state";
+export { priceFor, type Price } from "./price";

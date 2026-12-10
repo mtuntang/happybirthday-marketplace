@@ -21,12 +21,30 @@ and the welcome-song step is skipped.
 [docs/architecture.md](docs/architecture.md) explains the design and lists the
 build stages.
 
+## Database
+
+Cards and orders live in PostgreSQL 17 through Prisma (`packages/db`). Start the
+database and apply the migrations:
+
+    cp .env.example .env
+    docker compose up -d       # or: bun run db:up, which also waits until Postgres is ready
+    bun run db:migrate
+
+If port 5432 is taken, set `HBM_DB_PORT` for `docker compose` and use the same port in
+`DATABASE_URL`. After you edit `packages/db/prisma/schema.prisma`, run
+`bun run db:migrate:dev` to create a migration. `bun install` runs `prisma generate`.
+
 ## Testing
 
     bun install
     bunx playwright install chromium   # once
-    bun test                           # packages/spec: schema, hashAnswer, font charset, pack catalog
+    docker compose up -d               # the @hbm/db tests need Postgres
+    bun test                           # packages/spec (schema, hashAnswer, editState, priceFor, ...) and packages/db
     bun run test:e2e                   # engine in a browser
+
+The `@hbm/db` tests give each test file its own Postgres schema, migrate it from
+`packages/db/prisma/migrations`, and drop it afterwards. They read `DATABASE_URL`
+and fall back to the one in `.env.example`.
 
 The tests serve `apps/web/public` with `scripts/serve.ts`, which can serve any
 directory (`bun run serve <dir> [port]`).

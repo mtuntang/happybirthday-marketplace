@@ -2,12 +2,20 @@
   "name": "happybirthday-marketplace",
   "private": true,
   "packageManager": "bun@1.4.2",
-  "workspaces": ["packages/*"],
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "test": "bun test",
     "test:e2e": "playwright test",
     "serve": "bun scripts/serve.ts",
-    "record-goldens": "bun scripts/record-goldens.ts"
+    "record-goldens": "bun scripts/record-goldens.ts",
+    "postinstall": "bun run db:generate",
+    "db:up": "docker compose up -d --wait",
+    "db:generate": "bun run --filter @hbm/db generate",
+    "db:migrate": "bun --env-file=.env run --filter @hbm/db migrate",
+    "test:db": "bun test packages/db",
+    "db:migrate:dev": "bun --env-file=.env run --filter @hbm/db migrate:dev"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",

@@ -7,6 +7,22 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: hbm
+          POSTGRES_PASSWORD: hbm
+          POSTGRES_DB: hbm
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U hbm -d hbm"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 30
+    env:
+      DATABASE_URL: postgresql://hbm:hbm@localhost:5432/hbm
     steps:
       - uses: actions/checkout@v4
       - uses: oven-sh/setup-bun@v2
@@ -14,7 +30,7 @@ jobs:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium
-      - run: bun test
+      - run: bun test # unit tests and the @hbm/db tests, which each migrate their own schema in the postgres service
       - run: bun run test:e2e
       - uses: actions/upload-artifact@v4
         if: failure()
