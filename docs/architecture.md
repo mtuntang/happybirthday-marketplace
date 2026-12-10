@@ -115,13 +115,41 @@ rendering. Old links depend on that rule, so packs are never deleted.
 
 ## Persistence
 
-	Card   id, slug (unique), ownerId, spec, specVersion, thumbKey, timestamps
+`packages/db` (`@hbm/db`) holds the Prisma 6 schema for PostgreSQL 17, its
+migrations, and the repository functions. The schema has the four Better Auth
+core models (`User`, `Session`, `Account`, `Verification`, mapped to the
+lowercase tables Better Auth expects), plus:
+
+	Card   id, slug (unique), ownerId, spec (Json), specVersion, thumbKey, timestamps
 	Order  id, cardId, userId, stripeSessionId (unique), amountCents,
-	       currency, status, paidAt, editableUntil, receiptUrl
+	       currency, status (pending|paid|expired|refunded), paidAt,
+	       editableUntil, receiptUrl, createdAt
 
 `Card` has no status column. A card is live when it has an `Order` with status
 `paid`. Payment state has one owner, so a refund takes the card offline with no
 second flag to keep in sync.
+
+Two constraints that Prisma cannot express sit in the first migration as raw SQL:
+
+- A partial unique index on `Order(cardId) WHERE status = 'paid'` allows at most
+  one paid order per card. The database enforces "live" has one meaning.
+- A check that a paid order has `paidAt` and `editableUntil`.
+
+Every repository function takes a Prisma client or transaction as its first
+argument. `spec` crosses the boundary through `parseCardSpec` both ways. A spec
+is parsed before it is written (`createDraft`, `saveSpec` throw a `ZodError` on an
+invalid one) and again when it is read. The link slug is 128 random bits from
+`crypto.getRandomValues`, base62-encoded to 22 characters.
+
+| Function | Result |
+| --- | --- |
+| `createDraft(db, ownerId, spec)` | `{id, slug}` |
+| `saveSpec(db, {cardId, ownerId, spec, now})` | `{ok:true}` or `{ok:false, reason: not_found \| not_owner \| closed}` |
+| `getLiveCard(db, slug)` | the parsed spec, or `null` with no paid order |
+| `listCards(db, ownerId, now?)` | cards, newest first, with orders and derived `editState` |
+| `createPendingOrder(db, {...})` | `{ok:true, orderId}` or `{ok:false, reason: already_live}` |
+| `markOrderPaid(db, {stripeSessionId, paidAt, receiptUrl})` | `{changed}` |
+| `markOrderRefunded(db, stripeSessionId)`, `markOrderExpired(db, stripeSessionId)` | `{changed}` |
 
 ## Payment
 
@@ -134,7 +162,17 @@ second flag to keep in sync.
 one conditional update: set `status = paid`, `paidAt`, and
 `editableUntil = paidAt + 7 days` where `stripeSessionId` matches and
 `status = pending`. A second run updates zero rows, so the webhook and the
-redirect can arrive in either order. `charge.refunded` sets `status = refunded`.
+redirect can arrive in either order, or at once. `markOrderPaid` in `@hbm/db` is
+that update. `charge.refunded` sets `status = refunded` (`markOrderRefunded`, which
+only touches a paid order), and an expired Checkout Session sets `expired`
+(`markOrderExpired`, which only touches a pending one).
+
+`priceFor(spec)` in `@hbm/spec` is the only source of the amount. It is a flat
+500 cad for now, and only the server calls it.
+
+If two pending orders exist for one card and both get paid, the partial unique
+index makes the second `markOrderPaid` throw. The caller (stage 4) must treat that
+as a double payment to refund.
 
 ## Edit window
 
@@ -142,13 +180,17 @@ A buyer can edit a paid card for 7 days. The deadline is stored on the order
 when payment lands, because it is part of what the buyer paid for. A later
 policy change does not rewrite past orders.
 
-	editState(card, now) ->
-	  | { kind: draft }                 never paid
+	editState(orders, now) ->
+	  | { kind: draft }                 no paid order
 	  | { kind: open, until: Date }     paid, now < until
 	  | { kind: closed }                paid, now >= until
 
-The server enforces `editState` on card saves and asset uploads. The builder
-and the dashboard only display it.
+`editState` is a pure function in `@hbm/spec`, and `EDIT_WINDOW_DAYS = 7` lives
+beside it. A refunded order counts as not paid, so a refunded card is a draft
+again. `saveSpec` calls `editState` and returns `closed` when the window is over.
+
+The server enforces `editState` on card saves (`saveSpec`) and, in stage 5, on
+asset uploads. The builder and the dashboard only display it.
 
 ## Build stages
 
@@ -162,5 +204,7 @@ Each stage ships as its own pull request and leaves the product working.
 2. Builder at `/design` with a live iframe preview and drafts in
    `localStorage`.
 3. Next.js, Postgres, Prisma, and Better Auth. Saved drafts and `/c/<slug>`.
+   3a (done): `@hbm/db`, the data layer with tests against a real Postgres.
+   The Next.js app and Better Auth wiring are next.
 4. Stripe Checkout, `fulfill`, the edit window, and the dashboard.
 5. Collage photo uploads to object storage.
