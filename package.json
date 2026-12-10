@@ -1,0 +1,12 @@
+{
+  "name": "happybirthday-marketplace",
+  "private": true,
+  "packageManager": "bun@1.4.2",
+  "scripts": {
+    "test:e2e": "playwright test",
+    "serve": "bun scripts/serve.ts"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.55.0"
+  }
+}
