@@ -161,7 +161,7 @@ describe("loadDraft", () => {
   });
 
   test("falls back for a collage reward, which the builder cannot edit yet", () => {
-    const collage = { ...saved, reward: { kind: "collage", items: [{ src: "https://example.com/x.png", alt: "x" }] } };
+    const collage = { ...saved, reward: { kind: "collage", items: [{ src: "/assets/cards/e73dd888-75f6-4908-924e-168d9bd420ba/c4fbef63-865c-4fae-9809-4fdf5f20b65c.png", alt: "x" }] } };
     expect(() => parseCardSpec(collage)).not.toThrow(); // valid spec, unsupported draft
     expect(loadDraft(JSON.stringify(collage))).toEqual(fallback);
   });

@@ -16,12 +16,12 @@
   "reward": {
     "kind": "collage",
     "items": [
-      { "src": "fixtures/collage/placeholder-a.png", "alt": "Placeholder pixel pattern A" },
-      { "src": "fixtures/collage/placeholder-c.gif", "alt": "Placeholder animated pattern" },
-      { "src": "fixtures/collage/placeholder-b.png", "alt": "Placeholder pixel pattern B, wide", "wide": true },
-      { "src": "fixtures/collage/placeholder-a.png", "alt": "Placeholder pixel pattern A again" },
-      { "src": "fixtures/collage/placeholder-b.png", "alt": "Placeholder pixel pattern B again" },
-      { "src": "fixtures/collage/placeholder-c.gif", "alt": "Placeholder animated pattern again" }
+      { "src": "/assets/cards/e73dd888-75f6-4908-924e-168d9bd420ba/c4fbef63-865c-4fae-9809-4fdf5f20b65c.png", "alt": "Placeholder pixel pattern A" },
+      { "src": "/assets/cards/e73dd888-75f6-4908-924e-168d9bd420ba/2fde62f7-db89-4eb7-a384-085a8fb3300e.gif", "alt": "Placeholder animated pattern" },
+      { "src": "/assets/cards/e73dd888-75f6-4908-924e-168d9bd420ba/31961f55-4df2-4bac-92c9-21863b9c07ea.png", "alt": "Placeholder pixel pattern B, wide", "wide": true },
+      { "src": "/assets/cards/e73dd888-75f6-4908-924e-168d9bd420ba/c4fbef63-865c-4fae-9809-4fdf5f20b65c.png", "alt": "Placeholder pixel pattern A again" },
+      { "src": "/assets/cards/e73dd888-75f6-4908-924e-168d9bd420ba/31961f55-4df2-4bac-92c9-21863b9c07ea.png", "alt": "Placeholder pixel pattern B again" },
+      { "src": "/assets/cards/e73dd888-75f6-4908-924e-168d9bd420ba/2fde62f7-db89-4eb7-a384-085a8fb3300e.gif", "alt": "Placeholder animated pattern again" }
     ]
   }
 }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { assetPolicy, parseAssetPath } from "./assets";
 import { packIds } from "./catalog";
 import { fontSupports } from "./font";
 
@@ -22,6 +23,12 @@ const password = z.discriminatedUnion("match", [
   z.strictObject({ match: z.literal("forgiving"), hint, hash: uint32, length: z.number().int().min(1).max(40) }),
 ]);
 
+/** Our own asset route, `/assets/<AssetKey>`. This one rule rules out `data:`, remote hosts, `javascript:` and path tricks. */
+const assetSrc = z
+  .string()
+  .max(500)
+  .refine((s) => parseAssetPath(s) !== null, "must be /assets/cards/<card uuid>/<uuid>.<jpg|png|gif|webp>");
+
 const reward = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("letter"),
@@ -33,13 +40,13 @@ const reward = z.discriminatedUnion("kind", [
     items: z
       .array(
         z.strictObject({
-          src: z.string().min(1).max(500),
+          src: assetSrc,
           alt: z.string().max(200),
           wide: z.boolean().optional(),
         }),
       )
       .min(1)
-      .max(24),
+      .max(assetPolicy.maxItemsPerCard),
   }),
 ]);
 
