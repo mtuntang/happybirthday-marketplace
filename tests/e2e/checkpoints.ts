@@ -43,6 +43,28 @@ export const GOLDEN_SUBDIR = "__screenshots__/parity.spec.ts";
 export const goldenName = (v: Variant, vp: ViewportName, step: Step) => `${v.name}-${vp}-${step}.png`;
 
 /**
+ * party.js sizes the canvas from the height of `.stage-frame`, which is what is
+ * left of the window after the header, toolbar and hint. Their heights depend
+ * on the host's fallback fonts (the page asks Google for a pixel font the tests
+ * block), so the same page makes a taller canvas on one OS than another. Pin the
+ * frame so the canvas size depends on the viewport alone.
+ */
+function pinStageFrame() {
+  const add = () => {
+    const style = document.createElement("style");
+    style.textContent = ".stage-frame { flex: none !important; height: 60vh !important; }";
+    document.head.append(style);
+  };
+  // This runs before the document has a <head>; add the rule the moment it does.
+  if (document.head) return add();
+  new MutationObserver((_, observer) => {
+    if (!document.head) return;
+    observer.disconnect();
+    add();
+  }).observe(document, { childList: true, subtree: true });
+}
+
+/**
  * Open `url` in a fresh context, drive it to `step`, and read the canvas.
  * `url` is the new engine with `?spec=` or an original repo's index.
  */
@@ -58,6 +80,7 @@ export async function capture(
   });
   try {
     const page = await context.newPage();
+    await page.addInitScript(pinStageFrame);
     await openDeterministic(page, url, { start: step === "lock-after-date" ? AFTER : BEFORE });
     await engineReady(page); // the new engine boots after fetching its spec; the originals are ready at once
     if (step === "party") {

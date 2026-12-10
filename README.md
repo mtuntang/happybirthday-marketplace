@@ -60,6 +60,12 @@ SHAs pinned in `scripts/record-goldens.ts`, serves each on its own port, and
 replays the checkpoints against them. It needs network and git. CI replays only
 the new engine against the committed goldens.
 
+Goldens recorded on Windows pass on Linux because the harness removes the two
+host differences that reached the canvas. It pins the audio sample rate to
+48000, since `audio.js` draws one `Math.random()` per sample and Linux runners
+default to 44100. It also pins the height of `.stage-frame`, since the canvas
+fits that box and its height otherwise follows the host's fallback fonts.
+
 `@playwright/test` is pinned to an exact version because the harness reads
 Playwright internals (see `determinism.ts`).
 

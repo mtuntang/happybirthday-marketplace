@@ -25,6 +25,24 @@ function seedMathRandom(seed: number) {
 }
 
 /**
+ * audio.js fills a one-second noise buffer with one `Math.random()` per sample
+ * when the first sound plays, so the host's audio rate decides how many numbers
+ * it eats: 48000 on Windows, 44100 on the Linux CI runner. Every later random
+ * choice (where the pup walks, which wish floats up) then differs per OS. Pin
+ * the rate so the stream is the same everywhere.
+ */
+const AUDIO_SAMPLE_RATE = 48_000;
+function pinAudioSampleRate(rate: number) {
+  const Real = window.AudioContext;
+  if (!Real) return;
+  window.AudioContext = class extends Real {
+    constructor(options?: AudioContextOptions) {
+      super({ ...options, sampleRate: rate });
+    }
+  };
+}
+
+/**
  * Playwright replays `install` then `pauseAt` in every new document, and it
  * advances `performance.now()` by the wall time that passed between the two
  * calls. That offset is random (4-25 ms measured), and it moves rAF frame
@@ -45,6 +63,7 @@ function zeroPerformanceOffset() {
  */
 export async function openDeterministic(page: Page, url: string, { seed = SEED, start = START }: Options = {}) {
   await page.addInitScript(seedMathRandom, seed);
+  await page.addInitScript(pinAudioSampleRate, AUDIO_SAMPLE_RATE);
   // Offline-safe: the engine asks Google Fonts for a face the canvas never uses.
   await page.route((u) => !["127.0.0.1", "localhost"].includes(u.hostname), (route) => route.abort());
   await page.clock.install({ time: new Date(start.getTime() - 1000) });
