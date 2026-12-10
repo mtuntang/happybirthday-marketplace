@@ -11,7 +11,7 @@
 //   POST /v1/checkout/sessions/:id/expire   expire an open session
 //   POST /v1/refunds                        refund a payment intent in full
 //   GET  /pay/:id                           the page the buyer is redirected to
-//   /__fake/*                               test controls (pay, refund, expire, inspect)
+//   /__fake/*                               test controls (pay, refund, expire, inspect, sessions-for/<cardId>)
 
 type Json = Record<string, unknown>;
 type Form = Record<string, unknown>;
@@ -165,6 +165,7 @@ export function startFakeStripe(options: { port?: number; secretKey?: string } =
           const [, , action, id] = url.pathname.split("/");
           const session = id ? sessions.get(id) : undefined;
           if (action === "requests") return json(log);
+          if (action === "sessions-for") return json([...sessions.values()].filter((s) => (s.metadata as Form | undefined)?.cardId === id).map((s) => s.id)); // `id` is a card id here
           if (action === "session") return session ? json({ session, params: created.get(session.id) }) : json({ error: "no such session" }, 404);
           if (action === "pay" && session) {
             const at = url.searchParams.get("at");
