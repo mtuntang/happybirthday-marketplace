@@ -1,6 +1,7 @@
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { nextCookies } from "better-auth/next-js";
 import { betterAuth } from "better-auth";
+import { ipAddressOptions } from "./client-ip";
 import { db } from "./db";
 
 // Setup follows https://www.better-auth.com/docs/installation and
@@ -9,5 +10,7 @@ import { db } from "./db";
 export const auth = betterAuth({
   database: prismaAdapter(db, { provider: "postgresql" }),
   emailAndPassword: { enabled: true },
+  // The rate limiter keys on client IP. Trust only the header `TRUSTED_IP_HEADER` names (see client-ip.ts).
+  advanced: { ipAddress: ipAddressOptions(process.env) },
   plugins: [nextCookies()], // must be the last plugin
 });

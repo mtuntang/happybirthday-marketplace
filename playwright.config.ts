@@ -4,6 +4,9 @@ import { E2E_STRIPE_PORT, E2E_STRIPE_SECRET_KEY, E2E_STRIPE_URL, E2E_WEBHOOK_SEC
 const PORT = Number(process.env.PORT ?? 4173); // engine: static server, tests/e2e
 const APP_PORT = Number(process.env.APP_PORT ?? 3100); // builder: `next start`, tests/builder
 const ROOT = process.env.SERVE_ROOT ?? "apps/web/public";
+// Off unless PW_REUSE=1. Reuse tests whatever already answers on the port, which may be another checkout's
+// server and not this one, so a busy port must fail the run instead of passing against the wrong app.
+const REUSE_SERVER = process.env.PW_REUSE === "1";
 
 // The builder suite signs users in, so the app needs a database and a Better Auth secret. The data
 // goes in its own schema (see scripts/e2e-env.ts), and the secret is a fixed fake: it protects nothing.
@@ -36,13 +39,13 @@ export default defineConfig({
       // The engine's collage `src` is `/assets/<key>`, which Next will serve. Here the fixtures stand in for it.
       command: `bun scripts/serve.ts ${ROOT} ${PORT} /assets=${ROOT}/play/fixtures/assets`,
       url: `http://127.0.0.1:${PORT}/play/`,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: REUSE_SERVER,
     },
     {
       // A stand-in for Stripe's API. The app reaches it through STRIPE_API_BASE, so no test needs a key.
       command: "bun scripts/fake-stripe.ts",
       url: `${E2E_STRIPE_URL}/__fake/requests`,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: REUSE_SERVER,
       env: { STRIPE_PORT: String(E2E_STRIPE_PORT) },
     },
     {
@@ -50,7 +53,7 @@ export default defineConfig({
       // `e2e-db.ts` gives the suite an empty, migrated schema each time the server starts.
       command: `bun scripts/e2e-db.ts && ${process.env.CI ? "" : "bun run build && "}bun run --cwd apps/web start -p ${APP_PORT}`,
       url: `http://127.0.0.1:${APP_PORT}/play/`,
-      reuseExistingServer: !process.env.CI,
+      reuseExistingServer: REUSE_SERVER,
       timeout: 180_000,
       env: {
         NEXT_TELEMETRY_DISABLED: "1",
@@ -60,6 +63,9 @@ export default defineConfig({
         STRIPE_SECRET_KEY: E2E_STRIPE_SECRET_KEY,
         STRIPE_WEBHOOK_SECRET: E2E_WEBHOOK_SECRET,
         STRIPE_API_BASE: E2E_STRIPE_URL,
+        // Each test sends its own x-forwarded-for to get its own rate-limit bucket (tests/builder/accounts.ts).
+        // Production leaves this unset, so no header is trusted.
+        TRUSTED_IP_HEADER: "x-forwarded-for",
       },
     },
   ],

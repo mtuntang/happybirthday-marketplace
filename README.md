@@ -80,6 +80,27 @@ Set these in `.env` (`.env.example` has working local values):
 | `DATABASE_URL`       | Postgres, as above. Run `bun run db:migrate` once. |
 | `BETTER_AUTH_SECRET` | Signs sessions. 32 or more random characters: `openssl rand -base64 32`. Production needs its own. |
 | `BETTER_AUTH_URL`    | The origin the app is served from, such as `http://localhost:3000`. It must match the address bar, or sign-in is refused as cross-origin. |
+| `TRUSTED_IP_HEADER`  | Production only. The one header your host sets to the real client IP. See below. Unset by default. |
+
+### Behind a proxy: `TRUSTED_IP_HEADER`
+
+Better Auth rate-limits sign-in and sign-up per client IP. Its own default reads `X-Forwarded-For`, which
+a client can send itself, so every request could claim a new IP and never hit the limit. This app
+therefore trusts no header unless `TRUSTED_IP_HEADER` names one (`apps/web/lib/client-ip.ts`, following
+[Better Auth's rate-limit guide](https://www.better-auth.com/docs/concepts/rate-limit#connecting-ip-address)).
+Unset, nothing can be spoofed, but all visitors share one limit per route, so set it before you deploy.
+Use a header your host sets itself and overwrites on every request, and make sure clients cannot reach
+the app except through that host.
+
+| Host | `TRUSTED_IP_HEADER` | Source |
+| ---- | ------------------- | ------ |
+| Vercel | `x-vercel-forwarded-for` | [Vercel request headers](https://vercel.com/docs/headers/request-headers) |
+| Fly.io | `fly-client-ip` | [Fly.io request headers](https://docs.fly.io/networking/request-headers) |
+| Cloudflare in front of the origin | `cf-connecting-ip` | [Cloudflare HTTP headers](https://developers.cloudflare.com/fundamentals/reference/http-headers/) |
+
+Behind Cloudflare and another host (Cloudflare to Fly, say), use the Cloudflare header: the host's own
+header would hold Cloudflare's address. Playwright sets `TRUSTED_IP_HEADER=x-forwarded-for` because each
+test sends its own `X-Forwarded-For`.
 
 The `.env` lives at the repo root. `apps/web/next.config.ts` loads it, because Next only reads the
 app's own folder. A variable already in the environment wins over the file.
@@ -174,7 +195,8 @@ the app makes, and it refuses a wrong key, an unknown or missing parameter and a
 Stripe SDK's own signing code. The fake stands in for `stripe-mock`, which keeps no state (per its README), so a session it creates never
 becomes paid, and this flow needs one that does. Other specs mark a
 card paid with `scripts/e2e-seed.ts`, which calls `@hbm/db` directly. Set `PORT`, `APP_PORT` and `STRIPE_PORT` (default 12112)
-to run the suite beside another one.
+to run the suite beside another one. If any of them is busy, Playwright stops with "is already used"
+instead of testing the process that holds it. `PW_REUSE=1` opts in to reusing a server you started yourself.
 
 The `@hbm/db` tests give each test file its own Postgres schema, migrate it from
 `packages/db/prisma/migrations`, and drop it afterwards. They read `DATABASE_URL`

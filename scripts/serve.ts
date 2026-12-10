@@ -39,6 +39,8 @@ export function serve(dir: string, port: number, mounts: Record<string, string> 
       } catch {
         return new Response("Bad request", { status: 400 });
       }
+      // `%00` decodes to a NUL byte, which no file path can hold: the filesystem call below would throw a 500.
+      if (path.includes("\0")) return new Response("Bad request", { status: 400 });
       let root = defaultRoot;
       let rel = path;
       for (const [prefix, d] of mountList) {
