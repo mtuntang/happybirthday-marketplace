@@ -457,11 +457,35 @@ body.relocking .scene { opacity: 0; transition: opacity 400ms steps(4); }
 }
 @keyframes pop-in { from { transform: rotate(var(--tilt)) scale(0.3); opacity: 0; } }
 
+/* reward letter: cream paper, ruled lines, paragraphs pop in one by one */
+.collage-dialog.is-letter { max-width: min(94vw, 640px); }
+.reward-letter {
+  max-width: 52ch;
+  margin: 0 auto;
+  padding: 16px 18px;
+  background:
+    repeating-linear-gradient(to bottom, transparent 0 27px, rgba(255, 143, 177, 0.35) 27px 28px),
+    #fff;
+  box-shadow: 0 0 0 3px var(--ink), 6px 6px 0 3px rgba(75, 59, 87, 0.2);
+  font-size: clamp(9px, 1.6vw, 11px);
+  line-height: 28px;
+  color: var(--ink);
+}
+.reward-letter p {
+  margin: 0 0 14px;
+  animation: letter-in 400ms steps(4) var(--delay) both;
+}
+.reward-letter p:first-child { color: var(--rose); }
+.reward-letter .letter-sign { text-align: right; color: var(--mauve); margin: 0; }
+@keyframes letter-in { from { transform: translateY(8px); opacity: 0; } }
+
 @media (max-width: 560px) {
   .photo-frame { padding: 18px; margin: 8px; }
   .frame-mat { padding: 14px 12px; }
   .collage-grid { grid-template-columns: repeat(2, 1fr); gap: 14px 10px; }
   .polaroid.wide { grid-column: span 2; }
+  .reward-letter { padding: 12px; line-height: 24px;
+    background: repeating-linear-gradient(to bottom, transparent 0 23px, rgba(255, 143, 177, 0.35) 23px 24px), #fff; }
 }
 
 /* ------------------------------------------------------------- touch/mobile */

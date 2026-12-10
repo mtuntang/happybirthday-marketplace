@@ -2,10 +2,13 @@
    LOCK SCREEN — the party is always wrapped up behind a full-screen pixel
    present in chains + a padlock; only the key box (password) opens it, and
    that is never saved, so every refresh is locked again.
-   The date (UNLOCK_AT, viewer's local time) only changes the messaging:
+   The date (spec.lock.opensOn, viewer's local midnight) only changes the messaging:
      before -> "not yet" + countdown
      on/after -> "for the birthday star only, use the key" + arrow to the box
    If the page is open at midnight it switches over with a little sparkle.
+
+   No opensOn behaves as if the date has passed. No password removes the lock.
+   Everything card-specific comes from HB.spec.lock (see js/boot.js).
 
    NOTE: this is a client-side lock (a surprise, not security). Anyone who
    changes their clock or opens the page source can get past it, and the
@@ -17,19 +20,35 @@ window.HB = window.HB || {};
 (function (HB) {
   "use strict";
 
-  const UNLOCK_AT = new Date(2026, 9, 12, 0, 0, 0); // Oct 12 2026, 00:00 local (month is 0-based)
-  const DATE_LABEL = "MONDAY, OCTOBER 12, 2026";
+  const { opensOn, password: PASSWORD } = HB.spec.lock;
+  const MONTHS = ["JANUARY", "FEBRUARY", "MARCH", "APRIL", "MAY", "JUNE", "JULY", "AUGUST", "SEPTEMBER", "OCTOBER", "NOVEMBER", "DECEMBER"];
+  const WEEKDAYS = ["SUNDAY", "MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY"];
+  const [Y, M, D] = opensOn ? opensOn.split("-").map(Number) : [];
+  const UNLOCK_AT = opensOn ? new Date(Y, M - 1, D, 0, 0, 0) : new Date(0); // local midnight; no date = already past
+  const DATE_LABEL = opensOn ? `${WEEKDAYS[new Date(Date.UTC(Y, M - 1, D)).getUTCDay()]}, ${MONTHS[M - 1]} ${D}, ${Y}` : "";
+  const SHORT_DATE = opensOn ? `${MONTHS[M - 1].slice(0, 3)} ${D}` : "SOON";
+
+  const root = document.getElementById("lock");
+  // No password: nothing to unlock, so the page goes straight to the title screen.
+  if (!PASSWORD) { if (root) root.remove(); return; }
 
   // Early-bypass key box. The answer is stored as an FNV-1a hash so it isn't
   // sitting in plain text in view-source (still not real security).
-  const ANSWER_HASH = 0x35a9fafc;
-  const HINT = "THE FLAVOUR OF THE CUPCAKES I BAKED IN 2019";
   const fnv1a = (str) => {
     let h = 0x811c9dc5;
     for (const b of new TextEncoder().encode(str)) h = Math.imul(h ^ b, 0x01000193) >>> 0;
     return h;
   };
-  const root = document.getElementById("lock");
+  // exact: the trimmed, upper-cased guess hashes to the answer. forgiving: keep
+  // letters only, then accept if any `length`-letter window hashes to it (covers
+  // singular/plural and extra words around the answer).
+  const matches = PASSWORD.match === "forgiving"
+    ? (guess) => {
+        const s = guess.replace(/[^A-Z]/g, ""), n = PASSWORD.length;
+        for (let i = 0; i + n <= s.length; i++) if (fnv1a(s.slice(i, i + n)) === PASSWORD.hash) return true;
+        return false;
+      }
+    : (guess) => fnv1a(guess) === PASSWORD.hash;
   // The lock ALWAYS shows; only the key box opens it. The date just changes
   // the messaging: before UNLOCK_AT it's "not yet" + countdown, from then on
   // it's "only for the birthday star, use the key". The key-box unlock is NOT
@@ -358,7 +377,7 @@ window.HB = window.HB || {};
 
   /* ------------------------------------------------------------ input --- */
   const BUBBLES = {
-    wait: ["NOT YET!", "OPENS OCT 12!", "NO PEEKING!", "PATIENCE...", "SOON!"],
+    wait: ["NOT YET!", `OPENS ${SHORT_DATE}!`, "NO PEEKING!", "PATIENCE...", "SOON!"],
     day:  ["VIP ONLY!", "USE THE KEY!", "ONLY FOR YOU ♥", "WHO GOES THERE?", "KEY PLEASE!"],
   };
   const MSGS = {
@@ -400,7 +419,7 @@ window.HB = window.HB || {};
   const kbForm = document.getElementById("keybox-form");
   const kbInput = document.getElementById("keybox-input");
   const kbErr = document.getElementById("keybox-err");
-  document.getElementById("keybox-hint").textContent = `HINT: ${HINT}`;
+  document.getElementById("keybox-hint").textContent = `HINT: ${PASSWORD.hint}`;
   function openKeybox() {
     if (breaking || keyAnim) return;
     HB.audio.sfx.click();
@@ -424,8 +443,8 @@ window.HB = window.HB || {};
   });
   kbForm.addEventListener("submit", (e) => {
     e.preventDefault();
-    const guess = kbInput.value.trim().toUpperCase(); // exact match: "COCONUT"
-    if (fnv1a(guess) === ANSWER_HASH) {
+    const guess = kbInput.value.trim().toUpperCase();
+    if (matches(guess)) {
       bypassed = true;
       // iPhones only allow audio started from inside a tap/keypress; the song
       // starts ~5 s later, so unlock the audio NOW while we're in the gesture
