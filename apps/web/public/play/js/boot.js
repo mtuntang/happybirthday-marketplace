@@ -7,19 +7,29 @@
      2. ?spec=<url>                  (tests and dev)
      3. postMessage from the parent  (the builder preview, when ?preview is set)
      4. fixtures/demo.json           (no spec given)
+   The spec names three packs (character, occasion, scenery). Each lives in
+   js/packs/<kind>/<id>.js and registers itself in HB.packs; packs.js then
+   resolves the three into HB.pack for the engine.
    ========================================================================== */
 window.HB = window.HB || {};
 
 (function (HB) {
   "use strict";
 
-  // Same order the page used to list them; each file needs the ones before it.
-  const ENGINE = ["sprites", "font", "audio", "lock", "ui", "party"];
+  // spec field -> folder under js/packs/ (and key in HB.packs)
+  const PACK_DIRS = { character: "characters", occasion: "occasions", scenery: "sceneries" };
+  HB.packs = { characters: {}, occasions: {}, sceneries: {} };
+
+  // Each file needs the ones before it. Only the three packs the spec names load.
+  function scripts(spec) {
+    const packs = Object.entries(PACK_DIRS).map(([kind, dir]) => `packs/${dir}/${spec[kind]}`);
+    return ["sprites", "font", ...packs, "packs", "audio", "lock", "ui", "party"];
+  }
 
   function start(spec) {
     HB.spec = spec;
     // async = false keeps dynamically added scripts executing in order
-    for (const name of ENGINE) {
+    for (const name of scripts(spec)) {
       const s = document.createElement("script");
       s.src = `js/${name}.js`;
       s.async = false;

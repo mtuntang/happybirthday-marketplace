@@ -4,16 +4,17 @@
    that is never saved, so every refresh is locked again.
    The date (spec.lock.opensOn, viewer's local midnight) only changes the messaging:
      before -> "not yet" + countdown
-     on/after -> "for the birthday star only, use the key" + arrow to the box
+     on/after -> "only for the recipient, use the key" + arrow to the box
    If the page is open at midnight it switches over with a little sparkle.
 
    No opensOn behaves as if the date has passed. No password removes the lock.
-   Everything card-specific comes from HB.spec.lock (see js/boot.js).
+   Everything card-specific comes from HB.spec.lock (see js/boot.js); the
+   words come from the occasion pack (HB.pack.occasion.copy.lock).
 
    NOTE: this is a client-side lock (a surprise, not security). Anyone who
    changes their clock or opens the page source can get past it, and the
    asset files are reachable by URL.
-   Loaded after sprites.js/font.js/audio.js and BEFORE ui.js.
+   Loaded after sprites.js/font.js/packs.js/audio.js and BEFORE ui.js.
    ========================================================================== */
 window.HB = window.HB || {};
 
@@ -27,6 +28,7 @@ window.HB = window.HB || {};
   const UNLOCK_AT = opensOn ? new Date(Y, M - 1, D, 0, 0, 0) : new Date(0); // local midnight; no date = already past
   const DATE_LABEL = opensOn ? `${WEEKDAYS[new Date(Date.UTC(Y, M - 1, D)).getUTCDay()]}, ${MONTHS[M - 1]} ${D}, ${Y}` : "";
   const SHORT_DATE = opensOn ? `${MONTHS[M - 1].slice(0, 3)} ${D}` : "SOON";
+  const COPY = HB.pack.occasion.copy.lock;
 
   const root = document.getElementById("lock");
   // No password: nothing to unlock, so the page goes straight to the title screen.
@@ -51,7 +53,7 @@ window.HB = window.HB || {};
     : (guess) => fnv1a(guess) === PASSWORD.hash;
   // The lock ALWAYS shows; only the key box opens it. The date just changes
   // the messaging: before UNLOCK_AT it's "not yet" + countdown, from then on
-  // it's "only for the birthday star, use the key". The key-box unlock is NOT
+  // it's "only for the recipient, use the key". The key-box unlock is NOT
   // saved anywhere: `bypassed` only lives for this page load.
   let bypassed = false;
   const isLocked = () => !bypassed;
@@ -376,19 +378,8 @@ window.HB = window.HB || {};
   }
 
   /* ------------------------------------------------------------ input --- */
-  const BUBBLES = {
-    wait: ["NOT YET!", `OPENS ${SHORT_DATE}!`, "NO PEEKING!", "PATIENCE...", "SOON!"],
-    day:  ["VIP ONLY!", "USE THE KEY!", "ONLY FOR YOU ♥", "WHO GOES THERE?", "KEY PLEASE!"],
-  };
-  const MSGS = {
-    wait: () => `THIS PRESENT UNLOCKS ON <b>${DATE_LABEL}</b> ♥`,
-    day: [
-      () => "THIS PRESENT IS FOR ONE <b>VERY SPECIAL PERSON</b> ONLY. IF THAT'S YOU, USE THE <b>KEY BOX</b> →",
-      () => "SORRY, <b>BIRTHDAY STAR ONLY</b>! THE CHAINS WON'T BUDGE WITHOUT THE KEY →",
-      () => "ONLY THE <b>BIRTHDAY STAR</b> KNOWS THE PASSWORD. TRY THE <b>KEY BOX</b> →",
-      () => "NO KEY, NO CAKE! <b>USE THE KEY BOX</b> TO OPEN YOUR PRESENT →",
-    ],
-  };
+  const BUBBLES = COPY.bubbles(SHORT_DATE);
+  const MSGS = COPY.msgs(DATE_LABEL);
   const mode = () => (Date.now() < UNLOCK_AT.getTime() ? "wait" : "day");
   let bubbleText = BUBBLES.wait[0], clicks = 0;
   function poke() {
@@ -396,7 +387,7 @@ window.HB = window.HB || {};
     shake = 0.6; lockBounce = 0.4; bubbleT = 1.8;
     const m = mode(), list = BUBBLES[m];
     bubbleText = list[clicks % list.length];
-    msg.innerHTML = m === "wait" ? MSGS.wait() : MSGS.day[clicks % MSGS.day.length]();
+    msg.innerHTML = m === "wait" ? MSGS.wait : MSGS.day[clicks % MSGS.day.length];
     clicks++;
     if (m === "day") kbShake = 0.4; // nudge attention toward the key box
     msg.classList.remove("pulse"); void msg.offsetWidth; msg.classList.add("pulse");
@@ -482,9 +473,9 @@ window.HB = window.HB || {};
     const announce = document.readyState === "complete" && countEl.textContent !== ""; // ticked over while open
     isDay = true;
     clearInterval(countTimer);
-    document.getElementById("lock-title").textContent = "IT'S THE BIG DAY!";
-    countEl.textContent = "★ BIRTHDAY STAR ONLY ★";
-    msg.innerHTML = MSGS.day[0]();
+    document.getElementById("lock-title").textContent = COPY.bigDay;
+    countEl.textContent = COPY.dayCount;
+    msg.innerHTML = MSGS.day[0];
     if (announce) {
       for (let i = 0; i < 24; i++) sparkles.push({ x: rand(20, 100), y: rand(30, 90), life: rand(0.8, 1.6) });
       shake = 0.6; bubbleText = "IT'S TIME!"; bubbleT = 2;
@@ -496,8 +487,8 @@ window.HB = window.HB || {};
     if (breaking) return;
     breaking = true;
     clearInterval(countTimer);
-    countEl.textContent = early ? "UNLOCKED EARLY!" : "WELCOME, BIRTHDAY STAR!";
-    msg.innerHTML = "<b>HAPPY BIRTHDAY!</b> UNWRAPPING...";
+    countEl.textContent = early ? "UNLOCKED EARLY!" : COPY.welcome;
+    msg.innerHTML = COPY.unwrapping;
     for (let i = 0; i < 30; i++) bits.push({ x: rand(32, 88), y: rand(40, 88), vx: rand(-60, 60), vy: rand(-90, -30), life: 1.5, c: i % 2 ? "g" : "P" });
     HB.audio.sfx.unwrap && HB.audio.sfx.unwrap();
     setTimeout(() => {

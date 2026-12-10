@@ -24,7 +24,7 @@ window.HB = window.HB || {};
     K: "#4b3b57", // soft plum ink: outlines, eyes (never pure black — keeps it cute)
     P: "#a27fae", // mauve: deep shadow
     R: "#f4978e", // salmon: warm shadow on fur, jam
-    O: "#ffc09a", // peach: pup fur, flame edge
+    O: "#ffc09a", // peach: fur, flame edge
     Y: "#ffeaa0", // butter: highlights, sun, flame
     L: "#d2f7b8", // pistachio: grass highlight
     G: "#a5e3a9", // mint: grass
@@ -62,88 +62,6 @@ window.HB = window.HB || {};
   };
   const CONFETTI = ["Y", "p", "C", "L", "O", "S", "W", "m"];
 
-  /* ---------------------------------------------------------------- PUP --
-     24 x 14 upper body, facing RIGHT: chibi proportions (big head, small
-     body), droopy salmon ears, 2x2 shiny eyes at (11-12, 4-5) and
-     (15-16, 4-5), button nose at (13-14, 6). Legs/tail are separate so
-     poses can be composed.                                              */
-  const DOG_TOP = [
-    "...........KKKKKK.......",
-    ".........KKOYYOOOKK.....",
-    ".......KKKOYYOOOOOKKK...",
-    "......KRRKOOOOOOOOKRRK..",
-    "......KRRKOKWOOKWOKRRK..",
-    "......KRRKOKKOOKKOKRRK..",
-    "......KRRKpWWKKWWpKRRK..",
-    "......KRRKOWWWWWWOKRRK..",
-    "......KRRKKOWWWWOKKRRK..",
-    ".KKKKKKKKKKKKKKKK..KK...",
-    "KYYYYOOOOWWWWWWK........",
-    "KOOOOOOOOWWWWWK.........",
-    "KROOOOOOOOWWWK..........",
-    ".KRRRRRRRRWWWWK.........",
-  ];
-  const LEGS = {
-    stand: [
-      ".KOK.KRK.KgKKWK.........",
-      ".KOK.KRK.KgKKWK.........",
-      ".KKK.KKK.KKKKKK.........",
-    ],
-    splay: [
-      ".KOK..KRK.KgK.KWK.......",
-      "KOK....KRKKgK...KWK.....",
-      "KKK....KKKKKK...KKK.....",
-    ],
-    jump: [
-      "KOK..........KWK........",
-      "KK.............KK.......",
-      "........................",
-    ],
-    sleep: [
-      ".KKKKKKKKKKKWWWWK.......",
-    ],
-  };
-  /* waggy tail, drawn at (-3, +5) relative to the body */
-  const TAIL = [
-    [
-      ".KKK..",
-      "KOYOK.",
-      "KOKOK.",
-      ".K.KOK",
-      "....KO",
-    ],
-    [
-      "......",
-      ".KKK..",
-      "KOYOK.",
-      "KOKKOK",
-      ".K..KO",
-    ],
-  ];
-  const HAT = [
-    "..WY..",
-    "..YY..",
-    "..KK..",
-    ".KpCK.",
-    ".KCpK.",
-    "KppCpK",
-    "KpCppK",
-    "KKKKKK",
-  ];
-  const CROWN = [
-    "K..KK..K",
-    "KYKYYKYK",
-    "KYYYYYYK",
-    "KYRYYCYK",
-    "KOOOOOOK",
-    "KKKKKKKK",
-  ];
-  /* drawn at (10, 4) relative to the body */
-  const SHADES = [
-    "KKKKKKKK",
-    ".KC..KC.",
-  ];
-
   /* ------------------------------------------------------------ PARTY --- */
   const BALLOON = [
     "..KKKKK..",
@@ -167,48 +85,6 @@ window.HB = window.HB || {};
     ".W..Y..W.",
     "....W....",
   ];
-  /* candle: 'a' stripe colour is swapped per candle */
-  const CANDLE = ["aW", "Wa", "aW", "Wa", "aW", "Wa"];
-  /* 4-wide flame centred over a 2-wide candle; 3 flicker frames */
-  const FLAME = [
-    [".Y..", ".YY.", "YWWY", "OWWO", ".OO."],
-    ["..Y.", ".YY.", "YWWY", "OWWO", ".OO."],
-    ["..Y.", ".YW.", "YWWY", "OYWO", ".OO."],
-  ];
-
-  /* Cake: 24 x 13, built from rows so the right-edge shading stays exact. */
-  function buildCake() {
-    const inner = 22;
-    const fill = (ch) => ch.repeat(inner);
-    const drips = [1, 7, 12, 17];
-    const withAt = (base, ch, cols) =>
-      base.split("").map((c, i) => (cols.includes(i) ? ch : c)).join("");
-    const rows = [
-      fill("W"),                                   // top surface
-      "ppCppppYpppWppppCppYpp",                    // icing + sprinkles
-      withAt(fill("p"), "m", drips),               // icing, drip starts
-      withAt(fill("Y"), "p", drips),               // drips into sponge
-      withAt(fill("Y"), "p", [1, 12]),             // long drips
-      fill("Y"),
-      fill("W"),                                   // cream layer
-      fill("R"),                                   // jam
-      fill("Y"),
-      fill("Y"),
-      fill("O"),                                   // sponge underside
-    ];
-    const shade = { Y: "O", W: "g", R: "P", p: "m", O: "R", C: "S" };
-    const body = rows.map((r, y) => {
-      // right two columns are in shadow (light from top-left)
-      const chars = r.split("");
-      if (y > 0) {
-        for (const i of [inner - 2, inner - 1]) chars[i] = shade[chars[i]] || chars[i];
-      }
-      return "K" + chars.join("") + "K";
-    });
-    return ["." + "K".repeat(inner) + "."].concat(body, ["." + "K".repeat(inner) + "."]);
-  }
-  const CAKE = buildCake();
-  const PLATE = ["K" + "W".repeat(26) + "K", ".K" + "g".repeat(24) + "K."];
 
   /* Table with a pink gingham cloth. Width is fixed at 36. */
   function buildTable() {
@@ -254,79 +130,7 @@ window.HB = window.HB || {};
   ];
   const GIFT_OPEN_BOX = [".KFFFFFFFK."].concat(GIFT_BOX.slice(1));
 
-  const BONE = [
-    ".K....K.",
-    "KWKKKKWK",
-    ".KWWWWK.",
-    "KgKKKKgK",
-    ".K....K.",
-  ];
   const HEART = [".p.p.", "pWppp", "ppppm", ".pmm.", "..m.."];
-  /* smiling sun, 12x12 — rays are drawn procedurally around it */
-  const SUN = [
-    "....KKKK....",
-    "..KKYYYYKK..",
-    ".KYWWYYYYYK.",
-    ".KYWYYYYYYK.",
-    "KYYYYYYYYYOK",
-    "KYYKYYYYKYOK",
-    "KYYKYYYYKYOK",
-    "KYpYYYYYYpOK",
-    ".KYYYKKYYOK.",
-    ".KYYYYYYOOK.",
-    "..KKOOOOKK..",
-    "....KKKK....",
-  ];
-  /* secret: the sun puts on sunglasses */
-  const SUN_SHADES = [
-    "............",
-    "............",
-    "............",
-    "............",
-    "............",
-    "..KKKKKKKK..",
-    "..KCK..KCK..",
-  ];
-  const CLOUD = [
-    "......gggg......",
-    "...gggWWWWgg....",
-    "..gWWWWWWWWWgg..",
-    ".gWWWWWWWWWWWWg.",
-    "gWWWWWWWWWWWWWWg",
-    ".gggggggggggggg.",
-  ];
-  const CLOUD_SMALL = [
-    "...gggg...",
-    ".ggWWWWgg.",
-    "gWWWWWWWWg",
-    ".gggggggg.",
-  ];
-  /* bunting pennant: b = colour, a = its shade */
-  const FLAG = ["bbbbb", ".bbba", ".bba.", "..a.."];
-  const BUTTERFLY = [
-    ["b.b", "bKb"],
-    ["...", "bKb"],
-  ];
-  /* F-14 Tomcat, side view facing RIGHT (40x15): twin canted tails (the far
-     one in lilac shadow), long radome nose, two-seat canopy, intake ramp,
-     swept wing, twin nozzles at (0-2, 8-9). Pink tail flash for the party. */
-  const F14 = [
-    "....KK..................................",
-    "....KmK.................................",
-    "..KKKmmK................................",
-    "..KDKmmmK...............................",
-    "..KDKgmggK..............................",
-    "..KDDKgggK...................KKKK.......",
-    "..KDDKggggKKKKKKKKKKKKKKKKKKKCCWWK......",
-    "KKKKKKgggggggggggggggggggggKSCCCWCKK....",
-    "YOOKgggggggggggggggggggggggggggggggggKK.",
-    "YOOKDDDggggggKKKKKKgggggggggggggggggggKK",
-    "KKKKDDDDDDDDDKgggDKDDDDDDDDDDDDDDDDDKKK.",
-    "...KKKDDKKKKDKDDDDKKKKKKKKKKKKKKKKKKK...",
-    "......KK..KDDDDDDDDDKKK.................",
-    "..........KKDDDDDKKK....................",
-    "...........KKKKKK.......................",
-  ];
 
   /* fetch ball, 5x5: pink with a highlight and a mint stripe */
   const BALL = [".KKK.", "KWpmK", "KLLLK", "KppmK", ".KKK."];
@@ -335,10 +139,7 @@ window.HB = window.HB || {};
   const PAW = [".K.K.", "K.K.K", ".KKK.", ".KKK."];
 
   const SPRITES = {
-    DOG_TOP, LEGS, TAIL, HAT, CROWN, SHADES,
-    BALLOON, POP, CANDLE, FLAME, CAKE, PLATE, TABLE,
-    GIFT_LID, GIFT_BOX, GIFT_OPEN_BOX, BONE, HEART,
-    SUN, SUN_SHADES, CLOUD, CLOUD_SMALL, FLAG, BUTTERFLY, PAW, F14, BALL,
+    BALLOON, POP, TABLE, GIFT_LID, GIFT_BOX, GIFT_OPEN_BOX, HEART, PAW, BALL,
   };
 
   /* ------------------------------------------------- sprite compiler ----
@@ -387,25 +188,26 @@ window.HB = window.HB || {};
     }
   }
 
-  /* Sanity check for hand-edited grids: every row must be the same width. */
-  function validate() {
+  /* Sanity check for hand-edited grids: every row must be the same width.
+     Packs run their own sprites through it (see packs.js). */
+  function validateSprites(owner, sprites) {
     const check = (name, g) => {
       if (!Array.isArray(g) || typeof g[0] !== "string") return;
       const w = g[0].length;
       g.forEach((r, i) => {
-        if (r.length !== w) console.warn(`sprite ${name} row ${i} is ${r.length} wide, expected ${w}`);
+        if (r.length !== w) console.warn(`sprite ${owner}.${name} row ${i} is ${r.length} wide, expected ${w}`);
       });
     };
-    for (const [name, v] of Object.entries(SPRITES)) {
+    for (const [name, v] of Object.entries(sprites)) {
       if (Array.isArray(v) && Array.isArray(v[0])) v.forEach((g, i) => check(`${name}[${i}]`, g));
       else if (Array.isArray(v)) check(name, v);
       else for (const [k, g] of Object.entries(v)) check(`${name}.${k}`, g);
     }
   }
-  validate();
+  validateSprites("core", SPRITES);
 
   Object.assign(HB, {
     PALETTE, BALLOON_RAMPS, FIRE_RAMPS, CONFETTI, SPRITES,
-    compileSprite: compile, draw,
+    compileSprite: compile, draw, validateSprites,
   });
 })(window.HB);

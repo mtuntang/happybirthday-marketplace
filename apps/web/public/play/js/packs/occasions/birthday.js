@@ -1,0 +1,247 @@
+/* ==========================================================================
+   OCCASION PACK: birthday
+   Art and copy for one occasion: the centerpiece and where its candles go,
+   the hat the character wears, what the presents hold, the flyer, the song,
+   and every line of text. The mechanics (goals, presents, candles, the
+   flyby) live in the engine and never change; this pack only dresses them.
+   Copy that names the character takes it as `c` (see the character pack).
+   ========================================================================== */
+window.HB = window.HB || {};
+
+(function (HB) {
+  "use strict";
+
+  const HAT = [
+    "..WY..",
+    "..YY..",
+    "..KK..",
+    ".KpCK.",
+    ".KCpK.",
+    "KppCpK",
+    "KpCppK",
+    "KKKKKK",
+  ];
+  const CROWN = [
+    "K..KK..K",
+    "KYKYYKYK",
+    "KYYYYYYK",
+    "KYRYYCYK",
+    "KOOOOOOK",
+    "KKKKKKKK",
+  ];
+  /* candle: 'a' stripe colour is swapped per candle */
+  const CANDLE = ["aW", "Wa", "aW", "Wa", "aW", "Wa"];
+  /* 4-wide flame centred over a 2-wide candle; 3 flicker frames */
+  const FLAME = [
+    [".Y..", ".YY.", "YWWY", "OWWO", ".OO."],
+    ["..Y.", ".YY.", "YWWY", "OWWO", ".OO."],
+    ["..Y.", ".YW.", "YWWY", "OYWO", ".OO."],
+  ];
+
+  /* Cake: 24 x 13, built from rows so the right-edge shading stays exact. */
+  function buildCake() {
+    const inner = 22;
+    const fill = (ch) => ch.repeat(inner);
+    const drips = [1, 7, 12, 17];
+    const withAt = (base, ch, cols) =>
+      base.split("").map((c, i) => (cols.includes(i) ? ch : c)).join("");
+    const rows = [
+      fill("W"),                                   // top surface
+      "ppCppppYpppWppppCppYpp",                    // icing + sprinkles
+      withAt(fill("p"), "m", drips),               // icing, drip starts
+      withAt(fill("Y"), "p", drips),               // drips into sponge
+      withAt(fill("Y"), "p", [1, 12]),             // long drips
+      fill("Y"),
+      fill("W"),                                   // cream layer
+      fill("R"),                                   // jam
+      fill("Y"),
+      fill("Y"),
+      fill("O"),                                   // sponge underside
+    ];
+    const shade = { Y: "O", W: "g", R: "P", p: "m", O: "R", C: "S" };
+    const body = rows.map((r, y) => {
+      // right two columns are in shadow (light from top-left)
+      const chars = r.split("");
+      if (y > 0) {
+        for (const i of [inner - 2, inner - 1]) chars[i] = shade[chars[i]] || chars[i];
+      }
+      return "K" + chars.join("") + "K";
+    });
+    return ["." + "K".repeat(inner) + "."].concat(body, ["." + "K".repeat(inner) + "."]);
+  }
+  const CAKE = buildCake();
+  const PLATE = ["K" + "W".repeat(26) + "K", ".K" + "g".repeat(24) + "K."];
+  /* F-14 Tomcat, side view facing RIGHT (40x15): twin canted tails (the far
+     one in lilac shadow), long radome nose, two-seat canopy, intake ramp,
+     swept wing, twin nozzles at (0-2, 8-9). Pink tail flash for the party. */
+  const F14 = [
+    "....KK..................................",
+    "....KmK.................................",
+    "..KKKmmK................................",
+    "..KDKmmmK...............................",
+    "..KDKgmggK..............................",
+    "..KDDKgggK...................KKKK.......",
+    "..KDDKggggKKKKKKKKKKKKKKKKKKKCCWWK......",
+    "KKKKKKgggggggggggggggggggggKSCCCWCKK....",
+    "YOOKgggggggggggggggggggggggggggggggggKK.",
+    "YOOKDDDggggggKKKKKKgggggggggggggggggggKK",
+    "KKKKDDDDDDDDDKgggDKDDDDDDDDDDDDDDDDDKKK.",
+    "...KKKDDKKKKDKDDDDKKKKKKKKKKKKKKKKKKK...",
+    "......KK..KDDDDDDDDDKKK.................",
+    "..........KKDDDDDKKK....................",
+    "...........KKKKKK.......................",
+  ];
+
+  const up = (s) => s.toUpperCase();
+
+  HB.packs.occasions.birthday = {
+    id: "birthday",
+    sprites: { hat: HAT, crown: CROWN, candle: CANDLE, flame: FLAME, cake: CAKE, plate: PLATE, flyer: F14 },
+
+    // what the character wears from the start; `anchor` names a point in the character pack
+    hat: { sprite: HAT, anchor: "hat" },
+
+    /* The centerpiece stands on the table. `layout` places its parts from the
+       table's top-left; `anchor` is where candles, the wind and the poke box
+       are measured from. `candles` returns the slots for the recipient's age:
+       1-7 stick candles, 8 or more one number candle per digit, none given 5. */
+    centerpiece: {
+      layout(table) {
+        const plate = { x: table.x + 4, y: table.y - 2 };
+        const cake = { x: table.x + 6, y: plate.y - 12 };
+        return { anchor: cake, parts: [{ sprite: PLATE, ...plate }, { sprite: CAKE, ...cake }] };
+      },
+      hit: { x: -2, y: -2, w: 28, h: 30 },
+      candles(age, anchor) {
+        const cx = anchor.x, cy = anchor.y, out = [];
+        if (age && age >= 8) {
+          // number candles, one per digit
+          const digits = String(age).slice(0, 3).split("");
+          const w = digits.length * 8 - 2;
+          const x0 = Math.round(cx + 12 - w / 2);
+          digits.forEach((d, i) => out.push({ kind: "digit", ch: d, x: x0 + i * 8, y: cy - 10, w: 6, color: i % 2 ? "p" : "S", lit: true }));
+        } else {
+          const n = age || 5;
+          const stripes = ["S", "p", "L", "Y", "C", "O", "m"];
+          const slot = 22 / n;
+          for (let i = 0; i < n; i++) {
+            out.push({ kind: "stick", x: cx + 1 + Math.floor(slot * (i + 0.5)) - 1, y: cy - 6, w: 2, color: stripes[i % stripes.length], lit: true });
+          }
+        }
+        return out;
+      },
+    },
+
+    /* The three presents, left to right. `kind` picks the mechanic:
+       treat (the character's treat drops), hat (a hat flies to the character
+       and stays), balloons (a bunch floats up). `x` is the present's left edge. */
+    gifts: [
+      { kind: "treat", swaps: { a: "B", b: "S", c: "C", r: "Y", s: "O" }, x: (table) => table.x - 13,
+        text: (c) => `A ${c.treatName}!`, color: "W" },
+      { kind: "hat", swaps: { a: "m", b: "p", c: "W", r: "S", s: "B" }, x: (table) => table.x - 26,
+        hat: { sprite: CROWN, anchor: "crown" },
+        text: (c) => `FOR THE ${up(c.noun)}?`, color: "p", worn: (c) => `ROYAL ${up(c.noun)}!` },
+      { kind: "balloons", swaps: { a: "T", b: "G", c: "L", r: "m", s: "P" }, x: (table, width) => width - 14,
+        text: () => "SURPRISE!", color: "L" },
+    ],
+
+    /* Towed across the sky after the wish. `tow.y` is where the rope leaves
+       the sprite and `tow.bannerY` where the banner's top sits, both from the
+       sprite's top. `nozzle.y` is the exhaust row. */
+    flyer: {
+      sprite: F14, w: 40, h: 15,
+      tow: { y: 9, bannerY: 4, rope: "D" },
+      nozzle: { y: 8 },
+      trail: ["p", "C", "Y", "L", "D"],
+      flame: ["W", "Y", "O", "O", "R"],
+      banner: { edge: "K", fill: "W", trim: "p", ink: "m" },
+    },
+
+    /* "Happy Birthday to You" (public domain melody), 3/4 at ~100bpm */
+    song: {
+      beat: 0.55,
+      notes: { G4: 392, A4: 440, B4: 494, C5: 523, D5: 587, E5: 659, F5: 698, G5: 784 },
+      melody: [
+        ["G4", 0.75], ["G4", 0.25], ["A4", 1], ["G4", 1], ["C5", 1], ["B4", 2],
+        ["G4", 0.75], ["G4", 0.25], ["A4", 1], ["G4", 1], ["D5", 1], ["C5", 2],
+        ["G4", 0.75], ["G4", 0.25], ["G5", 1], ["E5", 1], ["C5", 1], ["B4", 1], ["A4", 2],
+        ["F5", 0.75], ["F5", 0.25], ["E5", 1], ["C5", 1], ["D5", 1], ["C5", 3],
+      ],
+    },
+
+    copy: {
+      // in the party
+      celebrate: "HAPPY BIRTHDAY!",
+      relit: "PARTY AGAIN!",
+      allOut: "ALL OUT! RELIGHT?",
+      centerpiecePokes: ["NOT YET!", "AFTER THE WISH", "MMM CAKE"],
+      barrelRoll: "BARREL ROLL!",
+      flyerText: (name) => (name ? `HAPPY BIRTHDAY ${name}!` : "HAPPY BIRTHDAY!"),
+      snapshotFile: "happy-birthday",
+      // `name` is null when the recipient has none (or the font cannot draw it)
+      wishes: (c, name) =>
+        [
+          "YAY!", "BEST DAY EVER", "STAY AWESOME", "MORE CAKE!", c.voice.cheer,
+          "LEVEL UP!", "HUGS!", "YOU ROCK", "SO LOVED", "PARTY TIME", "WISH BIG",
+          "HIP HIP HOORAY", "♥ ♥ ♥", "CAKE O'CLOCK",
+        ].concat(name ? [`HI ${name}!`, `GO ${name}!`] : []),
+      // `n` holds the thresholds the engine counts to, so copy and rule cannot drift
+      goals: (c, n) => ({
+        wish:   { name: "MAKE A WISH", desc: "Blow out every candle" },
+        pop:    { name: "POP STAR",    desc: `Pop ${n.pop} balloons` },
+        pet:    { name: `GOOD ${up(c.noun)}`, desc: `Pet the ${c.noun} ${n.pet} times` },
+        gifts:  { name: "UNWRAPPED",   desc: "Open every present" },
+        fw:     { name: "SKY PAINTER", desc: `Launch ${n.fw} sky sparkles` },
+        fetch:  { name: "FETCH!",      desc: `Throw the ball for the ${c.noun} ${n.fetch} times` },
+        topgun: { name: "TOP GUN",     desc: "Make the Tomcat do a barrel roll" },
+      }),
+
+      // around the party
+      title: (name) => (name ? `Happy Birthday, ${name}!` : "Happy Birthday!"),
+      subtitle: (age) => (age ? `${age} looks good on you!` : "a tiny pixel party, just for you"),
+      collageTitle: (name) => (name ? `Happy Birthday, ${name} ♥` : "Happy Birthday ♥"),
+      cardMessage: (c) =>
+        "Another trip around the sun! Wishing you a year full of cake, sunny naps, " +
+        `happy zoomies and people (and ${c.noun}s) who think you're the very best.`,
+      cardFrom: (c) => `with love & ${c.sendoff}`,
+      // `sceneryHint` is the scenery's own tip, or undefined
+      hints: (c, { coarse, sceneryHint }) => [
+        "Tap the balloons to pop them",
+        `Tap the ${c.noun} for pets`,
+        `Tap the grass and the ${c.noun} trots over`,
+        "Tap the ball to play fetch!",
+        "Open the presents!",
+        "Blow out the candles!",
+        "Tap the sky for sparkle bursts",
+        "Tap the F-14 for a barrel roll!",
+        ...(coarse
+          ? ["Tap high in the sky for sparkles"]
+          : [`Arrow keys walk the ${c.noun}, space jumps, J calls the jet`]),
+        `The ${c.noun} naps if you go quiet...`,
+        ...(sceneryHint ? [sceneryHint] : []),
+        "Finish every party goal for a special reward",
+      ],
+
+      // the lock screen
+      lock: {
+        bubbles: (shortDate) => ({
+          wait: ["NOT YET!", `OPENS ${shortDate}!`, "NO PEEKING!", "PATIENCE...", "SOON!"],
+          day: ["VIP ONLY!", "USE THE KEY!", "ONLY FOR YOU ♥", "WHO GOES THERE?", "KEY PLEASE!"],
+        }),
+        msgs: (dateLabel) => ({
+          wait: `THIS PRESENT UNLOCKS ON <b>${dateLabel}</b> ♥`,
+          day: [
+            "THIS PRESENT IS FOR ONE <b>VERY SPECIAL PERSON</b> ONLY. IF THAT'S YOU, USE THE <b>KEY BOX</b> →",
+            "SORRY, <b>BIRTHDAY STAR ONLY</b>! THE CHAINS WON'T BUDGE WITHOUT THE KEY →",
+            "ONLY THE <b>BIRTHDAY STAR</b> KNOWS THE PASSWORD. TRY THE <b>KEY BOX</b> →",
+            "NO KEY, NO CAKE! <b>USE THE KEY BOX</b> TO OPEN YOUR PRESENT →",
+          ],
+        }),
+        bigDay: "IT'S THE BIG DAY!",
+        dayCount: "★ BIRTHDAY STAR ONLY ★",
+        welcome: "WELCOME, BIRTHDAY STAR!",
+        unwrapping: "<b>HAPPY BIRTHDAY!</b> UNWRAPPING...",
+      },
+    },
+  };
+})(window.HB);
