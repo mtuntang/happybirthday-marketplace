@@ -25,6 +25,7 @@ export const CATALOG = {
   character: [
     { id: "pup", name: "Pup", status: "active" },
     { id: "cat", name: "Cat", status: "active" },
+    { id: "bunny", name: "Bunny", status: "active" },
   ],
 } as const satisfies Record<string, readonly PackEntry[]>;
 
