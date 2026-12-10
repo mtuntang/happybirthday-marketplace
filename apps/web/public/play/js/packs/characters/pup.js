@@ -85,6 +85,7 @@ window.HB = window.HB || {};
   HB.packs.characters.pup = {
     id: "pup",
     noun: "pup",       // what occasion copy calls this character
+    plural: "pups",
     look: "a peach puppy", // how the stage's screen-reader label describes it
     sendoff: "tail wags", // "with love & ..." on the wish card
     treatName: "BONE",

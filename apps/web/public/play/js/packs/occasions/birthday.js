@@ -217,7 +217,7 @@ window.HB = window.HB || {};
       collageTitle: (name) => (name ? `Happy Birthday, ${name} ♥` : "Happy Birthday ♥"),
       cardMessage: (c) =>
         "Another trip around the sun! Wishing you a year full of cake, sunny naps, " +
-        `happy zoomies and people (and ${c.noun}s) who think you're the very best.`,
+        `happy zoomies and people (and ${c.plural}) who think you're the very best.`,
       cardFrom: (c) => `with love & ${c.sendoff}`,
       // `ground` is what the scenery's floor is made of; `sceneryHint` is its own tip, or undefined
       hints: (c, { coarse, ground, sceneryHint }) => [
