@@ -1,0 +1,32 @@
+/**
+ * The packs a card can use, per kind. This is the one list: the schema's enums
+ * derive from it, and a test checks it against the engine's pack files
+ * (apps/web/public/play/js/packs/<dir>/<id>.js).
+ *
+ * `retired` packs leave the builder but keep rendering, so old links work.
+ * Never delete an entry.
+ */
+export type PackStatus = "active" | "retired";
+export interface PackEntry {
+  id: string;
+  name: string;
+  status: PackStatus;
+}
+
+export const CATALOG = {
+  occasion: [{ id: "birthday", name: "Birthday", status: "active" }],
+  scenery: [{ id: "meadow", name: "Meadow", status: "active" }],
+  character: [{ id: "pup", name: "Pup", status: "active" }],
+} as const satisfies Record<string, readonly PackEntry[]>;
+
+export type PackKind = keyof typeof CATALOG;
+export type PackId<K extends PackKind> = (typeof CATALOG)[K][number]["id"];
+export type OccasionId = PackId<"occasion">;
+export type SceneryId = PackId<"scenery">;
+export type CharacterId = PackId<"character">;
+
+/** Folder under `js/packs/` that holds each kind's files (and its key in `HB.packs`). */
+export const PACK_DIRS = { occasion: "occasions", scenery: "sceneries", character: "characters" } as const satisfies Record<PackKind, string>;
+
+/** Every id of a kind, shaped for `z.enum`. */
+export const packIds = <K extends PackKind>(kind: K) => CATALOG[kind].map((p) => p.id) as unknown as [PackId<K>, ...PackId<K>[]];
