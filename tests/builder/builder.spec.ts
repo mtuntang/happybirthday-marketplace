@@ -167,3 +167,12 @@ test("typing slowly keeps focus in the field while the preview reloads", async (
   await expect(name).toHaveValue("Maya Jo");
   await expect(preview(page).locator("#greeting")).toContainText(/maya jo/i);
 });
+
+test("the age field follows the occasion: an anniversary counts years together", async ({ page }) => {
+  await openDesign(page);
+  await expect(page.getByLabel("Age (optional)")).toBeVisible();
+  await pick(page, "occasion", "Anniversary");
+  await expect(page.getByLabel("Years together (optional)")).toBeVisible();
+  await pick(page, "occasion", "Birthday");
+  await expect(page.getByLabel("Age (optional)")).toBeVisible();
+});

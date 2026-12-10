@@ -37,11 +37,11 @@ const FORBIDDEN: [string, RegExp][] = [
   ["snow", /snow/i],
   ["moon", /moon/i],
   ["anniversary", /anniversary/i],
-  ["bunny", /bunn(y|ies)/i],
+  ["bunny", /\bbunn(y|ies)\b/i],
   ["carrot", /carrot/i],
   ["beach", /beach/i],
-  ["sea", /seas?/i],
-  ["palm", /palms?/i],
+  ["sea", /\bseas?\b/i],
+  ["palm", /\bpalms?\b/i],
   ["biplane", /biplane/i],
 ];
 

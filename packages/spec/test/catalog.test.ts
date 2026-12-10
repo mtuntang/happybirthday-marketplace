@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { CATALOG, CardSpec, PACK_DIRS, packIds, type PackKind } from "../src";
+import { CATALOG, CardSpec, PACK_DIRS, ageLabelFor, packIds, type PackKind } from "../src";
 
 const PLAY = join(import.meta.dir, "../../../apps/web/public/play");
 const PACKS = join(PLAY, "js/packs");
@@ -91,5 +91,13 @@ describe("packs.js resolves the spec's packs", () => {
     for (const f of files.slice(0, -1)) new Function("window", readFileSync(join(PLAY, "js", f), "utf8"))(win);
     win.HB.packs.sceneries.meadow.palette = { K: "#000000" };
     expect(() => new Function("window", readFileSync(join(PLAY, "js/packs.js"), "utf8"))(win)).toThrow(/redefines palette key "K"/);
+  });
+});
+
+describe("ageLabelFor", () => {
+  test("an anniversary counts years together, other occasions count age", () => {
+    expect(ageLabelFor("anniversary")).toBe("Years together (optional)");
+    expect(ageLabelFor("birthday")).toBe("Age (optional)");
+    expect(ageLabelFor("christmas")).toBe("Age (optional)");
   });
 });
