@@ -1,0 +1,295 @@
+// Stripe Checkout end to end: the real app and Postgres, with a stateful fake Stripe API behind
+// STRIPE_API_BASE. The fake checks every request parameter, so a wrong one fails here.
+import { openDesign } from "./helpers";
+import { bodyOf, createCard, expect, freshContext, signUpViaApi, specFor, test, api } from "./accounts";
+import { completedEvent, fakePay, fakeRefund, fakeSession, fakeSessionsFor, sendWebhook, sessionIdFromUrl } from "./stripe";
+import type { APIRequestContext, Page } from "@playwright/test";
+
+const origin = (baseURL: string | undefined) => new URL(baseURL!).origin;
+const nameField = (page: Page) => page.getByLabel("Name", { exact: true });
+const continueButton = (page: Page) => page.getByRole("button", { name: "Continue to checkout" });
+
+/** POST /api/checkout as the builder does. */
+const checkout = (request: APIRequestContext, baseURL: string | undefined, cardId: unknown, headers: Record<string, string> = {}) =>
+  request.post("/api/checkout", { headers: { origin: origin(baseURL), "content-type": "application/json", ...headers }, data: JSON.stringify({ cardId }) });
+
+async function startCheckout(request: APIRequestContext, baseURL: string | undefined, cardId: string) {
+  const res = await checkout(request, baseURL, cardId);
+  expect(res.status()).toBe(200);
+  const { url } = await res.json();
+  return { url: url as string, sessionId: sessionIdFromUrl(url) };
+}
+
+/** A signed-in buyer with a saved card. */
+async function buyerWithCard(request: APIRequestContext, baseURL: string | undefined, name = "Maya") {
+  await signUpViaApi(request, baseURL);
+  return createCard(request, baseURL, specFor(name));
+}
+
+const getCard = (request: APIRequestContext, baseURL: string | undefined, id: string) => api(request, baseURL).get(id).then((r) => r.json());
+
+test("design, pay at Stripe, and the webhook makes the card live", async ({ page, baseURL }) => {
+  await signUpViaApi(page.request, baseURL);
+  await openDesign(page);
+  await nameField(page).fill("Maya");
+  await expect(page.locator("#checkout-note")).toContainText("$5.00 CAD");
+  await expect(page.locator("#checkout-note")).toContainText("7 days");
+
+  // The card is not saved yet: the button saves it, then asks the server for a session, then follows the redirect.
+  await continueButton(page).click();
+  await page.waitForURL(/\/pay\/cs_test_/);
+  const sessionId = sessionIdFromUrl(page.url());
+  await expect(page.locator("#product")).toHaveText("Pixel card for Maya");
+  await expect(page.locator("#amount")).toHaveText("5.00 CAD");
+  await expect(page.locator("#submit-message")).toContainText("7 days");
+
+  const { params } = await fakeSession(page.request, sessionId);
+  expect(params).toMatchObject({
+    mode: "payment",
+    metadata: { orderId: params.client_reference_id },
+    success_url: `${origin(baseURL)}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
+  });
+  expect(params.cancel_url).toBe(`${origin(baseURL)}/design?card=${params.metadata.cardId}`);
+  const card = await getCard(page.request, baseURL, params.metadata.cardId);
+  expect(card.editState).toEqual({ kind: "draft" }); // nothing is live until the payment lands
+
+  const visitor = await freshContext(page.context().browser()!, baseURL);
+  expect((await visitor.request.get(`/c/${card.slug}`)).status()).toBe(404); // unpaid: not there
+
+  await fakePay(page.request, sessionId);
+  const hook = await sendWebhook(page.request, "checkout.session.completed", completedEvent(sessionId));
+  expect(await bodyOf(hook)).toEqual({ status: 200, body: { received: true, outcome: "settled" } });
+
+  const live = await visitor.newPage();
+  expect((await live.goto(`/c/${card.slug}`))!.status()).toBe(200);
+  await expect(live.locator("#greeting")).toContainText(/maya/i);
+  await visitor.close();
+
+  await page.goto("/dashboard");
+  const row = page.locator(".card-row");
+  await expect(row).toContainText("editable until");
+  const order = row.locator(".order");
+  await expect(order).toHaveCount(1);
+  await expect(order).toContainText("$5.00 CAD");
+  await expect(order).toContainText("paid");
+  await expect(order.getByRole("link", { name: "Receipt" })).toHaveAttribute("href", /^https:\/\/pay\.stripe\.test\/receipts\/ch_/);
+  expect((await getCard(page.request, baseURL, card.id)).editState.kind).toBe("open");
+});
+
+test("the success page settles the order itself when it arrives before the webhook, and the late webhook changes nothing", async ({ page, baseURL }) => {
+  const card = await buyerWithCard(page.request, baseURL);
+  const { sessionId } = await startCheckout(page.request, baseURL, card.id);
+  await fakePay(page.request, sessionId, Math.floor(Date.now() / 1000) - 120);
+
+  await page.goto(`/checkout/success?session_id=${sessionId}`);
+  await expect(page).toHaveURL(new RegExp(`/dashboard\\?paid=${card.id}$`));
+  const notice = page.locator(".paid-notice");
+  await expect(notice).toContainText("Payment received");
+  await expect(notice).toContainText("You can edit it until");
+  await expect(notice).toContainText(`/c/${card.slug}`);
+  await expect(page.locator(".card-row[data-just-paid]")).toHaveCount(1);
+  const before = await getCard(page.request, baseURL, card.id);
+  expect(before.editState.kind).toBe("open");
+
+  const hook = await sendWebhook(page.request, "checkout.session.completed", completedEvent(sessionId));
+  expect(await bodyOf(hook)).toEqual({ status: 200, body: { received: true, outcome: "settled" } });
+  expect(await getCard(page.request, baseURL, card.id)).toEqual(before); // same window, nothing rewritten
+  await page.goto("/dashboard");
+  await expect(page.locator(".order")).toHaveCount(1);
+
+  // Reloading the success page, as a buyer might, is harmless too.
+  await page.goto(`/checkout/success?session_id=${sessionId}`);
+  await expect(page).toHaveURL(/\/dashboard\?paid=/);
+});
+
+test("the edit window counts from Stripe's payment time, not from when the page was opened", async ({ page, baseURL }) => {
+  const card = await buyerWithCard(page.request, baseURL);
+  const { sessionId } = await startCheckout(page.request, baseURL, card.id);
+  const paidAt = Math.floor(Date.now() / 1000) - 3 * 86_400;
+  await fakePay(page.request, sessionId, paidAt);
+  await page.goto(`/checkout/success?session_id=${sessionId}`);
+  await expect(page).toHaveURL(/\/dashboard\?paid=/);
+  const { editState } = await getCard(page.request, baseURL, card.id);
+  expect(editState).toEqual({ kind: "open", until: new Date((paidAt + 7 * 86_400) * 1000).toISOString() });
+});
+
+test("an unpaid success page says it is processing, then moves on by itself once Stripe reports the payment", async ({ page, baseURL }) => {
+  const card = await buyerWithCard(page.request, baseURL);
+  const { sessionId } = await startCheckout(page.request, baseURL, card.id);
+  await page.goto(`/checkout/success?session_id=${sessionId}`);
+  await expect(page.getByRole("heading", { name: "Payment processing" })).toBeVisible();
+  expect((await getCard(page.request, baseURL, card.id)).editState.kind).toBe("draft");
+
+  await fakePay(page.request, sessionId);
+  await expect(page).toHaveURL(/\/dashboard\?paid=/, { timeout: 15_000 });
+  expect((await getCard(page.request, baseURL, card.id)).editState.kind).toBe("open");
+});
+
+test("the success page ignores ids that are not a Stripe session of ours", async ({ page, baseURL }) => {
+  await signUpViaApi(page.request, baseURL);
+  await page.goto("/checkout/success?session_id=cs_test_doesnotexist");
+  await expect(page.getByRole("heading", { name: "Payment not found" })).toBeVisible();
+  await page.goto("/checkout/success?session_id=../../v1/refunds");
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await page.goto("/checkout/success");
+  await expect(page).toHaveURL(/\/dashboard$/);
+});
+
+test("a card that is already live answers 409 with its link, and no second session is made", async ({ page, baseURL }) => {
+  const card = await buyerWithCard(page.request, baseURL);
+  const { sessionId } = await startCheckout(page.request, baseURL, card.id);
+  await fakePay(page.request, sessionId);
+  await sendWebhook(page.request, "checkout.session.completed", completedEvent(sessionId));
+
+  const again = await checkout(page.request, baseURL, card.id);
+  expect(await bodyOf(again)).toEqual({ status: 409, body: { error: "already_live", link: `/c/${card.slug}` } });
+  expect(await fakeSessionsFor(page.request, card.id)).toEqual([sessionId]); // no second session
+
+  await openDesign(page, `/design?card=${card.id}`);
+  await expect(continueButton(page)).toHaveCount(0); // nothing to buy
+});
+
+test("another user cannot check out someone else's card, and an unknown id looks the same", async ({ page, browser, baseURL }) => {
+  const card = await buyerWithCard(page.request, baseURL, "Private");
+  const other = await freshContext(browser, baseURL);
+  await signUpViaApi(other.request, baseURL, "Mallory");
+
+  const theirs = await bodyOf(await checkout(other.request, baseURL, card.id));
+  expect(theirs).toEqual({ status: 404, body: { error: "not_found" } });
+  expect(await bodyOf(await checkout(other.request, baseURL, crypto.randomUUID()))).toEqual(theirs);
+  expect(await fakeSessionsFor(page.request, card.id)).toEqual([]); // Stripe was never asked
+
+  await other.close();
+  expect((await getCard(page.request, baseURL, card.id)).editState.kind).toBe("draft");
+});
+
+test("a refund webhook takes /c/<slug> down", async ({ page, browser, baseURL }) => {
+  const card = await buyerWithCard(page.request, baseURL);
+  const { sessionId } = await startCheckout(page.request, baseURL, card.id);
+  const { paymentIntentId } = await fakePay(page.request, sessionId);
+  await sendWebhook(page.request, "checkout.session.completed", completedEvent(sessionId));
+
+  const visitor = await freshContext(browser, baseURL);
+  expect((await visitor.request.get(`/c/${card.slug}`)).status()).toBe(200);
+
+  await fakeRefund(page.request, paymentIntentId);
+  const hook = await sendWebhook(page.request, "charge.refunded", { id: "ch_1", object: "charge", refunded: true, payment_intent: paymentIntentId });
+  expect(await bodyOf(hook)).toEqual({ status: 200, body: { received: true, outcome: "refunded" } });
+  expect((await visitor.request.get(`/c/${card.slug}`)).status()).toBe(404);
+  await visitor.close();
+
+  await page.goto("/dashboard");
+  await expect(page.locator(".order")).toContainText("refunded");
+  expect((await getCard(page.request, baseURL, card.id)).editState.kind).toBe("draft"); // editable again, and it can be bought again
+  expect((await checkout(page.request, baseURL, card.id)).status()).toBe(200);
+});
+
+test("a second checkout closes the first session at Stripe, so it can no longer be paid", async ({ page, baseURL }) => {
+  const card = await buyerWithCard(page.request, baseURL);
+  const first = await startCheckout(page.request, baseURL, card.id);
+  const second = await startCheckout(page.request, baseURL, card.id);
+  expect(second.sessionId).not.toBe(first.sessionId);
+  expect((await fakeSession(page.request, first.sessionId)).session.status).toBe("expired");
+  expect((await fakeSession(page.request, second.sessionId)).session.status).toBe("open");
+
+  await page.goto("/dashboard");
+  const statuses = await page.locator(".order .order-status").allTextContents();
+  expect(statuses.sort()).toEqual(["awaiting payment", "expired"]);
+});
+
+test("Stripe's own expiry event marks the order expired", async ({ page, baseURL }) => {
+  const card = await buyerWithCard(page.request, baseURL);
+  const { sessionId } = await startCheckout(page.request, baseURL, card.id);
+  const hook = await sendWebhook(page.request, "checkout.session.expired", { id: sessionId, object: "checkout.session", status: "expired" });
+  expect(await bodyOf(hook)).toEqual({ status: 200, body: { received: true, outcome: "expired" } });
+  await page.goto("/dashboard");
+  await expect(page.locator(".order")).toContainText("expired");
+});
+
+test("checkout charges for the card on screen, not for the last autosave", async ({ page, baseURL }) => {
+  const card = await buyerWithCard(page.request, baseURL, "Before");
+  await openDesign(page, `/design?card=${card.id}`);
+  await nameField(page).fill("Zed");
+  await continueButton(page).click(); // well inside the autosave pause
+  await page.waitForURL(/\/pay\/cs_test_/);
+  await expect(page.locator("#product")).toHaveText("Pixel card for Zed");
+  expect((await getCard(page.request, baseURL, card.id)).spec.recipient.name).toBe("Zed");
+});
+
+test("signed out, the button goes to sign-in and comes back to the draft", async ({ page, baseURL }) => {
+  await openDesign(page);
+  await nameField(page).fill("Carry");
+  await expect.poll(() => page.evaluate(() => localStorage.getItem("hbm:draft:v1"))).toContain("Carry");
+  await continueButton(page).click();
+  await expect(page).toHaveURL(/\/sign-in\?next=\/design$/);
+
+  await signUpViaApi(page.request, baseURL); // the account the buyer makes there
+  await page.goto("/design");
+  await expect(nameField(page)).toHaveValue("Carry");
+  await continueButton(page).click();
+  await page.waitForURL(/\/pay\/cs_test_/);
+  await expect(page.locator("#product")).toHaveText("Pixel card for Carry");
+});
+
+test("a failing checkout call shows an error and leaves the form usable", async ({ page, baseURL }) => {
+  await signUpViaApi(page.request, baseURL);
+  await openDesign(page);
+  await nameField(page).fill("Oops");
+  await page.route("**/api/checkout", (route) => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "payments_unavailable" }) }));
+  await continueButton(page).click();
+  await expect(page.getByRole("alert").filter({ hasText: "Payments are not available" })).toBeVisible();
+  await expect(continueButton(page)).toBeEnabled();
+});
+
+test("webhooks need a valid signature", async ({ page, baseURL }) => {
+  const card = await buyerWithCard(page.request, baseURL);
+  const { sessionId } = await startCheckout(page.request, baseURL, card.id);
+  await fakePay(page.request, sessionId);
+  const event = completedEvent(sessionId);
+
+  expect((await sendWebhook(page.request, "checkout.session.completed", event, { tamper: true })).status()).toBe(400);
+  expect((await sendWebhook(page.request, "checkout.session.completed", event, { secret: "whsec_someone_else" })).status()).toBe(400);
+  expect((await sendWebhook(page.request, "checkout.session.completed", event, { unsigned: true })).status()).toBe(400);
+  expect((await getCard(page.request, baseURL, card.id)).editState.kind).toBe("draft"); // none of them did anything even though Stripe says paid
+
+  expect((await sendWebhook(page.request, "checkout.session.completed", event)).status()).toBe(200);
+  expect((await getCard(page.request, baseURL, card.id)).editState.kind).toBe("open");
+  expect((await sendWebhook(page.request, "some.other.event", { id: "x" })).status()).toBe(200);
+});
+
+test("checkout and webhook refuse what they should", async ({ page, browser, baseURL }) => {
+  const card = await buyerWithCard(page.request, baseURL);
+  const refused = async (res: Awaited<ReturnType<typeof checkout>>) => bodyOf(res).then((r) => [r.status, r.body.error]);
+
+  expect(await refused(await checkout(page.request, baseURL, card.id, { "content-type": "text/plain" }))).toEqual([415, "unsupported_media_type"]);
+  expect(await refused(await checkout(page.request, baseURL, card.id, { origin: "https://evil.example" }))).toEqual([403, "forbidden_origin"]);
+  expect(await refused(await checkout(page.request, baseURL, "not-a-uuid"))).toEqual([422, "invalid_request"]);
+  expect(await refused(await checkout(page.request, baseURL, undefined))).toEqual([422, "invalid_request"]);
+  const extra = await page.request.post("/api/checkout", { headers: { origin: origin(baseURL), "content-type": "application/json" }, data: JSON.stringify({ cardId: card.id, amountCents: 1 }) });
+  expect(await refused(extra)).toEqual([422, "invalid_request"]); // a buyer cannot name a price: the body takes a card id and nothing else
+  const notJson = await page.request.post("/api/checkout", { headers: { origin: origin(baseURL), "content-type": "application/json" }, data: Buffer.from("{nope") });
+  expect(await refused(notJson)).toEqual([400, "invalid_json"]);
+
+  const signedOut = await freshContext(browser, baseURL);
+  expect(await refused(await checkout(signedOut.request, baseURL, card.id))).toEqual([401, "unauthorized"]);
+  await signedOut.close();
+});
+
+test("oversized bodies get 413: 64 KB for cards and checkout, 1 MB for the webhook", async ({ page, baseURL }) => {
+  await signUpViaApi(page.request, baseURL);
+  const json = { origin: origin(baseURL), "content-type": "application/json" };
+  const big = (bytes: number) => JSON.stringify({ padding: "x".repeat(bytes) });
+
+  const spec = await page.request.post("/api/cards", { headers: json, data: big(70 * 1024) });
+  expect(await bodyOf(spec)).toEqual({ status: 413, body: { error: "payload_too_large" } });
+  const card = await createCard(page.request, baseURL, specFor("Small"));
+  const put = await page.request.put(`/api/cards/${card.id}`, { headers: json, data: big(70 * 1024) });
+  expect(put.status()).toBe(413);
+  const pay = await page.request.post("/api/checkout", { headers: json, data: big(70 * 1024) });
+  expect(pay.status()).toBe(413);
+  const hook = await page.request.post("/api/stripe/webhook", { headers: { "content-type": "application/json", "stripe-signature": "t=1,v1=x" }, data: big(1024 * 1024 + 1) });
+  expect(hook.status()).toBe(413);
+
+  // Under the caps nothing changes: a normal card still saves.
+  expect((await api(page.request, baseURL).put(card.id, specFor("Still fine"))).status()).toBe(200);
+});
