@@ -170,7 +170,8 @@ the app makes, and it refuses a wrong key, an unknown or missing parameter and a
 Stripe SDK's own signing code. The fake stands in for `stripe-mock`, which keeps no state (per its README), so a session it creates never
 becomes paid, and this flow needs one that does. Other specs mark a
 card paid with `scripts/e2e-seed.ts`, which calls `@hbm/db` directly. Set `PORT`, `APP_PORT` and `STRIPE_PORT` (default 12112)
-to run the suite beside another one.
+to run the suite beside another one. If any of them is busy, Playwright stops with "is already used"
+instead of testing the process that holds it. `PW_REUSE=1` opts in to reusing a server you started yourself.
 
 The `@hbm/db` tests give each test file its own Postgres schema, migrate it from
 `packages/db/prisma/migrations`, and drop it afterwards. They read `DATABASE_URL`
