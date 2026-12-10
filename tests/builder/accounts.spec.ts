@@ -63,7 +63,7 @@ test("signed out, the builder still works from localStorage and offers sign-in",
   await expect(nameField(page)).toHaveValue("Solo");
 });
 
-test("after signing in, the browser draft is offered once and cleared when saved", async ({ page, request, baseURL }) => {
+test("after signing in, the browser draft is offered once and cleared when saved", async ({ page, baseURL }) => {
   await openDesign(page);
   await nameField(page).fill("Carry");
   await expect.poll(() => page.evaluate((k) => localStorage.getItem(k), DRAFT_KEY)).toContain("Carry");
@@ -83,9 +83,11 @@ test("after signing in, the browser draft is offered once and cleared when saved
 test("autosave persists an edit, and only a valid spec is sent", async ({ page, baseURL }) => {
   await signUpViaApi(page.request, baseURL);
   const card = await createCard(page.request, baseURL, specFor("Before"));
-  await openDesign(page, `/design?card=${card.id}`);
   const puts: string[] = [];
   page.on("request", (r) => r.method() === "PUT" && puts.push(r.postData() ?? ""));
+  await openDesign(page, `/design?card=${card.id}`);
+  await page.waitForTimeout(1600); // longer than the autosave pause: merely opening a card must not save it
+  expect(puts).toEqual([]);
 
   const saved = page.waitForResponse((r) => r.request().method() === "PUT" && r.url().endsWith(card.id));
   await nameField(page).fill("After");
@@ -189,12 +191,15 @@ test("a closed card is read-only in the builder, refused by the API, and final o
   expect(stored.spec.recipient.name).toBe("Locked");
   expect(stored.editState).toEqual({ kind: "closed" });
 
+  const puts: string[] = [];
+  page.on("request", (r) => r.method() === "PUT" && puts.push(r.url()));
   await openDesign(page, `/design?card=${card.id}`);
   await expect(nameField(page)).toBeDisabled();
   await expect(nameField(page)).toHaveValue("Locked");
   await expect(page.getByRole("button", { name: "Add paragraph" })).toBeDisabled();
   await expect(page.locator(".save-status")).toContainText("final");
-  await page.waitForTimeout(1200); // an edit attempt must not reach the server
+  await page.waitForTimeout(1600); // opening a closed card must not try to save it
+  expect(puts).toEqual([]);
   await expect(page.getByRole("button", { name: "Save to my account" })).toHaveCount(0);
 
   await page.goto("/dashboard");

@@ -1,6 +1,6 @@
 // Helpers for the account specs: unique users, API calls with the headers a browser would send,
 // and the seeding script that stands in for payment.
-import { execFileSync } from "node:child_process";
+import { execSync } from "node:child_process";
 import type { APIRequestContext, APIResponse, Browser, Page } from "@playwright/test";
 import { expect, test as base } from "./helpers";
 import { e2eDatabaseUrl } from "../../scripts/e2e-env";
@@ -74,7 +74,8 @@ export async function createCard(request: APIRequestContext, baseURL: string | u
 /** Run the seeding script (`scripts/e2e-seed.ts`), which writes to the database with @hbm/db. */
 export function seed(command: "pay" | "refund", cardId: string, daysAgo?: number) {
   const args = ["scripts/e2e-seed.ts", command, cardId, ...(daysAgo === undefined ? [] : [String(daysAgo)])];
-  execFileSync("bun", args, { env: { ...process.env, DATABASE_URL: process.env.E2E_DATABASE_URL ?? e2eDatabaseUrl() }, stdio: "pipe", shell: process.platform === "win32" }); // on Windows `bun` is a .cmd shim
+  // A command string, not `execFileSync("bun")`: on Windows `bun` is a .cmd shim that needs a shell. The arguments are ids and numbers.
+  execSync(`bun ${args.join(" ")}`, { env: { ...process.env, DATABASE_URL: process.env.E2E_DATABASE_URL ?? e2eDatabaseUrl() }, stdio: "pipe" });
 }
 
 /** A browser context with its own cookies and its own rate-limit bucket: a second person, or a stranger with no session. */
