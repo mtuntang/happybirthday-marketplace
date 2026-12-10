@@ -1,0 +1,24 @@
+{
+  "v": 1,
+  "occasion": "anniversary",
+  "scenery": "beach-sunset",
+  "character": "bunny",
+  "recipient": { "name": "Sam", "age": 10 },
+  "message": { "body": "Ten years of sandy toes, sunsets and you. Here's to the next ten.", "from": "Alex" },
+  "lock": {
+    "opensOn": "2026-12-20",
+    "password": {
+      "match": "exact",
+      "hint": "WHERE THE SUN GOES DOWN",
+      "hash": 3234460871
+    }
+  },
+  "reward": {
+    "kind": "letter",
+    "paragraphs": [
+      "Happy Anniversary, Sam!",
+      "Ten years ago I had no idea that the best part of every day would be coming home to you. Thank you for the laughs, the long walks and every sunset since."
+    ],
+    "sign": "with love ♥"
+  }
+}

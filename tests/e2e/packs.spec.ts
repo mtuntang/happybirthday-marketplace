@@ -1,7 +1,8 @@
 // Every occasion x scenery x character the catalog lists plays the same game.
 //  - plays: one scripted session per combination, through real clicks, ends at the reward
 //  - candles: the age rule, per occasion
-//  - reduced motion: the scenery's ambient motion stops
+//  - ambient motion: each scenery's sky moves, and stops under reduced motion
+//  - sun and moon gags: three taps change the sky
 //  - goldens: lock, party and flyby of every combination except the original, which
 //    parity.spec.ts pins. They freeze the art, they are not parity goldens.
 //    Re-record after a deliberate art change: bunx playwright test packs.spec.ts --update-snapshots
@@ -15,11 +16,19 @@ import { unlock } from "./unlock";
 const GOAL_IDS = ["fetch", "fw", "gifts", "pet", "pop", "topgun", "wish"];
 
 /** The greeting each occasion puts on the page for the recipient "Mia". */
-const GREETING: Record<string, string> = { birthday: "Happy Birthday, Mia!", christmas: "Merry Christmas, Mia!" };
+const GREETING: Record<string, string> = { birthday: "Happy Birthday, Mia!", christmas: "Merry Christmas, Mia!", anniversary: "Happy Anniversary, Mia!" };
 /** Where each scenery keeps its sun or moon, in world pixels, for a canvas `lw` wide. */
 const CELESTIAL: Record<string, (lw: number) => [number, number]> = {
   meadow: (lw) => [Math.round(lw * 0.12) + 6, 28],
   "snowy-night": (lw) => [Math.round(lw * 0.8) + 6, 20],
+  "beach-sunset": (lw) => [Math.round(lw * 0.4) + 6, 59],
+};
+
+/** Where `scenery` keeps its sun or moon. A new scenery adds its own row to CELESTIAL above. */
+const celestial = (scenery: string, lw: number) => {
+  const at = CELESTIAL[scenery];
+  if (!at) throw new Error(`add "${scenery}" to CELESTIAL in packs.spec.ts: the plays test taps its sun or moon`);
+  return at(lw);
 };
 
 /** Open a card that exists only in this test. */
@@ -115,7 +124,7 @@ for (const combo of COMBOS) {
 
     // the sun or the moon takes the tap, so it is not a sky sparkle; a plain sky tap is
     const lw = await page.evaluate(() => (document.getElementById("stage") as HTMLCanvasElement).width);
-    const [sx, sy] = CELESTIAL[combo.scenery](lw);
+    const [sx, sy] = celestial(combo.scenery, lw);
     for (let i = 0; i < 3; i++) { await clickWorld(page, sx, sy); await advance(page, 300); }
     expect(await debug(page, (d) => d.state.fireworks), "celestial clicks are not sparkles").toBe(0);
 
@@ -185,6 +194,18 @@ test("fixtures/christmas-cat-snowy.json opens and is worded by the christmas pac
   expect(await debug(page, (d) => d.candles().map((c: any) => c.ch))).toEqual(["8"]); // age 8: one number candle
 });
 
+test("fixtures/anniversary-bunny-beach.json opens and is worded by the anniversary pack", async ({ page }) => {
+  await openCard(page, "fixtures/anniversary-bunny-beach.json");
+  await expect(page.locator("#start-title")).toHaveText("HappyAnniversary!"); // two lines
+  await unlock(page, "SUNSET");
+  await advance(page, 1000);
+  await expect(page.locator("#greeting")).toHaveText("Happy Anniversary, Sam!");
+  await expect(page.locator("#subtitle")).toHaveText("10 years together, and counting!");
+  await expect(page.locator("#btn-jet")).toHaveText("Biplane flyby");
+  await expect(page.locator(".goal-intro")).toContainText("special anniversary reward");
+  expect(await debug(page, (d) => d.candles().map((c: any) => c.ch))).toEqual(["1", "0"]); // 10 years: one number candle per digit
+});
+
 /** The age rule: 1-7 stick candles, 8 or more one number candle per digit, none given 5. */
 for (const occasion of [...new Set(COMBOS.map((c) => c.occasion))]) {
   const combo = COMBOS.find((c) => c.occasion === occasion)!;
@@ -208,39 +229,79 @@ const sky = (page: Page) =>
     return h;
   });
 
-const SNOWY = COMBOS.find((c) => c.id === "christmas-snowy-night-cat")!;
+/** The first combination of each scenery, to open it on its own. */
+const SCENERIES = [...new Set(COMBOS.map((c) => c.scenery))].map((scenery) => ({ scenery, combo: COMBOS.find((c) => c.scenery === scenery)! }));
 
-test("snow falls while motion is allowed", async ({ page }) => {
-  await openCombo(page, SNOWY);
-  await startParty(page);
-  await clearBalloons(page);
-  const a = await sky(page);
-  await advance(page, 3000);
-  expect(await sky(page), "the sky moves").not.toBe(a);
-});
-
-test.describe("prefers-reduced-motion", () => {
-  test.use({ reducedMotion: "reduce" });
-
-  test("the snow stops", async ({ page }) => {
-    await openCombo(page, SNOWY);
+for (const { scenery, combo } of SCENERIES) {
+  test(`${scenery}: the sky moves while motion is allowed`, async ({ page }) => {
+    await openCombo(page, combo);
     await startParty(page);
     await clearBalloons(page);
     const a = await sky(page);
     await advance(page, 3000);
-    expect(await sky(page), "the sky is still").toBe(a);
+    expect(await sky(page), "the sky moves").not.toBe(a);
   });
+}
+
+const SNOWY = COMBOS.find((c) => c.id === "christmas-snowy-night-cat")!;
+const BEACH = COMBOS.find((c) => c.id === "anniversary-beach-sunset-bunny")!;
+
+/** Sea pixels in the dolphin's lane: the rows it leaps through, to the right of the sun and clear of the character's speech bubble. */
+const sea = (page: Page) =>
+  page.locator("#stage").evaluate((el) => {
+    const c = el as HTMLCanvasElement;
+    const x0 = Math.round(c.width * 0.4) + 12;
+    const px = c.getContext("2d")!.getImageData(x0, c.height - 120 + 40, 70, 44).data;
+    let h = 0x811c9dc5;
+    for (let i = 0; i < px.length; i++) h = Math.imul(h ^ px[i], 0x01000193) >>> 0;
+    return h;
+  });
+
+test.describe("prefers-reduced-motion", () => {
+  test.use({ reducedMotion: "reduce" });
+
+  for (const { scenery, combo } of SCENERIES) {
+    test(`${scenery}: the sky is still`, async ({ page }) => {
+      await openCombo(page, combo);
+      await startParty(page);
+      await clearBalloons(page);
+      const a = await sky(page);
+      await advance(page, 3000);
+      expect(await sky(page), "the sky is still").toBe(a);
+    });
+  }
 
   test("the moon's gag: three taps put on a nightcap and paint an aurora", async ({ page }) => {
     await openCombo(page, SNOWY);
     await startParty(page);
     await clearBalloons(page);
     const lw = await page.evaluate(() => (document.getElementById("stage") as HTMLCanvasElement).width);
-    const [mx, my] = CELESTIAL["snowy-night"](lw);
+    const [mx, my] = celestial("snowy-night", lw);
     const still = await sky(page);
     for (let i = 0; i < 3; i++) { await clickWorld(page, mx, my); await advance(page, 400); }
     await advance(page, 3000); // the floating text and sparks are gone by now
     expect(await sky(page)).not.toBe(still);
+    expect(await debug(page, (d) => d.state.fireworks)).toBe(0);
+  });
+
+  test("the sun's gag: three taps set the sun while a dolphin leaps, a fourth brings it back", async ({ page }) => {
+    await openCombo(page, BEACH);
+    await startParty(page);
+    const lw = await page.evaluate(() => (document.getElementById("stage") as HTMLCanvasElement).width);
+    const [sx, sy] = celestial("beach-sunset", lw);
+    /** Hashes of the sky and the sea with no balloon in front of either. */
+    const look = async () => { await clearBalloons(page); return { sky: await sky(page), sea: await sea(page) }; };
+    const before = await look();
+    for (let i = 0; i < 3; i++) { await clickWorld(page, sx, sy); await advance(page, 300); }
+    await advance(page, 400); // mid-leap
+    const midLeap = (await look()).sea;
+    await advance(page, 3000); // landed, and the floating text and sparks are gone
+    const set = await look();
+    expect(set.sky, "the sun has set").not.toBe(before.sky);
+    expect(midLeap, "a dolphin was in the air").not.toBe(set.sea);
+    await clickWorld(page, sx, sy);
+    await advance(page, 3000);
+    expect(await look(), "the sun is back and the sea is as it was").toEqual(before);
     expect(await debug(page, (d) => d.state.fireworks)).toBe(0);
   });
 });
