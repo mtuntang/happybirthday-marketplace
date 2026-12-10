@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { JSON_BODY_LIMIT, WEBHOOK_BODY_LIMIT, failureResponse, parseCheckoutBody, readCappedText, readJson, readSpec } from "../lib/api";
+import { JSON_BODY_LIMIT, UPLOAD_BODY_LIMIT, WEBHOOK_BODY_LIMIT, failureResponse, parseCheckoutBody, readCappedText, readJson, readSpec } from "../lib/api";
 
 const request = (body: BodyInit | null, headers: Record<string, string> = {}) => new Request("http://app.test/api/x", { method: "POST", body, headers });
 
@@ -49,7 +49,8 @@ describe("readCappedText", () => {
 });
 
 describe("limits", () => {
-  test("cards and checkout get 64 KB, the webhook 1 MB", () => {
+  test("cards and checkout get 64 KB, uploads 1 KB, the webhook 1 MB", () => {
+    expect(UPLOAD_BODY_LIMIT).toBe(1024);
     expect(JSON_BODY_LIMIT).toBe(64 * 1024);
     expect(WEBHOOK_BODY_LIMIT).toBe(1024 * 1024);
   });

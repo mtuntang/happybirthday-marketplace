@@ -5,6 +5,7 @@ import type { Page } from "@playwright/test";
 import { assetPolicy, cardPrefix } from "../../packages/spec/src";
 import { DRAFT_KEY, openDesign, readEngine } from "./helpers";
 import { api, bodyOf, createCard as createAccountCard, expect, freshContext, seed, signUpViaApi, specFor, test } from "./accounts";
+import { completedEvent, fakePay, sendWebhook, sessionIdFromUrl } from "./stripe";
 import { bucket, collageSpec, deleteAsset, gifFrames, headOf, keyOf, makeGif, makeJpeg, makePng, readAsset, requestUpload, uploadFile } from "./photos";
 
 const SHOTS = resolve("test-results/screenshots");
@@ -260,6 +261,49 @@ test("a card's photos are its owner's until it is paid, then anyone's until it i
   expect((await readAsset(stranger.request, src)).status()).toBe(404);
   expect((await visitor.request.get(`/c/${card.slug}`)).status()).toBe(404);
   expect((await readAsset(page.request, src)).status()).toBe(302);
+});
+
+test("a card with photos goes through checkout, gets paid, and its link shows the photos", async ({ page, browser, baseURL }) => {
+  await signUpViaApi(page.request, baseURL);
+  const card = await createCard(page.request, baseURL, specFor("Maya"));
+  const src = await uploadFile(page.request, baseURL, card.id, makePng(), "image/png");
+  expect((await api(page.request, baseURL).put(card.id, collageSpec("Maya", [src]))).status()).toBe(200);
+
+  // An edit inside the autosave pause: checkout must save it, collage and all, before it asks Stripe for a session.
+  await openDesign(page, `/design?card=${card.id}`);
+  await expect(photos(page)).toHaveCount(1);
+  await page.getByLabel("Name", { exact: true }).fill("Maya R");
+  await page.getByRole("button", { name: "Continue to checkout" }).click();
+  await page.waitForURL(/\/pay\/cs_test_/);
+  const sessionId = sessionIdFromUrl(page.url());
+  await expect(page.locator("#product")).toHaveText("Pixel card for Maya R");
+  const saved = await (await api(page.request, baseURL).get(card.id)).json();
+  expect(saved.spec.recipient.name).toBe("Maya R");
+  expect(saved.spec.reward.items.map((i: { src: string }) => i.src)).toEqual([src]);
+
+  const visitor = await freshContext(browser, baseURL);
+  expect((await readAsset(visitor.request, src)).status()).toBe(404); // unpaid: only the owner sees the photo
+
+  await fakePay(page.request, sessionId);
+  const hook = await sendWebhook(page.request, "checkout.session.completed", completedEvent(sessionId));
+  expect(await bodyOf(hook)).toEqual({ status: 200, body: { received: true, outcome: "settled" } });
+
+  const view = await visitor.newPage();
+  expect((await view.goto(`/c/${card.slug}`))!.status()).toBe(200);
+  await view.waitForFunction(() => Boolean((window as any).HB?.game));
+  await view.evaluate(() => (window as any).HB.ui.unlockReward());
+  await expect(view.locator("#collage-grid img")).toHaveCount(1);
+  await expect(view.locator("#collage-grid img")).toHaveAttribute("src", src);
+  await expect.poll(() => view.locator("#collage-grid img").evaluate((i) => (i as HTMLImageElement).naturalWidth)).toBeGreaterThan(0);
+  await visitor.close();
+});
+
+test("the upload route takes only a tiny body: 413 over 1 KB", async ({ page, baseURL }) => {
+  await signUpViaApi(page.request, baseURL);
+  const card = await createCard(page.request, baseURL, specFor("Maya"));
+  const res = await requestUpload(page.request, baseURL, card.id, { contentType: "image/png", bytes: 100, padding: "x".repeat(2048) });
+  expect(await bodyOf(res)).toEqual({ status: 413, body: { error: "payload_too_large" } });
+  expect((await requestUpload(page.request, baseURL, card.id, { contentType: "image/png", bytes: 100 })).status()).toBe(200);
 });
 
 test("a second user cannot put card A's photo in card B, or in a new card, or touch card A's uploads", async ({ page, browser, baseURL }) => {
