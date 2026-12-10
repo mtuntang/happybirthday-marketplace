@@ -3,7 +3,7 @@ import { createDraft, createPendingOrder, type Db } from "@hbm/db";
 import type { CheckoutRequest, PaymentGateway, SessionFacts } from "../lib/gateway";
 import { demoSpec, makeUser } from "../../../packages/db/test/helpers";
 
-export { demoSpec, makeUser, useTestDb } from "../../../packages/db/test/helpers";
+export { demoSpec, makeUser, useTestDb, withOrderUpdateRace } from "../../../packages/db/test/helpers";
 
 export const DAY = 86_400_000;
 
