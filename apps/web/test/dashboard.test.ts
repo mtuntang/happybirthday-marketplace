@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { isLive, occasionName, stateLabel } from "../lib/dashboard";
+import { formatMoney, isLive, newestFirst, occasionName, orderSummary, receiptHref, stateLabel } from "../lib/dashboard";
 
 describe("dashboard state", () => {
   const until = new Date("2026-12-17T09:30:00.000Z");
@@ -19,5 +19,32 @@ describe("dashboard state", () => {
   test("an occasion shows its catalog name", () => {
     expect(occasionName("birthday")).not.toBe("birthday");
     expect(occasionName("retired-thing")).toBe("retired-thing");
+  });
+});
+
+describe("orders on the dashboard", () => {
+  const order = { status: "paid" as const, amountCents: 500, currency: "cad", paidAt: new Date("2026-12-10T09:30:00Z"), createdAt: new Date("2026-12-09T09:30:00Z"), receiptUrl: "https://pay.stripe.test/r/1" };
+
+  test("money reads $5.00 CAD", () => {
+    expect(formatMoney(500, "cad")).toBe("$5.00 CAD");
+    expect(formatMoney(1234, "CAD")).toBe("$12.34 CAD");
+  });
+
+  test("a paid order shows its payment date, any other the day it was started", () => {
+    expect(orderSummary(order)).toEqual({ amount: "$5.00 CAD", status: "paid", date: "2026-12-10" });
+    expect(orderSummary({ ...order, status: "pending", paidAt: null })).toEqual({ amount: "$5.00 CAD", status: "awaiting payment", date: "2026-12-09" });
+    expect(orderSummary({ ...order, status: "refunded" }).status).toBe("refunded");
+    expect(orderSummary({ ...order, status: "expired", paidAt: null }).status).toBe("expired");
+  });
+
+  test("a receipt link is shown only for https", () => {
+    expect(receiptHref("https://pay.stripe.com/receipts/x")).toBe("https://pay.stripe.com/receipts/x");
+    for (const bad of [null, "", "javascript:alert(1)", "http://pay.stripe.com/x", "data:text/html,x"]) expect(receiptHref(bad)).toBeNull();
+  });
+
+  test("orders are newest first", () => {
+    const a = { id: "a", createdAt: new Date(1) };
+    const b = { id: "b", createdAt: new Date(2) };
+    expect(newestFirst([a, b]).map((o) => o.id)).toEqual(["b", "a"]);
   });
 });

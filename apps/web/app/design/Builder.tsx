@@ -1,5 +1,5 @@
 "use client";
-import { CardSpec } from "@hbm/spec";
+import { CardSpec, EDIT_WINDOW_DAYS, priceFor } from "@hbm/spec";
 import Link from "next/link";
 import { useEffect, useMemo, useReducer, useState } from "react";
 import type { EditStateDTO } from "../../lib/api";
@@ -8,6 +8,7 @@ import { LockFields } from "./LockFields";
 import { Preview } from "./Preview";
 import { Field } from "./fields";
 import { DRAFT_KEY, KINDS, MAX_PARAGRAPHS, applyPicks, defaultDraft, draftReducer, loadDraft, picksFromQuery, serializeDraft, validate, type Draft, type PreviewMode } from "./draft";
+import { requestCheckout } from "./checkout";
 import { useCardSave, type SaveStatus } from "./useCardSave";
 
 function forgetLocalDraft() {
@@ -30,6 +31,10 @@ const read = (): string | null => {
 export type BuilderCard = { id: string; spec: Draft; editState: EditStateDTO };
 
 const day = (iso: string) => iso.slice(0, 10);
+
+const money = (amountCents: number, currency: string) => `${new Intl.NumberFormat("en-CA", { style: "currency", currency }).format(amountCents / 100)} ${currency.toUpperCase()}`;
+
+type Checkout = { kind: "idle" } | { kind: "working" } | { kind: "failed"; message: string } | { kind: "live"; link: string };
 
 export function Builder({ signedIn, card }: { signedIn: boolean; card: BuilderCard | null }) {
   const [draft, dispatch] = useReducer(draftReducer, card, (c) => c?.spec ?? defaultDraft());
@@ -74,6 +79,22 @@ export function Builder({ signedIn, card }: { signedIn: boolean; card: BuilderCa
       // quota or blocked storage: the draft stays in memory
     }
   }, [loaded, result, save.cardId]);
+
+  const [checkout, setCheckout] = useState<Checkout>({ kind: "idle" });
+  const price = lastValid && priceFor(lastValid);
+  const paidFor = card !== null && card.editState.kind !== "draft"; // already live: nothing to buy
+
+  async function continueToCheckout() {
+    if (!signedIn) return location.assign("/sign-in?next=/design"); // the draft stays in localStorage and is here when sign-in returns
+    setCheckout({ kind: "working" });
+    const id = await save.flush(); // checkout charges for the saved card, so save what is on screen first
+    if (!id) return setCheckout({ kind: "idle" }); // the save status above the form says why
+    const outcome = await requestCheckout(id);
+    if (outcome.kind === "redirect") return location.assign(outcome.url);
+    if (outcome.kind === "live") return setCheckout(outcome);
+    if (outcome.kind === "signed_out") return location.assign(`/sign-in?next=${encodeURIComponent(`/design?card=${id}`)}`);
+    setCheckout(outcome);
+  }
 
   const { recipient, message, reward } = draft;
 
@@ -156,12 +177,26 @@ export function Builder({ signedIn, card }: { signedIn: boolean; card: BuilderCa
         </fieldset>
 
         <p className="note">{save.cardId ? "Changes to this card save to your account as you type." : "Your draft is saved in this browser."}</p>
-        <button type="button" className="btn btn-big" disabled aria-describedby="checkout-note">
-          Continue
-        </button>
-        <p id="checkout-note" className="note">
-          Checkout coming soon
-        </p>
+        {!paidFor && (
+          <>
+            <button type="button" className="btn btn-big btn-pink" disabled={!loaded || !result.ok || save.closed || checkout.kind === "working"} aria-describedby="checkout-note" onClick={continueToCheckout}>
+              {checkout.kind === "working" ? "Opening checkout…" : "Continue to checkout"}
+            </button>
+            <p id="checkout-note" className="note">
+              {price ? `${money(price.amountCents, price.currency)}, paid once.` : "Paid once."} You get a permanent link to your card, and {EDIT_WINDOW_DAYS} days after you pay to edit it.
+            </p>
+            {checkout.kind === "failed" && (
+              <p className="field-error" role="alert">
+                {checkout.message}
+              </p>
+            )}
+            {checkout.kind === "live" && (
+              <p className="note" role="status">
+                This card is already paid for. <a href={checkout.link}>Open its link</a>, or see it in <Link href="/dashboard">your cards</Link>.
+              </p>
+            )}
+          </>
+        )}
       </form>
     </main>
   );

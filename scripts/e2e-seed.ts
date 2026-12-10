@@ -1,5 +1,6 @@
 // Test-only seeding for the e2e suite. It goes straight to the database through @hbm/db, because
-// payment (stage 4) has no HTTP route yet and the app must never expose one for tests.
+// the app must never expose a route that marks a card paid without Stripe. Specs that test payment
+// itself use the fake Stripe instead (tests/builder/checkout.spec.ts).
 //
 //   bun scripts/e2e-seed.ts pay <cardId> [daysAgo]   a paid order, paid `daysAgo` days ago (default 0)
 //   bun scripts/e2e-seed.ts refund <cardId>          refund the card's paid order

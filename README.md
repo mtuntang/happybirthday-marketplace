@@ -16,7 +16,7 @@ imported at commit `f374664` into `apps/web/public/play/`.
 builder: pick an occasion, a scenery and a character, fill in the name, message, lock and reward,
 and watch the real engine render the card in a live preview. Signed out, a draft stays in this
 browser's `localStorage`. Signed in, "Save to my account" stores it on the server, and later edits
-autosave. `/dashboard` lists your cards. Payment is not built yet.
+autosave. `/dashboard` lists your cards and their orders. "Continue to checkout" pays for a card with Stripe (see Payment).
 
 For a production build, run `bun run build` and then `bun run start` (port 3000). `bun run
 typecheck` checks `apps/web` and `packages/spec`. After you add a pack to the catalog, run
@@ -96,6 +96,60 @@ page. Every response sends `Cache-Control: private, no-store` (a refund takes ef
 request), `X-Robots-Tag: noindex` and `Referrer-Policy: no-referrer` (the slug is the secret, so the
 engine's font request must not carry it).
 
+## Payment
+
+A card is free to design and costs a flat 500 CAD (`priceFor` in `packages/spec`) to make live. Paying
+uses [Stripe Checkout](https://docs.stripe.com/payments/checkout): the buyer leaves for Stripe's page and
+comes back. The buyer gets the card's permanent `/c/<slug>` link and 7 days to edit it.
+
+| Piece | Where |
+| --- | --- |
+| `POST /api/checkout {cardId}` | `apps/web/app/api/checkout/route.ts`, logic in `lib/checkout.ts`. Owner only, JSON and `Origin` guarded. Closes the buyer's earlier unpaid sessions for the card, creates a Checkout Session and a pending order, answers `{url}`. A live card answers 409 with its link. |
+| `fulfill(sessionId)` | `lib/fulfill.ts`. Asks Stripe what happened and makes the order match. The only code that marks an order paid. Safe to run twice or at once. A second payment for a live card is refunded. |
+| `POST /api/stripe/webhook` | `lib/webhook.ts`. Verifies the signature on the raw body (400 if bad), then `checkout.session.completed` and `async_payment_succeeded` call `fulfill`, `checkout.session.expired` expires the order, `charge.refunded` refunds it and takes the card down. 2xx only after the database write, so Stripe retries a failure. |
+| `/checkout/success` | Calls `fulfill` itself, so the buyer lands on the dashboard even if the webhook is late. |
+| `lib/stripe.ts` | The only module that touches the Stripe SDK. |
+
+Request bodies are capped before they are parsed: 64 KB for `/api/cards`, `/api/cards/:id` and
+`/api/checkout`, and 1 MB for the webhook (413 over the cap). The server writes one JSON log line per
+webhook event and per `fulfill` run (type, ids and outcome, never card contents or emails).
+
+| Variable | What it is |
+| --- | --- |
+| `STRIPE_SECRET_KEY` | API key, `sk_test_...` in test mode. Unset: checkout answers 503 and the rest of the app works. |
+| `STRIPE_WEBHOOK_SECRET` | Webhook signing secret, `whsec_...`. |
+| `STRIPE_API_BASE` | Optional. Points the SDK at another host. Tests set it to the fake Stripe. |
+
+### Test with real Stripe
+
+No test in this repo uses a real key. They run against a fake (below). This is how to try the real
+thing yourself, in Stripe's test mode, where no money moves. This path has not been run end to end, because
+no keys were available when it was written.
+
+1. Use a Stripe account in **test mode** (the Dashboard's test mode or a sandbox). Open Developers > API keys and copy the **Secret key** (`sk_test_...`).
+2. Install the [Stripe CLI](https://docs.stripe.com/stripe-cli) and run `stripe login`.
+3. In a terminal, run `stripe listen --forward-to localhost:3000/api/stripe/webhook`. It prints a signing secret, `whsec_...`. Leave it running.
+4. In `.env` (copied from `.env.example`), set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` to those two values. Leave `STRIPE_API_BASE` unset. `BETTER_AUTH_URL` must be `http://localhost:3000`, since Stripe sends the buyer back to it.
+5. Start the database (`bun run db:up`, then `bun run db:migrate`) and the app (`bun run dev`). Restart the app after any `.env` change.
+6. At <http://localhost:3000/design>, sign up, design a card and click **Continue to checkout**. On Stripe's page pay with card `4242 4242 4242 4242`, any future expiry, any CVC and any postal code.
+7. Check that:
+   - the buyer lands on `/dashboard?paid=<card id>`, which shows the card's `/c/<slug>` link and "editable until" a date 7 days away;
+   - `stripe listen` shows `checkout.session.completed` answered `200`, and the server log has a `stripe_webhook` line with `"outcome":"settled"`;
+   - the dashboard lists the order as `$5.00 CAD`, `paid`, with a Receipt link, and `/c/<slug>` shows the card.
+8. Refund the payment in full (Dashboard > Payments > the payment > Refund, or `stripe refunds create --payment-intent pi_...`). `stripe listen` should show `charge.refunded` answered `200`, `/c/<slug>` should now be a 404, and the order should read `refunded`.
+9. Other cases worth a look. Start a checkout, then `stripe checkout sessions expire cs_test_...`: the order becomes `expired`. Pay with `4000 0000 0000 0002`: Stripe declines it and the order stays awaiting payment. Click Continue to checkout twice: the first session is closed and only the second can be paid.
+
+For a deployed site, add a webhook endpoint at `https://<host>/api/stripe/webhook` (Developers > Webhooks) for
+`checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired` and
+`charge.refunded`, and use that endpoint's signing secret as `STRIPE_WEBHOOK_SECRET`.
+
+### Trying it with no keys
+
+`bun scripts/fake-stripe.ts` starts the fake Stripe API the tests use. Run the app with
+`STRIPE_API_BASE=http://127.0.0.1:12112`, `STRIPE_SECRET_KEY=sk_test_fake_key_for_tests_only` and any
+`STRIPE_WEBHOOK_SECRET`. The redirect goes to a stand-in page on the fake. It has no pay button: mark a session
+paid with `curl -X POST http://127.0.0.1:12112/__fake/pay/<session id>`, then open `/checkout/success?session_id=<session id>`.
+
 ## Testing
 
     bun install
@@ -109,9 +163,14 @@ engine's font request must not carry it).
 The builder suite also signs users up, saves cards and opens `/c/<slug>`, so it needs Postgres. It
 runs in its own schema (`e2e`, or `E2E_DB_SCHEMA`) of the database in `DATABASE_URL`. `scripts/e2e-db.ts`
 drops and migrates that schema each time the server starts, and the app gets a fixed fake
-`BETTER_AUTH_SECRET`. Payment does not exist yet, so a test marks a card paid with
-`scripts/e2e-seed.ts`, which calls `@hbm/db` directly. There is no HTTP route for it. Set `PORT` and
-`APP_PORT` to run the suite beside another one.
+`BETTER_AUTH_SECRET`. Playwright also starts a fake Stripe API (`scripts/fake-stripe/server.ts`) and points the app at it
+with `STRIPE_API_BASE`, so no test needs a key. It is a small stateful server that implements only the calls
+the app makes, and it refuses a wrong key, an unknown or missing parameter and a bad value the way Stripe does.
+`tests/builder/checkout.spec.ts` drives it: it marks a session paid in the fake and posts a webhook signed with the
+Stripe SDK's own signing code. The fake stands in for `stripe-mock`, which keeps no state (per its README), so a session it creates never
+becomes paid, and this flow needs one that does. Other specs mark a
+card paid with `scripts/e2e-seed.ts`, which calls `@hbm/db` directly. Set `PORT`, `APP_PORT` and `STRIPE_PORT` (default 12112)
+to run the suite beside another one.
 
 The `@hbm/db` tests give each test file its own Postgres schema, migrate it from
 `packages/db/prisma/migrations`, and drop it afterwards. They read `DATABASE_URL`

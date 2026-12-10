@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { e2eDatabaseUrl } from "./scripts/e2e-env";
+import { E2E_STRIPE_PORT, E2E_STRIPE_SECRET_KEY, E2E_STRIPE_URL, E2E_WEBHOOK_SECRET, e2eDatabaseUrl } from "./scripts/e2e-env";
 
 const PORT = Number(process.env.PORT ?? 4173); // engine: static server, tests/e2e
 const APP_PORT = Number(process.env.APP_PORT ?? 3100); // builder: `next start`, tests/builder
@@ -8,6 +8,7 @@ const ROOT = process.env.SERVE_ROOT ?? "apps/web/public";
 // The builder suite signs users in, so the app needs a database and a Better Auth secret. The data
 // goes in its own schema (see scripts/e2e-env.ts), and the secret is a fixed fake: it protects nothing.
 process.env.E2E_DATABASE_URL = e2eDatabaseUrl(); // for the seeding script, which the workers run
+process.env.E2E_STRIPE_URL = E2E_STRIPE_URL; // for the specs that drive the fake Stripe
 const APP_ORIGIN = `http://127.0.0.1:${APP_PORT}`;
 
 export default defineConfig({
@@ -38,6 +39,13 @@ export default defineConfig({
       reuseExistingServer: !process.env.CI,
     },
     {
+      // A stand-in for Stripe's API. The app reaches it through STRIPE_API_BASE, so no test needs a key.
+      command: "bun scripts/fake-stripe.ts",
+      url: `${E2E_STRIPE_URL}/__fake/requests`,
+      reuseExistingServer: !process.env.CI,
+      env: { STRIPE_PORT: String(E2E_STRIPE_PORT) },
+    },
+    {
       // CI builds in its own step. Locally, build first so the tests never run against a stale build.
       // `e2e-db.ts` gives the suite an empty, migrated schema each time the server starts.
       command: `bun scripts/e2e-db.ts && ${process.env.CI ? "" : "bun run build && "}bun run --cwd apps/web start -p ${APP_PORT}`,
@@ -49,6 +57,9 @@ export default defineConfig({
         DATABASE_URL: e2eDatabaseUrl(),
         BETTER_AUTH_URL: APP_ORIGIN,
         BETTER_AUTH_SECRET: "e2e-fake-secret-not-for-real-use-0000000000",
+        STRIPE_SECRET_KEY: E2E_STRIPE_SECRET_KEY,
+        STRIPE_WEBHOOK_SECRET: E2E_WEBHOOK_SECRET,
+        STRIPE_API_BASE: E2E_STRIPE_URL,
       },
     },
   ],

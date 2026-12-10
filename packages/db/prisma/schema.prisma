@@ -110,6 +110,8 @@ model Order {
   userId          String
   user            User        @relation(fields: [userId], references: [id], onDelete: Restrict)
   stripeSessionId String      @unique
+  /// Set when the payment lands, so `charge.refunded` can find its order.
+  paymentIntentId String?     @unique
   amountCents     Int
   currency        String
   status          OrderStatus @default(pending)
