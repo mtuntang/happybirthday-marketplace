@@ -7,7 +7,6 @@ import { createDb } from "../src";
 
 const BASE_URL = process.env.DATABASE_URL ?? "postgresql://hbm:hbm@localhost:5432/hbm";
 const DB_DIR = join(import.meta.dir, "..");
-const ROOT = join(DB_DIR, "../..");
 
 export const demoSpec = () =>
   JSON.parse(readFileSync(join(DB_DIR, "../../apps/web/public/play/fixtures/demo.json"), "utf8"));
@@ -34,8 +33,8 @@ export function useTestDb() {
       throw new Error(`Postgres is not reachable at ${url.host}. Run \`docker compose up -d\` first. (${e})`);
     }
     await admin.$executeRawUnsafe(`CREATE SCHEMA "${schema}"`);
-    const migrate = Bun.spawnSync(["bunx", "prisma", "migrate", "deploy", "--schema", "packages/db/prisma/schema.prisma"], {
-      cwd: ROOT,
+    const migrate = Bun.spawnSync(["bunx", "prisma", "migrate", "deploy"], {
+      cwd: DB_DIR,
       env: { ...process.env, DATABASE_URL: url.toString() },
     });
     if (migrate.exitCode !== 0) throw new Error(`prisma migrate deploy failed:\n${migrate.stdout}\n${migrate.stderr}`);

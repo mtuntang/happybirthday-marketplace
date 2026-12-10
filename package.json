@@ -12,16 +12,14 @@
     "record-goldens": "bun scripts/record-goldens.ts",
     "postinstall": "bun run db:generate",
     "db:up": "docker compose up -d --wait",
-    "db:generate": "prisma generate --schema packages/db/prisma/schema.prisma",
-    "db:migrate": "prisma migrate deploy --schema packages/db/prisma/schema.prisma",
+    "db:generate": "bun run --filter @hbm/db generate",
+    "db:migrate": "bun --env-file=.env run --filter @hbm/db migrate",
     "test:db": "bun test packages/db",
-    "db:migrate:dev": "prisma migrate dev --schema packages/db/prisma/schema.prisma"
+    "db:migrate:dev": "bun --env-file=.env run --filter @hbm/db migrate:dev"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
-    "@prisma/client": "6.19.3",
     "@types/pngjs": "6.0.5",
-    "pngjs": "7.0.0",
-    "prisma": "6.19.3"
+    "pngjs": "7.0.0"
   }
 }
