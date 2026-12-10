@@ -15,8 +15,17 @@ export const test = base.extend({
 /** The live preview: the engine inside the builder's iframe. */
 export const preview = (page: Page) => page.frameLocator("iframe[title='Live card preview']");
 
-/** The engine's window inside the preview iframe, for reading `HB`. */
-export const engineFrame = (page: Page) => page.frames().find((f) => f.url().includes("/play/"));
+/**
+ * Read from the engine's window inside the preview. The iframe reloads on every valid edit, so a read
+ * can land on a frame that is going away. That gives `undefined`, and `expect.poll` tries again.
+ */
+export async function readEngine<A, T>(page: Page, read: (arg: A) => T, arg: A): Promise<T | undefined> {
+  try {
+    return await page.frames().find((f) => f.url().includes("/play/"))?.evaluate(read, arg);
+  } catch {
+    return undefined;
+  }
+}
 
 /** Open /design and wait until the engine has drawn its first card. */
 export async function openDesign(page: Page, path = "/design") {

@@ -1,6 +1,6 @@
 import { PACK_DIRS } from "../../packages/spec/src";
 import { KINDS, activePacks, defaultPicks } from "../../apps/web/app/design/draft";
-import { DRAFT_KEY, engineFrame, expect, openDesign, preview, test } from "./helpers";
+import { DRAFT_KEY, expect, openDesign, preview, readEngine, test } from "./helpers";
 
 const group = (page: import("@playwright/test").Page, kind: string) => page.getByRole("group", { name: kind, exact: true });
 const pick = (page: import("@playwright/test").Page, kind: (typeof KINDS)[number], name: string) =>
@@ -64,9 +64,15 @@ test("a password, the lock-screen preview and its hint", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Lock screen" })).toBeEnabled();
   await page.getByRole("button", { name: "Lock screen" }).click();
 
+  // The preview reloads about 400 ms after the last edit, and the lock's markup is in the page before
+  // the engine starts. Wait until the reloaded engine is running (HB.game) with the new spec.
+  await expect
+    .poll(() => readEngine(page, () => ((window as any).HB?.game ? (window as any).HB.spec.lock.password?.hint : null), null))
+    .toBe("A TREAT");
   const frame = preview(page);
   await expect(frame.locator("#lock")).toBeVisible();
   await frame.locator("#lock-canvas").press("K");
+  await expect(frame.locator("#keybox")).toBeVisible(); // the hint text is in the DOM before it opens
   await expect(frame.locator("#keybox-hint")).toContainText("A TREAT");
 
   await frame.locator("#keybox-input").pressSequentially("WRONG");
@@ -76,7 +82,7 @@ test("a password, the lock-screen preview and its hint", async ({ page }) => {
   await frame.locator("#keybox-input").fill("");
   await frame.locator("#keybox-input").pressSequentially("COCONUT");
   await frame.locator("#keybox-input").press("Enter");
-  await expect(frame.locator("#lock")).toHaveCount(0);
+  await expect(frame.locator("#lock")).toHaveCount(0, { timeout: 20_000 }); // the key turns and the lock fades in real time
   await expect(frame.locator("#stage")).toBeVisible();
 
   // The draft keeps the hash, never the answer.
@@ -114,7 +120,7 @@ for (const kind of KINDS) {
     await pick(page, kind, alt!.name);
     await expect.poll(() => loaded).toContain(`${PACK_DIRS[kind]}/${alt!.id}`);
     expect(loaded).not.toContain(`${PACK_DIRS[kind]}/${defaultPicks()[kind]}`);
-    await expect.poll(() => engineFrame(page)?.evaluate((k) => (window as any).HB?.spec?.[k], kind)).toBe(alt!.id);
+    await expect.poll(() => readEngine(page, (k) => (window as any).HB?.spec?.[k], kind)).toBe(alt!.id);
   });
 }
 
