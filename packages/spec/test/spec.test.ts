@@ -13,8 +13,8 @@ describe("fixtures", () => {
       expect(CardSpec.safeParse(fixture(file.replace(/\.json$/, ""))).success).toBe(true);
     });
   }
-  test("the three fixtures exist", () => {
-    expect(readdirSync(FIXTURES).filter((f) => f.endsWith(".json")).sort()).toEqual(["demo.json", "shim.json", "site.json"]);
+  test("the four fixtures exist", () => {
+    expect(readdirSync(FIXTURES).filter((f) => f.endsWith(".json")).sort()).toEqual(["christmas-cat-snowy.json", "demo.json", "shim.json", "site.json"]);
   });
 });
 
@@ -46,7 +46,7 @@ describe("invalid specs are rejected", () => {
   test("an unknown reward kind", () => reject((s) => (s.reward = { kind: "video", src: "x.mp4" })));
   test("a letter with no paragraphs", () => reject((s) => (s.reward.paragraphs = [])));
   test("age out of range", () => reject((s) => (s.recipient.age = 121)));
-  test("an unknown occasion", () => reject((s) => (s.occasion = "christmas")));
+  test("an unknown occasion", () => reject((s) => (s.occasion = "arbor-day")));
   test("a stray field", () => reject((s) => (s.recipient.nickname = "x")));
   test("a forgiving password without a length", () =>
     reject((s) => (s.lock.password = { match: "forgiving", hint: "h", hash: 1 })));
@@ -72,6 +72,7 @@ describe("hashAnswer", () => {
     const { password: shim } = fixture("shim").lock;
     expect(site).toMatchObject(hashAnswer("COCONUT", "exact"));
     expect(shim).toMatchObject(hashAnswer("WARCRIME", "forgiving"));
+    expect(fixture("christmas-cat-snowy").lock.password).toMatchObject(hashAnswer("SNOWBALL", "exact"));
   });
   test("an empty answer throws", () => {
     expect(() => hashAnswer("  ", "exact")).toThrow();

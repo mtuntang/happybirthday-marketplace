@@ -1,0 +1,24 @@
+{
+  "v": 1,
+  "occasion": "christmas",
+  "scenery": "snowy-night",
+  "character": "cat",
+  "recipient": { "name": "Mia", "age": 8 },
+  "message": { "body": "Wishing you a season full of cocoa, cozy naps and twinkly lights.", "from": "Alex" },
+  "lock": {
+    "opensOn": "2026-12-25",
+    "password": {
+      "match": "exact",
+      "hint": "WHAT YOU ROLL AND THROW IN WINTER",
+      "hash": 2677544835
+    }
+  },
+  "reward": {
+    "kind": "letter",
+    "paragraphs": [
+      "Merry Christmas, Mia!",
+      "Thank you for a year of warm hugs and cold snowball fights. Here's to cocoa, cozy naps and the best surprises."
+    ],
+    "sign": "with love ♥"
+  }
+}
