@@ -10,7 +10,7 @@
     "dev": "bun run --cwd apps/web dev",
     "build": "bun run --cwd apps/web build",
     "start": "bun run --cwd apps/web start",
-    "typecheck": "bun run --cwd apps/web typecheck && bun run --cwd packages/spec typecheck",
+    "typecheck": "bun run --cwd apps/web typecheck && bun run --cwd packages/spec typecheck && bun run --cwd packages/storage typecheck",
     "test": "bun test",
     "test:e2e": "playwright test",
     "serve": "bun scripts/serve.ts",
@@ -21,6 +21,8 @@
     "db:generate": "bun run --filter @hbm/db generate",
     "db:migrate": "bun --env-file=.env run --filter @hbm/db migrate",
     "test:db": "bun test packages/db",
+    "storage:up": "docker compose up -d --wait minio minio-init",
+    "test:storage": "bun test packages/storage",
     "db:migrate:dev": "bun --env-file=.env run --filter @hbm/db migrate:dev"
   },
   "devDependencies": {
