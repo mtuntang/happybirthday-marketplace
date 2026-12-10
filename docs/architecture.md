@@ -202,6 +202,41 @@ invalid one) and again when it is read. The link slug is 128 random bits from
 | `markOrderPaid(db, {stripeSessionId, paidAt, receiptUrl})` | `{changed}` |
 | `markOrderRefunded(db, stripeSessionId)`, `markOrderExpired(db, stripeSessionId)` | `{changed}` |
 
+## Accounts and saved cards
+
+`apps/web` uses Better Auth with the Prisma adapter on the `@hbm/db` client, and email and password
+sign-in. The four Better Auth tables are the ones in the schema above. Pages and route handlers read
+the session on the server (`auth.api.getSession`). The browser never decides who owns a card.
+
+The card API takes a `CardSpec` as its JSON body:
+
+	POST /api/cards       createDraft -> {id, slug}
+	GET  /api/cards/:id   getOwnedCard -> {id, slug, spec, editState}, or 404
+	PUT  /api/cards/:id   saveSpec -> {ok}, 404, or 409 {reason: "closed"}
+
+Each handler parses the body with `CardSpec.safeParse` at the boundary and answers with one of the
+typed failures in `apps/web/lib/api.ts` (401, 403, 415, 400, 422, 404, 409). A card that is not yours
+and a card that does not exist both give 404, so ids cannot be probed. `POST` and `PUT` also need
+`Content-Type: application/json` and a same-site `Origin`, a cheap CSRF guard on top of SameSite
+cookies. Better Auth's own routes have their own origin check.
+
+The builder has two homes for a draft. Signed out, or before the first save, it is `localStorage`.
+After "Save to my account" the card lives on the server: the URL becomes `/design?card=<id>`, the page
+renders from the server's copy (`localStorage` is not read), and a valid change autosaves 800 ms after
+the last edit. The gate is the same one the preview uses, so an invalid spec is never sent. A card
+whose `editState` is `closed` opens read-only. If the window closes while the buyer is editing, the
+`409` turns the form read-only.
+
+## Serving a card at `/c/<slug>`
+
+The route handler `apps/web/app/c/[slug]/route.ts` is the only place a card reaches the public. It
+calls `getLiveCard`, which is `null` unless the card has a paid order, so a refund takes the link down
+on the next request. The engine page is `public/play/index.html` with `<base href="/play/">` added at
+the top of `<head>` and `window.CARD_SPEC` set before `boot.js`. `boot.js` prefers `CARD_SPEC` over
+`?spec=`, so a query string cannot swap the card. `jsonForScript` escapes `<`, `>`, `&`, U+2028 and
+U+2029, which keeps the spec from ending its own `<script>`. Responses are `private, no-store`,
+`noindex` and `no-referrer`, and a dead slug gets a small pixel 404 page.
+
 ## Payment
 
 	POST /api/checkout   priceFor(spec) on the server -> Order(pending)
@@ -282,8 +317,9 @@ Each stage ships as its own pull request and leaves the product working.
    `localStorage`.
 3. Postgres, Prisma, and Better Auth. Saved drafts and `/c/<slug>`.
    3a (done): `@hbm/db`, the data layer with tests against a real Postgres.
-   Better Auth wiring and the pages are next.
-4. Stripe Checkout, `fulfill`, the edit window, and the dashboard.
+   3b (done): Better Auth sign-in, the card API with ownership checks, server-saved drafts, the
+   dashboard list, and the `/c/<slug>` viewer. Tests mark a card paid directly in the database.
+4. Stripe Checkout, `fulfill`, the edit window, and orders and receipts on the dashboard.
 5. Collage photo uploads to object storage.
    5a (done): `@hbm/storage` and the `AssetKey`, upload policy and `src` rule in
    `@hbm/spec`. The upload route, the `/assets/...` route and the builder UI are next.

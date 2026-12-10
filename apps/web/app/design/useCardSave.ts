@@ -1,0 +1,63 @@
+"use client";
+import type { CardSpec } from "@hbm/spec";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createCard, updateCard, type SaveOutcome } from "./saving";
+
+export const AUTOSAVE_MS = 800;
+
+/** What the save indicator shows. `closed` is final: the edit window ended. */
+export type SaveStatus = { kind: "idle" } | { kind: "saving" } | { kind: "saved" } | { kind: "failed"; message: string } | { kind: "closed" };
+
+const statusOf = (outcome: SaveOutcome): SaveStatus =>
+  outcome.kind === "saved" ? { kind: "saved" } : outcome.kind === "closed" ? { kind: "closed" } : outcome.kind === "signed_out" ? { kind: "failed", message: "You are signed out. Sign in again to keep saving." } : outcome;
+
+/**
+ * Keeps one card in sync with the server. `spec` is the builder's current valid spec, or null while the
+ * form has errors, which is the same gate the preview uses. With a `cardId`, every change to `spec`
+ * is saved after a pause. Without one, `saveNew` creates the card and adopts its id.
+ * `baseline` is the spec the server already has, so loading a card does not save it again.
+ */
+export function useCardSave({ initialId, baseline, readOnly, spec, onCreated }: { initialId: string | null; baseline: string | null; readOnly: boolean; spec: CardSpec | null; onCreated: () => void }) {
+  const [cardId, setCardId] = useState(initialId);
+  const [status, setStatus] = useState<SaveStatus>(readOnly ? { kind: "closed" } : { kind: "idle" });
+  const body = spec && JSON.stringify(spec);
+
+  const saved = useRef(baseline); // what the server has
+  const latest = useRef(body); // what the form has
+  latest.current = body;
+  const queue = useRef<Promise<void>>(Promise.resolve()); // one request at a time, so saves land in order
+
+  useEffect(() => {
+    if (!cardId || !spec || !body || body === saved.current || status.kind === "closed") return;
+    setStatus({ kind: "saving" });
+    const timer = setTimeout(() => {
+      queue.current = queue.current.then(async () => {
+        const outcome = await updateCard(cardId, spec);
+        if (outcome.kind === "saved") saved.current = body;
+        // A newer edit is waiting, so its own save will report. Say nothing about this one.
+        if (latest.current !== body) return;
+        setStatus(statusOf(outcome));
+      });
+    }, AUTOSAVE_MS);
+    return () => clearTimeout(timer);
+    // `spec` is the value behind `body`, so `body` alone decides when to run.
+  }, [cardId, body]);
+
+  /** Create the card from the current spec and move the URL to it. */
+  const saveNew = useCallback(async () => {
+    if (!spec || !body) return;
+    setStatus({ kind: "saving" });
+    const outcome = await createCard(spec);
+    if (outcome.kind !== "created") {
+      setStatus(statusOf(outcome));
+      return;
+    }
+    saved.current = body;
+    setCardId(outcome.id);
+    setStatus({ kind: "saved" });
+    history.replaceState(null, "", `/design?card=${encodeURIComponent(outcome.id)}`);
+    onCreated();
+  }, [spec, body, onCreated]);
+
+  return { cardId, status, saveNew, closed: status.kind === "closed" };
+}

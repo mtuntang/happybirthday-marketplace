@@ -19,6 +19,23 @@ test.describe("phone", () => {
     expect(frame && title && frame.y + frame.height <= title.y).toBe(true);
     expect(frame!.width).toBeLessThanOrEqual(390);
   });
+
+  test("the preview stays in view above the form, so typing a name shows the card change", async ({ page }) => {
+    await openDesign(page);
+    const name = page.getByLabel("Name", { exact: true });
+    await page.getByLabel("Wish").scrollIntoViewIfNeeded(); // well below the first screen
+    await page.getByLabel("Sign-off").scrollIntoViewIfNeeded();
+    const frame = (await page.locator("iframe[title='Live card preview']").boundingBox())!;
+    expect(frame.y).toBeGreaterThanOrEqual(0); // still on screen after scrolling
+    expect(frame.y + frame.height).toBeLessThanOrEqual(844 * 0.4); // and short: it leaves most of the screen to the form
+    expect(frame.height).toBeGreaterThanOrEqual(150); // but big enough to read
+
+    await name.scrollIntoViewIfNeeded();
+    const field = (await name.boundingBox())!;
+    expect(field.y).toBeGreaterThanOrEqual(frame.y + frame.height); // the field is not hidden under the preview
+    await name.fill("Pip");
+    await expect(preview(page).locator("#greeting")).toContainText(/pip/i);
+  });
 });
 
 test("on desktop the preview sits beside the form", async ({ page }) => {

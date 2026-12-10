@@ -157,3 +157,13 @@ for (const [label, value] of [
     expect(errors).toEqual([]);
   });
 }
+
+test("typing slowly keeps focus in the field while the preview reloads", async ({ page }) => {
+  await openDesign(page);
+  const name = page.getByLabel("Name", { exact: true });
+  await name.click();
+  // The engine focuses its own start button each time it boots, and every edit reboots it.
+  await name.pressSequentially("Maya Jo", { delay: 250 });
+  await expect(name).toHaveValue("Maya Jo");
+  await expect(preview(page).locator("#greeting")).toContainText(/maya jo/i);
+});

@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import "@fontsource/press-start-2p";
+import { UserMenu } from "../components/UserMenu";
+import { currentUser } from "../lib/session";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -11,7 +13,8 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = { themeColor: "#ffc4dd" };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const user = await currentUser();
   return (
     <html lang="en">
       <head>
@@ -23,6 +26,16 @@ export default function RootLayout({ children }: { children: ReactNode }) {
           <Link href="/" className="site-logo">
             ♥ Happy Birthday Marketplace
           </Link>
+          <nav className="site-nav" aria-label="Account">
+            {user ? (
+              <UserMenu name={user.name} />
+            ) : (
+              <>
+                <Link href="/sign-in">Sign in</Link>
+                <Link href="/sign-up">Sign up</Link>
+              </>
+            )}
+          </nav>
         </header>
         {children}
       </body>

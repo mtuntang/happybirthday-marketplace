@@ -58,16 +58,27 @@ export type CardListing = {
   editState: EditState;
 };
 
+const withOrders = { orders: { orderBy: { createdAt: "asc" } } } as const;
+
+function toListing({ spec, ownerId: _owner, ...card }: Prisma.CardGetPayload<{ include: typeof withOrders }>, now: Date): CardListing {
+  return { ...card, spec: parseCardSpec(spec), editState: editState(card.orders, now) };
+}
+
 /** An owner's cards, newest first, each with its orders and derived `editState`. */
 export async function listCards(db: Db, ownerId: string, now: Date = new Date()): Promise<CardListing[]> {
   const cards = await db.card.findMany({
     where: { ownerId },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    include: { orders: { orderBy: { createdAt: "asc" } } },
+    include: withOrders,
   });
-  return cards.map(({ spec, ownerId: _owner, ...card }) => ({
-    ...card,
-    spec: parseCardSpec(spec),
-    editState: editState(card.orders, now),
-  }));
+  return cards.map((card) => toListing(card, now));
+}
+
+/**
+ * One card of this owner, or null. A card that does not exist and a card that belongs to someone else
+ * give the same null, so a caller cannot tell the two apart.
+ */
+export async function getOwnedCard(db: Db, ownerId: string, cardId: string, now: Date = new Date()): Promise<CardListing | null> {
+  const card = await db.card.findFirst({ where: { id: cardId, ownerId }, include: withOrders });
+  return card ? toListing(card, now) : null;
 }

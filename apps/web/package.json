@@ -10,7 +10,10 @@
   },
   "dependencies": {
     "@fontsource/press-start-2p": "^5.3.1",
+    "@hbm/db": "workspace:*",
     "@hbm/spec": "workspace:*",
+    "@next/env": "16.5.1",
+    "better-auth": "^1.7.30",
     "next": "^16.5.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"

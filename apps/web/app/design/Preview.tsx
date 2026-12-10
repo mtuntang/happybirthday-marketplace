@@ -27,10 +27,48 @@ export function Preview({ spec, mode, onMode }: { spec: CardSpec; mode: PreviewM
   const payload = JSON.stringify(previewSpec(JSON.parse(settled) as CardSpec, shown));
 
   const frame = useRef<HTMLIFrameElement>(null);
+
+  // The engine focuses its own start button while it boots, and every edit reboots it, which would pull
+  // focus out of the field the buyer is typing in. While it boots (until `HB.game`, set by party.js, the
+  // last script, exists), give focus back to the last control outside the preview the moment the iframe
+  // takes it. That runs in the same task as the engine's `focus()` call, so no keystroke falls in between.
+  const field = useRef<HTMLElement | null>(null);
+  useEffect(() => {
+    const onFocusIn = (e: FocusEvent) => {
+      if (e.target instanceof HTMLElement && e.target !== frame.current) field.current = e.target;
+    };
+    document.addEventListener("focusin", onFocusIn);
+    return () => document.removeEventListener("focusin", onFocusIn);
+  }, []);
+
+  const [bootedFor, setBootedFor] = useState<string | null>(null);
+  const booting = bootedFor !== payload;
+  useEffect(() => {
+    let raf = 0;
+    const tick = () => {
+      const running = Boolean((frame.current?.contentWindow as (Window & { HB?: { game?: unknown } }) | null | undefined)?.HB?.game);
+      if (running) setBootedFor(payload);
+      else raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [payload]);
+  useEffect(() => {
+    if (!booting) return;
+    // The window loses focus when the iframe takes it. `activeElement` is the iframe once that settles.
+    const onBlur = () =>
+      queueMicrotask(() => {
+        if (document.activeElement === frame.current && field.current?.isConnected) field.current.focus({ preventScroll: true });
+      });
+    window.addEventListener("blur", onBlur);
+    return () => window.removeEventListener("blur", onBlur);
+  }, [booting]);
+
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
       if (e.origin !== location.origin || e.source !== frame.current?.contentWindow) return;
-      if (e.data?.type === "hb:ready") frame.current?.contentWindow?.postMessage({ type: "hb:spec", spec: JSON.parse(payload) }, location.origin);
+      if (e.data?.type !== "hb:ready") return;
+      frame.current.contentWindow?.postMessage({ type: "hb:spec", spec: JSON.parse(payload) }, location.origin);
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);

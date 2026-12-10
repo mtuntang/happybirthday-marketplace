@@ -1,0 +1,58 @@
+// What `/c/<slug>` serves: the engine's index.html with the card's spec embedded. Pure string
+// functions, so `bun test` can throw hostile specs at them.
+import type { CardSpec } from "@hbm/spec";
+
+/** A slug is 22 base62 characters (see `generateSlug` in @hbm/db). Anything else cannot be a card, so it never reaches the database. */
+export const isSlug = (value: string): boolean => /^[0-9A-Za-z]{22}$/.test(value);
+
+/**
+ * JSON that is safe inside an inline `<script>`. `<`, `>` and `&` become `\u003c`-style escapes, so
+ * `</script>` and `<!--` cannot end or reopen the script, and the two line separators that older
+ * JavaScript treats as newlines are escaped too. The result is still valid JSON and the same value.
+ */
+export function jsonForScript(value: unknown): string {
+  return JSON.stringify(value).replace(/[<>&\u2028\u2029]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, "0")}`);
+}
+
+const HEAD = "<head>";
+const BOOT = '<script src="js/boot.js"></script>';
+
+/**
+ * The engine page for one card. `<base>` goes first in `<head>`, so the engine's relative URLs
+ * (`style.css`, `js/*.js`) resolve under `/play/` although the page is served from `/c/<slug>`.
+ * `boot.js` prefers `window.CARD_SPEC` over `?spec=`, so the stored card wins.
+ * Replacement strings are functions, because a `$&` in the spec would otherwise be expanded.
+ */
+export function injectSpec(html: string, spec: CardSpec): string {
+  if (!html.includes(HEAD) || !html.includes(BOOT)) throw new Error("public/play/index.html changed: injectSpec needs <head> and the boot.js script tag");
+  return html
+    .replace(HEAD, () => `${HEAD}\n  <base href="/play/" />`)
+    .replace(BOOT, () => `<script>window.CARD_SPEC = ${jsonForScript(spec)};</script>\n  ${BOOT}`);
+}
+
+/** The page for a slug that is not a live card. It does not say whether the card exists, is unpaid or was refunded. */
+export const notFoundHtml = (): string => `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>Card not found</title>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/play/style.css" />
+  <style>
+    .nf { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; font-size: 11px; line-height: 1.8; }
+    .nf h1 { font-size: clamp(22px, 8vw, 48px); color: var(--cream); text-shadow: 3px 3px 0 var(--ink); }
+    .nf .btn { text-decoration: none; }
+  </style>
+</head>
+<body>
+  <main class="nf">
+    <p aria-hidden="true">♥ ♥ ♥</p>
+    <h1>404</h1>
+    <p>This card isn't here. The link may be wrong, or the card is not live.</p>
+    <a class="btn btn-pink" href="/">Make a card</a>
+  </main>
+</body>
+</html>
+`;

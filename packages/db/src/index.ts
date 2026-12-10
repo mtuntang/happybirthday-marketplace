@@ -1,5 +1,5 @@
 export { createDb, type Db } from "./client";
-export { createDraft, getLiveCard, listCards, saveSpec, type CardListing, type SaveSpecResult } from "./cards";
+export { createDraft, getLiveCard, getOwnedCard, listCards, saveSpec, type CardListing, type SaveSpecResult } from "./cards";
 export {
   createPendingOrder,
   markOrderExpired,

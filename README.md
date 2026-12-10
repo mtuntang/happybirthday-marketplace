@@ -14,8 +14,9 @@ imported at commit `f374664` into `apps/web/public/play/`.
 
 `apps/web` is a Next.js app (App Router). `/` is the landing page and `/design` is the card
 builder: pick an occasion, a scenery and a character, fill in the name, message, lock and reward,
-and watch the real engine render the card in a live preview. Drafts stay in this browser's
-`localStorage`. There is no backend, sign-in or payment yet.
+and watch the real engine render the card in a live preview. Signed out, a draft stays in this
+browser's `localStorage`. Signed in, "Save to my account" stores it on the server, and later edits
+autosave. `/dashboard` lists your cards. Payment is not built yet.
 
 For a production build, run `bun run build` and then `bun run start` (port 3000). `bun run
 typecheck` checks `apps/web` and `packages/spec`. After you add a pack to the catalog, run
@@ -60,6 +61,41 @@ The `S3_*` variables in `.env.example` point at it. They are MinIO's dev-only cr
 9001 is taken, set `HBM_S3_PORT` or `HBM_S3_CONSOLE_PORT` for `docker compose` and match `S3_ENDPOINT`.
 The official `minio/minio` image is no longer published, so `docker-compose.yml` pins a frozen Bitnami build.
 
+## Accounts
+
+Sign-in uses [Better Auth](https://www.better-auth.com/docs/installation) with email and password,
+stored through the Prisma client in `@hbm/db`. There is no OAuth, so there are no provider keys to
+get. The setup follows the [Next.js integration](https://www.better-auth.com/docs/integrations/next)
+page: the handler is mounted at `apps/web/app/api/auth/[...all]/route.ts`, and pages check the
+session on the server (`apps/web/lib/session.ts`).
+
+Set these in `.env` (`.env.example` has working local values):
+
+| Variable             | What it is |
+| -------------------- | ---------- |
+| `DATABASE_URL`       | Postgres, as above. Run `bun run db:migrate` once. |
+| `BETTER_AUTH_SECRET` | Signs sessions. 32 or more random characters: `openssl rand -base64 32`. Production needs its own. |
+| `BETTER_AUTH_URL`    | The origin the app is served from, such as `http://localhost:3000`. It must match the address bar, or sign-in is refused as cross-origin. |
+
+The `.env` lives at the repo root. `apps/web/next.config.ts` loads it, because Next only reads the
+app's own folder. A variable already in the environment wins over the file.
+
+The pages are `/sign-up`, `/sign-in`, `/dashboard` (signed in only) and `/design?card=<id>`. The card
+API is `POST /api/cards`, `GET /api/cards/:id` and `PUT /api/cards/:id`. Only the owner can read or
+change a card, and anyone else gets a 404, the same as for an id that does not exist.
+
+## Serving a paid card
+
+`/c/<slug>` is a route handler (`apps/web/app/c/[slug]/route.ts`), not a static file. It looks the
+slug up with `getLiveCard`, then returns `public/play/index.html` with two changes: a
+`<base href="/play/">` at the top of `<head>`, so the engine's relative URLs still resolve, and a
+`<script>window.CARD_SPEC = ...</script>` before `boot.js`. The spec is JSON-escaped (`<`, `>`, `&`
+and the two Unicode line separators become `\u` escapes), so no field can close the script tag. A card
+with no paid order, a refunded one, and a slug that is not 22 base62 characters all get the same 404
+page. Every response sends `Cache-Control: private, no-store` (a refund takes effect on the next
+request), `X-Robots-Tag: noindex` and `Referrer-Policy: no-referrer` (the slug is the secret, so the
+engine's font request must not carry it).
+
 ## Testing
 
     bun install
@@ -69,6 +105,13 @@ The official `minio/minio` image is no longer published, so `docker-compose.yml`
     bun run typecheck
     bun run build                      # the builder suite runs against `next start`
     bun run test:e2e                   # engine suite (tests/e2e) and builder suite (tests/builder)
+
+The builder suite also signs users up, saves cards and opens `/c/<slug>`, so it needs Postgres. It
+runs in its own schema (`e2e`, or `E2E_DB_SCHEMA`) of the database in `DATABASE_URL`. `scripts/e2e-db.ts`
+drops and migrates that schema each time the server starts, and the app gets a fixed fake
+`BETTER_AUTH_SECRET`. Payment does not exist yet, so a test marks a card paid with
+`scripts/e2e-seed.ts`, which calls `@hbm/db` directly. There is no HTTP route for it. Set `PORT` and
+`APP_PORT` to run the suite beside another one.
 
 The `@hbm/db` tests give each test file its own Postgres schema, migrate it from
 `packages/db/prisma/migrations`, and drop it afterwards. They read `DATABASE_URL`
