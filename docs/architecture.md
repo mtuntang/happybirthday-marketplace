@@ -198,8 +198,8 @@ invalid one) and again when it is read. The link slug is 128 random bits from
 | `saveSpec(db, {cardId, ownerId, spec, now})` | `{ok:true}` or `{ok:false, reason: not_found, not_owner or closed}` |
 | `getLiveCard(db, slug)` | the parsed spec, or `null` with no paid order |
 | `listCards(db, ownerId, now?)` | cards, newest first, with orders and derived `editState` |
-| `createPendingOrder(db, {...})` | `{ok:true, orderId}` or `{ok:false, reason: already_live}` |
-| `markOrderPaid(db, {stripeSessionId, paidAt, receiptUrl})` | `{changed}` |
+| `createPendingOrder(db, {id?, ...})` | `{ok:true, orderId}` or `{ok:false, reason: already_live or not_owner}` |
+| `markOrderPaid(db, {stripeSessionId, paidAt, receiptUrl, paymentIntentId?})` | `{changed:true}` or `{changed:false, reason: not_pending or double_payment}` |
 | `markOrderRefunded(db, stripeSessionId)`, `markOrderExpired(db, stripeSessionId)` | `{changed}` |
 
 ## Accounts and saved cards
@@ -239,8 +239,9 @@ U+2029, which keeps the spec from ending its own `<script>`. Responses are `priv
 
 ## Payment
 
-	POST /api/checkout   priceFor(spec) on the server -> Order(pending)
-	                     -> Stripe Checkout Session (metadata: orderId, cardId)
+	POST /api/checkout   owner only; priceFor(spec) on the server
+	                     -> expire this buyer's earlier pending sessions for the card
+	                     -> Stripe Checkout Session (metadata: orderId, cardId) -> Order(pending)
 	webhook              checkout.session.completed -> fulfill(sessionId)
 	/checkout/success    fulfill(sessionId) -> dashboard
 
@@ -256,9 +257,27 @@ only touches a paid order), and an expired Checkout Session sets `expired`
 `priceFor(spec)` in `@hbm/spec` is the only source of the amount. It is a flat
 500 cad for now, and only the server calls it.
 
+`POST /api/checkout` creates the Stripe session first and then the order, so the order id is
+chosen up front (`createPendingOrder` takes an optional `id`) and sent to Stripe as `metadata.orderId`.
+If the order cannot be written, the session is expired. `fulfill` checks that the session's
+`metadata.orderId` is the order it found, so a session id from another app on the same Stripe account is ignored.
+
 If two pending orders exist for one card and both get paid, the partial unique
-index makes the second `markOrderPaid` throw. The caller (stage 4) must treat that
-as a double payment to refund.
+index makes the second `markOrderPaid` return `{changed: false, reason: "double_payment"}`.
+`fulfill` then refunds that payment intent (idempotency key `duplicate-<sessionId>`, so a retry
+gets the same refund) and moves the order from `pending` to `refunded`
+(`markOrderDuplicateRefunded`). Checkout makes this rare by expiring the buyer's earlier
+sessions first, but two requests at once can still get past it, so the refund is the backstop.
+`createPendingOrder` refuses a card the buyer does not own (`not_owner`, also for a missing card).
+
+`Order.paymentIntentId` (unique) is saved when the payment lands, so `charge.refunded` can find its
+order. A partial refund leaves the card live. Only a full refund takes it down.
+
+The webhook handles `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+`checkout.session.expired` and `charge.refunded`, and answers 200 for any other event. It verifies the
+signature on the raw body with the SDK's async verifier (the sync one throws under Web Crypto
+runtimes such as Bun). It answers 2xx only after the database write, so any failure is retried by Stripe.
+Request bodies are capped before parsing: 64 KB for our own API, 1 MB for the webhook.
 
 ## Edit window
 
@@ -319,7 +338,9 @@ Each stage ships as its own pull request and leaves the product working.
    3a (done): `@hbm/db`, the data layer with tests against a real Postgres.
    3b (done): Better Auth sign-in, the card API with ownership checks, server-saved drafts, the
    dashboard list, and the `/c/<slug>` viewer. Tests mark a card paid directly in the database.
-4. Stripe Checkout, `fulfill`, the edit window, and orders and receipts on the dashboard.
+4. (done) Stripe Checkout, `fulfill`, the edit window, and orders and receipts on the dashboard.
+   Tested against a fake Stripe API (`scripts/fake-stripe/`). Not yet run against real Stripe: see
+   "Test with real Stripe" in the README.
 5. Collage photo uploads to object storage.
    5a (done): `@hbm/storage` and the `AssetKey`, upload policy and `src` rule in
    `@hbm/spec`. The upload route, the `/assets/...` route and the builder UI are next.
