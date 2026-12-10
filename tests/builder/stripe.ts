@@ -32,6 +32,16 @@ export async function fakeSessionsFor(request: APIRequestContext, cardId: string
   return (await request.get(`${FAKE()}/__fake/sessions-for/${cardId}`)).json();
 }
 
+export type FakeRefunds = { executed: { id: string; payment_intent: string }[]; conflicts: number; replays: number };
+
+/**
+ * What the fake did with `POST /v1/refunds` for one payment intent: the refunds it executed, the same-key
+ * requests it answered 409 `idempotency_key_in_use` because the first was still running, and the ones it replayed.
+ */
+export async function fakeRefundsFor(request: APIRequestContext, paymentIntentId: string): Promise<FakeRefunds> {
+  return (await request.get(`${FAKE()}/__fake/refunds-for/${paymentIntentId}`)).json();
+}
+
 /** The session id in a Stripe-hosted page URL: `.../pay/cs_test_...`. */
 export const sessionIdFromUrl = (url: string): string => new URL(url).pathname.split("/").pop()!;
 
