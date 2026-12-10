@@ -2,16 +2,25 @@
   "name": "happybirthday-marketplace",
   "private": true,
   "packageManager": "bun@1.4.2",
-  "workspaces": ["packages/*"],
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
     "test": "bun test",
     "test:e2e": "playwright test",
     "serve": "bun scripts/serve.ts",
-    "record-goldens": "bun scripts/record-goldens.ts"
+    "record-goldens": "bun scripts/record-goldens.ts",
+    "postinstall": "bun run db:generate",
+    "db:up": "docker compose up -d --wait",
+    "db:generate": "prisma generate --schema packages/db/prisma/schema.prisma",
+    "db:migrate": "prisma migrate deploy --schema packages/db/prisma/schema.prisma",
+    "test:db": "bun test packages/db",
+    "db:migrate:dev": "prisma migrate dev --schema packages/db/prisma/schema.prisma"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
     "@types/pngjs": "6.0.5",
-    "pngjs": "7.0.0"
+    "pngjs": "7.0.0",
+    "prisma": "6.19.3"
   }
 }

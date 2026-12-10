@@ -1,0 +1,123 @@
+// Better Auth core models (User, Session, Account, Verification) follow the schema
+// that `@better-auth/cli generate` emits for the Prisma adapter, which matches the
+// "Core Schema" section of https://better-auth.com/docs/concepts/database.
+// Card and Order are ours. docs/architecture.md explains them.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id            String    @id
+  name          String
+  email         String
+  emailVerified Boolean   @default(false)
+  image         String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @default(now()) @updatedAt
+  sessions      Session[]
+  accounts      Account[]
+  cards         Card[]
+  orders        Order[]
+
+  @@unique([email])
+  @@map("user")
+}
+
+model Session {
+  id        String   @id
+  expiresAt DateTime
+  token     String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  ipAddress String?
+  userAgent String?
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token])
+  @@index([userId])
+  @@map("session")
+}
+
+model Account {
+  id                    String    @id
+  accountId             String
+  providerId            String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@index([userId])
+  @@map("account")
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @default(now()) @updatedAt
+
+  @@index([identifier])
+  @@map("verification")
+}
+
+/// There is no status column. A card is live when it has a paid Order.
+model Card {
+  id          String   @id @default(uuid())
+  slug        String   @unique
+  ownerId     String
+  owner       User     @relation(fields: [ownerId], references: [id], onDelete: Restrict)
+  spec        Json
+  specVersion Int
+  thumbKey    String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  orders      Order[]
+
+  @@index([ownerId])
+}
+
+enum OrderStatus {
+  pending
+  paid
+  expired
+  refunded
+}
+
+/// Migration 0001 adds two things Prisma cannot express: a partial unique index
+/// that allows one `paid` order per card, and a check that a paid order has
+/// `paidAt` and `editableUntil`.
+model Order {
+  id              String      @id @default(uuid())
+  cardId          String
+  card            Card        @relation(fields: [cardId], references: [id], onDelete: Restrict)
+  userId          String
+  user            User        @relation(fields: [userId], references: [id], onDelete: Restrict)
+  stripeSessionId String      @unique
+  amountCents     Int
+  currency        String
+  status          OrderStatus @default(pending)
+  paidAt          DateTime?
+  editableUntil   DateTime?
+  receiptUrl      String?
+  createdAt       DateTime    @default(now())
+
+  @@index([cardId])
+  @@index([userId])
+}

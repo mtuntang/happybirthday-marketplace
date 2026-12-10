@@ -1,0 +1,16 @@
+{
+  "name": "@hbm/db",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@hbm/spec": "workspace:*",
+    "@prisma/client": "6.19.3"
+  },
+  "devDependencies": {
+    "zod": "^4.1.0"
+  }
+}
