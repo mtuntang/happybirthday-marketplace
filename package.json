@@ -10,6 +10,8 @@
     "record-goldens": "bun scripts/record-goldens.ts"
   },
   "devDependencies": {
-    "@playwright/test": "1.65.2"
+    "@playwright/test": "1.65.2",
+    "@types/pngjs": "6.0.5",
+    "pngjs": "7.0.0"
   }
 }
