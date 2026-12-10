@@ -1,12 +1,13 @@
 import { expect, test, type Browser } from "@playwright/test";
-import { advance, distinctColors, openDeterministic, readCanvas, SEED } from "./determinism";
+import { openCard } from "./card";
+import { advance, distinctColors, readCanvas, SEED } from "./determinism";
 import { enterPassword, unlock } from "./unlock";
 
-const PLAY = "/play/";
+const SITE = "fixtures/site.json"; // exact COCONUT, opens Oct 12 2026
 const PARTY_SECONDS = 4;
 
 test("lock screen shows", async ({ page }) => {
-  await openDeterministic(page, PLAY);
+  await openCard(page, SITE);
   await advance(page, 500);
   await expect(page.locator("#lock")).toBeVisible();
   await expect(page.locator("#lock-title")).toHaveText("A PRESENT FOR YOU!");
@@ -15,14 +16,14 @@ test("lock screen shows", async ({ page }) => {
 });
 
 test("wrong password shows the error and stays locked", async ({ page }) => {
-  await openDeterministic(page, PLAY);
+  await openCard(page, SITE);
   await enterPassword(page, "WRONG");
   await expect(page.locator("#keybox-err")).toHaveText("NOPE! TRY AGAIN");
   await expect(page.locator("#lock")).toBeVisible();
 });
 
 test("COCONUT reaches the party", async ({ page }) => {
-  await openDeterministic(page, PLAY);
+  await openCard(page, SITE);
   await unlock(page);
   await advance(page, 1000);
   await expect(page.locator("#greeting")).toHaveText("Happy Birthday!");
@@ -47,7 +48,7 @@ async function run(browser: Browser, step: "lock" | "party", seed = SEED) {
   });
   try {
     const page = await context.newPage();
-    await openDeterministic(page, PLAY, { seed });
+    await openCard(page, SITE, { seed });
     if (step === "lock") {
       await advance(page, 3000);
       return await readCanvas(page, "#lock-canvas");
