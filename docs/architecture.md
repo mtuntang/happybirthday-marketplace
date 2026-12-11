@@ -163,8 +163,8 @@ The catalog today:
 | Kind      | Id            | Name        | What it is                                                         |
 | --------- | ------------- | ----------- | ------------------------------------------------------------------ |
 | character | `pup`         | Pup         | A peach puppy with droopy ears. Treat: a bone.                     |
-| character | `cat`         | Cat         | A lilac cat with pointy ears. Voice: MEOW, MRRP, PRRR. Treat: a fish. |
-| character | `bunny`       | Bunny       | A cream bunny with long ears and a cotton tail. A soft squeak: BOING!, SNIFF SNIFF. Treat: a carrot. |
+| character | `cat`         | Cat         | A lilac cat with pointy ears. Slinks. Trick: a laser dot it stalks, wiggles at and pounces on. Pets: a purr, kneading paws, a slow blink, sometimes a tail flick. Treat: a fish. |
+| character | `bunny`       | Bunny       | A cream mochi bunny with a round head, one lopped ear and a cotton tail. Moves in tiny hops. Trick: a carrot patch, and a BINKY after every third carrot. Pets: nose wiggle, floppy ears, a tooth-purr, a hind-foot thump. Treat: a carrot. |
 | occasion  | `birthday`    | Birthday    | A cake with candles, a party hat, the F-14 flyby, "Happy Birthday". |
 | occasion  | `christmas`   | Christmas   | An advent wreath with candles, a Santa hat, Santa's sleigh, "We Wish You a Merry Christmas". |
 | occasion  | `anniversary` | Anniversary | A two-tier cake with candles for the years together, a tiny top hat, a biplane towing "HAPPY ANNIVERSARY", Pachelbel's Canon in D. |

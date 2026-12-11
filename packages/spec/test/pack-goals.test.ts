@@ -26,6 +26,8 @@ function boot(spec: { character: string; occasion: string; scenery: string }, tw
 
 const spec = { character: "pup", occasion: "birthday", scenery: "meadow" };
 const CURRENT = ["wish", "pop", "pet", "gifts", "fw", "fetch", "topgun"];
+/** The goal each character's `trick` stands for: the pup fetches, the cat chases a laser dot, the bunny plants carrots. */
+const TRICK: Record<string, string> = { pup: "fetch", cat: "pounce", bunny: "patch" };
 const game = (over: Pack = {}) => ({ goal: () => ({ name: "X", desc: "y" }), create: () => ({ next: () => null }), ...over });
 
 describe("every pack the catalog lists resolves its goals", () => {
@@ -33,7 +35,7 @@ describe("every pack the catalog lists resolves its goals", () => {
     for (const c of CATALOG.character) {
       test(`${o.id} with ${c.id}`, () => {
         const hb = boot({ ...spec, occasion: o.id, character: c.id, scenery: CATALOG.scenery[0].id });
-        expect(hb.pack.goals.map((g: Pack) => g.id)).toEqual(CURRENT); // today's seven, "fetch" where "trick" stands
+        expect(hb.pack.goals.map((g: Pack) => g.id)).toEqual(CURRENT.map((g) => (g === "fetch" ? TRICK[c.id] : g))); // today's seven, the character's own trick where "trick" stands
       });
     }
   }
