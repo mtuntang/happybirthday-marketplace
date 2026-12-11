@@ -9,9 +9,12 @@
 //   POST /v1/checkout/sessions              create
 //   GET  /v1/checkout/sessions/:id          retrieve, with expand[]=payment_intent.latest_charge
 //   POST /v1/checkout/sessions/:id/expire   expire an open session
-//   POST /v1/refunds                        refund a payment intent in full
+//   POST /v1/refunds                        refund a payment intent in full, idempotent like Stripe's v1 POSTs:
+//                                           a same-key request replays the saved response, or gets 409
+//                                           idempotency_key_in_use while the first is still executing
 //   GET  /pay/:id                           the page the buyer is redirected to
-//   /__fake/*                               test controls (pay, refund, expire, inspect, sessions-for/<cardId>)
+//   /__fake/*                               test controls (pay, refund, expire, inspect, sessions-for/<cardId>,
+//                                           refunds-for/<paymentIntentId>: executed refunds, 409s and replays)
 
 type Json = Record<string, unknown>;
 type Form = Record<string, unknown>;
@@ -49,11 +52,13 @@ class StripeError extends Error {
     message: string,
     readonly code?: string,
     readonly param?: string,
+    readonly type = "invalid_request_error",
   ) {
     super(message);
   }
 }
 const bad = (message: string, param?: string) => new StripeError(400, message, undefined, param);
+const errorBody = (e: StripeError): Json => ({ error: { type: e.type, message: e.message, code: e.code, param: e.param } });
 
 const ALLOWED_CREATE = new Set(["mode", "line_items", "customer_email", "client_reference_id", "metadata", "success_url", "cancel_url", "expires_at", "custom_text"]);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -115,13 +120,21 @@ type Charge = { id: string; object: "charge"; created: number; receipt_url: stri
 type Intent = { id: string; object: "payment_intent"; latest_charge: string; amount: number; currency: string; status: "succeeded" };
 type Session = Json & { id: string; status: "open" | "complete" | "expired"; payment_status: "unpaid" | "paid"; payment_intent: string | null };
 
-export function startFakeStripe(options: { port?: number; secretKey?: string } = {}): FakeStripe {
+/** What the fake remembers of a `POST /v1/refunds` once it has run: the response to replay, and the parameters the key was first used with. */
+type Saved = { params: string; status: number; body: Json };
+
+export function startFakeStripe(options: { port?: number; secretKey?: string; refundDelayMs?: number } = {}): FakeStripe {
   const secretKey = options.secretKey ?? FAKE_SECRET_KEY;
+  // How long a refund takes to execute. A same-key request that arrives meanwhile gets 409, as at Stripe.
+  const refundDelayMs = options.refundDelayMs ?? 0;
   const sessions = new Map<string, Session>();
   const created = new Map<string, Form>(); // the parameters each session was created with
   const intents = new Map<string, Intent>();
   const charges = new Map<string, Charge>();
-  const refunds = new Map<string, Json>(); // by idempotency key
+  const saved = new Map<string, Saved>(); // refund responses by idempotency key, once the request has run
+  const inFlight = new Set<string>(); // idempotency keys whose refund request is still executing
+  const refundStats = new Map<string, { executed: Json[]; conflicts: number; replays: number }>(); // by payment intent
+  const statsFor = (paymentIntentId: string) => refundStats.get(paymentIntentId) ?? refundStats.set(paymentIntentId, { executed: [], conflicts: 0, replays: 0 }).get(paymentIntentId)!;
   const log: { method: string; path: string }[] = [];
   const nowS = () => Math.floor(Date.now() / 1000);
   const rand = () => crypto.randomUUID().replaceAll("-", "").slice(0, 24);
@@ -165,6 +178,7 @@ export function startFakeStripe(options: { port?: number; secretKey?: string } =
           const [, , action, id] = url.pathname.split("/");
           const session = id ? sessions.get(id) : undefined;
           if (action === "requests") return json(log);
+          if (action === "refunds-for") return json(refundStats.get(id ?? "") ?? { executed: [], conflicts: 0, replays: 0 }); // `id` is a payment intent here
           if (action === "sessions-for") return json([...sessions.values()].filter((s) => (s.metadata as Form | undefined)?.cardId === id).map((s) => s.id)); // `id` is a card id here
           if (action === "session") return session ? json({ session, params: created.get(session.id) }) : json({ error: "no such session" }, 404);
           if (action === "pay" && session) {
@@ -242,19 +256,47 @@ export function startFakeStripe(options: { port?: number; secretKey?: string } =
         if (request.method === "POST" && url.pathname === "/v1/refunds") {
           for (const key of Object.keys(form)) if (!["payment_intent", "reason"].includes(key)) throw bad(`Received unknown parameter: ${key}`, key);
           if (form.reason !== undefined && !["duplicate", "fraudulent", "requested_by_customer"].includes(String(form.reason))) throw bad("Invalid reason", "reason");
+          const intentId = str(form.payment_intent, "payment_intent");
+          const stats = statsFor(intentId);
           const key = request.headers.get("idempotency-key");
-          const remembered = key ? refunds.get(key) : undefined;
-          if (remembered) return json(remembered);
-          const result = refund(str(form.payment_intent, "payment_intent"), form.reason as string | undefined);
-          if (key) refunds.set(key, result);
-          return json(result);
+          const params = JSON.stringify(Object.entries(form).sort());
+
+          // Stripe's v1 idempotency (https://docs.stripe.com/api/idempotent_requests). A finished request is replayed,
+          // errors included. While the first is still executing, a second with the same key gets 409 and saves nothing.
+          if (key) {
+            const prior = saved.get(key);
+            if (prior) {
+              if (prior.params !== params) throw new StripeError(400, "Keys for idempotent requests can only be used with the same parameters they were first used with.", undefined, undefined, "idempotency_error");
+              stats.replays++;
+              return Response.json(prior.body, { status: prior.status, headers: { "idempotent-replayed": "true" } });
+            }
+            if (inFlight.has(key)) {
+              stats.conflicts++;
+              throw new StripeError(409, "A request with this idempotency key is still in progress. Wait for it to finish, then retry with the same key and parameters.", "idempotency_key_in_use", undefined, "idempotency_error");
+            }
+            inFlight.add(key);
+          }
+          try {
+            await Bun.sleep(refundDelayMs);
+            let status = 200;
+            let body: Json;
+            try {
+              body = refund(intentId, form.reason as string | undefined);
+              stats.executed.push(body);
+            } catch (error) {
+              if (!(error instanceof StripeError)) throw error;
+              [status, body] = [error.status, errorBody(error)];
+            }
+            if (key) saved.set(key, { params, status, body });
+            return json(body, status);
+          } finally {
+            if (key) inFlight.delete(key);
+          }
         }
 
         throw new StripeError(404, `Unrecognized request URL (${request.method}: ${url.pathname}).`);
       } catch (error) {
-        if (error instanceof StripeError) {
-          return json({ error: { type: "invalid_request_error", message: error.message, code: error.code, param: error.param } }, error.status);
-        }
+        if (error instanceof StripeError) return json(errorBody(error), error.status);
         throw error;
       }
     },

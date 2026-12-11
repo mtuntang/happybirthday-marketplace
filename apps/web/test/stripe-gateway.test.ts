@@ -136,6 +136,58 @@ describe("refundPayment", () => {
   });
 });
 
+describe("refundPayment while the same key is still in flight", () => {
+  // Stripe does not replay a same-key request that arrives while the first one is running. It answers 409
+  // `idempotency_key_in_use` and says to wait and retry with the same key and parameters.
+  const REFUND_MS = 750;
+  let slow: FakeStripe;
+  beforeAll(() => void (slow = startFakeStripe({ refundDelayMs: REFUND_MS })));
+  afterAll(() => slow.stop());
+
+  test("the callers that overlap the first one wait for it, and one refund is made", async () => {
+    const slowGateway = stripeGateway(createStripeClient(FAKE_SECRET_KEY, slow.url));
+    const { id } = await slowGateway.createSession(request());
+    const { paymentIntentId } = (await (await fetch(`${slow.url}/__fake/pay/${id}`, { method: "POST" })).json()) as { paymentIntentId: string };
+
+    await Promise.all(Array.from({ length: 20 }, () => slowGateway.refundPayment(paymentIntentId, "duplicate-cs_x")));
+
+    const { executed, conflicts } = (await (await fetch(`${slow.url}/__fake/refunds-for/${paymentIntentId}`)).json()) as { executed: unknown[]; conflicts: number };
+    expect(executed).toHaveLength(1);
+    expect(conflicts).toBeGreaterThan(0); // the overlap was real: Stripe's 409 was served, and then retried away
+  });
+
+  test("a conflict that never clears fails after a bounded number of retries, all under the one key", async () => {
+    const seen: (string | null)[] = [];
+    const stuck = Bun.serve({
+      port: 0,
+      hostname: "127.0.0.1",
+      fetch: (req) => {
+        seen.push(req.headers.get("idempotency-key"));
+        return Response.json({ error: { type: "idempotency_error", code: "idempotency_key_in_use", message: "A request with this idempotency key is still in progress." } }, { status: 409 });
+      },
+    });
+    try {
+      const stripe = createStripeClient(FAKE_SECRET_KEY, stuck.url.href);
+      Object.assign(stripe, { getInitialNetworkRetryDelay: () => 0.01 }); // the SDK's backoff, shortened so the test does not wait seconds
+      await expect(stripeGateway(stripe).refundPayment("pi_1", "duplicate-cs_y")).rejects.toMatchObject({ statusCode: 409, code: "idempotency_key_in_use" });
+      expect(seen).toHaveLength(5); // the first try and four retries, not forever
+      expect(new Set(seen)).toEqual(new Set(["duplicate-cs_y"]));
+    } finally {
+      await stuck.stop(true);
+    }
+  });
+
+  test("the fake replays a finished request, errors included, and refuses the key with other parameters", async () => {
+    const { id } = await gateway().createSession(request());
+    const { paymentIntentId } = await control(`pay/${id}`);
+    const raw = createStripeClient(FAKE_SECRET_KEY, fake.url);
+    const first = await raw.refunds.create({ payment_intent: paymentIntentId, reason: "duplicate" }, { idempotencyKey: "k-replay" });
+    const again = await raw.refunds.create({ payment_intent: paymentIntentId, reason: "duplicate" }, { idempotencyKey: "k-replay" });
+    expect(again.id).toBe(first.id);
+    await expect(raw.refunds.create({ payment_intent: paymentIntentId, reason: "requested_by_customer" }, { idempotencyKey: "k-replay" })).rejects.toBeInstanceOf(Stripe.errors.StripeIdempotencyError);
+  });
+});
+
 describe("configuration", () => {
   test("STRIPE_API_BASE points the SDK at the fake, and nothing else is needed", () => {
     expect(readStripeEnv({ STRIPE_SECRET_KEY: " sk_x ", STRIPE_WEBHOOK_SECRET: "", STRIPE_API_BASE: "http://127.0.0.1:1" })).toEqual({ secretKey: "sk_x", webhookSecret: undefined, apiBase: "http://127.0.0.1:1" });

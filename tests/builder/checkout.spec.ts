@@ -2,7 +2,7 @@
 // STRIPE_API_BASE. The fake checks every request parameter, so a wrong one fails here.
 import { openDesign } from "./helpers";
 import { bodyOf, createCard, expect, freshContext, signUpViaApi, specFor, test, api } from "./accounts";
-import { completedEvent, fakePay, fakeRefund, fakeSession, fakeSessionsFor, sendWebhook, sessionIdFromUrl } from "./stripe";
+import { completedEvent, fakePay, fakeRefund, fakeRefundsFor, fakeSession, fakeSessionsFor, sendWebhook, sessionIdFromUrl } from "./stripe";
 import type { APIRequestContext, Page } from "@playwright/test";
 
 const origin = (baseURL: string | undefined) => new URL(baseURL!).origin;
@@ -195,6 +195,46 @@ test("a second checkout closes the first session at Stripe, so it can no longer 
   await page.goto("/dashboard");
   const statuses = await page.locator(".order .order-status").allTextContents();
   expect(statuses.sort()).toEqual(["awaiting payment", "expired"]);
+});
+
+/** Two concurrent checkouts of one card both get an open session. Whether they do depends on timing, so a round that closed one is retried on a new card. */
+async function twoOpenSessions(request: APIRequestContext, baseURL: string | undefined): Promise<{ cardId: string; slug: string; sessions: string[] }> {
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const card = await createCard(request, baseURL, specFor("Maya"));
+    await Promise.all([checkout(request, baseURL, card.id), checkout(request, baseURL, card.id)]);
+    const sessions = await fakeSessionsFor(request, card.id);
+    const open = (await Promise.all(sessions.map((id) => fakeSession(request, id)))).filter((s) => s.session.status === "open");
+    if (open.length === 2) return { cardId: card.id, slug: card.slug, sessions: open.map((s) => s.session.id) };
+  }
+  throw new Error("two concurrent checkouts never left two open sessions");
+}
+
+test("20 callers settle a duplicate payment at once, 20 rounds: no 5xx, one refund at Stripe, the first payment stays live", async ({ page, baseURL }) => {
+  test.setTimeout(240_000);
+  await signUpViaApi(page.request, baseURL);
+  let conflicts = 0; // times the fake answered 409 idempotency_key_in_use, as Stripe does while the first refund request still runs
+
+  for (let round = 0; round < 20; round++) {
+    const { cardId, slug, sessions } = await twoOpenSessions(page.request, baseURL);
+    const [first, second] = sessions as [string, string];
+    await fakePay(page.request, first);
+    const { paymentIntentId } = await fakePay(page.request, second);
+    expect((await sendWebhook(page.request, "checkout.session.completed", completedEvent(first))).status()).toBe(200);
+
+    const webhooks = Array.from({ length: 10 }, () => sendWebhook(page.request, "checkout.session.completed", completedEvent(second)));
+    const successPages = Array.from({ length: 10 }, () => page.request.get(`/checkout/success?session_id=${second}`, { maxRedirects: 0 }));
+    const responses = await Promise.all([...webhooks, ...successPages]);
+    expect(responses.map((r) => r.status()).filter((s) => s >= 500), `round ${round}: 5xx answers`).toEqual([]);
+    for (const hook of await Promise.all(webhooks)) expect(["duplicate_refunded", "settled"]).toContain((await hook.json()).outcome);
+
+    const refunds = await fakeRefundsFor(page.request, paymentIntentId);
+    expect(refunds.executed, `round ${round}: refunds executed at Stripe`).toHaveLength(1);
+    conflicts += refunds.conflicts;
+
+    expect((await getCard(page.request, baseURL, cardId)).editState.kind).toBe("open"); // live with the first payment
+    expect((await page.request.get(`/c/${slug}`)).status()).toBe(200);
+  }
+  expect(conflicts, "no round overlapped, so the test proved nothing").toBeGreaterThan(0);
 });
 
 test("Stripe's own expiry event marks the order expired", async ({ page, baseURL }) => {
