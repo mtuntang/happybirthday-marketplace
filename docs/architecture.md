@@ -121,8 +121,8 @@ the core files read.
 occasion.goals  = ["wish", "pop", "pet", "gifts", "fw", "trick", "topgun"]   // order of the goals sheet
 occasion.games  = { <id>: { goal: (c, n) => ({ name, desc }), create(env) => Game } }   // optional
 character.trick = "fetch" | { id, goal: (n) => ({ name, desc }), create(env) => Game }
-character.gait  = { period: { walk, run }, bob: [dy per frame], legs: [pose names] }   // optional
-character.create(env) => { update?(dt), drawFront?(ctx, t), onPet?(count), onIdle?() }   // optional
+character.gait  = { period: { walk, run }, bob: [dy per frame], legs: [pose names], speed: [pace per frame] }   // optional
+character.create(env) => { update?(dt), drawFront?(ctx, t), onPet?(count) -> true replaces the default, onIdle?(), pose?(state) -> null | { body, legs?, ... } }   // optional
 Game = { layout?(), update?(dt), drawBack?/drawMid?/drawFront?(ctx, t),
          click?(x, y) -> bool, next() -> [x, y] | null }
 ```

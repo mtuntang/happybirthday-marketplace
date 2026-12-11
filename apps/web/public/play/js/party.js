@@ -105,7 +105,7 @@
     unlock, say, hearts, banner,
     get table() { return L.table; }, get centerpiece() { return L.centerpiece; },
     hero: Object.freeze({
-      get x() { return hero.x; }, get y() { return heroY(); }, get headX() { return headX(); }, get facing() { return hero.facing; },
+      get x() { return hero.x; }, get y() { return heroY(); }, get headX() { return headX(); }, get facing() { return hero.facing; }, get state() { return hero.state; },
       width: HERO_W, walkTo, jump,
     }),
   });
@@ -129,6 +129,8 @@
     ? checkRuntime(`character "${character.id}"`, character.create(env), HB.REACTION_KEYS)
     : {};
   const gait = { ...HB.DEFAULT_GAIT, ...character.gait, period: { ...HB.DEFAULT_GAIT.period, ...(character.gait && character.gait.period) } };
+  // the walking pace this step frame, so a hopper can rest on the ground between hops
+  const gaitPace = (d) => gait.speed[Math.floor(d.anim / (d.run ? gait.period.run : gait.period.walk)) % gait.speed.length];
 
   function layout() {
     L.table = { x: LW - 36 - 6, y: FEET - 12 };
@@ -452,11 +454,13 @@
     }
     state.pets++;
     hero.happyT = 1.6;
-    hearts(headX(), heroY() + A.hearts.dy, 3);
-    if (Math.random() < 0.5) speak(pick(voice.pet));
-    jump();
+    // A character's onPet returning true plays its own reaction instead of the hearts, line and hop.
+    if (!(reactions.onPet && reactions.onPet(state.pets) === true)) {
+      hearts(headX(), heroY() + A.hearts.dy, 3);
+      if (Math.random() < 0.5) speak(pick(voice.pet));
+      jump();
+    }
     if (state.pets >= TARGET.pet) unlock("pet");
-    if (reactions.onPet) reactions.onPet(state.pets);
   }
   function jump() {
     if (hero.state === "jump" || hero.state === "eat") return;
@@ -589,7 +593,7 @@
         }
         if (!dir) { d.state = "idle"; break; }
         d.facing = dir;
-        d.x = clamp(d.x + dir * (d.run ? 46 : 24) * dt, L.heroMin, L.heroMax);
+        d.x = clamp(d.x + dir * (d.run ? 46 : 24) * gaitPace(d) * dt, L.heroMin, L.heroMax);
         break;
       }
       case "jump": {
@@ -652,9 +656,21 @@
     }
     if (d.state === "eat") dy += Math.floor(d.anim / 0.18) % 2;
 
-    draw(hctx, CS.body, HOX, HOY + dy);
-    draw(hctx, legs, HOX, legY);
-    draw(hctx, CS.tail[tail], HOX + A.tail.x, HOY + A.tail.y + dy);
+    // A character's pose() may replace the drawn pose for a moment (a roll-over, a pounce, a twist in the air).
+    // It returns null for the engine's own pose, or { body, legs?, legY?, tail?, dy?, face?, hat? } in sprite pixels:
+    // `tail: null` hides the tail, `face: false` skips the eye/mouth overlay, `hat: false` hides the hat.
+    const own = reactions.pose ? reactions.pose(d.state) : null;
+    if (own) {
+      dy = own.dy ?? dy;
+      draw(hctx, own.body, HOX, HOY + dy);
+      if (own.legs) draw(hctx, own.legs, HOX, HOY + (own.legY ?? A.legs.y));
+      if (own.tail !== null) draw(hctx, own.tail || CS.tail[tail], HOX + A.tail.x, HOY + A.tail.y + dy);
+      if (own.face === false) eyes = "skip";
+    } else {
+      draw(hctx, CS.body, HOX, HOY + dy);
+      draw(hctx, legs, HOX, legY);
+      draw(hctx, CS.tail[tail], HOX + A.tail.x, HOY + A.tail.y + dy);
+    }
 
     const { eyes: fe, mouth: fm } = character.face;
     const ey = HOY + fe.y + dy;
@@ -663,12 +679,12 @@
       if (eyes === "closed") { dot(hctx, x0, ey, fe.lid); dot(hctx, x0 + 1, ey, fe.lid); }          // _ _
       if (eyes === "happy") { dot(hctx, x0, ey + 1, fe.lid); dot(hctx, x0 + 1, ey + 1, fe.lid); }   // ‾ ‾
     }
-    if (d.mouthT > 0) {
+    if (d.mouthT > 0 && eyes !== "skip") {
       for (const x of fm.xs) { dot(hctx, HOX + x, HOY + fm.y + dy, fm.open[0]); dot(hctx, HOX + x, HOY + fm.y + 1 + dy, fm.open[1]); }
     }
     if (state.partyT > 0 && state.legend) draw(hctx, CS.shades, HOX + A.shades.x, HOY + A.shades.y + dy);
     const hat = A[d.hat.anchor];
-    draw(hctx, d.hat.sprite, HOX + hat.x, HOY + hat.y + dy);
+    if (!(own && own.hat === false)) draw(hctx, d.hat.sprite, HOX + hat.x, HOY + hat.y + dy);
 
     const bx = Math.round(d.x) - HOX, by = Math.round(heroY()) - HOY;
     // soft ground shadow (shrinks while airborne)

@@ -18,9 +18,10 @@ window.HB = window.HB || {};
   const BUILTIN_TRICK = "fetch";
   const GAME_KEYS = ["layout", "update", "drawBack", "drawMid", "drawFront", "click", "next"];
   HB.GAME_KEYS = GAME_KEYS;
-  HB.REACTION_KEYS = ["update", "drawFront", "onPet", "onIdle"];
+  HB.REACTION_KEYS = ["update", "drawFront", "onPet", "onIdle", "pose"];
   // how a character walks when its pack names no gait: exactly the engine's original walk
-  HB.DEFAULT_GAIT = { period: { walk: 0.13, run: 0.08 }, bob: [0, -1], legs: ["stand", "splay"] };
+  // `speed` scales the walking pace per step frame: a hopper can pause on the ground between hops.
+  HB.DEFAULT_GAIT = { period: { walk: 0.13, run: 0.08 }, bob: [0, -1], legs: ["stand", "splay"], speed: [1] };
 
   /**
    * The ordered goals of one card: [{ id, kind: "builtin" | "fetch" | "game" | "trick", def? }].
@@ -75,6 +76,7 @@ window.HB = window.HB || {};
       const legs = character.sprites.legs, g = { ...HB.DEFAULT_GAIT, ...gait, period: { ...HB.DEFAULT_GAIT.period, ...gait.period } };
       if (!Array.isArray(g.legs) || !g.legs.length || !g.legs.every((k) => k in legs)) fail(`${bt}: gait.legs must name poses in sprites.legs (${Object.keys(legs).join(", ")})`);
       if (!Array.isArray(g.bob) || !g.bob.length || !g.bob.every(Number.isFinite)) fail(`${bt}: gait.bob must be a list of pixel offsets, one per step frame`);
+      if (!Array.isArray(g.speed) || !g.speed.length || !g.speed.every((v) => Number.isFinite(v) && v >= 0)) fail(`${bt}: gait.speed must be a list of pace multipliers (>= 0), one per step frame`);
       if (!(g.period.walk > 0) || !(g.period.run > 0)) fail(`${bt}: gait.period.walk and .run must be seconds above 0`);
     }
     if (character.create !== undefined && typeof character.create !== "function") fail(`${bt}: create must be a function (env) => reactions`);
