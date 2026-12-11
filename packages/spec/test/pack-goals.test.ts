@@ -29,7 +29,10 @@ const CURRENT = ["wish", "pop", "pet", "gifts", "fw", "fetch", "topgun"];
 /** The goal each character's `trick` stands for: the pup fetches, the cat chases a laser dot, the bunny plants carrots. */
 const TRICK: Record<string, string> = { pup: "fetch", cat: "pounce", bunny: "patch" };
 /** An occasion that brings a game of its own swaps it in for one engine goal. */
-const OWN: Record<string, string[]> = { birthday: ["wish", "pop", "pet", "gifts", "pinata", "fetch", "topgun"] };
+const OWN: Record<string, string[]> = {
+  birthday: ["wish", "pop", "pet", "gifts", "pinata", "fetch", "topgun"],
+  anniversary: ["wish", "pet", "gifts", "lanterns", "fetch", "roses", "topgun"],
+};
 const game = (over: Pack = {}) => ({ goal: () => ({ name: "X", desc: "y" }), create: () => ({ next: () => null }), ...over });
 
 describe("every pack the catalog lists resolves its goals", () => {
