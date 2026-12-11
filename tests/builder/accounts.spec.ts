@@ -1,5 +1,5 @@
 import { DRAFT_KEY, openDesign, preview } from "./helpers";
-import { PASSWORD, api, bodyOf, createCard, expect, freshContext, seed, signUpViaApi, signUpViaUi, specFor, test, uniqueEmail } from "./accounts";
+import { PASSWORD, api, bodyOf, createCard, expect, freshContext, nextAutosave, seed, signUpViaApi, signUpViaUi, specFor, test, uniqueEmail } from "./accounts";
 
 const nameField = (page: import("@playwright/test").Page) => page.getByLabel("Name", { exact: true });
 
@@ -102,8 +102,10 @@ test("autosave persists an edit, and only a valid spec is sent", async ({ page, 
   expect(puts.length).toBe(sent);
   expect((await api(page.request, baseURL).get(card.id).then((r) => r.json())).spec.recipient.name).toBe("After");
 
+  const later = nextAutosave(page, card.id);
   await nameField(page).fill("Later");
-  await expect.poll(async () => (await api(page.request, baseURL).get(card.id).then((r) => r.json())).spec.recipient.name).toBe("Later");
+  await later();
+  expect((await api(page.request, baseURL).get(card.id).then((r) => r.json())).spec.recipient.name).toBe("Later");
   await page.reload();
   await expect(nameField(page)).toHaveValue("Later");
 });
@@ -216,8 +218,10 @@ test("while the window is open the builder keeps saving, and the dashboard shows
   await openDesign(page, `/design?card=${card.id}`);
   await expect(nameField(page)).toBeEnabled();
   await expect(page.getByText(/You can edit this card until \d{4}-\d{2}-\d{2}/)).toBeVisible();
+  const opened = nextAutosave(page, card.id);
   await nameField(page).fill("Opened");
-  await expect.poll(async () => (await api(page.request, baseURL).get(card.id).then((r) => r.json())).spec.recipient.name).toBe("Opened");
+  await opened();
+  expect((await api(page.request, baseURL).get(card.id).then((r) => r.json())).spec.recipient.name).toBe("Opened");
 
   await page.goto("/dashboard");
   const row = page.locator(".card-row");

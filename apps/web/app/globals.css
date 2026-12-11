@@ -142,6 +142,10 @@ body { font-size: 10px; line-height: 1.8; overflow-x: hidden; }
 .card-row[data-state="open"] .card-state { background: var(--pistachio); }
 .card-actions { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; min-width: 0; }
 .card-actions .btn { text-decoration: none; }
+/* Phones: New card, Edit and Copy link are 44 x 44 CSS px like the builder's buttons (tests/builder/tap-targets.spec.ts). */
+@media (max-width: 560px) {
+  .dash-actions .btn, .card-actions .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+}
 .card-link { color: var(--ink); font-size: 8px; overflow-wrap: anywhere; min-width: 0; }
 
 /* ---- preview ---- */

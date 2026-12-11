@@ -1,4 +1,4 @@
-// Phone tap targets: every control in the builder is at least 44 x 44 CSS px at 375 px wide.
+// Phone tap targets: every control in the builder and on the dashboard is at least 44 x 44 CSS px at 375 px wide.
 // WCAG 2.5.5 Target Size (Enhanced), https://www.w3.org/WAI/WCAG21/Understanding/target-size.html, asks for 44 by 44 CSS pixels,
 // and Apple's Human Interface Guidelines, https://developer.apple.com/design/human-interface-guidelines/accessibility#Buttons,
 // give 44 by 44 points. A link inside a sentence is exempt in WCAG ("Inline"), so those are not measured.
@@ -6,7 +6,7 @@ import { mkdirSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
 import { cardPrefix } from "../../packages/spec/src";
-import { api, createCard, expect, signUpViaApi, specFor, test } from "./accounts";
+import { api, createCard, expect, seed, signUpViaApi, specFor, test } from "./accounts";
 import { openDesign } from "./helpers";
 import { bucket, collageSpec, makePng, uploadFile } from "./photos";
 
@@ -18,12 +18,12 @@ test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true
 type Box = { what: string; width: number; height: number };
 
 /**
- * What a finger lands on, for every visible control in the builder. A radio, a checkbox and the file picker are
- * small or invisible themselves, so the label that wraps them is the target.
+ * What a finger lands on, for every visible control under `root` (the builder by default). A radio, a checkbox and
+ * the file picker are small or invisible themselves, so the label that wraps them is the target.
  */
-async function measure(page: Page): Promise<Box[]> {
-  return page.evaluate(() => {
-    const controls = [...document.querySelectorAll<HTMLElement>(".builder :is(button, a[href], input, textarea, select, summary)")];
+async function measure(page: Page, root = ".builder"): Promise<Box[]> {
+  return page.evaluate((root) => {
+    const controls = [...document.querySelectorAll<HTMLElement>(`${root} :is(button, a[href], input, textarea, select, summary)`)];
     const seen = new Set<Element>();
     const boxes: Box[] = [];
     for (const el of controls) {
@@ -38,7 +38,7 @@ async function measure(page: Page): Promise<Box[]> {
       boxes.push({ what: `${target.tagName.toLowerCase()}${target.className ? "." + String(target.className).trim().replace(/\s+/g, ".") : ""} "${name}"`, width: rect.width, height: rect.height });
     }
     return boxes;
-  });
+  }, root);
 }
 
 const tooSmall = (boxes: Box[]) => boxes.filter((b) => b.width < MIN - 0.01 || b.height < MIN - 0.01).map((b) => `${b.what} is ${b.width.toFixed(1)} x ${b.height.toFixed(1)}`);
@@ -79,4 +79,18 @@ test("a signed-in collage with photos and a refused file: Up, Down, Remove, Wide
   } finally {
     await bucket.deleteAssets(cardPrefix(card.id));
   }
+});
+
+test("the dashboard: New card, Edit and Copy link are 44 px", async ({ page, baseURL }) => {
+  await signUpViaApi(page.request, baseURL);
+  await createCard(page.request, baseURL, specFor("Draft")); // a draft shows New card and Edit
+  const live = await createCard(page.request, baseURL, specFor("Live"));
+  seed("pay", live.id, 0); // a live card adds Copy link
+
+  await page.goto("/dashboard");
+  await expect(page.locator(".card-row")).toHaveCount(2);
+  const boxes = await measure(page, "main");
+  for (const label of ["New card", "Edit", "Copy link"]) expect(boxes.some((b) => b.what.includes(label)), `${label} was measured`).toBe(true);
+  expect(tooSmall(boxes)).toEqual([]);
+  await shoot(page, "dashboard-phone");
 });

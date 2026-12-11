@@ -6,6 +6,12 @@ import { DAY, FakeGateway, buy, orderOf, useTestDb, withOrderUpdateRace } from "
 
 const ctx = useTestDb();
 
+// The 20-way test below is 1000 settles, about 5000 queries. Measured: 0.8 s on an idle machine, and the time
+// grows in step with the work (12 ms per round of 20, 1 round 34 ms) and with the load on Postgres and this
+// process, not with the pool size (5 connections 0.9 s, 80 connections 0.5 s). The old 5 s limit left 6x
+// headroom, and a busy machine used it up. 30 s still ends a real hang, which is all this limit is for.
+const STRESS_TIMEOUT_MS = 30_000;
+
 function setup() {
   const gateway = new FakeGateway();
   const lines: LogFields[] = [];
@@ -131,7 +137,7 @@ describe("fulfill", () => {
       expect((await orderOf(ctx.db, second.sessionId)).status).toBe("refunded");
       expect((await orderOf(ctx.db, first.sessionId)).status).toBe("paid");
     }
-  }, 5000);
+  }, STRESS_TIMEOUT_MS);
 
   test("a crash after the refund and before the order update is repaired by the next run", async () => {
     const { gateway, run } = setup();
