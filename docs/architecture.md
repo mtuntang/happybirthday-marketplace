@@ -174,7 +174,12 @@ reloads the engine with the new spec. "Party" sends the same spec with `lock.pas
 the buyer sees the party without typing the password.
 
 Every option comes from `catalog.ts`, and only `active` packs are listed. A test fails when an
-active pack has no thumbnail. `bun run thumbs` renders them with the engine itself.
+active pack has no thumbnail, or when two thumbnails of one kind are identical. `bun run thumbs`
+renders them from the packs' own data: a headless page loads the engine's `sprites.js`, `font.js`
+and the pack files, and draws only the part that tells the pack apart, at a whole-number scale into
+a 384x216 PNG. A character is a close-up of its sprite, a scenery is its backdrop with no character,
+and an occasion is its table, centerpiece, lit candles and hat. A new pack needs no extra art, and
+the script fails when a character or centerpiece does not fit its frame.
 
 ## Persistence
 
