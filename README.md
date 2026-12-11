@@ -1,4 +1,4 @@
-# Happy Birthday Marketplace
+# Pixel Party
 
 Pick an occasion, a scenery, and a character, preview your pixel-art card
 live, pay once, and share a permanent link.

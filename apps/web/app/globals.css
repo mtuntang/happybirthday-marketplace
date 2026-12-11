@@ -1,41 +1,52 @@
 /* App styles. The palette, .btn, .sr-only and the page background come from /play/style.css (see layout.tsx). */
 
 :root {
+  /* Secondary text. The engine's --mauve reads 2.3:1 on the pink page; this keeps its hue at 4.7:1 on every app surface. */
+  --ink-soft: #6e4d7a;
   --frame: 0 -3px 0 0 var(--ink), 0 3px 0 0 var(--ink), -3px 0 0 0 var(--ink), 3px 0 0 0 var(--ink);
+  --gutter: clamp(16px, 4vw, 40px);
+
+  /* Type roles. Display, titles, legends and buttons speak in Press Start 2P, the engine's own lettering.
+     Reading text is Pixelify Sans: still a pixel face, but drawn to be read at 16 px and up. */
+  --font-display: var(--font-pixel);
+  --font-body: "Pixelify Sans", ui-rounded, system-ui, sans-serif;
+  --t-body: 17px;
+  --t-small: 15px;
+  --t-title: clamp(20px, 2.8vw, 30px);
+  --t-legend: 12px;
+  /* The page title's plum outline and rose drop, at two sizes. */
+  --outline-2: -2px 0 0 var(--ink), 2px 0 0 var(--ink), 0 -2px 0 var(--ink), 0 2px 0 var(--ink), 4px 4px 0 var(--rose);
+  --outline-3: -3px 0 0 var(--ink), 3px 0 0 var(--ink), 0 -3px 0 var(--ink), 0 3px 0 var(--ink), 6px 6px 0 var(--rose);
+  --step-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-body { font-size: 10px; line-height: 1.8; overflow-x: hidden; }
+body { font: var(--t-body) / 1.5 var(--font-body); overflow-x: hidden; -webkit-font-smoothing: auto; }
+::selection { background: var(--butter); color: var(--ink); }
+.btn { font-family: var(--font-display); font-size: 11px; }
+.btn-big { font-size: clamp(12px, 1.5vw, 16px); padding: 16px 20px; }
+a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 
-.site-header { padding: 14px clamp(12px, 3vw, 28px); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; }
-.site-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; font-size: 10px; }
-.site-nav a { color: var(--ink); }
-.site-nav a:hover { color: var(--rose); }
-.site-nav .who { color: var(--mauve); max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* ---- header: a plum band on every page, the night sky the landing page's title screen continues ---- */
+.site-header { background: var(--ink); color: var(--cream); padding: 12px var(--gutter); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px 18px; }
+.site-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; font: 10px var(--font-display); }
+.site-nav a { color: var(--cream); }
+.site-nav a:hover { color: var(--butter); }
+.site-nav .who { font: var(--t-small) var(--font-body); color: var(--lavender); max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .site-nav .btn { font-size: 9px; padding: 8px 10px; }
-.auth { max-width: 520px; }
+.site-logo { color: var(--cream); text-decoration: none; font: 12px var(--font-display); }
+.site-logo:hover { color: var(--butter); }
+.site-logo:focus-visible, .site-nav a:focus-visible { outline: 3px dashed var(--butter); outline-offset: 5px; }
+
+.auth { max-width: 560px; }
 .note a { color: var(--ink); }
-.site-logo { color: var(--ink); text-decoration: none; font-size: 11px; }
-.site-logo:hover { color: var(--rose); }
-.site-logo:focus-visible { outline: 3px dashed var(--cornflower); outline-offset: 5px; }
-
-.page { width: min(100%, 1120px); margin: 0 auto; padding: 8px clamp(12px, 3vw, 28px) 56px; }
-
-/* ---- landing ---- */
-.hero { text-align: center; padding: 16px 0 24px; }
-.hero-title {
-  font-size: clamp(18px, 5vw, 40px);
-  line-height: 1.4;
-  color: var(--cream);
-  text-shadow: -3px 0 0 var(--ink), 3px 0 0 var(--ink), 0 -3px 0 var(--ink), 0 3px 0 var(--ink), 6px 6px 0 var(--rose);
-}
-.lede { max-width: 640px; margin: 18px auto 0; font-size: 11px; }
-.cta { text-align: center; margin-top: 32px; }
+.page { width: min(100%, 1120px); margin: 0 auto; padding: 28px var(--gutter) 64px; }
+.lede { max-width: 60ch; font-size: 18px; text-wrap: pretty; }
 
 /* ---- pick-lists ---- */
 .pickers { display: grid; gap: 24px; }
 .picker { border: 0; min-width: 0; }
-.picker legend, .group legend { font-size: 11px; color: var(--ink); padding: 0 0 10px; }
-.picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px; }
+.picker legend, .group legend { font: var(--t-legend) var(--font-display); color: var(--ink); padding: 0 0 12px; }
+.picker-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 14px; }
 
 .pack {
   display: flex;
@@ -49,44 +60,49 @@ body { font-size: 10px; line-height: 1.8; overflow-x: hidden; }
 }
 .pack:hover { background: var(--ice); }
 .pack:has(input:checked) { background: var(--bubblegum); box-shadow: var(--frame), 0 0 0 6px var(--rose), inset 3px 3px 0 0 #fff; }
-.pack:has(input:focus-visible) { outline: 3px dashed var(--cornflower); outline-offset: 6px; }
+.pack:has(input:focus-visible) { outline: 3px dashed var(--cornflower); outline-offset: 8px; }
 .pack-thumb { width: 100%; height: auto; aspect-ratio: 16 / 9; image-rendering: pixelated; background: var(--ice); }
-.pack-name { font-size: 9px; }
+.pack-name { font: 10px/1.4 var(--font-display); }
+/* A pick lands with a three-frame hop, the way the engine's sprites move. */
+.pack:has(input:checked) .pack-thumb { animation: hop 300ms steps(3) both; }
+@keyframes hop { 0% { transform: translateY(0); } 40% { transform: translateY(-6px); } 100% { transform: translateY(0); } }
 
 /* ---- builder ---- */
 .builder { display: grid; gap: 28px; align-items: start; }
-.form { display: grid; gap: 22px; min-width: 0; }
-.form-title { font-size: 16px; color: var(--cream); text-shadow: 3px 3px 0 var(--ink); }
-.group { border: 0; min-width: 0; display: grid; gap: 12px; padding: 14px; background: rgba(255, 250, 242, 0.7); box-shadow: var(--frame); }
-.group legend { padding: 0 8px; background: var(--cream); box-shadow: 0 0 0 3px var(--cream); }
+.form { display: grid; gap: 24px; min-width: 0; }
+/* Page titles wear the hero's outline at their size: cream alone on pink reads 1.4:1. */
+.form-title { font: var(--t-title) / 1.3 var(--font-display); color: var(--cream); text-shadow: var(--outline-3); text-wrap: balance; }
+.group { border: 0; min-width: 0; display: grid; gap: 14px; padding: 18px; background: rgba(255, 250, 242, 0.75); box-shadow: var(--frame); }
+.group legend { padding: 4px 10px; background: var(--cream); box-shadow: var(--frame); margin-bottom: 4px; }
 
 .field { display: grid; gap: 6px; min-width: 0; }
-.field label, .label { font-size: 10px; }
+.field label, .label { font-size: 16px; font-weight: 600; }
 .field input[type="text"], .field input[type="password"], .field input[type="number"], .field input[type="date"], .field textarea {
   width: 100%;
   min-width: 0;
-  font: 12px/1.6 var(--font-pixel);
+  font: 18px/1.45 var(--font-body);
   color: var(--ink);
   background: #fff;
   border: 0;
-  padding: 10px;
+  padding: 10px 12px;
   box-shadow: var(--frame), inset 3px 3px 0 0 var(--lavender);
   border-radius: 0;
+  caret-color: var(--rose);
 }
 .field input:focus-visible, .field textarea:focus-visible { outline: 3px dashed var(--cornflower); outline-offset: 4px; }
 .field input[aria-invalid="true"], .field textarea[aria-invalid="true"] { background: #fff0f5; box-shadow: 0 -3px 0 0 var(--rose), 0 3px 0 0 var(--rose), -3px 0 0 0 var(--rose), 3px 0 0 0 var(--rose); }
 .field .btn { justify-self: start; margin-top: 4px; }
-.field-error { color: #c2306d; min-height: 1.8em; }
+.field-error { color: #c2306d; min-height: 1.5em; font-size: var(--t-small); }
 .field-error:empty { min-height: 0; }
-.note { color: var(--mauve); font-size: 9px; }
+.note { color: var(--ink-soft); font-size: var(--t-small); text-wrap: pretty; }
 
-.choice { display: flex; flex-wrap: wrap; gap: 8px 18px; }
-.choice label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
+.choice { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+.choice label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 16px; }
 .choice label.disabled { opacity: 0.6; cursor: not-allowed; }
-.choice input { accent-color: var(--rose); width: 16px; height: 16px; }
+.choice input { accent-color: var(--rose); width: 18px; height: 18px; }
 .choice input:focus-visible { outline: 3px dashed var(--cornflower); outline-offset: 3px; }
 
-.btn:disabled, .btn[aria-disabled="true"] { background: var(--lavender); color: var(--mauve); cursor: not-allowed; }
+.btn:disabled, .btn[aria-disabled="true"] { background: var(--lavender); color: var(--ink-soft); cursor: not-allowed; }
 .btn:disabled:hover { background: var(--lavender); }
 .btn:disabled:active { transform: none; }
 .form .btn { justify-self: start; }
@@ -96,7 +112,7 @@ body { font-size: 10px; line-height: 1.8; overflow-x: hidden; }
 .file-pick { position: relative; justify-self: start; cursor: pointer; }
 .file-pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .file-pick:has(input:focus-visible) { outline: 3px dashed var(--cornflower); outline-offset: 5px; }
-.file-pick.is-disabled { background: var(--lavender); color: var(--mauve); cursor: not-allowed; }
+.file-pick.is-disabled { background: var(--lavender); color: var(--ink-soft); cursor: not-allowed; }
 .file-pick.is-disabled input { cursor: not-allowed; }
 .transfers, .photos { list-style: none; display: grid; gap: 10px; min-width: 0; }
 .transfer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }
@@ -108,49 +124,58 @@ body { font-size: 10px; line-height: 1.8; overflow-x: hidden; }
 .photo-thumb { width: 96px; height: 96px; object-fit: cover; background: var(--ice); box-shadow: var(--frame); }
 .photo-fields { display: grid; gap: 8px; min-width: 0; align-content: start; }
 .photo-actions { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: center; }
-.photo-actions .btn { font-size: 8px; padding: 7px 8px; }
+.photo-actions .btn { font-size: 9px; padding: 7px 8px; }
 .photo-wide { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
-.photo-wide input { accent-color: var(--rose); width: 16px; height: 16px; }
+.photo-wide input { accent-color: var(--rose); width: 18px; height: 18px; }
 @media (max-width: 560px) {
   .photo { grid-template-columns: 64px minmax(0, 1fr); gap: 8px; }
   .photo-thumb { width: 64px; height: 64px; }
 }
 
-/* Phones: a finger needs 44 x 44 CSS px (WCAG 2.5.5; Apple HIG). The radio and checkbox are 16 px, so their label is the target. */
+/* Phones: a finger needs 44 x 44 CSS px (WCAG 2.5.5; Apple HIG). The radio and checkbox are 18 px, so their label is the target. */
 @media (max-width: 560px) {
   .builder .btn, .builder .choice label, .builder .photo-wide { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
   .builder .choice label, .builder .photo-wide { justify-content: flex-start; }
   .photo-actions { gap: 8px 14px; }
 }
 
-.form-body { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 22px; }
+.form-body { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 24px; }
 .account-bar { display: grid; gap: 8px; justify-items: start; }
-.save-status { font-size: 10px; }
-.save-status.saving { color: var(--mauve); }
+.save-status { font-size: var(--t-small); }
+.save-status.saving { color: var(--ink-soft); }
 .save-status.failed, .save-status.closed { color: #c2306d; }
 
 /* ---- dashboard ---- */
-.dash-actions { margin: 16px 0; }
+.dash-actions { margin: 18px 0 22px; }
 .dash-actions .btn { text-decoration: none; display: inline-block; }
-.cards { list-style: none; display: grid; gap: 14px; }
-.card-row { display: grid; gap: 10px; padding: 14px; background: var(--cream); box-shadow: var(--frame), inset -3px -3px 0 0 var(--lavender), inset 3px 3px 0 0 #fff; }
+.cards { list-style: none; display: grid; gap: 18px; }
+.card-row { display: grid; gap: 12px; padding: 16px 18px; background: var(--cream); box-shadow: var(--frame), inset -3px -3px 0 0 var(--lavender), inset 3px 3px 0 0 #fff; }
 .card-main { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; }
-.card-name { font-size: 12px; overflow-wrap: anywhere; }
-.card-occasion { color: var(--mauve); }
-.card-state { padding: 2px 8px; background: var(--butter); box-shadow: var(--frame); }
+.card-name { font: 14px/1.4 var(--font-display); overflow-wrap: anywhere; }
+.card-occasion { color: var(--ink-soft); }
+.card-state { padding: 2px 10px; background: var(--butter); box-shadow: var(--frame); font-size: var(--t-small); }
 .card-row[data-state="closed"] .card-state { background: var(--lavender); }
 .card-row[data-state="open"] .card-state { background: var(--pistachio); }
-.card-actions { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; min-width: 0; }
+.card-actions { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; min-width: 0; }
 .card-actions .btn { text-decoration: none; }
+/* Phones: the header's links and button are 44 x 44 CSS px too. */
+@media (max-width: 560px) {
+  .site-logo, .site-nav a, .site-nav .btn { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+}
+
 /* Phones: New card, Edit and Copy link are 44 x 44 CSS px like the builder's buttons (tests/builder/tap-targets.spec.ts). */
 @media (max-width: 560px) {
   .dash-actions .btn, .card-actions .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
 }
-.card-link { color: var(--ink); font-size: 8px; overflow-wrap: anywhere; min-width: 0; }
+.card-link { color: var(--ink); font-size: var(--t-small); overflow-wrap: anywhere; min-width: 0; }
 
 /* ---- preview ---- */
 .preview { display: grid; gap: 10px; min-width: 0; }
 .preview-bar { display: flex; flex-wrap: wrap; gap: 12px; }
+/* The card on screen and the next one share a cell; the next one boots invisible, then dithers in (Preview.tsx). */
+.preview-stage { display: grid; min-width: 0; }
+.preview-stage > iframe { grid-area: 1 / 1; }
+.preview-next { opacity: 0; pointer-events: none; mask-size: 32px 32px; mask-repeat: repeat; }
 .preview-frame {
   display: block;
   width: 100%;
@@ -161,14 +186,9 @@ body { font-size: 10px; line-height: 1.8; overflow-x: hidden; }
   margin: 6px 0;
 }
 
-/* The landing page lines the three lists up side by side. */
-@media (min-width: 900px) {
-  .pickers-row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; align-items: start; }
-}
-
 /* Phones: the preview sits above the form (it comes first in the DOM). Desktop: beside it. */
 @media (min-width: 900px) {
-  .builder { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 40px; }
+  .builder { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 44px; }
   .builder .preview { grid-column: 2; grid-row: 1; position: sticky; top: 16px; }
   .builder .form { grid-column: 1; grid-row: 1; }
   .preview-frame { height: min(78dvh, 640px); }
@@ -176,23 +196,139 @@ body { font-size: 10px; line-height: 1.8; overflow-x: hidden; }
 
 /* Phones: a 560px preview would push the form below the fold. Keep a short one stuck to the top, so a buyer typing a name sees the card change. */
 @media (max-width: 899px) {
-  .builder .preview { position: sticky; top: 0; z-index: 5; gap: 4px; margin: 0 calc(-1 * clamp(12px, 3vw, 28px)); padding: 6px clamp(12px, 3vw, 28px) 4px; background: var(--bubblegum); }
+  .builder .preview { position: sticky; top: 0; z-index: 5; gap: 4px; margin: 0 calc(-1 * var(--gutter)); padding: 6px var(--gutter) 4px; background: var(--bubblegum); }
   .builder .preview-frame { height: min(30dvh, 230px); margin: 4px 0; }
   .builder .preview-bar { gap: 8px; }
-  .builder .preview-bar .btn { font-size: 8px; padding: 7px 8px; }
+  .builder .preview-bar .btn { font-size: 9px; padding: 7px 8px; }
   .builder .preview .note { display: none; }
 }
 
 @media (max-width: 560px) {
-  .field input[type="text"], .field input[type="password"], .field input[type="number"], .field input[type="date"], .field textarea { font-size: 16px; } /* stops iOS zooming on focus */
-  .picker-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+  .picker-grid { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 12px; }
+  .field textarea { min-height: calc(4 * 1.45em + 20px); } /* four lines of a letter, not two */
 }
 
 /* Orders on the dashboard, and the notice after a payment. */
-.orders { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 9px; }
-.order { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
-.order[data-status="expired"], .order[data-status="refunded"] { color: var(--mauve); }
+.orders { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: var(--t-small); font-variant-numeric: tabular-nums; }
+.order { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
+.order[data-status="expired"], .order[data-status="refunded"] { color: var(--ink-soft); }
 .order a { color: var(--ink); }
-.paid-notice { margin: 0; padding: 10px; background: var(--pistachio); font-size: 9px; line-height: 1.8; overflow-wrap: anywhere; }
+.paid-notice { margin: 0; padding: 12px 14px; background: var(--pistachio); box-shadow: var(--frame); font-size: 16px; overflow-wrap: anywhere; }
 .paid-notice a { color: var(--ink); }
-.card-row[data-just-paid] { outline: 3px solid var(--ink); }
+.card-row[data-just-paid] { outline: 3px solid var(--ink); outline-offset: 6px; }
+
+/* ==========================================================================
+   Landing: the overworld map. A night-sky title screen, a level window with the
+   real card playing, a trail across one island per pack list, and the castle.
+   ========================================================================== */
+
+.overworld { display: block; }
+.world { display: grid; grid-template-columns: minmax(0, 1fr); }
+
+/* the title screen: plum sky with pixel stars, joined to the plum header above it */
+.title-screen {
+  background-color: var(--ink);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='120' shape-rendering='crispEdges'%3E%3Crect x='12' y='18' width='4' height='4' fill='%23ffeaa0'/%3E%3Crect x='70' y='8' width='3' height='3' fill='%23dcfbff'/%3E%3Crect x='118' y='40' width='4' height='4' fill='%23cdbdf0'/%3E%3Crect x='40' y='76' width='3' height='3' fill='%23dcfbff'/%3E%3Crect x='96' y='96' width='4' height='4' fill='%23ffeaa0'/%3E%3Crect x='146' y='70' width='3' height='3' fill='%23ffc4dd'/%3E%3C/svg%3E");
+  color: var(--cream);
+  padding: clamp(32px, 6vw, 80px) var(--gutter) clamp(40px, 7vw, 96px);
+  display: grid;
+  gap: clamp(20px, 3vw, 32px);
+  align-content: start;
+}
+.logo { font: clamp(48px, 12vw, 112px) / 1.05 var(--font-display); letter-spacing: -0.02em; }
+.logo span { display: block; }
+/* a stepped block extrusion, three plum-to-rose layers deep */
+.logo span:first-child { color: var(--cream); text-shadow: 3px 3px 0 var(--rose), 6px 6px 0 var(--rose), 9px 9px 0 #c2306d; }
+.logo span:last-child { color: var(--bubblegum); text-shadow: 3px 3px 0 var(--cornflower), 6px 6px 0 var(--cornflower), 9px 9px 0 #5a6fc4; }
+.tagline { font-size: clamp(19px, 1.9vw, 24px); line-height: 1.4; max-width: 30ch; text-wrap: pretty; }
+.start-row { display: flex; flex-wrap: wrap; align-items: center; gap: 18px 28px; }
+.start-btn { animation: blink-ready 1.2s steps(1) 3 1.6s; }
+/* START blinks its butter face three times once the title has settled, then holds. */
+@keyframes blink-ready { 50% { background: var(--cream); } }
+.coin { display: inline-flex; align-items: center; gap: 12px; font: 11px var(--font-display); color: var(--butter); }
+.coin-face { width: 20px; height: 20px; background: var(--butter); box-shadow: var(--frame), inset -4px -4px 0 0 #e8c95c, inset 4px 4px 0 0 #fff8d6; }
+
+/* the level window: the real card, framed like a game screen */
+.level-window { background: var(--ink); padding: 0 var(--gutter) 12px; z-index: 5; position: sticky; top: 0; }
+.level-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; color: var(--cream); font: 9px/1.6 var(--font-display); padding: 8px 0 2px; }
+.level-name { font: var(--t-small) var(--font-body); color: var(--butter); }
+.level-window .preview-frame { height: min(32dvh, 260px); background: var(--bubblegum); }
+
+/* the map: water, a pixel shoreline dithered out of the sky, and the trail */
+.map {
+  position: relative;
+  background: var(--baby);
+  background-image: repeating-linear-gradient(0deg, transparent 0 22px, rgba(255, 255, 255, 0.35) 22px 24px);
+  padding: clamp(48px, 7vw, 88px) var(--gutter) clamp(56px, 8vw, 104px);
+}
+.map::before, .castle-gate::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 16px;
+  background: repeating-conic-gradient(var(--edge) 0 25%, transparent 0 50%) 0 0 / 16px 16px;
+}
+.map::before { --edge: var(--ink); }
+.map-title { font: var(--t-title) / 1.3 var(--font-display); color: var(--cream); text-shadow: var(--outline-3); margin-bottom: clamp(28px, 4vw, 44px); }
+
+.trail { --gap: clamp(40px, 6vw, 64px); --node: 26px; list-style: none; display: grid; gap: var(--gap); padding-left: calc(var(--node) + 30px); position: relative; }
+/* the unwalked trail: cream dashes */
+.trail::before { content: ""; position: absolute; left: calc(var(--node) / 2 - 3px); top: 0; bottom: 0; width: 6px; background: repeating-linear-gradient(to bottom, var(--cream) 0 12px, transparent 12px 24px); }
+.island {
+  position: relative;
+  padding: 18px 18px 22px;
+  background: var(--pistachio);
+  box-shadow: var(--frame), 0 0 0 9px var(--butter), 0 0 0 12px var(--ink), inset -6px -6px 0 0 var(--mint);
+}
+/* its node on the trail */
+.island::before { content: ""; position: absolute; left: calc(-1 * (var(--node) + 30px)); top: 16px; width: var(--node); height: var(--node); background: var(--cream); box-shadow: var(--frame); z-index: 1; }
+/* the stretch of trail walked to reach it: rose dashes that march in, then hold */
+.island::after { content: ""; position: absolute; left: calc(-1 * (var(--node) / 2 + 33px)); top: calc(-1 * var(--gap) - 12px); height: calc(var(--gap) + 30px); width: 6px; background: repeating-linear-gradient(to bottom, var(--rose) 0 12px, transparent 12px 24px); clip-path: inset(0 0 100% 0); }
+.island[data-visited]::before { background: var(--butter); animation: node-pop 360ms steps(3) both; }
+.island[data-visited]::after { clip-path: inset(0); animation: march 480ms steps(4) both; }
+@keyframes march { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
+@keyframes node-pop { 0% { transform: scale(1); } 50% { transform: scale(1.35); } 100% { transform: scale(1); } }
+.island .picker-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(8px, 1.6vw, 14px); }
+.island .picker legend { float: none; padding: 6px 12px; margin-bottom: 16px; background: var(--cream); box-shadow: var(--frame); }
+
+/* the castle: a sunset field at the end of the trail */
+.castle-gate {
+  --edge: var(--baby);
+  position: relative;
+  background: var(--peach);
+  padding: clamp(56px, 8vw, 104px) var(--gutter) clamp(48px, 7vw, 88px);
+  display: grid;
+  gap: clamp(24px, 4vw, 56px);
+  align-items: end;
+  justify-content: center;
+}
+.castle { width: min(100%, 440px); height: auto; display: block; justify-self: center; }
+.gate-copy { display: grid; gap: 20px; justify-items: start; max-width: 34rem; }
+.gate-title { font: clamp(22px, 3.4vw, 40px) / 1.25 var(--font-display); color: var(--cream); text-shadow: var(--outline-3); text-wrap: balance; }
+.gate-terms { list-style: none; display: grid; gap: 8px; font-size: 20px; }
+.gate-terms li { display: flex; gap: 12px; align-items: baseline; }
+.gate-terms li::before { content: ""; flex: none; width: 10px; height: 10px; background: var(--rose); box-shadow: 0 0 0 2px var(--ink); transform: translateY(-2px); }
+
+/* Desktop: the level window sits beside the title and the map, and follows the visitor down the trail. */
+@media (min-width: 1000px) {
+  .world { --aside: min(46vw, 640px); grid-template-columns: minmax(0, 1fr) var(--aside); }
+  .title-screen, .map { grid-column: 1 / -1; padding-right: calc(var(--aside) + 2 * var(--gutter)); }
+  .title-screen { grid-row: 1; min-height: min(78dvh, 760px); align-content: center; }
+  .map { grid-row: 2; }
+  .level-window { grid-column: 2; grid-row: 1 / 3; align-self: start; top: 28px; margin: clamp(32px, 6vw, 80px) var(--gutter) 0 0; padding: 0 12px 12px; box-shadow: 0 0 0 4px var(--cream), 0 0 0 8px var(--ink); }
+  .level-window .preview-frame { height: min(68dvh, 560px); }
+  .logo { font-size: clamp(56px, 6.8vw, 112px); }
+  .castle-gate { grid-template-columns: minmax(0, 440px) minmax(0, 34rem); }
+}
+
+/* Phones: three tiles to an island leave no room for 10 px Press Start names, so the names drop to the reading face. */
+@media (max-width: 560px) {
+  .island { padding: 14px 12px 16px; }
+  .island .pack { padding: 5px; gap: 6px; }
+  .island .pack-name { font: 600 14px/1.2 var(--font-body); }
+  .overworld .btn-big { min-height: 48px; display: inline-flex; align-items: center; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .start-btn, .island[data-visited]::before, .island[data-visited]::after, .pack:has(input:checked) .pack-thumb { animation: none; }
+}

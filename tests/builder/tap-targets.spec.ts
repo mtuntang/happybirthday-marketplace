@@ -81,6 +81,19 @@ test("a signed-in collage with photos and a refused file: Up, Down, Remove, Wide
   }
 });
 
+test("the site header, signed out and signed in: the logo, its links and Sign out are 44 px", async ({ page, baseURL }) => {
+  await page.goto("/");
+  let boxes = await measure(page, ".site-header");
+  for (const label of ["Pixel Party", "Sign in", "Sign up"]) expect(boxes.some((b) => b.what.includes(label)), `${label} was measured`).toBe(true);
+  expect(tooSmall(boxes)).toEqual([]);
+
+  await signUpViaApi(page.request, baseURL);
+  await page.goto("/dashboard");
+  boxes = await measure(page, ".site-header");
+  for (const label of ["My cards", "Sign out"]) expect(boxes.some((b) => b.what.includes(label)), `${label} was measured`).toBe(true);
+  expect(tooSmall(boxes)).toEqual([]);
+});
+
 test("the dashboard: New card, Edit and Copy link are 44 px", async ({ page, baseURL }) => {
   await signUpViaApi(page.request, baseURL);
   await createCard(page.request, baseURL, specFor("Draft")); // a draft shows New card and Edit

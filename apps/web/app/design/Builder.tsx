@@ -206,7 +206,6 @@ export function Builder({ signedIn, card }: { signedIn: boolean; card: BuilderCa
           </fieldset>
         </fieldset>
 
-        <p className="note">{save.cardId ? "Changes to this card save to your account as you type." : "Your draft is saved in this browser."}</p>
         {!paidFor && (
           <>
             <button type="button" className="btn btn-big btn-pink" disabled={!loaded || !result.ok || save.closed || uploading || checkout.kind === "working"} aria-describedby="checkout-note" onClick={continueToCheckout}>
@@ -250,7 +249,7 @@ function statusText(status: SaveStatus): string {
 function AccountBar({ signedIn, card, cardId, status, canSave, onSave }: { signedIn: boolean; card: BuilderCard | null; cardId: string | null; status: SaveStatus; canSave: boolean; onSave: () => void }) {
   if (!signedIn) {
     return (
-      <p className="account-bar note">
+      <p className="note">
         Your draft stays in this browser. <Link href="/sign-in?next=/design">Sign in</Link> or <Link href="/sign-up?next=/design">sign up</Link> to save it to your account.
       </p>
     );
