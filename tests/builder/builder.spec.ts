@@ -18,7 +18,7 @@ test("landing shows every active pack, and the picks carry into /design", async 
     wanted[kind] = last;
     await pick(page, kind, last.name);
   }
-  await page.getByRole("link", { name: "Design your card" }).click();
+  await page.getByRole("link", { name: "Design your card" }).first().click(); // the title screen's START; the castle repeats it
   await expect(page).toHaveURL(/\/design/);
   for (const kind of KINDS) {
     const name = wanted[kind]!.name;

@@ -2,6 +2,8 @@ import type { Metadata, Viewport } from "next";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import "@fontsource/press-start-2p";
+import "@fontsource/pixelify-sans/latin-400.css";
+import "@fontsource/pixelify-sans/latin-600.css";
 import { UserMenu } from "../components/UserMenu";
 import { currentUser } from "../lib/session";
 import "./globals.css";

@@ -122,7 +122,10 @@ window.HB = window.HB || {};
     if (started || start.hidden || (e.target.closest && e.target.closest("input, textarea, #lock"))) return;
     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); begin(); }
   });
-  if (!locked()) $("btn-start").focus();
+  // ?attract (the landing page's level window): skip the title screen and show the scene itself, silent until a
+  // visitor presses something. Nothing else changes, so the toolbar still works.
+  if (new URLSearchParams(location.search).has("attract") && !locked()) start.hidden = true;
+  else if (!locked()) $("btn-start").focus();
 
   /* ---------------- toolbar ----------------------------------------- */
   const game = () => HB.game;
