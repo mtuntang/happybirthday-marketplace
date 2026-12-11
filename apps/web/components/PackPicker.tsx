@@ -13,8 +13,8 @@ export function PackPicker({ kind, value, onChange, group }: { kind: PackKind; v
         {activePacks(kind).map((pack) => (
           <label key={pack.id} className="pack">
             <input type="radio" className="sr-only" name={`${group}-${kind}`} value={pack.id} checked={value === pack.id} onChange={() => onChange(pack.id)} />
-            {/* Thumbnails are tiny pixel-art PNGs, so skip image optimisation and keep them crisp. */}
-            <img src={`/thumbs/${kind}-${pack.id}.png`} alt="" className="pack-thumb" />
+            {/* `bun run thumbs` draws these from the pack's own art at a whole-number scale. Skip image optimisation and keep them crisp. */}
+            <img src={`/thumbs/${kind}-${pack.id}.png`} alt={`${pack.name} ${kind}`} width={384} height={216} className="pack-thumb" />
             <span className="pack-name">{pack.name}</span>
           </label>
         ))}

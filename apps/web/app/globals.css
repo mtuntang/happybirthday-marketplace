@@ -50,7 +50,7 @@ body { font-size: 10px; line-height: 1.8; overflow-x: hidden; }
 .pack:hover { background: var(--ice); }
 .pack:has(input:checked) { background: var(--bubblegum); box-shadow: var(--frame), 0 0 0 6px var(--rose), inset 3px 3px 0 0 #fff; }
 .pack:has(input:focus-visible) { outline: 3px dashed var(--cornflower); outline-offset: 6px; }
-.pack-thumb { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; image-rendering: pixelated; background: var(--ice); }
+.pack-thumb { width: 100%; height: auto; aspect-ratio: 16 / 9; image-rendering: pixelated; background: var(--ice); }
 .pack-name { font-size: 9px; }
 
 /* ---- builder ---- */
