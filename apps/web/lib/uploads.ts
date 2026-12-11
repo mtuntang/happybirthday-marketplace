@@ -5,7 +5,7 @@ import { canReadCardAssets, getOwnedCard, type Db } from "@hbm/db";
 import { assetPath, checkUpload, newAssetKey, parseAssetKey, parseAssetPath, type AssetKey, type CardSpec } from "@hbm/spec";
 import type { Storage } from "@hbm/storage";
 import type { ApiFailure } from "./api";
-import { collageKeys, foreignAssets, type AssetProblem } from "./collage";
+import { collageKeys, collageKeyProblems, type AssetProblem } from "./collage";
 
 export type AssetStorage = Pick<Storage, "presignUpload" | "presignRead" | "headAsset" | "deleteAsset">;
 export type Deps = { db: Db; storage: AssetStorage; now: Date };
@@ -41,7 +41,7 @@ export async function issueUpload(deps: Deps, userId: string, cardId: string, bo
 }
 
 /**
- * Whether `spec` may be saved onto card `cardId`, as far as its images go. Every image must be this card's,
+ * Whether `spec` may be saved onto card `cardId`, as far as its images go. Every image must be this card's and used once,
  * and every image the saved card does not already show must be in the bucket. The ones already saved were
  * checked when they were added, and `discardAsset` never deletes one the saved card shows, so a save
  * that changes nothing about the images costs no bucket call.
@@ -55,13 +55,13 @@ export async function checkSpecAssets(deps: Deps, userId: string, cardId: string
 
 /** The same check for a card that does not exist yet. Nothing in the bucket can be its image, so any collage item is refused. */
 export const checkNewSpecAssets = (spec: CardSpec): ApiFailure | null => {
-  const problems = foreignAssets(null, spec);
+  const problems = collageKeyProblems(null, spec);
   return problems.length ? { kind: "invalid_spec", issues: problems } : null;
 };
 
 async function assetProblems(storage: AssetStorage, cardId: string, spec: CardSpec, alreadySaved: ReadonlySet<AssetKey>): Promise<AssetProblem[]> {
-  const foreign = foreignAssets(cardId, spec);
-  if (foreign.length) return foreign;
+  const keyProblems = collageKeyProblems(cardId, spec);
+  if (keyProblems.length) return keyProblems;
   if (spec.reward.kind !== "collage") return [];
   const checked = await Promise.all(
     spec.reward.items.map(async (item, i): Promise<AssetProblem[]> => {
