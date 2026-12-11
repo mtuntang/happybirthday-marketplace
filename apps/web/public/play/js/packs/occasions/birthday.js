@@ -109,13 +109,228 @@ window.HB = window.HB || {};
     "...........KKKKKK.......................",
   ];
 
+  /* PINATA: a five-point star (21 x 21) drawn from a polygon at load, banded in
+     pink, butter and rose, with a cream highlight on its lit edge. */
+  function buildPinata() {
+    const N = 21, cx = 10, cy = 10.9, R = 10.4, r = 5.6, pts = [];
+    for (let i = 0; i < 10; i++) {
+      const a = -Math.PI / 2 + (i * Math.PI) / 5, d = i % 2 ? r : R;
+      pts.push([cx + Math.cos(a) * d, cy + Math.sin(a) * d]);
+    }
+    const inside = (x, y) => {
+      let c = false;
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const [xi, yi] = pts[i], [xj, yj] = pts[j];
+        if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) c = !c;
+      }
+      return c;
+    };
+    const fill = Array.from({ length: N }, (_, y) => Array.from({ length: N }, (_, x) => inside(x + 0.5, y + 0.5)));
+    const at = (x, y) => y >= 0 && y < N && x >= 0 && x < N && fill[y][x];
+    const bands = ["p", "Y", "m", "Y"];
+    return Array.from({ length: N }, (_, y) => Array.from({ length: N }, (_, x) => {
+      if (!fill[y][x]) return ".";
+      if (!at(x - 1, y) || !at(x + 1, y) || !at(x, y - 1) || !at(x, y + 1)) return "K";
+      if (!at(x - 2, y - 1) || !at(x - 1, y - 2)) return "W"; // lit edge, top-left
+      return bands[Math.floor(y / 2) % bands.length];
+    }).join(""));
+  }
+  const PINATA = buildPinata();
+  /* sweets: a gumdrop and a lollipop, 'a' swapped per piece */
+  const CANDY = [".KKK.", "KWaaK", "KaaaK", ".KKK."];
+  const LOLLY = [".KKK.", "KaWaK", "KaaaK", ".KKK.", "..O..", "..O.."];
+  const CANDY_COLORS = ["p", "S", "G", "Y", "m", "L"];
+
+  /* A tiny synth for the pinata's sounds, through the engine's audio context. */
+  function chirp(notes) {
+    const A = HB.audio;
+    if (!A || A.isMuted()) return;
+    const ac = A.ensure();
+    if (!ac) return;
+    for (const n of notes) {
+      const t = ac.currentTime + (n.at || 0);
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = n.type || "square";
+      o.frequency.setValueAtTime(n.freq, t);
+      if (n.slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, n.freq + n.slide), t + n.dur);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime((n.vol || 0.2) * 0.22, t + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.001, t + n.dur);
+      o.connect(g).connect(ac.destination);
+      o.start(t);
+      o.stop(t + n.dur + 0.02);
+    }
+  }
+  const WHACK = [{ freq: 220, dur: 0.07, slide: -120, vol: 0.9, type: "triangle" }, { freq: 1300, dur: 0.04, slide: -600, vol: 0.4, at: 0.02 }];
+  const CREAK = [{ freq: 330, dur: 0.12, slide: 120, vol: 0.25, type: "sawtooth" }, { freq: 300, dur: 0.12, slide: 120, vol: 0.25, at: 0.14, type: "sawtooth" }];
+  const DROP = [{ freq: 900, dur: 0.35, slide: -650, vol: 0.3, type: "triangle" }, { freq: 120, dur: 0.1, slide: -50, vol: 0.5, at: 0.34, type: "triangle" }];
+  const CANDY_RAIN = [1318, 1568, 1760, 2093, 2349, 2637].map((freq, i) => ({ freq, dur: 0.09, vol: 0.3, type: "triangle", at: i * 0.045 }));
+
+  /* PINATA BASH: tap the sky three times in a row and a pinata drops in on a
+     rope; whack it open and the sweets rain down for the party to eat. It adds
+     nothing to the scene until the third tap, so the original party looks and
+     plays exactly as before. */
+  const WHACKS = 6;
+  const CRACKS = [[[8, 7], [9, 8], [9, 9]], [[12, 12], [11, 13], [10, 13]], [[6, 12], [7, 12], [7, 13]], [[10, 4], [10, 5], [11, 5]], [[4, 9], [5, 9], [5, 10]], [[13, 8], [14, 8], [14, 9]]];
+  const pinataGame = {
+    goal: (c, n) => ({ name: "PINATA BASH", desc: "Tap the sky three times, then whack the pinata open" }),
+    create(env) {
+      const { state, REDUCED, GROUND, FEET, hero, burst, floatText, say, unlock, sfx, hearts, particles, rand, pick, inBox, draw, dot } = env;
+      const IDLE = 0, DROPPING = 1, HANGING = 2, DONE = 3;
+      let phase = IDLE, taps = 0, lastTap = -99, hits = 0;
+      let cx = 100;                                  // where it hangs
+      const pin = { y: 0, vy: 0, sx: 0, svx: 0, stick: 0, side: 1 };
+      const candies = [];
+      const top = () => -env.SKY - 2;                 // the rope is tied off screen
+      const rest = () => 24;                          // the pinata's top edge when it hangs
+      const px = () => cx + pin.sx;
+      const box = () => ({ x: px() - 11, y: pin.y - 2, w: 23, h: 25 });
+
+      function whack() {
+        hits++;
+        pin.side = -pin.side;
+        pin.stick = REDUCED ? 0.18 : 0.26;
+        if (!REDUCED) pin.svx += pin.side * -70;
+        sfx.click(); chirp(WHACK);
+        floatText(pick(["BONK!", "WHACK!", "THWACK!", "POW!", "BAM!"]), px(), pin.y - 6, pick(["Y", "p", "W"]));
+        burst(px() + pin.side * 8, pin.y + 10, 7, { angle: pin.side > 0 ? 0 : Math.PI, spread: 1, min: 20, max: 45, up: 10, colors: ["p", "Y", "m", "W"] });
+        if (hero.state === "idle") say(pick(["GO GO!", "HIT IT!", "AGAIN!"]), 0.9);
+        if (hits >= WHACKS) split();
+      }
+
+      function split() {
+        phase = DONE;
+        sfx.unwrap(); sfx.pop(); chirp(CANDY_RAIN);
+        const x = px(), y = pin.y + 10;
+        burst(x, y, 50, { min: 25, max: 85, up: 35 });
+        for (let i = 0; i < 18; i++) {
+          candies.push({
+            x: x + rand(-6, 6), y: y + rand(-4, 4), vx: rand(-55, 55), vy: rand(-110, -40),
+            floor: FEET - 3 + Math.floor(rand(-1, 4)), kind: i % 5 === 4 ? "lolly" : "candy", color: pick(CANDY_COLORS),
+            landed: false, bounced: false, age: 0,
+          });
+        }
+        if (hero.state === "idle") { say("CANDY!", 1.2); hero.jump(); }
+        unlock("pinata");
+      }
+
+      // what a test can see of the game
+      HB.packs.occasions.birthday.peek = () => ({ phase: ["idle", "dropping", "hanging", "done"][phase], hits, taps, candies: candies.length });
+
+      return {
+        layout() { cx = Math.round(env.LW * 0.52); },
+
+        update(dt) {
+          // The engine counts sky taps as sparkles; this card has no sparkle goal to finish, so
+          // keep the count from ever reaching it.
+          if (state.fireworks >= env.TARGET.fw - 1) state.fireworks = 0;
+
+          if (phase === DROPPING) {
+            if (REDUCED) { pin.y = rest(); phase = HANGING; }
+            else {
+              pin.vy += (rest() - pin.y) * 90 * dt - pin.vy * 5 * dt;     // a spring: it overshoots and bobs
+              pin.y += pin.vy * dt;
+              if (Math.abs(pin.y - rest()) < 0.4 && Math.abs(pin.vy) < 6) { pin.y = rest(); phase = HANGING; }
+            }
+          }
+          if (phase === DROPPING || phase === HANGING) {
+            if (!REDUCED) {
+              pin.svx += -pin.sx * 60 * dt - pin.svx * 2.2 * dt;
+              pin.sx += pin.svx * dt;
+            }
+            pin.stick = Math.max(0, pin.stick - dt);
+          }
+
+          for (let i = candies.length - 1; i >= 0; i--) {
+            const c = candies[i];
+            c.age += dt;
+            if (!c.landed) {
+              c.vy += 230 * dt; c.x += c.vx * dt; c.y += c.vy * dt;
+              if (c.x < 2 || c.x > env.LW - 9) { c.vx *= -0.5; c.x = env.clamp(c.x, 2, env.LW - 9); }
+              if (c.y >= c.floor) {
+                c.y = c.floor;
+                if (!c.bounced) { c.bounced = true; c.vy *= -0.35; c.vx *= 0.5; } else { c.landed = true; c.vx = c.vy = 0; }
+              }
+            } else if (c.age > 40) candies.splice(i, 1);
+          }
+          // the character trots over to eat what has landed
+          if (phase === DONE && candies.length && hero.state === "idle") {
+            const c = candies.filter((k) => k.landed).sort((a, b) => Math.abs(a.x - hero.x) - Math.abs(b.x - hero.x))[0];
+            if (c && Math.abs(c.x - (hero.x + hero.width / 2)) > 4) hero.walkTo(c.x - hero.width / 2, true);
+          }
+          if (phase === DONE) {
+            for (let i = candies.length - 1; i >= 0; i--) {
+              const c = candies[i];
+              if (c.landed && Math.abs(c.x + 2 - (hero.x + hero.width / 2)) < 7 && hero.state !== "sleep") {
+                candies.splice(i, 1);
+                sfx.chomp();
+                particles.push({ kind: "pix", x: c.x + 2, y: c.y, vx: rand(-12, 12), vy: -22, g: 120, drag: 0, life: 0.5, max: 0.5, color: c.color });
+                if (Math.random() < 0.3) say(pick(["YUM!", "MMM!", "SWEET!"]), 0.8);
+                if (!candies.length) hearts(hero.headX, hero.y - 4, 3);
+              }
+            }
+          }
+        },
+
+        drawFront(ctx) {
+          if (phase === DROPPING || phase === HANGING) {
+            const x = px(), ay = top(), ty = pin.y + 2;
+            const n = Math.max(2, Math.round(ty - ay));
+            for (let i = 0; i <= n; i++) dot(ctx, cx + (x - cx) * (i / n), ay + (ty - ay) * (i / n), i % 2 ? "O" : "Y");
+            draw(ctx, PINATA, x - 10, pin.y);
+            for (let k = 0; k < Math.min(hits, CRACKS.length); k++) for (const [cxk, cyk] of CRACKS[k]) dot(ctx, x - 10 + cxk, pin.y + cyk, "K");
+            if (pin.stick > 0) {
+              // a stick swings in from the side the hit came from: wind-up, then contact
+              const k = 1 - pin.stick / (REDUCED ? 0.18 : 0.26), side = -pin.side, wind = k < 0.5;
+              const hx = x + side * (wind ? 25 : 23), hy = pin.y + (wind ? 16 : 8);
+              const tx = x + side * (wind ? 15 : 8), ty2 = pin.y + (wind ? -2 : 11);
+              const len = 14, pts = Array.from({ length: len + 1 }, (_, i) => [Math.round(hx + (tx - hx) * (i / len)), Math.round(hy + (ty2 - hy) * (i / len)), i]);
+              for (const [sx, sy] of pts) for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) dot(ctx, sx + ox, sy + oy, "K");
+              for (const [sx, sy, i] of pts) dot(ctx, sx, sy, i < 4 ? "R" : i % 4 < 2 ? "Y" : "O");
+            }
+          }
+          for (const c of candies) draw(ctx, c.kind === "lolly" ? LOLLY : CANDY, c.x, c.kind === "lolly" ? c.y - 3 : c.y, { swaps: { a: c.color } });
+        },
+
+        click(x, y) {
+          if (state.fireworks >= env.TARGET.fw - 1) state.fireworks = 0;
+          if (phase === HANGING || phase === DROPPING) {
+            const b = box();
+            if (phase === HANGING && inBox(x, y, b.x, b.y, b.w, b.h)) { whack(); return true; }
+            return false;
+          }
+          if (phase !== IDLE || y >= GROUND - 40) return false;
+          // a sky tap: counted, and still a sparkle. Three in a row (3 s apart at most) bring the pinata
+          taps = state.t - lastTap > 3 ? 1 : taps + 1;
+          lastTap = state.t;
+          if (taps === 2) floatText("WHAT'S THAT?", x, Math.max(y, 12), "W");
+          if (taps >= 3) {
+            phase = DROPPING;
+            pin.y = REDUCED ? rest() : top() - 26; pin.vy = 0;
+            sfx.twinkle(); chirp(DROP);
+            floatText("PINATA!", cx, 18, "Y");
+            if (hero.state === "idle") say("!", 1);
+          }
+          return false;
+        },
+
+        next() {
+          if (phase === IDLE) return [Math.round(env.LW * 0.56) + taps * 6, 10];
+          if (phase === HANGING) return [px(), pin.y + 11];
+          return null;
+        },
+      };
+    },
+  };
+
   const up = (s) => s.toUpperCase();
 
   HB.packs.occasions.birthday = {
     id: "birthday",
     // the goals, in the order of the goals sheet. "trick" is the character's signature goal.
-    goals: ["wish", "pop", "pet", "gifts", "fw", "trick", "topgun"],
-    sprites: { hat: HAT, crown: CROWN, candle: CANDLE, flame: FLAME, cake: CAKE, plate: PLATE, flyer: F14 },
+    goals: ["wish", "pop", "pet", "gifts", "pinata", "trick", "topgun"],
+    games: { pinata: pinataGame },
+    sprites: { hat: HAT, crown: CROWN, candle: CANDLE, flame: FLAME, cake: CAKE, plate: PLATE, flyer: F14, pinata: PINATA, candy: CANDY, lolly: LOLLY },
 
     // what the character wears from the start; `anchor` names a point in the character pack
     hat: { sprite: HAT, anchor: "hat" },
@@ -218,7 +433,6 @@ window.HB = window.HB || {};
         pop:    { name: "POP STAR",    desc: `Pop ${n.pop} balloons` },
         pet:    { name: `GOOD ${up(c.noun)}`, desc: `Pet the ${c.noun} ${n.pet} times` },
         gifts:  { name: "UNWRAPPED",   desc: "Open every present" },
-        fw:     { name: "SKY PAINTER", desc: `Launch ${n.fw} sky sparkles` },
         fetch:  { name: "FETCH!",      desc: `Throw the ball for the ${c.noun} ${n.fetch} times` },
         topgun: { name: "TOP GUN",     desc: "Make the Tomcat do a barrel roll" },
       }),
@@ -246,10 +460,10 @@ window.HB = window.HB || {};
         "Tap the ball to play fetch!",
         "Open the presents!",
         "Blow out the candles!",
-        "Tap the sky for sparkle bursts",
+        "Tap the sky for sparkles. Three in a row? A surprise drops in!",
         "Tap the F-14 for a barrel roll!",
         ...(coarse
-          ? ["Tap high in the sky for sparkles"]
+          ? ["Tap high in the sky: three in a row bring a surprise"]
           : [`Arrow keys walk the ${c.noun}, space jumps, J calls the jet`]),
         `The ${c.noun} naps if you go quiet...`,
         ...(sceneryHint ? [sceneryHint] : []),

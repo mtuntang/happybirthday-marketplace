@@ -28,6 +28,8 @@ const spec = { character: "pup", occasion: "birthday", scenery: "meadow" };
 const CURRENT = ["wish", "pop", "pet", "gifts", "fw", "fetch", "topgun"];
 /** The goal each character's `trick` stands for: the pup fetches, the cat chases a laser dot, the bunny plants carrots. */
 const TRICK: Record<string, string> = { pup: "fetch", cat: "pounce", bunny: "patch" };
+/** An occasion that brings a game of its own swaps it in for one engine goal. */
+const OWN: Record<string, string[]> = { birthday: ["wish", "pop", "pet", "gifts", "pinata", "fetch", "topgun"] };
 const game = (over: Pack = {}) => ({ goal: () => ({ name: "X", desc: "y" }), create: () => ({ next: () => null }), ...over });
 
 describe("every pack the catalog lists resolves its goals", () => {
@@ -35,7 +37,7 @@ describe("every pack the catalog lists resolves its goals", () => {
     for (const c of CATALOG.character) {
       test(`${o.id} with ${c.id}`, () => {
         const hb = boot({ ...spec, occasion: o.id, character: c.id, scenery: CATALOG.scenery[0].id });
-        expect(hb.pack.goals.map((g: Pack) => g.id)).toEqual(CURRENT.map((g) => (g === "fetch" ? TRICK[c.id] : g))); // today's seven, the character's own trick where "trick" stands
+        expect(hb.pack.goals.map((g: Pack) => g.id)).toEqual((OWN[o.id] ?? CURRENT).map((g) => (g === "fetch" ? TRICK[c.id] : g))); // seven goals, the character's own trick where "trick" stands
       });
     }
   }
@@ -54,9 +56,9 @@ describe("a pack that does not fit fails to boot, naming the pack and the id", (
     expect(() => boot(spec, (hb) => { hb.packs.occasions.birthday.goals[5] = "fetch"; })).toThrow('goals lists "fetch", which is a trick');
   });
   test("a game the goals never list, and a game that shadows an engine goal", () => {
-    expect(() => boot(spec, (hb) => { hb.packs.occasions.birthday.games = { orphan: game() }; })).toThrow('game "orphan" is not in its goals list');
-    expect(() => boot(spec, (hb) => { hb.packs.occasions.birthday.games = { pop: game() }; })).toThrow('game "pop" clashes with an engine goal id');
-    expect(() => boot(spec, (hb) => { hb.packs.occasions.birthday.games = { half: { create: () => ({}) } }; })).toThrow('game "half" needs goal(c, n) and create(env)');
+    expect(() => boot(spec, (hb) => { hb.packs.occasions.birthday.games = { ...hb.packs.occasions.birthday.games, orphan: game() }; })).toThrow('game "orphan" is not in its goals list');
+    expect(() => boot(spec, (hb) => { hb.packs.occasions.birthday.games = { ...hb.packs.occasions.birthday.games, pop: game() }; })).toThrow('game "pop" clashes with an engine goal id');
+    expect(() => boot(spec, (hb) => { hb.packs.occasions.birthday.games = { ...hb.packs.occasions.birthday.games, half: { create: () => ({}) } }; })).toThrow('game "half" needs goal(c, n) and create(env)');
   });
   test("a character with no trick, or a malformed one", () => {
     expect(() => boot(spec, (hb) => { delete hb.packs.characters.pup.trick; })).toThrow('character "pup": trick must be "fetch" or { id, goal, create }');
@@ -74,11 +76,11 @@ describe("a pack that does not fit fails to boot, naming the pack and the id", (
 describe("what a pack may declare resolves", () => {
   test("a game in the occasion and a custom trick take their places in the list", () => {
     const hb = boot(spec, (p) => {
-      p.packs.occasions.birthday.games = { hoops: game() };
+      p.packs.occasions.birthday.games = { ...p.packs.occasions.birthday.games, hoops: game() };
       p.packs.occasions.birthday.goals.splice(1, 0, "hoops");
       p.packs.characters.pup.trick = game({ id: "dig" });
       p.packs.characters.pup.gait = { period: { walk: 0.2 }, bob: [0, -1, 0, -2], legs: ["stand", "splay", "stand", "splay"] };
     });
-    expect(hb.pack.goals.map((g: Pack) => `${g.id}:${g.kind}`)).toEqual(["wish:builtin", "hoops:game", "pop:builtin", "pet:builtin", "gifts:builtin", "fw:builtin", "dig:trick", "topgun:builtin"]);
+    expect(hb.pack.goals.map((g: Pack) => `${g.id}:${g.kind}`)).toEqual(["wish:builtin", "hoops:game", "pop:builtin", "pet:builtin", "gifts:builtin", "pinata:game", "dig:trick", "topgun:builtin"]);
   });
 });
