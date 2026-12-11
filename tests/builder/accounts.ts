@@ -71,6 +71,16 @@ export async function createCard(request: APIRequestContext, baseURL: string | u
   return res.json();
 }
 
+/**
+ * Start listening for the next autosave of a card. Call it BEFORE the edit, then `await` it after.
+ * The save lands 800 ms after the edit plus one PUT, and under load that PUT alone can take seconds,
+ * so a fixed timeout on the stored value is a race. This waits for the PUT itself and checks it succeeded.
+ */
+export function nextAutosave(page: Page, cardId: string) {
+  const sent = page.waitForResponse((r) => r.request().method() === "PUT" && r.url().endsWith(`/api/cards/${cardId}`));
+  return async () => expect((await sent).status()).toBe(200);
+}
+
 /** Run the seeding script (`scripts/e2e-seed.ts`), which writes to the database with @hbm/db. */
 export function seed(command: "pay" | "refund", cardId: string, daysAgo?: number) {
   const args = ["scripts/e2e-seed.ts", command, cardId, ...(daysAgo === undefined ? [] : [String(daysAgo)])];
