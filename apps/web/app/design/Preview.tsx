@@ -40,7 +40,9 @@ function dither(): string[] {
  * with `hb:spec` (see apps/web/public/play/js/boot.js). The card on screen stays put while the next one
  * boots behind it, then the next one dithers in over it, so an edit never blanks the preview.
  */
-export function Preview({ spec, mode, onMode }: { spec: CardSpec; mode: PreviewMode; onMode: (mode: PreviewMode) => void }) {
+/** `bare` is the landing page's level window: no screen switch or note, and the engine skips its title screen (`?attract`). */
+export function Preview({ spec, mode, onMode, bare = false }: { spec: CardSpec; mode: PreviewMode; onMode: (mode: PreviewMode) => void; bare?: boolean }) {
+  const src = bare ? "/play/?preview&attract" : "/play/?preview";
   const canLock = spec.lock.password !== null;
   const shown: PreviewMode = canLock ? mode : "party";
 
@@ -102,17 +104,23 @@ export function Preview({ spec, mode, onMode }: { spec: CardSpec; mode: PreviewM
 
   // Each iframe gets the spec it was created for, so a late `hb:ready` from the outgoing one stays harmless.
   useEffect(() => {
-    const onMessage = (e: MessageEvent) => {
-      if (e.origin !== location.origin || e.data?.type !== "hb:ready") return;
-      const frame = [...(stage.current?.querySelectorAll("iframe") ?? [])].find((f) => f.contentWindow === e.source);
+    const send = (frame: HTMLIFrameElement | undefined) => {
       if (frame?.dataset.payload) frame.contentWindow?.postMessage({ type: "hb:spec", spec: JSON.parse(frame.dataset.payload) }, location.origin);
     };
+    const onMessage = (e: MessageEvent) => {
+      if (e.origin !== location.origin || e.data?.type !== "hb:ready") return;
+      send([...(stage.current?.querySelectorAll("iframe") ?? [])].find((f) => f.contentWindow === e.source));
+    };
     window.addEventListener("message", onMessage);
+    // A server-rendered page can load the engine before this listener exists, and then its `hb:ready` is gone.
+    // Send the spec now as well. The engine takes the first one it gets and ignores the rest (boot.js).
+    stage.current?.querySelectorAll("iframe").forEach(send);
     return () => window.removeEventListener("message", onMessage);
   }, []);
 
   return (
     <section className="preview" aria-label="Live preview">
+      {!bare && (
       <div className="preview-bar" role="group" aria-label="Preview screen">
         <button type="button" className="btn" aria-pressed={shown === "party"} onClick={() => onMode("party")}>
           Party
@@ -121,16 +129,17 @@ export function Preview({ spec, mode, onMode }: { spec: CardSpec; mode: PreviewM
           Lock screen
         </button>
       </div>
+      )}
       <div className="preview-stage" ref={stage}>
         {[onScreen, next].map((p) =>
           p === null ? null : p === next ? (
-            <iframe key={p} ref={nextFrame} data-payload={p} className="preview-frame preview-next" title="Next card preview" aria-hidden tabIndex={-1} src="/play/?preview" />
+            <iframe key={p} ref={nextFrame} data-payload={p} className="preview-frame preview-next" title="Next card preview" aria-hidden tabIndex={-1} src={src} />
           ) : (
-            <iframe key={p} data-payload={p} className="preview-frame" title="Live card preview" src="/play/?preview" />
+            <iframe key={p} data-payload={p} className="preview-frame" title="Live card preview" src={src} />
           ),
         )}
       </div>
-      <p className="note">{canLock ? "Party skips the lock so you can see the card without typing the password." : "Set a password to preview the lock screen."}</p>
+      {!bare && <p className="note">{canLock ? "Party skips the lock so you can see the card without typing the password." : "Set a password to preview the lock screen."}</p>}
     </section>
   );
 }
