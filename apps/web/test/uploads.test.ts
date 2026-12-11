@@ -160,6 +160,22 @@ describe("checkSpecAssets", () => {
     expect(failure?.kind === "invalid_spec" && failure.issues.map((i) => i.path)).toEqual(["reward.items.1.src"]);
   });
 
+  test("the same photo twice in one collage is refused at the second item, with a reason", async () => {
+    const { deps, owner, id, stored } = await setup();
+    const a = srcOf(await stored());
+    const b = srcOf(await stored());
+    const failure = await checkSpecAssets(deps, owner.id, id, collage(a, b, a, a));
+    expect(failure).toEqual({
+      kind: "invalid_spec",
+      issues: [
+        { path: "reward.items.2.src", message: "this photo is already in the collage" },
+        { path: "reward.items.3.src", message: "this photo is already in the collage" },
+      ],
+    });
+    expect(failureResponse(failure!).status).toBe(422);
+    expect(await checkSpecAssets(deps, owner.id, id, collage(a, b))).toBeNull(); // the same two once each are fine
+  });
+
   test("a photo that was never uploaded is refused", async () => {
     const { deps, owner, id } = await setup();
     const failure = await checkSpecAssets(deps, owner.id, id, collage(srcOf(`cards/${id}/${crypto.randomUUID()}.png`)));

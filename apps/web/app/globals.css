@@ -116,6 +116,13 @@ body { font-size: 10px; line-height: 1.8; overflow-x: hidden; }
   .photo-thumb { width: 64px; height: 64px; }
 }
 
+/* Phones: a finger needs 44 x 44 CSS px (WCAG 2.5.5; Apple HIG). The radio and checkbox are 16 px, so their label is the target. */
+@media (max-width: 560px) {
+  .builder .btn, .builder .choice label, .builder .photo-wide { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+  .builder .choice label, .builder .photo-wide { justify-content: flex-start; }
+  .photo-actions { gap: 8px 14px; }
+}
+
 .form-body { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 22px; }
 .account-bar { display: grid; gap: 8px; justify-items: start; }
 .save-status { font-size: 10px; }

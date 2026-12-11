@@ -152,7 +152,8 @@ rendering. Old links depend on that rule, so packs are never deleted.
 thumbnail per pack, and `/design` is the builder. The engine stays in `public/play/`, and Next
 serves it at `/play/` with the trailing slash, because the engine loads its scripts by relative
 path. `next.config.ts` turns off Next's trailing-slash redirect and rewrites `/play/` to
-`/play/index.html`, and `proxy.ts` redirects `/play` to `/play/`.
+`/play/index.html`, and `proxy.ts` redirects `/play` to `/play/`. `proxy.ts` also runs before Next decodes
+any dynamic segment, so a path with a bad `%` escape (`/assets/%zz`) is a plain 400 and never a 500.
 
 The builder's state is one `CardSpec` and a reducer, `draftReducer` in
 `apps/web/app/design/draft.ts`. The reducer and its helpers are pure, so `bun test` covers them.
@@ -348,7 +349,8 @@ The rules live in `apps/web/lib/uploads.ts`, which takes the database and the bu
   runs against the number of photos in the *saved* card, and a refusal is a 422 with its `reason`. The
   answer is a fresh key under `cards/<this card>/` and a presigned PUT pinned to that type and length.
   The browser PUTs the bytes straight to the bucket, then adds `{src, alt}` to the spec like any other edit.
-- **Saving.** `PUT /api/cards/:id` refuses a spec whose photo is under another card's prefix, and one whose
+- **Saving.** `PUT /api/cards/:id` refuses a spec whose photo is under another card's prefix or repeats an earlier
+  item's photo, and one whose
   photo is not in the bucket (`headAsset`). Only photos the saved card does not already show are looked up,
   so an ordinary autosave makes no bucket call. `POST /api/cards` refuses any collage: a new card owns nothing.
 - **Serving.** `/assets/...` parses the raw path with `parseAssetPath`. It redirects when the card is live

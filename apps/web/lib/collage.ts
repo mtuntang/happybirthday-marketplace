@@ -10,14 +10,21 @@ export function collageKeys(spec: CardSpec): AssetKey[] {
 }
 
 /**
- * Items whose image belongs to a different card. `cardId` is null for a card that does not exist yet,
- * which owns nothing, so every collage item is foreign. The schema only knows the `src` is some card's.
+ * Items whose image may not be in this card's collage: it belongs to a different card, or an earlier item already
+ * shows it. `cardId` is null for a card that does not exist yet, which owns nothing, so every collage item is foreign.
+ * The schema only knows the `src` is some card's, and not that each is used once. The builder keys its list by `src`,
+ * so a repeat would break it, and a repeated photo is a mistake to tell the caller about, not to fix quietly.
  */
-export function foreignAssets(cardId: string | null, spec: CardSpec): AssetProblem[] {
+export function collageKeyProblems(cardId: string | null, spec: CardSpec): AssetProblem[] {
   if (spec.reward.kind !== "collage") return [];
   const prefix = cardId === null ? null : cardPrefix(cardId);
-  return spec.reward.items.flatMap((item, i) => {
+  const seen = new Set<AssetKey>();
+  return spec.reward.items.flatMap((item, i): AssetProblem[] => {
+    const path = `reward.items.${i}.src`;
     const key = parseAssetPath(item.src);
-    return key !== null && prefix !== null && key.startsWith(prefix) ? [] : [{ path: `reward.items.${i}.src`, message: "this photo belongs to another card" }];
+    if (key === null || prefix === null || !key.startsWith(prefix)) return [{ path, message: "this photo belongs to another card" }];
+    if (seen.has(key)) return [{ path, message: "this photo is already in the collage" }];
+    seen.add(key);
+    return [];
   });
 }
