@@ -27,6 +27,24 @@ test("landing shows every active pack, and the picks carry into /design", async 
   await expect(page).toHaveURL(/\/design$/); // the picks are applied, then dropped from the URL
 });
 
+// The thumbnail repeats the label beside it, so it is decoration: with a real `alt` the radio read "Cat character Cat".
+for (const path of ["/", "/design"]) {
+  test(`${path}: every pack radio is named by its label alone, and its thumbnail is decorative`, async ({ page }) => {
+    await page.goto(path);
+    for (const kind of KINDS) {
+      const picker = group(page, kind.charAt(0).toUpperCase() + kind.slice(1));
+      for (const p of activePacks(kind)) {
+        const radio = picker.getByRole("radio", { name: p.name, exact: true });
+        await expect(radio, `${kind} ${p.id} has a radio named exactly "${p.name}"`).toHaveCount(1);
+        const thumb = picker.locator(`img[src="/thumbs/${kind}-${p.id}.png"]`);
+        await expect(thumb).toHaveAttribute("alt", "");
+        await expect(thumb).toHaveAttribute("width", "384"); // the size stays, so the page does not jump as thumbnails load
+        await expect(thumb).toHaveAttribute("height", "216");
+      }
+    }
+  });
+}
+
 test("typing a name updates the preview", async ({ page }) => {
   await openDesign(page);
   const greeting = preview(page).locator("#greeting");
