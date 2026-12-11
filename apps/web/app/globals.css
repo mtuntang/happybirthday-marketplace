@@ -1,6 +1,8 @@
 /* App styles. The palette, .btn, .sr-only and the page background come from /play/style.css (see layout.tsx). */
 
 :root {
+  /* Secondary text. The engine's --mauve reads 2.3:1 on the pink page; this keeps its hue at 4.7:1 on every app surface. */
+  --ink-soft: #6e4d7a;
   --frame: 0 -3px 0 0 var(--ink), 0 3px 0 0 var(--ink), -3px 0 0 0 var(--ink), 3px 0 0 0 var(--ink);
 }
 
@@ -10,7 +12,7 @@ body { font-size: 10px; line-height: 1.8; overflow-x: hidden; }
 .site-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; font-size: 10px; }
 .site-nav a { color: var(--ink); }
 .site-nav a:hover { color: var(--rose); }
-.site-nav .who { color: var(--mauve); max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.site-nav .who { color: var(--ink-soft); max-width: 18ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .site-nav .btn { font-size: 9px; padding: 8px 10px; }
 .auth { max-width: 520px; }
 .note a { color: var(--ink); }
@@ -35,7 +37,7 @@ body { font-size: 10px; line-height: 1.8; overflow-x: hidden; }
 .pickers { display: grid; gap: 24px; }
 .picker { border: 0; min-width: 0; }
 .picker legend, .group legend { font-size: 11px; color: var(--ink); padding: 0 0 10px; }
-.picker-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px; }
+.picker-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 14px; }
 
 .pack {
   display: flex;
@@ -56,7 +58,8 @@ body { font-size: 10px; line-height: 1.8; overflow-x: hidden; }
 /* ---- builder ---- */
 .builder { display: grid; gap: 28px; align-items: start; }
 .form { display: grid; gap: 22px; min-width: 0; }
-.form-title { font-size: 16px; color: var(--cream); text-shadow: 3px 3px 0 var(--ink); }
+/* Page titles wear the hero's outline at their size: cream alone on pink reads 1.4:1. */
+.form-title { font-size: 16px; color: var(--cream); text-shadow: -2px 0 0 var(--ink), 2px 0 0 var(--ink), 0 -2px 0 var(--ink), 0 2px 0 var(--ink), 4px 4px 0 var(--rose); }
 .group { border: 0; min-width: 0; display: grid; gap: 12px; padding: 14px; background: rgba(255, 250, 242, 0.7); box-shadow: var(--frame); }
 .group legend { padding: 0 8px; background: var(--cream); box-shadow: 0 0 0 3px var(--cream); }
 
@@ -78,7 +81,7 @@ body { font-size: 10px; line-height: 1.8; overflow-x: hidden; }
 .field .btn { justify-self: start; margin-top: 4px; }
 .field-error { color: #c2306d; min-height: 1.8em; }
 .field-error:empty { min-height: 0; }
-.note { color: var(--mauve); font-size: 9px; }
+.note { color: var(--ink-soft); font-size: 9px; }
 
 .choice { display: flex; flex-wrap: wrap; gap: 8px 18px; }
 .choice label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; }
@@ -126,7 +129,7 @@ body { font-size: 10px; line-height: 1.8; overflow-x: hidden; }
 .form-body { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 22px; }
 .account-bar { display: grid; gap: 8px; justify-items: start; }
 .save-status { font-size: 10px; }
-.save-status.saving { color: var(--mauve); }
+.save-status.saving { color: var(--ink-soft); }
 .save-status.failed, .save-status.closed { color: #c2306d; }
 
 /* ---- dashboard ---- */
@@ -136,12 +139,17 @@ body { font-size: 10px; line-height: 1.8; overflow-x: hidden; }
 .card-row { display: grid; gap: 10px; padding: 14px; background: var(--cream); box-shadow: var(--frame), inset -3px -3px 0 0 var(--lavender), inset 3px 3px 0 0 #fff; }
 .card-main { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; }
 .card-name { font-size: 12px; overflow-wrap: anywhere; }
-.card-occasion { color: var(--mauve); }
+.card-occasion { color: var(--ink-soft); }
 .card-state { padding: 2px 8px; background: var(--butter); box-shadow: var(--frame); }
 .card-row[data-state="closed"] .card-state { background: var(--lavender); }
 .card-row[data-state="open"] .card-state { background: var(--pistachio); }
 .card-actions { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; min-width: 0; }
 .card-actions .btn { text-decoration: none; }
+/* Phones: the header's links and button are 44 x 44 CSS px too. */
+@media (max-width: 560px) {
+  .site-logo, .site-nav a, .site-nav .btn { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
+}
+
 /* Phones: New card, Edit and Copy link are 44 x 44 CSS px like the builder's buttons (tests/builder/tap-targets.spec.ts). */
 @media (max-width: 560px) {
   .dash-actions .btn, .card-actions .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
@@ -151,6 +159,10 @@ body { font-size: 10px; line-height: 1.8; overflow-x: hidden; }
 /* ---- preview ---- */
 .preview { display: grid; gap: 10px; min-width: 0; }
 .preview-bar { display: flex; flex-wrap: wrap; gap: 12px; }
+/* The card on screen and the next one share a cell; the next one boots invisible, then dithers in (Preview.tsx). */
+.preview-stage { display: grid; min-width: 0; }
+.preview-stage > iframe { grid-area: 1 / 1; }
+.preview-next { opacity: 0; pointer-events: none; mask-size: 32px 32px; mask-repeat: repeat; }
 .preview-frame {
   display: block;
   width: 100%;
@@ -161,9 +173,11 @@ body { font-size: 10px; line-height: 1.8; overflow-x: hidden; }
   margin: 6px 0;
 }
 
-/* The landing page lines the three lists up side by side. */
+/* The landing page: one row per list, so no list leaves a tile alone. Wide screens put its name beside the tiles. */
+.pickers-row { width: min(100%, 720px); margin: 0 auto; }
 @media (min-width: 900px) {
-  .pickers-row { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 32px; align-items: start; }
+  .pickers-row { gap: 18px; }
+  .pickers-row .picker legend { float: left; width: 128px; padding: 0; }
 }
 
 /* Phones: the preview sits above the form (it comes first in the DOM). Desktop: beside it. */
@@ -185,13 +199,14 @@ body { font-size: 10px; line-height: 1.8; overflow-x: hidden; }
 
 @media (max-width: 560px) {
   .field input[type="text"], .field input[type="password"], .field input[type="number"], .field input[type="date"], .field textarea { font-size: 16px; } /* stops iOS zooming on focus */
-  .picker-grid { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); }
+  .picker-grid { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); }
+  .field textarea { min-height: calc(4 * 1.6em + 20px); } /* four lines of a letter, not two */
 }
 
 /* Orders on the dashboard, and the notice after a payment. */
 .orders { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: 9px; }
 .order { display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
-.order[data-status="expired"], .order[data-status="refunded"] { color: var(--mauve); }
+.order[data-status="expired"], .order[data-status="refunded"] { color: var(--ink-soft); }
 .order a { color: var(--ink); }
 .paid-notice { margin: 0; padding: 10px; background: var(--pistachio); font-size: 9px; line-height: 1.8; overflow-wrap: anywhere; }
 .paid-notice a { color: var(--ink); }
