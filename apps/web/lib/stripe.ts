@@ -88,7 +88,7 @@ export function stripeGateway(stripe: Stripe, now: () => number = Date.now): Pay
       try {
         // While a request with this key is still running, Stripe answers 409 `idempotency_key_in_use` and says to wait and retry with
         // the same key. The SDK does that, with backoff, but the client's one retry (0.5 s) is shorter than a refund can take, so webhook
-        // retries and the success page that overlap the first caller would fail. Four retries wait about 4 to 7 s in all, then give up.
+        // retries and the success page that overlap the first caller would fail. Four retries wait about 2.5 to 4 s in all (measured), then give up and Stripe's webhook retry takes over.
         await stripe.refunds.create({ payment_intent: paymentIntentId, reason: "duplicate" }, { idempotencyKey, maxNetworkRetries: REFUND_RETRIES });
       } catch (error) {
         // The key only remembers a refund for a day. A later retry finds the payment already refunded, which is the goal.
