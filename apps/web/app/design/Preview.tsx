@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { previewSpec, type PreviewMode } from "./draft";
 
 const DEBOUNCE_MS = 400;
+const DISSOLVE_MS = 240;
 
 function useDebounced<T>(value: T, ms: number): T {
   const [settled, setSettled] = useState(value);
@@ -14,10 +15,30 @@ function useDebounced<T>(value: T, ms: number): T {
   return settled;
 }
 
+type EngineWindow = Window & { HB?: { game?: unknown } };
+const isBooted = (frame: HTMLIFrameElement | null | undefined) => Boolean((frame?.contentWindow as EngineWindow | null | undefined)?.HB?.game);
+
+// An ordered dither: the 4 x 4 Bayer matrix at 8 px a cell. Step k shows every cell ranked below k.
+const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+let ditherSteps: string[] | null = null;
+function dither(): string[] {
+  if (ditherSteps) return ditherSteps;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = 32;
+  const ctx = canvas.getContext("2d")!;
+  ditherSteps = [2, 4, 6, 8, 10, 12, 14, 16].map((k) => {
+    ctx.clearRect(0, 0, 32, 32);
+    BAYER.forEach((rank, i) => rank < k && ctx.fillRect((i % 4) * 8, Math.floor(i / 4) * 8, 8, 8));
+    return `url(${canvas.toDataURL()})`;
+  });
+  return ditherSteps;
+}
+
 /**
- * The real engine in an iframe. `spec` must already pass parseCardSpec. The engine has no teardown,
- * so a changed spec reloads the iframe: `key` is the payload, and the engine's `hb:ready` message is
- * answered with `hb:spec` (see apps/web/public/play/js/boot.js).
+ * The real engine in an iframe. `spec` must already pass parseCardSpec. The engine has no teardown, so a
+ * changed spec boots a fresh iframe (`key` is the payload), and the engine's `hb:ready` message is answered
+ * with `hb:spec` (see apps/web/public/play/js/boot.js). The card on screen stays put while the next one
+ * boots behind it, then the next one dithers in over it, so an edit never blanks the preview.
  */
 export function Preview({ spec, mode, onMode }: { spec: CardSpec; mode: PreviewMode; onMode: (mode: PreviewMode) => void }) {
   const canLock = spec.lock.password !== null;
@@ -26,16 +47,19 @@ export function Preview({ spec, mode, onMode }: { spec: CardSpec; mode: PreviewM
   const settled = useDebounced(JSON.stringify(spec), DEBOUNCE_MS);
   const payload = JSON.stringify(previewSpec(JSON.parse(settled) as CardSpec, shown));
 
-  const frame = useRef<HTMLIFrameElement>(null);
+  const [onScreen, setOnScreen] = useState(payload);
+  const next = payload === onScreen ? null : payload;
+  const stage = useRef<HTMLDivElement>(null);
+  const nextFrame = useRef<HTMLIFrameElement>(null);
 
   // The engine focuses its own start button while it boots, and every edit reboots it, which would pull
   // focus out of the field the buyer is typing in. While it boots (until `HB.game`, set by party.js, the
-  // last script, exists), give focus back to the last control outside the preview the moment the iframe
+  // last script, exists), give focus back to the last control outside the preview the moment an iframe
   // takes it. That runs in the same task as the engine's `focus()` call, so no keystroke falls in between.
   const field = useRef<HTMLElement | null>(null);
   useEffect(() => {
     const onFocusIn = (e: FocusEvent) => {
-      if (e.target instanceof HTMLElement && e.target !== frame.current) field.current = e.target;
+      if (e.target instanceof HTMLElement && e.target.tagName !== "IFRAME") field.current = e.target;
     };
     document.addEventListener("focusin", onFocusIn);
     return () => document.removeEventListener("focusin", onFocusIn);
@@ -45,34 +69,47 @@ export function Preview({ spec, mode, onMode }: { spec: CardSpec; mode: PreviewM
   const booting = bootedFor !== payload;
   useEffect(() => {
     let raf = 0;
+    let dissolve: Animation | null = null;
     const tick = () => {
-      const running = Boolean((frame.current?.contentWindow as (Window & { HB?: { game?: unknown } }) | null | undefined)?.HB?.game);
-      if (running) setBootedFor(payload);
-      else raf = requestAnimationFrame(tick);
+      const frame = next === null ? stage.current?.querySelector("iframe") : nextFrame.current;
+      if (!isBooted(frame)) return void (raf = requestAnimationFrame(tick));
+      setBootedFor(payload);
+      if (next === null || !frame) return;
+      if (matchMedia("(prefers-reduced-motion: reduce)").matches) return setOnScreen(next);
+      dissolve = frame.animate(
+        dither().map((maskImage) => ({ opacity: 1, maskImage })),
+        { duration: DISSOLVE_MS, easing: "linear", fill: "forwards" },
+      );
+      dissolve.onfinish = () => setOnScreen(next);
     };
     raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [payload]);
+    return () => {
+      cancelAnimationFrame(raf);
+      dissolve?.cancel();
+    };
+  }, [payload, next]);
   useEffect(() => {
     if (!booting) return;
-    // The window loses focus when the iframe takes it. `activeElement` is the iframe once that settles.
+    // The window loses focus when an iframe takes it. `activeElement` is that iframe once it settles.
     const onBlur = () =>
       queueMicrotask(() => {
-        if (document.activeElement === frame.current && field.current?.isConnected) field.current.focus({ preventScroll: true });
+        const active = document.activeElement;
+        if (active?.tagName === "IFRAME" && stage.current?.contains(active) && field.current?.isConnected) field.current.focus({ preventScroll: true });
       });
     window.addEventListener("blur", onBlur);
     return () => window.removeEventListener("blur", onBlur);
   }, [booting]);
 
+  // Each iframe gets the spec it was created for, so a late `hb:ready` from the outgoing one stays harmless.
   useEffect(() => {
     const onMessage = (e: MessageEvent) => {
-      if (e.origin !== location.origin || e.source !== frame.current?.contentWindow) return;
-      if (e.data?.type !== "hb:ready") return;
-      frame.current.contentWindow?.postMessage({ type: "hb:spec", spec: JSON.parse(payload) }, location.origin);
+      if (e.origin !== location.origin || e.data?.type !== "hb:ready") return;
+      const frame = [...(stage.current?.querySelectorAll("iframe") ?? [])].find((f) => f.contentWindow === e.source);
+      if (frame?.dataset.payload) frame.contentWindow?.postMessage({ type: "hb:spec", spec: JSON.parse(frame.dataset.payload) }, location.origin);
     };
     window.addEventListener("message", onMessage);
     return () => window.removeEventListener("message", onMessage);
-  }, [payload]);
+  }, []);
 
   return (
     <section className="preview" aria-label="Live preview">
@@ -84,7 +121,15 @@ export function Preview({ spec, mode, onMode }: { spec: CardSpec; mode: PreviewM
           Lock screen
         </button>
       </div>
-      <iframe key={payload} ref={frame} className="preview-frame" title="Live card preview" src="/play/?preview" />
+      <div className="preview-stage" ref={stage}>
+        {[onScreen, next].map((p) =>
+          p === null ? null : p === next ? (
+            <iframe key={p} ref={nextFrame} data-payload={p} className="preview-frame preview-next" title="Next card preview" aria-hidden tabIndex={-1} src="/play/?preview" />
+          ) : (
+            <iframe key={p} data-payload={p} className="preview-frame" title="Live card preview" src="/play/?preview" />
+          ),
+        )}
+      </div>
       <p className="note">{canLock ? "Party skips the lock so you can see the card without typing the password." : "Set a password to preview the lock screen."}</p>
     </section>
   );

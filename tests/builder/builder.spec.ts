@@ -45,6 +45,35 @@ for (const path of ["/", "/design"]) {
   });
 }
 
+test("an edit never blanks the preview: the card on screen stays until the next one has booted", async ({ page }) => {
+  await openDesign(page);
+  // Start from a settled preview: one iframe with a running engine. Only the first boot of the page may show nothing.
+  await expect(page.locator(".preview iframe")).toHaveCount(1);
+  await expect.poll(() => readEngine(page, () => Boolean((window as unknown as { HB?: { game?: unknown } }).HB?.game), null)).toBe(true);
+  // Sample every 4 ms whether some visible iframe holds a running engine (`HB.game`, set by its last script).
+  await page.evaluate(() => {
+    const w = window as unknown as { blanks: number; samples: number };
+    w.blanks = w.samples = 0;
+    setInterval(() => {
+      const shown = [...document.querySelectorAll<HTMLIFrameElement>(".preview iframe")].filter((f) => getComputedStyle(f).opacity !== "0");
+      const running = shown.some((f) => Boolean((f.contentWindow as (Window & { HB?: { game?: unknown } }) | null)?.HB?.game));
+      w.samples++;
+      if (!running) w.blanks++;
+    }, 4);
+  });
+  await page.getByLabel("Name", { exact: true }).fill("Zed");
+  await expect(preview(page).locator("#start-name")).toContainText(/zed/i);
+  await pick(page, "scenery", "Snowy night");
+  await expect.poll(() => readEngine(page, () => (window as unknown as { HB: { pack: { scenery: { id: string } } } }).HB.pack.scenery.id, null)).toBe("snowy-night");
+  await expect(page.locator(".preview iframe")).toHaveCount(1); // the outgoing card is gone once the swap ends
+  const { blanks, samples } = await page.evaluate(() => {
+    const w = window as unknown as { blanks: number; samples: number };
+    return { blanks: w.blanks, samples: w.samples };
+  });
+  expect(samples).toBeGreaterThan(50);
+  expect(blanks).toBe(0);
+});
+
 test("typing a name updates the preview", async ({ page }) => {
   await openDesign(page);
   const greeting = preview(page).locator("#greeting");
