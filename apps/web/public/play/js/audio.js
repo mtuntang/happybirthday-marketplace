@@ -69,9 +69,11 @@ window.HB = window.HB || {};
   }
 
   /* a pack's sound, as data: a list of notes { freq, dur, type, vol, slide, at } */
-  const play = (notes) => notes.forEach((n) => tone(n.freq, n.dur, n));
+  // `noise: true` makes a note a filtered noise burst (a thump, a whump) at `freq`, instead of a tone.
+  const play = (notes) => notes.forEach((n) => (n.noise ? noise(n.dur, n) : tone(n.freq, n.dur, n)));
 
   const sfx = {
+    play,    // a pack's own sound: play([{ freq, dur, type, vol, slide, at, noise }])
     pop()    { noise(0.12, { vol: 0.5, freq: 1800, q: 0.7 }); tone(900, 0.06, { slide: -600, vol: 0.15 }); },
     voice()  { play(HB.pack.character.sounds.voice); },
     alert()  { play(HB.pack.character.sounds.alert); },
