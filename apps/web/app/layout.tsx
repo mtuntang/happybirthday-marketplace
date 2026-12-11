@@ -7,7 +7,7 @@ import { currentUser } from "../lib/session";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Happy Birthday Marketplace",
+  title: { default: "Pixel Party", template: "%s · Pixel Party" },
   description: "Design a pixel-art party card, preview it live, and share a link.",
 };
 
@@ -24,7 +24,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
       <body>
         <header className="site-header">
           <Link href="/" className="site-logo">
-            ♥ Happy Birthday Marketplace
+            ♥ Pixel Party
           </Link>
           <nav className="site-nav" aria-label="Account">
             {user ? (

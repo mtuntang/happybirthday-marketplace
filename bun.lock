@@ -3,7 +3,7 @@
   "configVersion": 1,
   "workspaces": {
     "": {
-      "name": "happybirthday-marketplace",
+      "name": "pixel-party",
       "devDependencies": {
         "@playwright/test": "1.65.2",
         "@types/bun": "^1.4.5",
