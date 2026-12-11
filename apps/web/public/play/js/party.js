@@ -102,7 +102,9 @@
     get LW() { return LW; }, get SKY() { return SKY; },
     LH, GROUND, FEET, REDUCED, TARGET, state, P, draw, dot, rand, pick, seeded, clamp, inBox,
     particles, sfx, floatText, burst, rebake: bakeBackground,
-    unlock, say, hearts, banner,
+    // a pack's own goals: a typo should fail loudly, not leave the reward out of reach
+    unlock(id) { if (!GOALS.some((g) => g.id === id)) throw new Error(`unlock("${id}"): not a goal of this card`); unlock(id); },
+    say, hearts, banner,
     get table() { return L.table; }, get centerpiece() { return L.centerpiece; },
     hero: Object.freeze({
       get x() { return hero.x; }, get y() { return heroY(); }, get headX() { return headX(); }, get facing() { return hero.facing; }, get state() { return hero.state; },
@@ -190,9 +192,11 @@
   function say(text, dur = 1.1) { hero.bubble = text; hero.bubbleT = dur; }
 
   function unlock(id) {
-    if (state.goals.has(id)) return;
-    state.goals.add(id);
+    // A built-in still counts on a card whose occasion left its goal out (balloons pop, the sky sparkles):
+    // reaching its target there unlocks nothing.
     const g = GOALS.find((x) => x.id === id);
+    if (!g || state.goals.has(id)) return;
+    state.goals.add(id);
     banner(`* ${g.name} *`, "Y", 2.6);
     sfx.unlock();
     if (ui.updateGoals) ui.updateGoals(GOALS, state.goals);

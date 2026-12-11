@@ -60,6 +60,10 @@ describe("a pack that does not fit fails to boot, naming the pack and the id", (
     expect(() => boot(spec, (hb) => { delete hb.packs.characters.pup.trick; })).toThrow('character "pup": trick must be "fetch" or { id, goal, create }');
     expect(() => boot(spec, (hb) => { hb.packs.characters.pup.trick = { id: "pop", goal: () => ({}), create: () => ({}) }; })).toThrow('trick id "pop" is already a goal id');
   });
+  test("a gait that never moves", () => {
+    expect(() => boot(spec, (hb) => { hb.packs.characters.pup.gait = { speed: [0, 0] }; })).toThrow("at least one above 0");
+  });
+
   test("a gait that names a pose the character does not have", () => {
     expect(() => boot(spec, (hb) => { hb.packs.characters.pup.gait = { legs: ["stand", "gallop"] }; })).toThrow("gait.legs must name poses in sprites.legs");
   });

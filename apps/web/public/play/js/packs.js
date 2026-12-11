@@ -76,7 +76,7 @@ window.HB = window.HB || {};
       const legs = character.sprites.legs, g = { ...HB.DEFAULT_GAIT, ...gait, period: { ...HB.DEFAULT_GAIT.period, ...gait.period } };
       if (!Array.isArray(g.legs) || !g.legs.length || !g.legs.every((k) => k in legs)) fail(`${bt}: gait.legs must name poses in sprites.legs (${Object.keys(legs).join(", ")})`);
       if (!Array.isArray(g.bob) || !g.bob.length || !g.bob.every(Number.isFinite)) fail(`${bt}: gait.bob must be a list of pixel offsets, one per step frame`);
-      if (!Array.isArray(g.speed) || !g.speed.length || !g.speed.every((v) => Number.isFinite(v) && v >= 0)) fail(`${bt}: gait.speed must be a list of pace multipliers (>= 0), one per step frame`);
+      if (!Array.isArray(g.speed) || !g.speed.length || !g.speed.every((v) => Number.isFinite(v) && v >= 0) || !g.speed.some((v) => v > 0)) fail(`${bt}: gait.speed must be a list of pace multipliers (>= 0, at least one above 0), one per step frame`);
       if (!(g.period.walk > 0) || !(g.period.run > 0)) fail(`${bt}: gait.period.walk and .run must be seconds above 0`);
     }
     if (character.create !== undefined && typeof character.create !== "function") fail(`${bt}: create must be a function (env) => reactions`);

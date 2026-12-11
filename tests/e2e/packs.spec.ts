@@ -301,3 +301,37 @@ for (const combo of COMBOS.filter((c) => c.id !== ORIGINAL)) {
     });
   }
 }
+
+// An occasion may leave a built-in goal off its list. Its trigger still plays (balloons pop, the sky
+// sparkles) but reaching its target unlocks nothing, and a pack's own unlock of an unknown id fails loudly.
+test("a built-in the occasion leaves out still plays and unlocks nothing", async ({ page }) => {
+  test.setTimeout(90_000);
+  let patched = false;
+  await page.route(/\/js\/packs\/occasions\/birthday\.js(\?.*)?$/, async (route) => {
+    const res = await route.fetch();
+    const text = await res.text();
+    const body = text.replace(/goals: \["wish", "pop", "pet", "gifts", "fw", "trick", "topgun"\]/, 'goals: ["wish", "pet", "gifts", "trick", "topgun"]');
+    patched = body !== text;
+    await route.fulfill({ response: res, body });
+  });
+  const errors = watchErrors(page);
+  await openCard(page, "fixtures/demo.json");
+  expect(patched, "the test served its own goal list").toBe(true);
+  await page.locator("#btn-start").click();
+  await advance(page, 2700);
+  await page.locator("#goals [data-close]").click();
+  await page.waitForTimeout(150);
+  await advance(page, 500);
+  expect(await debug(page, (_d, game) => game.GOALS.map((g: any) => g.id))).toEqual(["wish", "pet", "gifts", "fetch", "topgun"]);
+
+  const lw = await page.evaluate(() => (document.getElementById("stage") as HTMLCanvasElement).width);
+  for (let i = 0; i < 6; i++) { await clickWorld(page, 25 + ((i * 37) % (lw - 50)), 45); await advance(page, 300); }
+  for (let guard = 0; guard < 60 && (await debug(page, (d) => d.state.pops)) < 10; guard++) {
+    const at = await debug(page, (d) => { const b = d.balloons.find((x: any) => x.y > 4 && x.y < 100); return b ? [b.x + 4, b.y + 5] as [number, number] : null; });
+    if (at) await clickWorld(page, at[0], at[1]);
+    await advance(page, 300);
+  }
+  expect(await debug(page, (d) => [d.state.fireworks >= 5, d.state.pops >= 10])).toEqual([true, true]);
+  expect(await goalCount(page)).toBe(0);
+  expect(errors).toEqual([]);
+});
