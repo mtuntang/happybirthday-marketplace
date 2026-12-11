@@ -86,6 +86,7 @@ window.HB = window.HB || {};
 
   HB.packs.characters.cat = {
     id: "cat",
+    trick: "fetch",    // the signature goal: the built-in ball game (or { id, goal, create }: see the header)
     noun: "cat",       // what occasion copy calls this character
     plural: "cats",
     look: "a lilac cat", // how the stage's screen-reader label describes it

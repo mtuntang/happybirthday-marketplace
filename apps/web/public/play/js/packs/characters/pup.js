@@ -5,6 +5,21 @@
    it says, and the treat a present gives it. Palette keys come from the base
    palette (sprites.js). The engine draws it facing RIGHT and mirrors it.
    Coordinates are in sprite pixels from the body's top-left corner.
+
+   WHAT THE PACK MAY ADD (all optional; leaving them out keeps the engine's own
+   behaviour, which is what this pack does today)
+     trick: "fetch" | { id, goal: (n) => ({ name, desc }), create(env) => Game }
+       The goal the occasion's "trick" slot stands for. "fetch" is the built-in
+       ball game. A custom trick is a Game like an occasion's `games` entry
+       (see the occasion pack) and unlocks its own `id`.
+     gait: { period: { walk, run }, bob: [dy per step frame], legs: [pose names] }
+       How it walks: seconds per step frame, the body's vertical offset on each
+       frame, and the sprites.legs poses it cycles. Absent = the engine's walk:
+       { period: { walk: 0.13, run: 0.08 }, bob: [0, -1], legs: ["stand", "splay"] }.
+     create(env) => { update?(dt), drawFront?(ctx, t), onPet?(count), onIdle?() }
+       Reactions. onPet runs after each pet, with the running count; onIdle
+       runs when the idle timer fires, and returning true replaces the
+       engine's idle move. drawFront draws over the character.
    ========================================================================== */
 window.HB = window.HB || {};
 
@@ -84,6 +99,7 @@ window.HB = window.HB || {};
 
   HB.packs.characters.pup = {
     id: "pup",
+    trick: "fetch",    // the signature goal: the built-in ball game (or { id, goal, create }: see the header)
     noun: "pup",       // what occasion copy calls this character
     plural: "pups",
     look: "a peach puppy", // how the stage's screen-reader label describes it

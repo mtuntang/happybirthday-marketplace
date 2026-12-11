@@ -83,9 +83,13 @@ in the browser. The 128-bit random slug in the link is the real secret.
 
 ## Packs
 
-A pack is one choice in the catalog. Packs change art and copy. They never
-change mechanics. The seven party goals (`wish`, `pop`, `pet`, `gifts`, `fw`,
-`fetch`, `topgun`) are the same for every card. An occasion only renames them.
+A pack is one choice in the catalog. Packs bring art and copy, and since the
+goals moved into them, their own goals and mini games too. The engine keeps the
+shared mechanics (the character's state machine, balloons, particles, input,
+presents, candles). An occasion decides which goals the card has and in what
+order; a character decides its signature goal (`trick`), how it walks and how it
+reacts. Today's three occasions list the same seven goals and the three
+characters all use `trick: "fetch"`.
 
 - **Character** (`js/packs/characters/<id>.js`): body sprites, leg poses, tail
   frames, width and height, `anchors` (head, mouth, hat, crown, shades, tail,
@@ -105,11 +109,47 @@ change mechanics. The seven party goals (`wish`, `pop`, `pet`, `gifts`, `fw`,
   so sprites keep their colors. `packs.js` throws at load on a redefinition.
 
 The engine keeps the mechanics: the character's state machine, balloons,
-particles, fetch, input, the render loop, layout, the table, present and goal
+particles, the built-in fetch game, input, the render loop, layout, the table, present and goal
 tracking, and the lock. `boot.js` loads exactly the three pack files the spec
 names. Each registers one object in `HB.packs.{characters,occasions,sceneries}`,
 and `packs.js` resolves them into `HB.pack.{character,occasion,scenery}`, which
 the core files read.
+
+### Goals, games and reactions
+
+```
+occasion.goals  = ["wish", "pop", "pet", "gifts", "fw", "trick", "topgun"]   // order of the goals sheet
+occasion.games  = { <id>: { goal: (c, n) => ({ name, desc }), create(env) => Game } }   // optional
+character.trick = "fetch" | { id, goal: (n) => ({ name, desc }), create(env) => Game }
+character.gait  = { period: { walk, run }, bob: [dy per frame], legs: [pose names] }   // optional
+character.create(env) => { update?(dt), drawFront?(ctx, t), onPet?(count), onIdle?() }   // optional
+Game = { layout?(), update?(dt), drawBack?/drawMid?/drawFront?(ctx, t),
+         click?(x, y) -> bool, next() -> [x, y] | null }
+```
+
+`packs.js` resolves the list into `HB.pack.goals` at boot and throws, naming the
+pack and the id, if an id is unknown or listed twice, "trick" is not listed once, a
+game is never listed, or a gait names a pose the character lacks. `party.js` rejects a
+game that lacks `next()` or has a misspelt hook. An engine goal id is `wish`, `pop`,
+`pet`, `gifts`, `fw` or `topgun`; `trick` stands for the character's trick, and the goal's
+id is the trick's own (`fetch` for the built-in). The goals sheet and the `★ n/m` count
+follow the list, so a card can have more or fewer than seven.
+
+A Game works like a scenery. The engine calls `layout` on every resize, `update` every
+step, the draw hooks in the scenery's layer order (a game draws after the scenery in each
+layer), and `click` after the scenery and before the balloons and the rest; return true
+when the tap was taken. A game ends its goal with `env.unlock(id)`. `next()` returns the
+world point a player taps to progress, or null when the goal is done or waiting. Every goal,
+built-in or not, answers it through `HB.game.next(id)`, and the plays test taps it until each
+goal unlocks. A gait absent means the engine's own walk; a missing reaction hook leaves
+the engine's behaviour alone. `onIdle` may return true to replace the idle move.
+
+`env` is one frozen object shared by the scenery, every game and the character's
+reactions: the scenery's members (`LW` and `SKY` getters, `LH`, `GROUND`, `REDUCED`,
+`state`, `P`, `draw`, `dot`, `rand`, `pick`, `seeded`, `clamp`, `inBox`, `particles`,
+`sfx`, `floatText`, `burst`, `rebake`) plus `FEET`, `TARGET`, `unlock(id)`, `say(text)`,
+`hearts(x, y, n)`, `banner(text)`, the `table` and `centerpiece` layout getters, and a
+read-only `hero` with `x`, `y`, `headX`, `facing`, `width`, `walkTo(x, run)` and `jump()`.
 
 Two rules keep the seams honest. `packages/spec/src/catalog.ts` is the only list
 of packs, and the schema's enums derive from it. A test checks that every catalog

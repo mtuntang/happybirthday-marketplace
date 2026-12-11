@@ -110,6 +110,8 @@ window.HB = window.HB || {};
 
   HB.packs.occasions.anniversary = {
     id: "anniversary",
+    // the goals, in the order of the goals sheet. "trick" is the character's signature goal.
+    goals: ["wish", "pop", "pet", "gifts", "fw", "trick", "topgun"],
     sprites: { hat: HAT, crown: CROWN, candle: CANDLE, flame: FLAME, cake: CAKE, plate: PLATE, flyer: BIPLANE, table: HB.buildTable("D") },
 
     // what the character wears from the start; `anchor` names a point in the character pack
