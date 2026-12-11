@@ -49,6 +49,10 @@ jobs:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
       - run: bunx playwright install --with-deps chromium
+      # Thumbnails are committed output of the engine's art. Regenerate them and fail if any byte differs, so an
+      # engine or pack change cannot leave them stale. The output is the same on Windows and Linux (checked), so a diff means drift.
+      - name: Thumbnails match the engine
+        run: bun run thumbs && git diff --exit-code apps/web/public/thumbs
       - run: bun test # unit tests, the @hbm/db tests (each migrates its own schema in the postgres service) and the @hbm/storage tests (against MinIO)
       - run: bun run typecheck
       - run: bun run build
