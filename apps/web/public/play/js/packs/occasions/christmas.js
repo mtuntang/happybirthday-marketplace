@@ -117,6 +117,8 @@ window.HB = window.HB || {};
 
   HB.packs.occasions.christmas = {
     id: "christmas",
+    // the goals, in the order of the goals sheet. "trick" is the character's signature goal.
+    goals: ["wish", "pop", "pet", "gifts", "fw", "trick", "topgun"],
     sprites: { hat: HAT, crown: CROWN, candle: CANDLE, flame: FLAME, wreath: WREATH, plate: PLATE, flyer: SLEIGH, table: HB.buildTable("R") },
 
     // what the character wears from the start; `anchor` names a point in the character pack

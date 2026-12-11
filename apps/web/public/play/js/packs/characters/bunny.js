@@ -99,6 +99,7 @@ window.HB = window.HB || {};
 
   HB.packs.characters.bunny = {
     id: "bunny",
+    trick: "fetch",    // the signature goal: the built-in ball game (or { id, goal, create }: see the header)
     noun: "bunny",       // what occasion copy calls this character
     plural: "bunnies",
     look: "a cream bunny with long ears", // how the stage's screen-reader label describes it

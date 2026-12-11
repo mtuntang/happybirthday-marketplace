@@ -2,9 +2,26 @@
    OCCASION PACK: birthday
    Art and copy for one occasion: the centerpiece and where its candles go,
    the hat the character wears, what the presents hold, the flyer, the song,
-   and every line of text. The mechanics (goals, presents, candles, the
-   flyby) live in the engine and never change; this pack only dresses them.
+   and every line of text. The engine keeps the shared mechanics (presents,
+   candles, the flyby); this pack dresses them and OWNS ITS GOALS.
    Copy that names the character takes it as `c` (see the character pack).
+
+   GOALS
+     goals: [ids]  the order of the goals sheet. Each id is an engine goal
+       (wish, pop, pet, gifts, fw, topgun), "trick" (the character's signature
+       goal, see the character pack) or a key of `games`. Exactly one "trick",
+       no id twice, no game left out. A bad list throws at boot (packs.js).
+       Copy for the engine goals is `copy.goals(c, n)`; `n` holds the counts.
+     games: { <id>: { goal: (c, n) => ({ name, desc }), create(env) => Game } }
+       optional: a mini game only this occasion has. `create` runs once per
+       card, like a scenery's, and returns a Game:
+         { layout?(), update?(dt), drawBack?/drawMid?/drawFront?(ctx, t),
+           click?(x, y) -> true when the tap was taken, next() -> [x, y] | null }
+       `next()` is the world point to tap to progress the goal, null when it is
+       done or waiting. The tests tap it. A game ends by calling env.unlock(id).
+       `env` is the scenery's env plus: unlock(id), say(text), hearts(x, y, n),
+       banner(text), FEET, TARGET, table, centerpiece, and hero { x, y, headX,
+       facing, width, walkTo(x, run), jump() }. See docs/architecture.md.
    ========================================================================== */
 window.HB = window.HB || {};
 
@@ -96,6 +113,8 @@ window.HB = window.HB || {};
 
   HB.packs.occasions.birthday = {
     id: "birthday",
+    // the goals, in the order of the goals sheet. "trick" is the character's signature goal.
+    goals: ["wish", "pop", "pet", "gifts", "fw", "trick", "topgun"],
     sprites: { hat: HAT, crown: CROWN, candle: CANDLE, flame: FLAME, cake: CAKE, plate: PLATE, flyer: F14 },
 
     // what the character wears from the start; `anchor` names a point in the character pack

@@ -56,11 +56,16 @@
     x >= bx - TOUCH && x < bx + bw + TOUCH && y >= by - TOUCH && y < by + bh + TOUCH;
 
   /* ------------------------------------------------------------------ 2 */
-  // The goals are the same for every card; the occasion only names them.
-  const GOAL_IDS = ["wish", "pop", "pet", "gifts", "fw", "fetch", "topgun"];
-  const TARGET = { pop: 10, pet: 5, fw: 5, fetch: 3 }; // what the counting goals count to
+  // Which goals a card has, and their order, come from the packs (HB.pack.goals, see packs.js):
+  // the occasion lists them, the character names its trick, and either may bring its own game.
+  const TARGET = Object.freeze({ pop: 10, pet: 5, fw: 5, fetch: 3 }); // what the counting goals count to
   const goalCopy = copy.goals(character, TARGET);
-  const GOALS = GOAL_IDS.map((id) => ({ id, ...goalCopy[id] }));
+  const GOALS = HB.pack.goals.map((g) => {
+    const text = g.kind === "game" ? g.def.goal(character, TARGET) : g.kind === "trick" ? g.def.goal(TARGET) : goalCopy[g.id];
+    if (!text || !text.name || !text.desc) throw new Error(`goal "${g.id}" has no { name, desc } (occasion "${occasion.id}", character "${character.id}")`);
+    return { id: g.id, ...text };
+  });
+  const HAS_FETCH = HB.pack.goals.some((g) => g.kind === "fetch"); // the built-in ball game
 
   const nameOk = params.name && font.supports(params.name);
   const WISHES = copy.wishes(character, nameOk ? params.name : null);
@@ -90,12 +95,42 @@
   const heroY = () => FEET - character.height + hero.jy;
   const headX = () => hero.x + (hero.facing > 0 ? A.head : HERO_W - A.head); // centre of the face
 
-  // The scenery's view of the world. LW and SKY change on resize, so they are getters.
-  const scenery = sceneryPack.create({
+  // What a pack's runtime sees of the world: the scenery, every game and the character's reactions
+  // get this one object. LW, SKY and the layout change on resize, so they are getters.
+  // The hero is read-only here, plus the two things a game may ask of it.
+  const env = Object.freeze({
     get LW() { return LW; }, get SKY() { return SKY; },
-    LH, GROUND, REDUCED, state, P, draw, dot, rand, pick, seeded, clamp, inBox,
+    LH, GROUND, FEET, REDUCED, TARGET, state, P, draw, dot, rand, pick, seeded, clamp, inBox,
     particles, sfx, floatText, burst, rebake: bakeBackground,
+    unlock, say, hearts, banner,
+    get table() { return L.table; }, get centerpiece() { return L.centerpiece; },
+    hero: Object.freeze({
+      get x() { return hero.x; }, get y() { return heroY(); }, get headX() { return headX(); }, get facing() { return hero.facing; }, get state() { return hero.state; },
+      width: HERO_W, walkTo, jump,
+    }),
   });
+  const scenery = sceneryPack.create(env);
+
+  // A pack's own code shares the scenery's shape. A misspelt hook would never run, so name it at boot.
+  function checkRuntime(what, obj, allowed, needs) {
+    if (!obj || typeof obj !== "object") throw new Error(`${what}: create(env) must return an object`);
+    for (const k of Object.keys(obj)) if (!allowed.includes(k)) throw new Error(`${what}: unknown hook "${k}" (allowed: ${allowed.join(", ")})`);
+    for (const k of Object.keys(obj)) if (typeof obj[k] !== "function") throw new Error(`${what}: "${k}" must be a function`);
+    if (needs && typeof obj[needs] !== "function") throw new Error(`${what}: create(env) must return a next() that gives the point to tap, or null`);
+    return obj;
+  }
+  // the games of this card: the occasion's own and the character's trick, in goal order
+  const games = HB.pack.goals.filter((g) => g.kind === "game" || g.kind === "trick").map((g) => ({
+    id: g.id,
+    game: checkRuntime(`${g.kind === "game" ? "occasion" : "character"} game "${g.id}"`, g.def.create(env), HB.GAME_KEYS, "next"),
+  }));
+  // the character's reactions: optional, absent hooks leave today's behaviour alone
+  const reactions = character.create
+    ? checkRuntime(`character "${character.id}"`, character.create(env), HB.REACTION_KEYS)
+    : {};
+  const gait = { ...HB.DEFAULT_GAIT, ...character.gait, period: { ...HB.DEFAULT_GAIT.period, ...(character.gait && character.gait.period) } };
+  // the walking pace this step frame, so a hopper can rest on the ground between hops
+  const gaitPace = (d) => gait.speed[Math.floor(d.anim / (d.run ? gait.period.run : gait.period.walk)) % gait.speed.length];
 
   function layout() {
     L.table = { x: LW - 36 - 6, y: FEET - 12 };
@@ -111,6 +146,7 @@
     }
     buildCandles();
     scenery.layout();
+    for (const { game } of games) if (game.layout) game.layout();
 
     hero.x = clamp(hero.x, L.heroMin, L.heroMax);
     bakeBackground();
@@ -418,9 +454,12 @@
     }
     state.pets++;
     hero.happyT = 1.6;
-    hearts(headX(), heroY() + A.hearts.dy, 3);
-    if (Math.random() < 0.5) speak(pick(voice.pet));
-    jump();
+    // A character's onPet returning true plays its own reaction instead of the hearts, line and hop.
+    if (!(reactions.onPet && reactions.onPet(state.pets) === true)) {
+      hearts(headX(), heroY() + A.hearts.dy, 3);
+      if (Math.random() < 0.5) speak(pick(voice.pet));
+      jump();
+    }
     if (state.pets >= TARGET.pet) unlock("pet");
   }
   function jump() {
@@ -512,7 +551,8 @@
         if (d.idleT <= 0) {
           d.idleT = rand(3, 7);
           const r = Math.random();
-          if (r < 0.55) walkTo(rand(L.heroMin, L.heroMax - 30));
+          if (reactions.onIdle && reactions.onIdle() === true) { /* the pack took this idle moment */ }
+          else if (r < 0.55) walkTo(rand(L.heroMin, L.heroMax - 30));
           else if (r < 0.8) speak(pick(voice.idle));
           else d.facing *= -1;
         }
@@ -553,7 +593,7 @@
         }
         if (!dir) { d.state = "idle"; break; }
         d.facing = dir;
-        d.x = clamp(d.x + dir * (d.run ? 46 : 24) * dt, L.heroMin, L.heroMax);
+        d.x = clamp(d.x + dir * (d.run ? 46 : 24) * gaitPace(d) * dt, L.heroMin, L.heroMax);
         break;
       }
       case "jump": {
@@ -606,9 +646,9 @@
     if (d.state === "idle" || d.state === "eat") {
       dy = Math.floor(d.anim / 0.6) % 2; // breathing
     } else if (d.state === "walk") {
-      const f = Math.floor(d.anim / (d.run ? 0.08 : 0.13)) % 2;
-      legs = f ? CS.legs.splay : CS.legs.stand;
-      dy = f ? -1 : 0;
+      const f = Math.floor(d.anim / (d.run ? gait.period.run : gait.period.walk)) % gait.legs.length;
+      legs = CS.legs[gait.legs[f]];
+      dy = gait.bob[f % gait.bob.length];
     } else if (d.state === "jump") {
       legs = CS.legs.jump;
     } else if (d.state === "sleep") {
@@ -616,9 +656,21 @@
     }
     if (d.state === "eat") dy += Math.floor(d.anim / 0.18) % 2;
 
-    draw(hctx, CS.body, HOX, HOY + dy);
-    draw(hctx, legs, HOX, legY);
-    draw(hctx, CS.tail[tail], HOX + A.tail.x, HOY + A.tail.y + dy);
+    // A character's pose() may replace the drawn pose for a moment (a roll-over, a pounce, a twist in the air).
+    // It returns null for the engine's own pose, or { body, legs?, legY?, tail?, dy?, face?, hat? } in sprite pixels:
+    // `tail: null` hides the tail, `face: false` skips the eye/mouth overlay, `hat: false` hides the hat.
+    const own = reactions.pose ? reactions.pose(d.state) : null;
+    if (own) {
+      dy = own.dy ?? dy;
+      draw(hctx, own.body, HOX, HOY + dy);
+      if (own.legs) draw(hctx, own.legs, HOX, HOY + (own.legY ?? A.legs.y));
+      if (own.tail !== null) draw(hctx, own.tail || CS.tail[tail], HOX + A.tail.x, HOY + A.tail.y + dy);
+      if (own.face === false) eyes = "skip";
+    } else {
+      draw(hctx, CS.body, HOX, HOY + dy);
+      draw(hctx, legs, HOX, legY);
+      draw(hctx, CS.tail[tail], HOX + A.tail.x, HOY + A.tail.y + dy);
+    }
 
     const { eyes: fe, mouth: fm } = character.face;
     const ey = HOY + fe.y + dy;
@@ -627,12 +679,12 @@
       if (eyes === "closed") { dot(hctx, x0, ey, fe.lid); dot(hctx, x0 + 1, ey, fe.lid); }          // _ _
       if (eyes === "happy") { dot(hctx, x0, ey + 1, fe.lid); dot(hctx, x0 + 1, ey + 1, fe.lid); }   // ‾ ‾
     }
-    if (d.mouthT > 0) {
+    if (d.mouthT > 0 && eyes !== "skip") {
       for (const x of fm.xs) { dot(hctx, HOX + x, HOY + fm.y + dy, fm.open[0]); dot(hctx, HOX + x, HOY + fm.y + 1 + dy, fm.open[1]); }
     }
     if (state.partyT > 0 && state.legend) draw(hctx, CS.shades, HOX + A.shades.x, HOY + A.shades.y + dy);
     const hat = A[d.hat.anchor];
-    draw(hctx, d.hat.sprite, HOX + hat.x, HOY + hat.y + dy);
+    if (!(own && own.hat === false)) draw(hctx, d.hat.sprite, HOX + hat.x, HOY + hat.y + dy);
 
     const bx = Math.round(d.x) - HOX, by = Math.round(heroY()) - HOY;
     // soft ground shadow (shrinks while airborne)
@@ -752,7 +804,9 @@
     for (const c of candles) c.ph += dt;
     updateJet(dt);
     updateBall(dt);
+    for (const { game } of games) if (game.update) game.update(dt);
     updateHero(dt);
+    if (reactions.update) reactions.update(dt);
   }
 
   /* ------------------------------------------------------------------ 7 */
@@ -767,11 +821,13 @@
     ctx.drawImage(bg, 0, 0);
 
     scenery.drawBack(ctx, t); // sky, clouds, sun
+    for (const { game } of games) if (game.drawBack) game.drawBack(ctx, t);
 
     drawParticles("sky");
     renderJet();
 
     scenery.drawMid(ctx, t);
+    for (const { game } of games) if (game.drawMid) game.drawMid(ctx, t);
 
     for (const b of balloons) {
       const x = b.x + (REDUCED ? 0 : Math.sin(t * 1.2 + b.ph) * 2);
@@ -808,12 +864,14 @@
       draw(ctx, f.def.hat.sprite, f.x + (tx - f.x) * k, f.y + (ty - f.y) * k - Math.sin(k * Math.PI) * 24);
     }
 
-    if (ball.state !== "held") draw(ctx, S.BALL, ball.x, ball.y);
+    if (HAS_FETCH && ball.state !== "held") draw(ctx, S.BALL, ball.x, ball.y);
     renderHero();
     if (ball.state === "held") draw(ctx, S.BALL, hero.x + (hero.facing > 0 ? A.carry.right : A.carry.left), heroY() + A.carry.y);
+    if (reactions.drawFront) reactions.drawFront(ctx, t);
     drawParticles("front");
 
     scenery.drawFront(ctx, t);
+    for (const { game } of games) if (game.drawFront) game.drawFront(ctx, t);
 
     for (const f of floaters) {
       const fade = f.life / f.max;
@@ -902,6 +960,7 @@
 
     if (jet && inBox(x, y, jet.x - 2, jet.y - 2, JET_W + 4, JET_H + 4)) return rollJet();
     if (scenery.click(x, y)) return;
+    for (const { game } of games) if (game.click && game.click(x, y)) return;
     for (let i = balloons.length - 1; i >= 0; i--) {
       const b = balloons[i], bx = b.x + Math.sin(state.t * 1.2 + b.ph) * 2;
       if (inBox(x, y, bx - 1, b.y - 1, 11, 12)) return popBalloon(b);
@@ -912,7 +971,7 @@
     for (const g of gifts) {
       if (!g.open && inBox(x, y, g.x, g.y, 11, 12)) return openGift(g);
     }
-    if (ball.state === "rest" && inBox(x, y, ball.x - 3, ball.y - 4, 11, 11)) return throwBall();
+    if (HAS_FETCH && ball.state === "rest" && inBox(x, y, ball.x - 3, ball.y - 4, 11, 11)) return throwBall();
     const hit = A.hit;
     if (inBox(x, y, hero.x + hit.x, heroY() + hit.y, hit.w, hit.h)) return pat();
     const cp = L.centerpiece.anchor, cph = occasion.centerpiece.hit;
@@ -989,8 +1048,44 @@
   ball.x = Math.round(hero.x + HERO_W + 10); // ready to throw right away
   requestAnimationFrame(loop);
 
+  /* ---- next(): the world point a player taps to progress a goal, or null when there is nothing
+     to tap (done, or waiting for the world to catch up). Every goal answers it, built-in or a
+     pack's game, so a test (or a hint) can drive any card the same way. ---- */
+  let fwTaps = 0;
+  const BUILTIN_NEXT = {
+    wish() {
+      const c = candles.find((k) => k.lit);
+      return c ? [c.x + c.w / 2, c.y + 3] : null;
+    },
+    pop() {
+      const b = balloons.find((x) => x.y > 4 && x.y < 100);
+      return b ? [b.x + Math.sin(state.t * 1.2 + b.ph) * 2 + 4, b.y + 5] : null;
+    },
+    pet() {
+      const h = A.hit;
+      return [hero.x + h.x + h.w / 2, heroY() + h.y + h.h / 2];
+    },
+    gifts() {
+      const g = gifts.find((x) => !x.open);
+      return g ? [g.x + 5, g.y + 5] : null;
+    },
+    fw() { return [25 + ((fwTaps++ * 37) % Math.max(1, LW - 50)), 45]; }, // open sky, a new spot each time
+    fetch() {
+      return ball.state === "rest" && hero.state !== "eat" ? [ball.x + 2, ball.y + 2] : null;
+    },
+    topgun() {
+      return jet ? [jet.x + JET_W / 2, jet.y + JET_H / 2] : null;
+    },
+  };
+  function nextTap(id) {
+    if (!GOALS.some((g) => g.id === id)) throw new Error(`next("${id}"): not a goal of this card`);
+    if (state.goals.has(id)) return null;
+    const own = games.find((g) => g.id === id);
+    return own ? own.game.next() : BUILTIN_NEXT[id]();
+  }
+
   HB.game = {
-    GOALS, goals: () => state.goals,
+    GOALS, goals: () => state.goals, next: nextTap,
     blowAll, relight, snapshot, flyby,
     scheduleFlyby: (sec) => { state.jetT = sec; },
     fireworks: () => { for (let i = 0; i < 4; i++) setTimeout(() => launch(rand(16, LW - 16), rand(10 - SKY * 0.7, 44)), i * 200); state.fireworks += 4; if (state.fireworks >= TARGET.fw) unlock("fw"); },

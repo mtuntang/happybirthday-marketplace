@@ -13,8 +13,6 @@ import { COMBOS, ORIGINAL, PASSWORD, comboSpec, comboVariant, type Combo } from 
 import { advance, distinctColors, readCanvas } from "./determinism";
 import { unlock } from "./unlock";
 
-const GOAL_IDS = ["fetch", "fw", "gifts", "pet", "pop", "topgun", "wish"];
-
 /** The greeting each occasion puts on the page for the recipient "Mia". */
 const GREETING: Record<string, string> = { birthday: "Happy Birthday, Mia!", christmas: "Merry Christmas, Mia!", anniversary: "Happy Anniversary, Mia!" };
 /** Where each scenery keeps its sun or moon, in world pixels, for a canvas `lw` wide. */
@@ -128,38 +126,19 @@ for (const combo of COMBOS) {
     for (let i = 0; i < 3; i++) { await clickWorld(page, sx, sy); await advance(page, 300); }
     expect(await debug(page, (d) => d.state.fireworks), "celestial clicks are not sparkles").toBe(0);
 
-    // sky sparkles x5
-    let tap = 0;
-    await clickUntil(page, "5 sky sparkles", async () => [25 + ((tap++ * 37) % (lw - 50)), 45], async () => (await debug(page, (d) => d.state.fireworks)) >= 5);
-    // pet x5
-    await clickUntil(page, "5 pets", () => debug(page, (d) => [d.hero.x + 12, 98 + d.hero.jy] as [number, number]),
-      async () => (await debug(page, (d) => d.state.pets)) >= 5, 20);
-    // all three presents
-    for (let i = 0; i < 3; i++) {
-      await clickUntil(page, `present ${i + 1}`,
-        () => debug(page, (d) => { const g = d.gifts().find((x: any) => !x.open); return g ? ([g.x + 5, g.y + 5] as [number, number]) : null; }),
-        async () => (await debug(page, (d) => d.gifts().filter((x: any) => x.open).length)) >= i + 1);
+    // every goal but the wish, in the order of the goals sheet: tap what the goal says to tap until it unlocks
+    const goalIds = (await debug(page, (_d, game) => game.GOALS.map((g: any) => g.id))) as string[];
+    expect(goalIds).toContain("wish");
+    for (const id of goalIds.filter((g) => g !== "wish")) {
+      const done = () => debug(page, (_d, game, goal) => game.goals().has(goal), id);
+      for (let step = 0; step < 200 && !(await done()); step++) {
+        const at = await debug(page, (_d, game, goal) => game.next(goal), id);
+        if (at) await clickWorld(page, at[0], at[1]);
+        await advance(page, 400);
+      }
+      expect(await done(), `the goal "${id}" unlocks by tapping what next() names`).toBe(true);
     }
-    // fetch x3: tap the ball, the character chases it, carries it back and drops it
-    for (let i = 0; i < 3; i++) {
-      await until(page, "the ball at rest", () => debug(page, (d) => d.ball.state === "rest" && d.hero.state !== "eat"));
-      await clickUntil(page, `throw ${i + 1}`, () => debug(page, (d) => [d.ball.x + 2, d.ball.y + 2] as [number, number]),
-        async () => (await debug(page, (d) => d.ball.state)) !== "rest");
-      await until(page, `fetch ${i + 1}`, async () => (await debug(page, (d) => d.state.fetches)) >= i + 1, 40_000);
-    }
-    // pop 10 balloons
-    for (let guard = 0; guard < 60 && (await debug(page, (d) => d.state.pops)) < 10; guard++) {
-      const at = await debug(page, (d) => { const b = d.balloons.find((x: any) => x.y > 4 && x.y < 100); return b ? [b.x + 4, b.y + 5] as [number, number] : null; });
-      if (at) await clickWorld(page, at[0], at[1]);
-      await advance(page, 300);
-    }
-    expect(await debug(page, (d) => d.state.pops)).toBeGreaterThanOrEqual(10);
-    // the flyer, then its barrel roll
-    await page.locator("#btn-jet").click();
-    await until(page, "the flyer", () => debug(page, (d) => !!d.jet()));
-    await clickUntil(page, "the barrel roll", () => debug(page, (d) => (d.jet() ? [d.jet().x + 20, d.jet().y + 7] as [number, number] : null)),
-      () => debug(page, (_d, game) => game.goals().has("topgun")));
-    expect(await goalCount(page)).toBe(6);
+    expect(await goalCount(page)).toBe(goalIds.length - 1);
 
     // the wish: blow out every candle by hand
     for (let guard = 0; guard < 20; guard++) {
@@ -176,8 +155,8 @@ for (const combo of COMBOS) {
     await page.waitForTimeout(150);
     await until(page, "the reward", () => page.locator("#collage").evaluate((d: HTMLDialogElement) => d.open), 12_000);
     await expect(page.locator("#collage")).toBeVisible();
-    expect((await debug(page, (_d, game) => [...game.goals()].sort())) as string[]).toEqual(GOAL_IDS);
-    await expect(page.locator("#btn-goals")).toHaveText("★ 7/7");
+    expect((await debug(page, (_d, game) => [...game.goals()].sort())) as string[]).toEqual([...goalIds].sort());
+    await expect(page.locator("#btn-goals")).toHaveText(`★ ${goalIds.length}/${goalIds.length}`);
     expect(errors).toEqual([]);
   });
 }
