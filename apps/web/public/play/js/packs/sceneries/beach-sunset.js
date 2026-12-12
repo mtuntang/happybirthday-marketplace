@@ -1,10 +1,14 @@
 /* ==========================================================================
    SCENERY PACK: beach-sunset
-   A warm sunset beach: a peach-to-violet sky with streaky clouds, a shy sun
-   on the horizon, a violet sea that shimmers, a sailboat, palm trees and
-   sand. Gulls drift across the sky and waves lap the shore. The sun has a
+   A calm sunset beach: four wide sky bands, a shy sun on the horizon, a sea
+   in three flat tones, a sailboat, far-off palms on little islets, two big
+   palms framing the edges, and a mid-value sand that lets the characters
+   pop. Gulls drift across the sky and waves lap the shore. The sun has a
    click gag: three taps and it sets in a green flash while a dolphin leaps;
    tap it again and it comes back.
+   The `moods` table dresses the beach for each occasion (birthday bunting
+   and confetti, a tropical Christmas with string lights and a sand snowman,
+   an anniversary of heart clouds, petals and fireflies); the code reads it.
    A scenery may ADD palette keys, never redefine a base one (see packs.js).
    `create(env)` returns this scenery's runtime for one card; `env` is the
    engine's view of the world (sizes, helpers, and the effects it can fire).
@@ -43,45 +47,62 @@ window.HB = window.HB || {};
     ".KRRRRRK.",
     "..KKKKK..",
   ];
+  /* a far-off sand snowman in a Santa hat, 7x11 (hat R/W, sand H, coal K) */
+  const SANDMAN = [
+    "..RRR..",
+    ".RRRRR.",
+    ".WWWWW.",
+    ".KHHHK.",
+    ".HHHHH.",
+    "..KHH..",
+    ".KHHHK.",
+    "HHHHHHH",
+    "HHHHHHH",
+    "HHHHHHH",
+    ".HHHHH.",
+  ];
 
-  /* Palm tree, 36x46, built from a leaning trunk and seven drooping fronds. Light
-     from the top-left: lit edges on top of each frond, shade underneath. */
-  function buildPalm() {
-    const W = 36, H = 46;
+  /* Palm tree. k = 1 is the 36x46 near palm (a leaning trunk and seven
+     drooping fronds, plum outline, light from the top-left); k = 0.5 is the
+     far-off one, outline-free, painted in a single haze colour. */
+  function buildPalm(k, outline) {
+    const W = Math.round(36 * k), H = Math.round(46 * k);
     const px = Array.from({ length: H }, () => Array(W).fill("."));
     const put = (x, y, ch) => { x = Math.round(x); y = Math.round(y); if (x >= 0 && x < W && y >= 0 && y < H) px[y][x] = ch; };
-    const TX = 21, TY = 14;
-    // trunk, leaning right, with a dark ring every third row
-    for (let y = H - 1; y >= TY; y--) {
+    const TX = Math.round(21 * k), TY = Math.round(14 * k);
+    for (let y = H - 1; y >= TY; y--) { // trunk, leaning right, ringed every third row
       const t = (H - 1 - y) / (H - 1 - TY);
-      const cx = 12 + 9 * (t * 0.5 + t * t * 0.5), half = 2 - t * 0.6;
-      for (let x = Math.round(cx - half); x <= Math.round(cx + half); x++) put(x, y, y % 3 === 0 || x > cx + 0.4 ? "M" : "Z");
+      const cx = 12 * k + 9 * k * (t * 0.5 + t * t * 0.5), half = Math.max(0.5, (2 - t * 0.6) * k);
+      for (let x = Math.round(cx - half); x <= Math.round(cx + half); x++) put(x, y, outline ? (y % 3 === 0 || x > cx + 0.4 ? "M" : "Z") : "Q");
     }
     // fronds: [angle in degrees (0 = right, -90 = up), length, droop]
     const fronds = [[-172, 15, 9], [-135, 13, 5], [-100, 11, 3], [-66, 13, 5], [-28, 15, 9], [12, 11, 10], [168, 11, 10]];
+    const rk = Math.max(k, 0.7);
     for (const [deg, len, droop] of fronds) {
       const a = (deg * Math.PI) / 180;
       for (let t = 0; t <= 1; t += 0.02) {
-        const x = TX + Math.cos(a) * len * t, y = TY + Math.sin(a) * len * t + droop * t * t, r = 1.5 * (1 - t) + 0.7;
-        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (dx * dx + dy * dy <= r * r) put(x + dx, y + dy, "G");
+        const x = TX + Math.cos(a) * len * k * t, y = TY + Math.sin(a) * len * k * t + droop * k * t * t, r = (1.5 * (1 - t) + 0.7) * rk;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) if (dx * dx + dy * dy <= r * r) put(x + dx, y + dy, "Q");
       }
+      if (!outline) continue;
       for (let t = 0; t <= 1; t += 0.02) {
         const x = TX + Math.cos(a) * len * t, y = TY + Math.sin(a) * len * t + droop * t * t, r = 1.5 * (1 - t) + 0.7;
-        put(x, y - r, "L");
+        put(x, y - r, "J");
         put(x, y + r, "X");
         if (t > 0.3 && Math.round(t * 50) % 2 === 0) put(x, y + r + 1, "X"); // drooping leaflets
       }
     }
-    put(TX - 1, TY + 2, "Z"); put(TX + 1, TY + 3, "Z"); put(TX, TY + 2, "M"); // coconuts
-    // plum outline around everything
+    if (outline) { put(TX - 1, TY + 2, "Z"); put(TX + 1, TY + 3, "Z"); put(TX, TY + 2, "M"); } // coconuts
+    if (!outline) return { grid: px.map((r) => r.join("")), crown: [TX, TY] };
     const out = px.map((r) => r.slice());
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
       if (px[y][x] !== ".") continue;
       if ([[1, 0], [-1, 0], [0, 1], [0, -1]].some(([dx, dy]) => (px[y + dy] || [])[x + dx] && px[y + dy][x + dx] !== ".")) out[y][x] = "K";
     }
-    return out.map((r) => r.join(""));
+    return { grid: out.map((r) => r.join("")), crown: [TX, TY] };
   }
-  const PALM = buildPalm();
+  const NEAR = buildPalm(1, true), FAR = buildPalm(0.5, false);
+  const PALM = NEAR.grid;
 
   /* Dolphin, rasterised at three angles (nose up, level, nose down) from a few
      ellipses, so each frame is shaded the same way. 22x22 with the body centred. */
@@ -112,30 +133,111 @@ window.HB = window.HB || {};
   }
   const DOLPHIN = [buildDolphin(-0.75), buildDolphin(0), buildDolphin(0.75)];
 
-  // ordered-dither matrix for the sky bands and the sand fade
+  // ordered-dither matrix, used only to blend two tones across a 2 px seam
   const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
 
   const HORIZON = 62;                               // world y of the sea's far edge
   const shoreY = (x) => 89 + Math.round(1.5 * Math.sin(x * 0.05 + 1) + Math.sin(x * 0.13)); // where the sea meets the sand
   const LEAP_T = 1.6;                               // seconds a dolphin is in the air
+  const NIGHT = "#262650";
+
+  /* ---- colour helpers: every sky, sea and sand tone is a hex in the moods table ---- */
+  const hex = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const mix = (a, b, t) => {
+    const A = hex(a), B = hex(b);
+    return "#" + A.map((v, i) => Math.round(v + (B[i] - v) * t).toString(16).padStart(2, "0")).join("");
+  };
+
+  /* Ambient motes by kind: slow, sparse, stepped. `n` is motes per 200 px of width.
+     init(r) gives a mote its fixed look; step(m, dt) moves it; draw(dot, m, x, t) paints it. */
+  const AMBIENT = {
+    confetti: { // slow tumbling paper bits
+      init: (r, m, cols) => ({ u: r(), y: r() * 90, vy: 5 + r() * 4, ph: r() * 6, c: cols[Math.floor(r() * cols.length)] }),
+      step: (m, dt) => { m.y += m.vy * dt; m.ph += dt; if (m.y > 92) m.y = -3; },
+      draw: (dot, m, x, t, still) => { const f = still ? 0 : Math.floor(m.ph * 2) % 2; dot(x + Math.round(Math.sin(m.ph) * 3), m.y, m.c); dot(x + Math.round(Math.sin(m.ph) * 3) + f, m.y + 1 - f, m.c); },
+    },
+    twinkle: { // stars that blink in turn
+      init: (r, m, cols) => ({ u: r(), y: 4 + r() * 38, ph: r() * 6, c: cols[Math.floor(r() * cols.length)] }),
+      step: (m, dt) => { m.ph += dt; },
+      draw: (dot, m, x, t, still) => { if (!still && Math.floor(m.ph * 1.2) % 3 === 0) return; dot(x, m.y, m.c); if (m.ph % 2 < 1 || still) { dot(x - 1, m.y, m.c + "88" ); dot(x + 1, m.y, m.c + "88"); } },
+    },
+    petals: { // rose petals drifting down and sideways
+      init: (r, m, cols) => ({ u: r(), y: r() * 90, vy: 4 + r() * 3, vx: -3 - r() * 3, ph: r() * 6, c: cols[Math.floor(r() * cols.length)] }),
+      step: (m, dt, LW) => { m.y += m.vy * dt; m.u += (m.vx * dt) / LW; m.ph += dt; if (m.y > 94) m.y = -3; if (m.u < -0.02) m.u = 1.02; },
+      draw: (dot, m, x, t, still) => { const w = still ? 0 : Math.round(Math.sin(m.ph * 1.5) * 2); dot(x + w, m.y, m.c); dot(x + w + 1, m.y, m.c); },
+    },
+    fireflies: { // a few warm blinks over the sea and the shore
+      init: (r, m, cols) => ({ u: r(), y: 66 + r() * 28, ph: r() * 6, c: cols[0] }),
+      step: (m, dt) => { m.ph += dt * 0.6; },
+      draw: (dot, m, x, t, still) => { const lit = still || Math.floor(m.ph * 2) % 3 !== 0; if (!lit) return; const w = still ? 0 : Math.round(Math.sin(m.ph * 1.3) * 3), h = still ? 0 : Math.round(Math.cos(m.ph) * 2); dot(x + w, m.y + h, m.c); dot(x + w + 1, m.y + h, m.c + "66"); dot(x + w - 1, m.y + h, m.c + "66"); },
+    },
+  };
+
+  /* One row of data per occasion; the code below only reads it.
+       sky   four wide bands, top to bottom (sunrise-side band last, at the horizon)
+       sea   three flat bands from the horizon to the shore
+       sand  back = dune behind the party, dry = the play ground, wet = shoreline, front = shaded strip
+       halo  [inner, outer] of the sun's ring; path = the shimmer on the water
+       far   haze colour of the far-off islet palms
+       decor "bunting" | "lights" | "fairy" strung between the palms (colours in `bulbs`)
+       ambient [kind, colours, motes per 200 px]
+       gulls, stars, hearts: counts; hat, sandman: Christmas extras */
+  const MOODS = {
+    birthday: {
+      sky: ["#8fb2e6", "#b9c4ea", "#f0c4c0", "#f6c3a0"], sea: ["#8fc3d0", "#74aec4", "#5f9ab5"], horizon: "#fde2b8",
+      sand: { back: "#e2bc90", dry: "#d0a574", wet: "#ac7f5c", front: "#c49a6c", speck: ["#bb8e60", "#dcb386"] },
+      halo: ["#ffeaa0", "#ffc09a"], path: ["#ffeaa0", "#ffc09a"], far: "#5d6f9e",
+      decor: "bunting", bulbs: ["#f4978e", "#ffeaa0", "#a5e3a9", "#8fa8f5", "#ffc4dd"],
+      ambient: [["confetti", ["#f4978e", "#ffeaa0", "#a5e3a9", "#8fa8f5", "#ffc4dd"], 9]],
+      gulls: 3, stars: 0, hearts: 0, hat: false, sandman: false,
+    },
+    christmas: {
+      sky: ["#3b4783", "#66589b", "#b06592", "#e8957f"], sea: ["#a1799f", "#6b6aa0", "#4a5688"], horizon: "#ffc9a0",
+      sand: { back: "#b38f74", dry: "#a07b66", wet: "#765850", front: "#906d58", speck: ["#8c6a58", "#b38f74"] },
+      halo: ["#ffd89a", "#e8957f"], path: ["#ffd89a", "#f0a47f"], far: "#2f3766",
+      decor: "lights", bulbs: ["#ff6b6b", "#7ae08f", "#ffe27a", "#8fd0ff"],
+      ambient: [["twinkle", ["#fffaf2", "#dcfbff", "#ffe9a8"], 10]],
+      gulls: 0, stars: 14, hearts: 0, hat: true, sandman: true,
+    },
+    anniversary: {
+      sky: ["#6f5f9f", "#ad7ba4", "#e39a9c", "#f7c392"], sea: ["#cf93a2", "#9a7ba6", "#745f98"], horizon: "#ffd9a8",
+      sand: { back: "#c9a088", dry: "#b3836a", wet: "#8a6355", front: "#a2745c", speck: ["#9a6c58", "#c79c82"] },
+      halo: ["#ffe2a8", "#f3a897"], path: ["#ffe2a8", "#f3a897"], far: "#4b4378",
+      decor: "fairy", bulbs: ["#fff2c0", "#ffd6e2"],
+      ambient: [["petals", ["#ffb3cb", "#ff8fb1", "#ffd6e2"], 7], ["fireflies", ["#fff0a0"], 5]],
+      gulls: 2, stars: 12, hearts: 3, hat: false, sandman: false,
+    },
+  };
+  MOODS.default = { ...MOODS.birthday, decor: null, ambient: [] };
 
   HB.packs.sceneries["beach-sunset"] = {
     id: "beach-sunset",
-    sprites: { sun: SUN, gull: GULL, boat: BOAT, palm: PALM, dolphin: DOLPHIN },
-    // additions only: the dusk sky and sea, sand, and palm wood and shade
-    palette: { V: "#8f74c0", U: "#b98ccf", H: "#8c82cf", E: "#6f68b8", J: "#f8dcae", I: "#e9bf8c", Z: "#c8936f", M: "#a5705a", X: "#4f9a88" },
-    skyTop: "V",          // colour of the extra sky rows on tall screens
+    sprites: { sun: SUN, gull: GULL, boat: BOAT, palm: PALM, dolphin: DOLPHIN, sandman: SANDMAN },
+    // additions only: V is the sky-top colour (set per mood), then palm wood/leaf, shadow and sand tones
+    palette: { V: "#8fb2e6", J: "#8fcf9a", Q: "#4f9a80", X: "#2f6360", Z: "#a06c52", M: "#74493f", I: "#8c6048", H: "#e3bf92" },
+    skyTop: "V",          // colour of the extra sky rows on tall screens (set from the mood in bake)
     label: "palm trees by a sunset sea", // for the stage's screen-reader label
     ground: "sand",       // what a tap on the floor lands on, for hints
     shadow: "I",          // the ground shadow under the character
     tapSpark: "W",        // the specks a tap on the ground kicks up
     hint: "Psst... the sun is about to set",
+    moods: MOODS,
 
     create(env) {
       const { draw, dot, rand, pick, seeded, REDUCED } = env;
-      let gulls = [];
+      const mood = MOODS[env.occasion] || MOODS.default;
+      let gulls = [], motes = [];
       const sun = { x: 0, y: HORIZON - 9 };
       let sunClicks = 0, sunSet = false, leapT0 = -Infinity, landed = true;
+
+      /* The edge palms (base off-screen) and the far islet palms, with their crowns:
+         the string of bunting or lights hangs between the crowns. */
+      function palms() {
+        const LW = env.LW;
+        const far = [Math.round(LW * 0.2), Math.round(LW * 0.6)].map((x) => ({ x, y: HORIZON - FAR.grid.length + 1 }));
+        const chain = [{ x: 5, y: 34 + NEAR.crown[1] }, ...far.map((p) => ({ x: p.x + FAR.crown[0], y: p.y + FAR.crown[1] })), { x: LW - 6, y: 34 + NEAR.crown[1] }];
+        return { far, chain };
+      }
 
       /* Called on every resize, after the engine has laid out its own parts.
          Keeps the gulls' places so nothing jumps when the window changes. */
@@ -144,75 +246,102 @@ window.HB = window.HB || {};
         sun.x = Math.round(LW * 0.4);
         const r = seeded(9);
         const prev = gulls.map((g) => g.x);
-        gulls = Array.from({ length: 3 + Math.round(SKY / 40) }, (_, i) => ({
-          x: r() * LW, y: 12 + Math.floor(r() * 34) - Math.floor(r() * SKY * 0.8), vx: (8 + r() * 6) * (i % 2 ? 1 : -1), ph: r() * 6,
+        gulls = Array.from({ length: mood.gulls ? mood.gulls + Math.round(SKY / 60) : 0 }, (_, i) => ({
+          x: r() * LW, y: 12 + Math.floor(r() * 30) - Math.floor(r() * SKY * 0.8), vx: (6 + r() * 4) * (i % 2 ? 1 : -1), ph: r() * 6,
         }));
         gulls.forEach((g, i) => { if (prev[i] != null) g.x = prev[i]; }); // no jump on resize
+        const rm = seeded(21);
+        motes = [];
+        for (const [kind, cols, per] of mood.ambient) {
+          const n = Math.max(2, Math.round((LW / 200) * per));
+          for (let i = 0; i < n; i++) motes.push({ kind, ...AMBIENT[kind].init(rm, null, cols), cols });
+        }
       }
 
       /* Paints the static background into `b`, an LW x LH 2d context. */
       function bake(b) {
         const { LW, LH, GROUND } = env;
         const r = seeded(42);
-        const day = [[0, "V"], [10, "U"], [24, "m"], [38, "R"], [50, "O"], [58, "Y"]];
-        const dusk = [[0, "P"], [10, "V"], [24, "U"], [38, "m"], [50, "R"], [58, "O"]];
-        const bands = sunSet ? dusk : day;
-        const fade = (y, x, list) => { // pick the band colour for row y, dithering across each seam
-          let col = list[0][1];
-          for (let i = 0; i < list.length; i++) {
-            const [by, c] = list[i];
-            if (y >= by + 3) col = c;
-            else if (y >= by - 3 && i > 0) { col = BAYER[y & 3][x & 3] < ((y - (by - 3)) / 6) * 16 ? c : list[i - 1][1]; break; }
-            else break;
-          }
-          return col;
+        const dim = (c) => (sunSet ? mix(c, NIGHT, 0.45) : c);
+        const sky = mood.sky.map(dim), starts = [0, 18, 34, 48];
+        env.P.V = sky[0]; // the extra rows on tall screens continue the top band
+        // pick the tone for row y: wide flat bands, blended by a 2 px ordered seam at each edge
+        const tone = (y, x, list, at) => {
+          let i = at.length - 1;
+          while (i > 0 && y < at[i]) i--;
+          if (i > 0 && y - at[i] < 2) return BAYER[y & 3][x & 3] < (y - at[i] + 1) * 5.4 ? list[i] : list[i - 1];
+          return list[i];
         };
 
         // sky
-        for (let y = 0; y < HORIZON; y++) for (let x = 0; x < LW; x++) dot(b, x, y, fade(y, x, bands));
-        // streaky clouds, each a long row over a shorter shadow row
-        for (let i = 0; i < Math.max(5, LW / 40); i++) {
-          const y = 14 + Math.floor(r() * 38), len = 12 + Math.floor(r() * 22), x0 = Math.floor(r() * LW) - 6;
-          const [top, under] = sunSet ? ["D", "P"] : y < 26 ? ["D", "P"] : y < 42 ? ["p", "m"] : ["Y", "O"];
+        for (let y = 0; y < HORIZON; y++) for (let x = 0; x < LW; x++) dot(b, x, y, tone(y, x, sky, starts));
+        // a few long, low-contrast cloud streaks
+        for (let i = 0; i < Math.max(3, Math.round(LW / 60)); i++) {
+          const y = 14 + Math.floor(r() * 32), len = 14 + Math.floor(r() * 18), x0 = Math.floor(r() * LW) - 6;
+          const base = tone(y, 0, sky, starts);
+          const top = mix(base, "#ffffff", 0.22), under = mix(base, "#3a2a5a", 0.12);
           for (let k = 0; k < len; k++) dot(b, x0 + k, y, top);
           for (let k = 3; k < len - 4; k++) dot(b, x0 + k, y + 1, under);
         }
-        // the first stars, once the sun has set
-        if (sunSet) for (let i = 0; i < LW / 5; i++) dot(b, Math.floor(r() * LW), Math.floor(r() * 36), r() < 0.5 ? "W" : "C");
-
-        // sea: peach at the horizon, deepening to violet at the shore
-        const sea = sunSet ? [[HORIZON, "m"], [66, "U"], [72, "H"], [80, "E"]] : [[HORIZON, "R"], [65, "m"], [71, "U"], [78, "H"], [84, "E"]];
-        for (let x = 0; x < LW; x++) for (let y = HORIZON; y < shoreY(x); y++) dot(b, x, y, fade(y, x, sea));
-        for (let i = 0; i < LW / 2; i++) { // still ripples
-          const x = Math.floor(r() * LW), y = HORIZON + 3 + Math.floor(r() * 20);
-          if (y < shoreY(x) - 2) { dot(b, x, y, y < 72 ? "p" : "U"); dot(b, x + 1, y, y < 72 ? "p" : "U"); }
+        // heart-shaped clouds (anniversary)
+        const HEART = [".XX.XX.", "XXXXXXX", "XXXXXXX", ".XXXXX.", "..XXX..", "...X..."];
+        for (let i = 0; i < mood.hearts; i++) {
+          const hx = Math.round(((i + 0.55) / mood.hearts) * LW + (i % 2 ? 10 : -6)), hy = 12 + ((i * 17) % 26);
+          HEART.forEach((row, yy) => [...row].forEach((ch, xx) => {
+            if (ch === "X") dot(b, hx + xx, hy + yy, yy === 0 || (yy === 1 && xx < 3) ? "#ffe2ea" : yy > 3 ? "#e9a0b8" : "#f7bccc");
+          }));
         }
-        draw(b, BOAT, Math.round(LW * 0.72), HORIZON - 6);
-        for (let x = 0; x < LW; x++) dot(b, x, HORIZON, sunSet ? "R" : "Y"); // the horizon line
+        // stars: a few for the mood, plenty once the sun has set
+        const nStars = sunSet ? Math.round(LW / 8) : mood.stars;
+        for (let i = 0; i < nStars; i++) dot(b, Math.floor(r() * LW), Math.floor(r() * 30), r() < 0.5 ? "W" : "C");
 
-        // sand: wet near the water, dry and dithered to shade at the bottom
+        // sea: three flat bands, peach-lit at the horizon
+        const sea = mood.sea.map(dim), seaAt = [HORIZON, 69, 78];
+        for (let x = 0; x < LW; x++) for (let y = HORIZON; y < shoreY(x); y++) dot(b, x, y, tone(y, x, sea, seaAt));
+        for (let i = 0; i < LW / 5; i++) { // still ripples, barely lighter than the water
+          const x = Math.floor(r() * LW), y = HORIZON + 3 + Math.floor(r() * 20);
+          if (y < shoreY(x) - 2) { const c = mix(tone(y, x, sea, seaAt), "#ffffff", 0.16); dot(b, x, y, c); dot(b, x + 1, y, c); }
+        }
+        // the far islets with their small palms, then the sailboat
+        const { far } = palms();
+        const farC = dim(mood.far);
+        for (const p of far) {
+          for (let k = -5; k <= 8; k++) dot(b, p.x + 4 + k, HORIZON, farC);
+          for (let k = -3; k <= 6; k++) dot(b, p.x + 4 + k, HORIZON - 1, farC);
+          FAR.grid.forEach((row, yy) => [...row].forEach((ch, xx) => { if (ch !== ".") dot(b, p.x + xx, p.y + yy, farC); }));
+        }
+        const bx = Math.round(LW * 0.72), by = HORIZON - 6;
+        draw(b, BOAT, bx, by);
+        if (mood.hat) { // a Santa hat on the mast
+          dot(b, bx + 2, by - 1, "#e04848"); dot(b, bx + 3, by - 1, "#e04848"); dot(b, bx + 3, by - 2, "#e04848"); dot(b, bx + 4, by - 3, "W");
+        }
+        for (let x = 0; x < LW; x++) if (!far.some((p) => x >= p.x - 1 && x <= p.x + 12)) dot(b, x, HORIZON, dim(mood.horizon)); // the horizon line
+
+        // sand: wet near the water, a lighter dune behind, the mid-value play ground, a shaded strip in front
+        const S = mood.sand;
         for (let x = 0; x < LW; x++) {
           const sy = shoreY(x);
           for (let y = sy; y < LH; y++) {
-            let col = y < sy + 3 ? "I" : "J";
-            const d = y - (GROUND + 6);
-            if (d >= 0 && col === "J") col = BAYER[y & 3][x & 3] < Math.min(16, d * 3) ? "I" : "J";
+            let col;
+            if (y < sy + 3) col = S.wet;
+            else col = tone(y, x, [S.back, S.dry, S.front], [0, GROUND - 4, GROUND + 12]);
             dot(b, x, y, col);
           }
         }
-        // glints, shells and little drifts
-        for (let i = 0; i < LW / 3; i++) {
-          const x = Math.floor(r() * LW), y = shoreY(x) + 4 + Math.floor(r() * 24);
+        // sparse, low-contrast speckle, a few shells in the dune
+        for (let i = 0; i < LW / 5; i++) {
+          const x = Math.floor(r() * LW), y = shoreY(x) + 4 + Math.floor(r() * 26);
           if (y >= LH - 1) continue;
           const k = r();
-          if (k < 0.35) { dot(b, x, y, "W"); dot(b, x + 1, y, "W"); }
-          else if (k < 0.55) dot(b, x, y, "Y");
-          else if (k < 0.7) { dot(b, x, y, "p"); dot(b, x + 1, y, "m"); } // a shell
-          else { dot(b, x, y, "I"); dot(b, x + 1, y, "I"); dot(b, x + 2, y, "I"); }
+          if (k < 0.45) { dot(b, x, y, S.speck[0]); dot(b, x + 1, y, S.speck[0]); }
+          else if (k < 0.85) dot(b, x, y, S.speck[1]);
+          else if (y < GROUND - 3) { dot(b, x, y, "p"); dot(b, x + 1, y, "m"); } // a shell, in the dune only
         }
-        // palm trees stand on the sand, at the edges where the party is not
-        draw(b, PALM, Math.round(LW * 0.04) - 4, 54);
-        draw(b, PALM, Math.round(LW * 0.52), 57, { flip: true });
+        // a sand snowman far back on the dune, between the tree and the table
+        if (mood.sandman) draw(b, SANDMAN, Math.round(LW * 0.56), shoreY(Math.round(LW * 0.56)) + 3);
+        // the two big palms frame the edges; their bases are off-screen, their crowns above the party
+        draw(b, PALM, -16, 34);
+        draw(b, PALM, LW - 20, 34, { flip: true });
       }
 
       /* Drift. Only called when the player has not asked for reduced motion. */
@@ -224,41 +353,72 @@ window.HB = window.HB || {};
           if (g.x < -6) g.x = LW + 4;
           if (g.x > LW + 6) g.x = -4;
         }
+        for (const m of motes) AMBIENT[m.kind].step(m, dt, LW);
       }
 
-      // behind everything: the sun on the horizon, its halo and its path on the water, the gulls, the leaping dolphin
+      // bunting, string lights or fairy lights, strung between the palm crowns
+      function drawDecor(ctx, t) {
+        if (!mood.decor) return;
+        const { chain } = palms();
+        const beat = REDUCED ? 0 : Math.floor(t * 1.5);
+        const wire = mood.decor === "fairy" ? "#8a6a7a" : "#3b2f55";
+        chain.slice(1).forEach((b2, s) => {
+          const a = chain[s], len = b2.x - a.x, sag = Math.round(len * 0.06) + 2;
+          for (let x = 0; x <= len; x++) {
+            const u = x / len, y = Math.round(a.y + (b2.y - a.y) * u + sag * 4 * u * (1 - u));
+            dot(ctx, a.x + x, y, wire);
+            const i = Math.floor(x / 7);
+            if (x % 7 !== 3) continue;
+            const col = mood.bulbs[(i + s) % mood.bulbs.length];
+            if (mood.decor === "bunting") { dot(ctx, a.x + x - 1, y + 1, col); dot(ctx, a.x + x, y + 1, col); dot(ctx, a.x + x + 1, y + 1, col); dot(ctx, a.x + x - 1, y + 2, col); dot(ctx, a.x + x, y + 2, col); dot(ctx, a.x + x + 1, y + 2, col); dot(ctx, a.x + x, y + 3, col); }
+            else {
+              const on = REDUCED || (beat + i + s) % 3 !== 0;
+              const c = on ? col : mix(col, "#3b2f55", 0.6);
+              const big = mood.decor === "lights"; // string lights are 2x2 with a soft glow, fairy lights are single dots
+              if (on) for (const [gx, gy] of big ? [[-1, 1], [-1, 2], [2, 1], [2, 2], [0, 3], [1, 3], [0, 0], [1, 0]] : [[-1, 1], [1, 1]]) dot(ctx, a.x + x + gx, y + gy, col + "44");
+              for (const [gx, gy] of big ? [[0, 1], [1, 1], [0, 2], [1, 2]] : [[0, 1]]) dot(ctx, a.x + x + gx, y + gy, c);
+            }
+          }
+        });
+      }
+
+      // behind everything: the lights, the sun on the horizon, its halo and its path on the water, ambient motes, the gulls, the leaping dolphin
       function drawBack(ctx, t) {
+        drawDecor(ctx, t);
         const sx = sun.x + 6, sy = sun.y + 6;
         ctx.save();
         ctx.beginPath();
         ctx.rect(0, -env.SKY, env.LW, HORIZON + env.SKY);
         ctx.clip(); // the sea hides everything below the horizon
-        for (let y = -16; y <= 16; y++) for (let x = -16; x <= 16; x++) {
+        for (let y = -14; y <= 14; y++) for (let x = -14; x <= 14; x++) {
           const d = Math.hypot(x + 0.5, y + 0.5);
-          if (d > 7 && d < 15 && (x + y) % 2 === 0) dot(ctx, sx + x - 0.5, sy + y - 0.5, sunSet ? (d < 11 ? "R" : "m") : d < 10 ? "Y" : d < 13 ? "O" : "R");
+          if (d > 7 && d < 13 && (x + y) % 2 === 0) dot(ctx, sx + x - 0.5, sy + y - 0.5, sunSet ? mix(mood.halo[1], NIGHT, 0.4) : d < 10 ? mood.halo[0] : mood.halo[1]);
         }
         if (!sunSet) {
-          const spin = REDUCED ? 0 : t * 0.3;
+          const spin = REDUCED ? 0 : t * 0.2;
           for (let k = 0; k < 8; k++) {
             const a = spin + (k * Math.PI) / 4;
-            for (let r = 8; r < 11; r++) dot(ctx, sx - 0.5 + Math.cos(a) * r, sy - 0.5 + Math.sin(a) * r, r === 8 ? "Y" : "O");
+            for (let r = 8; r < 11; r++) dot(ctx, sx - 0.5 + Math.cos(a) * r, sy - 0.5 + Math.sin(a) * r, r === 8 ? mood.halo[0] : mood.halo[1]);
           }
           draw(ctx, SUN, sun.x, sun.y);
         }
         ctx.restore();
 
-        // its path on the water: short dashes that widen toward you and shimmer
-        const beat = REDUCED ? 0 : Math.floor(t * 3);
+        // its path on the water: short dashes that widen toward you and shimmer slowly
+        const beat = REDUCED ? 0 : Math.floor(t * 1.5);
         for (let y = HORIZON + 2; y < 86; y += 2) {
           const half = 2 + Math.round((y - HORIZON) * 0.4);
           for (let k = -half; k <= half; k++) {
-            if ((k * 7 + y * 13 + beat * (y % 3 + 1)) % 5 !== 0) continue;
-            dot(ctx, sx + k, y, sunSet ? "p" : Math.abs(k) < half / 2 ? "Y" : "O");
+            if ((k * 7 + y * 13 + beat * (y % 3 + 1)) % 6 !== 0) continue;
+            dot(ctx, sx + k, y, sunSet ? mix(mood.path[1], NIGHT, 0.35) : Math.abs(k) < half / 2 ? mood.path[0] : mood.path[1]);
           }
         }
 
+        // ambient motes: a few, slow, with every mote in front of the sky but behind the party
+        for (const m of motes) AMBIENT[m.kind].draw((x, y, c) => dot(ctx, x, y, c), m, Math.round(m.u * env.LW), t, REDUCED);
+
         for (const g of gulls) {
-          const frame = REDUCED ? 0 : Math.floor(g.ph * 3) % 2;
+          const frame = REDUCED ? 0 : Math.floor(g.ph * 2.5) % 2;
           draw(ctx, GULL[frame], g.x, g.y + (REDUCED ? 0 : Math.round(Math.sin(g.ph * 1.1) * 2)), { flip: g.vx < 0 });
         }
 
@@ -275,7 +435,6 @@ window.HB = window.HB || {};
           ctx.restore();
         }
       }
-
       // the waves: foam creeps up the sand and slips back, a little differently every second
       function drawMid(ctx, t) {
         const tt = REDUCED ? 0 : t;
