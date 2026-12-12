@@ -427,6 +427,9 @@ window.HB = window.HB || {};
     page: { bg: "#ead9ee", check: "rgba(255, 250, 242, 0.30)" },
     // a second animal of the character's species walks in after the title screen (see birthday.js, "COMBO DATA")
     partner: true,
+    /* hushed: the party slows to half pace (fewer balloons, sparse sparkles) and the moments are about
+       the two animals together. Read as env.intent by the packs. */
+    intent: { tone: "hushed", pace: 0.5 },
     /* The goals, in the order of the goals sheet. "trick" is the character's signature goal.
        lanterns and roses are this occasion's own games (below). The engine unlocks pop, fw and the
        rest by id; a built-in this list leaves out still plays its trigger and unlocks nothing. Seven goals.
