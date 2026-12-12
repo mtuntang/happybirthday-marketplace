@@ -185,8 +185,8 @@ window.HB = window.HB || {};
        and a darker, clearer ground so the characters stand out */
     birthday: {
       label: "bunting under a smiling sun",
-      colors: { mwFb: "#aeb2ea", mwNb: "#4f9a6e", mwEb: "#86cf93", mwGb: "#6cb67f", mwG2b: "#5ba470", mwSb: "#356f55" },
-      sky: [[0, "N"], [34, "S"], [62, "C"]],
+      colors: { mwBt: "#bcd2f2", mwBm: "#d2e3f4", mwBl: "#f4ebc9", mwFb: "#bcc3ea", mwNb: "#a3d6ae", mwEb: "#c9ecc9", mwGb: "#8fcc9d", mwG2b: "#82c092", mwSb: "#4f8f6c" },
+      sky: [[0, "mwBt"], [34, "mwBm"], [62, "mwBl"]],
       far: "mwFb", farCap: null, near: "mwNb", nearEdge: "mwEb",
       ground: "mwGb", ground2: "mwG2b", groundEdge: "L", shadow: "mwSb",
       tuft: "L", flowers: ["p", "Y", "W"],
@@ -202,9 +202,9 @@ window.HB = window.HB || {};
     christmas: {
       label: "string lights over a snowy meadow",
       colors: {
-        mwXt: "#a9b1e6", mwXm: "#cdd1f0", mwXl: "#f5e8ee", mwFx: "#8e94cd", mwNx: "#2f7b62", mwEx: "#bfe3d8",
-        mwGx: "#62a888", mwG2x: "#529a7a", mwSx: "#2c6651", mwSnow: "#f4f6ff", mwPine: "#2a6b57", mwCordX: "#3d7c63",
-        mwRed: "#e8474f", mwGold: "#ffd24a", mwGreen: "#3fb36a", mwBlue: "#5aa0ff", mwCx: "#fbfaff", mwCxs: "#d0d3ec",
+        mwXt: "#b3bbe8", mwXm: "#cdd2ee", mwXl: "#eedde4", mwFx: "#a6aadb", mwNx: "#7cbb9e", mwEx: "#cfeadf",
+        mwGx: "#86c2a2", mwG2x: "#79b696", mwSx: "#3f7f66", mwSnow: "#eef0fb", mwPine: "#4d9179", mwCordX: "#5f9a82",
+        mwRed: "#e46a70", mwGold: "#ffd66a", mwGreen: "#58c183", mwBlue: "#7db4f5", mwCx: "#f6f3fb", mwCxs: "#d3d5ec",
       },
       sky: [[0, "mwXt"], [32, "mwXm"], [62, "mwXl"]],
       far: "mwFx", farCap: "mwSnow", near: "mwNx", nearEdge: "mwEx",
@@ -222,8 +222,8 @@ window.HB = window.HB || {};
     anniversary: {
       label: "fairy lights under a golden sky",
       colors: {
-        mwAt: "#8d90d2", mwAm: "#c9a4d2", mwAl: "#ffd3b0", mwFa: "#8b80bb", mwNa: "#3e7d68", mwEa: "#7fb894",
-        mwGa: "#609e78", mwG2a: "#538f6b", mwSa: "#2e5d4c", mwCa: "#ffe6ea", mwCas: "#e5a9c8",
+        mwAt: "#bab4e6", mwAm: "#e0c3e2", mwAl: "#fbddc9", mwFa: "#b8a9dc", mwNa: "#95c8a6", mwEa: "#c3e3c6",
+        mwGa: "#93c9a4", mwG2a: "#86bd98", mwSa: "#547f6b", mwCa: "#fbe3ea", mwCas: "#e8b8d0",
       },
       sky: [[0, "mwAt"], [30, "mwAm"], [58, "mwAl"]],
       far: "mwFa", farCap: null, near: "mwNa", nearEdge: "mwEa",

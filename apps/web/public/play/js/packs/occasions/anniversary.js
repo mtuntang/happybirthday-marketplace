@@ -424,7 +424,7 @@ window.HB = window.HB || {};
   HB.packs.occasions.anniversary = {
     id: "anniversary",
     // the page around the card: soft gingham behind the canvas (style.css)
-    page: { bg: "#ead9ee", check: "rgba(255, 250, 242, 0.30)" },
+    page: { bg: "#e9dbf0", check: "rgba(255, 250, 242, 0.30)" },
     // a second animal of the character's species walks in after the title screen (see birthday.js, "COMBO DATA")
     partner: true,
     /* hushed: the party slows to half pace (fewer balloons, sparse sparkles) and the moments are about

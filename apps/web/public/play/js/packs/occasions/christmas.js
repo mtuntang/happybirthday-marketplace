@@ -575,7 +575,7 @@ window.HB = window.HB || {};
   HB.packs.occasions.christmas = {
     id: "christmas",
     // the page around the card: soft gingham behind the canvas (style.css)
-    page: { bg: "#cfe3d6", check: "rgba(255, 250, 242, 0.30)" },
+    page: { bg: "#d3e6d9", check: "rgba(255, 250, 242, 0.30)" },
     // cozy: fewer balloons, slower sparkles
     intent: { tone: "cozy", pace: 0.7 },
     /* The goals, in the order of the goals sheet. "trick" is the character's signature goal;
