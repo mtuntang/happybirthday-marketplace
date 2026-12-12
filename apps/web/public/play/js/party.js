@@ -100,6 +100,7 @@
   // The hero is read-only here, plus the two things a game may ask of it.
   const env = Object.freeze({
     get LW() { return LW; }, get SKY() { return SKY; },
+    occasion: occasion.id, // a scenery dresses itself for the occasion (its `moods` table)
     LH, GROUND, FEET, REDUCED, TARGET, state, P, draw, dot, rand, pick, seeded, clamp, inBox,
     particles, sfx, floatText, burst, rebake: bakeBackground,
     // a pack's own goals: a typo should fail loudly, not leave the reward out of reach

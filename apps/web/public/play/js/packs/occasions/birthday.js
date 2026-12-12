@@ -303,6 +303,8 @@ window.HB = window.HB || {};
 
   HB.packs.occasions.birthday = {
     id: "birthday",
+    // the page around the card: soft gingham behind the canvas (style.css)
+    page: { bg: "#ffc9df", check: "rgba(255, 250, 242, 0.24)" },
     // the goals, in the order of the goals sheet. "trick" is the character's signature goal.
     goals: ["wish", "pop", "pet", "gifts", "pinata", "trick", "topgun"],
     games: { pinata: pinataGame },

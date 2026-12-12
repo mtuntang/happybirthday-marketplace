@@ -22,6 +22,11 @@ window.HB = window.HB || {};
   HB.params = params;
 
   const { character, occasion, scenery } = HB.pack, copy = occasion.copy;
+  // the page around the card takes the occasion's colours: { bg, check } as CSS colours (style.css)
+  if (occasion.page) {
+    document.body.style.setProperty("--page-bg", occasion.page.bg);
+    document.body.style.setProperty("--page-check", occasion.page.check);
+  }
   // the page's static text is neutral; the occasion pack words it
   $("start-title").replaceChildren(...copy.startTitle.flatMap((line, i) => (i ? [document.createElement("br"), line] : [line])));
   $("stage").setAttribute("aria-label", copy.stageLabel(character, scenery));
