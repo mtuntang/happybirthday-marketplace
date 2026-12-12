@@ -149,7 +149,72 @@ reactions: the scenery's members (`LW` and `SKY` getters, `LH`, `GROUND`, `REDUC
 `state`, `P`, `draw`, `dot`, `rand`, `pick`, `seeded`, `clamp`, `inBox`, `particles`,
 `sfx`, `floatText`, `burst`, `rebake`) plus `FEET`, `TARGET`, `unlock(id)`, `say(text)`,
 `hearts(x, y, n)`, `banner(text)`, the `table` and `centerpiece` layout getters, and a
-read-only `hero` with `x`, `y`, `headX`, `facing`, `width`, `walkTo(x, run)` and `jump()`.
+read-only `hero` with `x`, `y`, `headX`, `facing`, `width`, `walkTo(x, run)` and `jump()`; see "Combos" below for `on`, `ground`, `partner`, `intent`,
+`momentFound()` and the hero's `say`, `face` and `busy`.
+
+### Combos: events, ground, a partner, intent, moments
+
+Three packs make a card, and the interesting part is how they react to each other: the
+scenery says what the ground is (its `material`), the character how it touches it, the
+occasion what the party feels like. Everything below is optional data or an opt-in hook;
+a pack that declares none of it plays exactly as before. Validation lives in `packs.js`
+and throws at boot with the pack and the field.
+
+**Events.** `env.on(name, fn)` (any pack runtime: scenery, game, reactions, moment) returns an
+unsubscribe function. Handlers are notifications: the engine's defaults keep running (to
+replace one, use the existing hooks `onPet`, `pose`). A handler that throws is logged, not fatal.
+
+| event       | payload                                       | fires |
+| ----------- | --------------------------------------------- | ----- |
+| `step`      | `{ x, facing, foot, who, hop }`               | a foot lands in the walk (about every 4 px) or a hop ends; `x` is the body centre, `foot` 0/1, `who` `"hero"`/`"partner"`, `hop` true for a hopper's gait |
+| `land`      | `{ x, facing, who }`                          | a jump or hop lands (a hop also emits `step`) |
+| `candleOut` | `{ candle, index, all }`                      | a candle goes out; `all` on the last one |
+| `giftOpen`  | `{ gift, kind, x, y }`                        | a present opens |
+| `flyby`     | `{ phase, x, y, dir, roll? }`                 | `"enter"`, `"pass"` (about 15 times a second while it is over the screen; `roll` while barrel-rolling), `"exit"` |
+| `pet`       | `{ count, who }`                              | after a pet; the partner has its own count |
+| `tap`       | `{ x, y, took }`                              | every world tap, after routing. `took`: `"flyer"`, `"scenery"`, `"moment"`, a game id, `"balloon"`, `"candle"`, `"gift"`, `"ball"`, `"hero"`, `"partner"`, `"centerpiece"`, `"sky"`, `"ground"` |
+| `idle`      | `{ seconds }`                                 | once at 60 s with no input after the title screen, then every 30 s |
+| `drop`      | `{ item }`                                    | something core-dropped lands: `{ kind: "treat" \| "lid" \| "confetti" \| "item", x, y, sprite? }` (confetti: one landing in four). Items from `env.ground.drop` are passed as they are |
+
+**Ground.** A scenery declares `material` (data; shape in `meadow.js`'s header). Core reads only that:
+`prints` leave footprints on each `step` and a pair on each `land` (drawn between the scenery and the
+characters; they fade over `printFadeS`; `"wash"` prints go in half a second when the scenery calls
+`env.ground.clearPrints(xFrom, xTo)`), `fall` decides what treats, present lids, confetti and dropped items
+do on landing (`"land"` stops dead, which is today's; `bounce`, `sink` into the ground 2 px, `roll` and slow down),
+`smoke` shapes what blown-out candles give off (`fluff`, `flake`, `drift`, or the engine's grey `smoke`),
+and `sound` puts one low-pass filter and a level between the master gain and the speakers (set once, when the audio
+context is made; the welcome song is an `<audio>` element and is not filtered). A scenery with no material gets
+`HB.DEFAULT_MATERIAL`, which is today's behaviour. `env.ground` is
+`{ material, dig(x), drop({ sprite, x, y, vx, vy, life?, swaps?, kind? }), print(x, facing), clearPrints(a, b) }`.
+`dig(x)` kicks up a spray in the material's colours, plays a thump, calls `material.dig(env, x)` and returns its
+`{ sprite, name, sound? }` or null; what to do with the loot (drop it, carry it) is the caller's. `drop(item)`
+returns a live item (`x`, `y`, `landed`, `remove()`); at most 40 live at once.
+
+**Partner.** An occasion with `partner: true` gets a second animal of the same character, drawn through the
+hero's path with a coat swap (`character.partnerCoat`, `{ paletteKey: paletteKey }`; absent = `HB.DEFAULT_PARTNER_COAT`),
+an optional `occasion.partnerHat = { sprite, anchor }` and optional lines in `character.voice.partner = { idle, pet, hello }`.
+It walks in from the left edge when the title screen closes, wanders near the hero, faces it when idle, and
+naps when the hero does. It has the engine's own poses only. Taps go to the hero first; a tap that reaches the partner
+gives hearts and a `pet` event with `who: "partner"`, nothing else, and does not count toward the pet goal.
+`env.partner` is null without the flag, else `{ x, y, headX, facing, state, present, width, walkTo(x, run), jump(), say(text, secs), face(dir), busy(secs) }`;
+`present` turns true when it starts walking in.
+
+**Intent.** `occasion.intent = { tone: "loud" | "cozy" | "hushed", pace }` (default `{ loud, 1 }`), read as
+`env.intent`. `pace` (above 0, at most 3) scales only ambient spawning: the number of balloons, how soon they come
+back, how often the automatic sparkles fire. Tone is for packs to read; the engine does nothing else with it.
+
+**Moments.** `js/packs/moments/<occasion>-<scenery>-<character>.js` may register
+`HB.packs.moments["<occ>/<scen>/<char>"] = { id, hint?, create(env) }`. `boot.js` loads it after the three packs and
+ignores a missing file (the 404 is expected; the tests' console watchers skip that path). `create` returns a
+game-shaped runtime (`layout`, `update`, `drawBack/Mid/Front`, `click`, `next`; all optional) that runs after the
+scenery and before the occasion's games in every layer and in tap routing. A moment is never a goal. Its `hint` shows once in
+the hint line when `idle` fires, unless it called `env.momentFound()` first. `HB.game.moment` is `{ id, hint, next(), found() }` or null.
+
+**Hero choreography.** `env.hero` also has `say(text)`, `face(dir)` and `busy(seconds)`, which holds off the idle
+wander, the party hop and the nap so a pack can direct the hero (treats and the ball still win; `walkTo` and `jump` work as ever).
+
+Anything the engine adds on top of today's behaviour (prints, the partner's wandering, material smoke, dig sprays)
+draws its randomness from a seeded stream, never `Math.random`, so an untouched card plays the same way twice.
 
 Two rules keep the seams honest. `packages/spec/src/catalog.ts` is the only list
 of packs, and the schema's enums derive from it. A test checks that every catalog

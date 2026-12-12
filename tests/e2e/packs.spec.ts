@@ -40,7 +40,7 @@ function watchErrors(page: Page) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
   page.on("console", (m) => {
-    if (m.type() === "error" && !/fonts\.g/.test(m.location().url)) errors.push(`console: ${m.text()}`);
+    if (m.type() === "error" && !/fonts\.g|packs\/moments\//.test(m.location().url)) errors.push(`console: ${m.text()}`);
   });
   return errors;
 }

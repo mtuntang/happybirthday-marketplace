@@ -21,7 +21,24 @@
        done or waiting. The tests tap it. A game ends by calling env.unlock(id).
        `env` is the scenery's env plus: unlock(id), say(text), hearts(x, y, n),
        banner(text), FEET, TARGET, table, centerpiece, and hero { x, y, headX,
-       facing, width, walkTo(x, run), jump() }. See docs/architecture.md.
+       facing, width, walkTo(x, run), jump(), say(text), face(dir), busy(seconds) }, and the
+       combo members: on(name, fn), ground, partner, intent, momentFound().
+       See docs/architecture.md ("Combos").
+
+   COMBO DATA (all optional; absent = the engine's own behaviour)
+     intent: { tone: "loud" | "cozy" | "hushed", pace: number }
+       What this occasion feels like. `pace` (default 1, above 0, at most 3) scales only the
+       ambient spawn rates: how many balloons float up and how often they come back, and how
+       often the automatic sparkles go off. Read by packs as env.intent. Absent = { loud, 1 }.
+     partner: true
+       Adds a second animal of the character's species (the character pack's `partnerCoat`
+       and `voice.partner` dress it). It walks in from the left edge once the title screen is
+       gone, stays near the hero and faces it when idle. Packs see it as env.partner.
+     partnerHat: { sprite, anchor }
+       The hat the partner wears; anchor is one of the character's anchors. Absent = none.
+     The scenery's `material` is described in meadow.js, the per-combo moment files in
+     js/packs/moments/birthday-meadow-pup.js. A pack subscribes to the engine's events with
+     env.on(name, fn): step, land, candleOut, giftOpen, flyby, pet, tap, idle, drop.
    ========================================================================== */
 window.HB = window.HB || {};
 

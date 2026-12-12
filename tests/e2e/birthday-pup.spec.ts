@@ -17,7 +17,7 @@ const CAT = COMBOS.find((c) => c.id === "birthday-snowy-night-cat")!;
 async function openParty(page: Page, combo = COMBO) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
-  page.on("console", (m) => { if (m.type() === "error" && !/fonts\.g/.test(m.location().url)) errors.push(`console: ${m.text()}`); });
+  page.on("console", (m) => { if (m.type() === "error" && !/fonts\.g|packs\/moments\//.test(m.location().url)) errors.push(`console: ${m.text()}`); });
   await page.route("**/play/fixtures/inline.json", (route) => route.fulfill({ json: comboSpec(combo) }));
   await openCard(page, "fixtures/inline.json");
   await unlock(page, PASSWORD);

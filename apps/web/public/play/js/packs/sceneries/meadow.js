@@ -11,6 +11,23 @@
    Scenery props live in the back plane only; the ground stays clear.
 
    A scenery may ADD palette keys, never redefine a base one (see packs.js).
+
+   MATERIAL (optional data: what the ground is and does; absent = the engine's own behaviour)
+     material: {
+       id: "grass",                       // a name, for logs
+       prints: "none" | "keep" | "wash",  // footprints: none; kept until they fade; or kept until clearPrints() washes them
+       printColor: "<palette key>",       // required unless prints is "none"
+       printFadeS: 40,                    // seconds until a print is gone (absent = never; "wash" clears by env.ground.clearPrints(a, b))
+       fall: "land" | "bounce" | "sink" | "roll", // what treats, present lids, confetti and env.ground.drop items do on landing ("land" = stop dead, today's)
+       sound: { lowpass: 3200, gain: 0.8 }, // the master audio path: a low-pass filter (Hz) and a level, set once at boot
+       smoke: { kind: "smoke" | "fluff" | "flake" | "drift", colors: ["W", "g"] }, // what blown-out candles give off (colors: palette keys)
+       colors: ["G", "T"],                // optional: the specks a dig kicks up (default: printColor, then smoke colors, then tapSpark)
+       dig(env, x) { return { sprite, name, sound? } | null }, // what a dig at x turns up, called by env.ground.dig(x)
+     }
+   The runtime may use, beyond the helpers above (docs/architecture.md, "Combos"):
+     env.on(name, fn)   events: step, land, candleOut, giftOpen, flyby, pet, tap, idle, drop
+     env.ground         { material, dig(x), drop({ sprite, x, y, vx, vy }), print(x, facing), clearPrints(a, b) }
+     env.partner / env.intent / env.hero (x, y, headX, facing, state, width, walkTo, jump, say, face, busy)
    `create(env)` returns this scenery's runtime for one card; `env` is the
    engine's view of the world (sizes, helpers, and the effects it can fire).
    ========================================================================== */

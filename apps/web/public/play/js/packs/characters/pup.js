@@ -25,6 +25,15 @@
        tail?, dy?, face?, hat? } to draw a pose of its own: tail null hides
        the tail, face false skips the eye/mouth overlay, hat false hides the
        hat. drawFront draws over the character.
+
+     partnerCoat: { <palette key>: <palette key> }
+       The coat the partner animal wears on an occasion with `partner: true`: each key
+       is swapped for the other while the same sprites are drawn. Absent = the engine's
+       swap (the warm fur ramp goes cool, the cool one warm). Keys must exist in the palette.
+     voice.partner: { idle?: [lines], pet?: [lines], hello?: "line" }
+       What the partner says: wandering (falls back to voice.idle), when petted, and when
+       it arrives. Lines follow the same rules as the rest of voice (font glyphs only).
+     The partner always uses the engine's own poses; pose(), onPet and the rest are the hero's.
    ========================================================================== */
 window.HB = window.HB || {};
 
