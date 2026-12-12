@@ -10,6 +10,9 @@
    The spec names three packs (character, occasion, scenery). Each lives in
    js/packs/<kind>/<id>.js and registers itself in HB.packs; packs.js then
    resolves the three into HB.pack for the engine.
+   A fourth file is optional: the combo's own moment, js/packs/moments/
+   <occasion>-<scenery>-<character>.js, registered as HB.packs.moments["<o>/<s>/<c>"].
+   Most combos have none, so a missing file is ignored (its 404 is not an error).
    ========================================================================== */
 window.HB = window.HB || {};
 
@@ -18,12 +21,14 @@ window.HB = window.HB || {};
 
   // spec field -> folder under js/packs/ (and key in HB.packs)
   const PACK_DIRS = { character: "characters", occasion: "occasions", scenery: "sceneries" };
-  HB.packs = { characters: {}, occasions: {}, sceneries: {} };
+  HB.packs = { characters: {}, occasions: {}, sceneries: {}, moments: {} };
 
-  // Each file needs the ones before it. Only the three packs the spec names load.
+  // Each file needs the ones before it. Only the three packs the spec names load, plus the combo's moment if it has one.
+  const OPTIONAL = (name) => name.startsWith("packs/moments/");
   function scripts(spec) {
     const packs = Object.entries(PACK_DIRS).map(([kind, dir]) => `packs/${dir}/${spec[kind]}`);
-    return ["sprites", "font", ...packs, "packs", "audio", "lock", "ui", "party"];
+    const moment = `packs/moments/${spec.occasion}-${spec.scenery}-${spec.character}`;
+    return ["sprites", "font", ...packs, moment, "packs", "audio", "lock", "ui", "party"];
   }
 
   function start(spec) {
@@ -33,6 +38,7 @@ window.HB = window.HB || {};
       const s = document.createElement("script");
       s.src = `js/${name}.js`;
       s.async = false;
+      if (OPTIONAL(name)) s.onerror = () => s.remove(); // a combo without a moment: carry on
       document.body.appendChild(s);
     }
   }

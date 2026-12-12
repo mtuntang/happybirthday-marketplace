@@ -10,7 +10,7 @@ const SHOTS = resolve("test-results/screenshots");
 function watch(page: import("@playwright/test").Page) {
   const problems: string[] = [];
   page.on("pageerror", (e) => problems.push(`pageerror: ${e.message}`));
-  page.on("console", (m) => m.type() === "error" && new URL(m.location().url || "http://x/").hostname === "127.0.0.1" && problems.push(`console: ${m.text()}`));
+  page.on("console", (m) => m.type() === "error" && !/packs\/moments\//.test(m.location().url) && new URL(m.location().url || "http://x/").hostname === "127.0.0.1" && problems.push(`console: ${m.text()}`));
   page.on("dialog", (d) => {
     problems.push(`dialog: ${d.message()}`);
     void d.dismiss();

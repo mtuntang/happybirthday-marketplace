@@ -129,8 +129,11 @@ window.HB = window.HB || {};
   });
   // ?attract (the landing page's level window): skip the title screen and show the scene itself, silent until a
   // visitor presses something. Nothing else changes, so the toolbar still works.
-  if (new URLSearchParams(location.search).has("attract") && !locked()) start.hidden = true;
+  const attract = new URLSearchParams(location.search).has("attract") && !locked();
+  if (attract) start.hidden = true;
   else if (!locked()) $("btn-start").focus();
+  // the world waits for this (the partner walks in, the idle clock starts): the title screen is gone or was never there
+  const hasBegun = () => started || attract;
 
   /* ---------------- toolbar ----------------------------------------- */
   const game = () => HB.game;
@@ -275,8 +278,22 @@ window.HB = window.HB || {};
   let hintI = 0;
   const hint = $("hint");
   hint.textContent = HINTS[0];
+  /* A line the world wants read (a combo's moment hint) takes the hint line for a while; the rotation waits. */
+  let pinnedUntil = 0, pinTimer = 0;
+  function swapHint(text) {
+    hint.classList.add("swap");
+    setTimeout(() => { hint.textContent = text; hint.classList.remove("swap"); }, 250);
+  }
+  function showHint(text, ms = 9000) {
+    pinnedUntil = performance.now() + ms;
+    clearTimeout(pinTimer);
+    pinTimer = setTimeout(() => swapHint(HINTS[hintI]), ms);
+    swapHint(text);
+    announce(text);
+  }
   if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     setInterval(() => {
+      if (performance.now() < pinnedUntil) return;
       hintI = (hintI + 1) % HINTS.length;
       hint.classList.add("swap");
       setTimeout(() => { hint.textContent = HINTS[hintI]; hint.classList.remove("swap"); }, 250);
@@ -286,7 +303,7 @@ window.HB = window.HB || {};
   function announce(msg) { live.textContent = msg; }
 
   HB.ui = {
-    openCard, updateGoals, announce, unlockReward, primeSong,
+    openCard, updateGoals, announce, unlockReward, primeSong, showHint, hasBegun,
     songPlaying: () => !!song && !song.paused,
   };
 })(window.HB);

@@ -2,14 +2,22 @@
    CHIPTUNE AUDIO (WebAudio, no files)
    Square/triangle oscillators + filtered noise. The AudioContext is created
    lazily on the first user gesture (browsers block autoplay otherwise).
+   The ground's material (HB.pack.material.sound: { lowpass, gain }) shapes
+   everything the engine plays: one low-pass BiquadFilter sits between the master
+   gain and the speakers, set once when the context is made. A scenery with no
+   sound block gets no filter and today's level. (The welcome song is an <audio>
+   element, outside WebAudio, so the filter does not touch it.)
    ========================================================================== */
 window.HB = window.HB || {};
 
 (function (HB) {
   "use strict";
 
-  let ac = null, master = null, noiseBuf = null;
+  let ac = null, master = null, noiseBuf = null, out = null;
   let muted = false;
+  const MASTER = 0.22;
+  const material = () => (HB.pack && HB.pack.material && HB.pack.material.sound) || null;
+  const level = () => (muted ? 0 : MASTER * (material() ? material().gain : 1));
   try { muted = localStorage.getItem("hb-muted") === "1"; } catch (_) { /* file:// or private mode */ }
 
   function ensure() {
@@ -17,9 +25,18 @@ window.HB = window.HB || {};
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       ac = new AC();
+      out = ac.destination;
+      const m = material();
+      if (m && m.lowpass) {
+        out = ac.createBiquadFilter();
+        out.type = "lowpass";
+        out.frequency.value = m.lowpass;
+        out.Q.value = 0.7; // no ringing at the cutoff: it should only dull the sound
+        out.connect(ac.destination);
+      }
       master = ac.createGain();
-      master.gain.value = muted ? 0 : 0.22;
-      master.connect(ac.destination);
+      master.gain.value = level();
+      master.connect(out);
       noiseBuf = ac.createBuffer(1, ac.sampleRate, ac.sampleRate);
       const d = noiseBuf.getChannelData(0);
       for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
@@ -31,7 +48,7 @@ window.HB = window.HB || {};
   function setMuted(v) {
     muted = v;
     try { localStorage.setItem("hb-muted", v ? "1" : "0"); } catch (_) { /* ignore */ }
-    if (master) master.gain.setTargetAtTime(v ? 0 : 0.22, ac.currentTime, 0.02);
+    if (master) master.gain.setTargetAtTime(level(), ac.currentTime, 0.02);
   }
 
   /* one oscillator note with a tiny attack/decay envelope */
@@ -146,8 +163,8 @@ window.HB = window.HB || {};
       if (master) {
         master.disconnect();
         master = ac.createGain();
-        master.gain.value = muted ? 0 : 0.22;
-        master.connect(ac.destination);
+        master.gain.value = level();
+        master.connect(out);
       }
     }
   }

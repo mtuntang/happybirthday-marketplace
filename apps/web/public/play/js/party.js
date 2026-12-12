@@ -26,6 +26,10 @@
   const { character, occasion, scenery: sceneryPack } = HB.pack;
   const A = character.anchors, voice = character.voice, copy = occasion.copy, flyer = occasion.flyer;
   const CS = character.sprites, OS = occasion.sprites;
+  // the combo layers (see docs/architecture.md, "Combos"): the ground's rules, what the occasion wants, the combo's moment
+  const MAT = HB.pack.material, MOMENT = HB.pack.moment;
+  const INTENT = Object.freeze({ tone: (occasion.intent || {}).tone || "loud", pace: (occasion.intent || {}).pace ?? 1 });
+  const PARTNER_ON = occasion.partner === true;
 
   const canvas = document.getElementById("stage");
   const ctx = canvas.getContext("2d");
@@ -54,11 +58,17 @@
   }
   const inBox = (x, y, bx, by, bw, bh) =>
     x >= bx - TOUCH && x < bx + bw + TOUCH && y >= by - TOUCH && y < by + bh + TOUCH;
+  // What the engine adds on top of today's behaviour (prints, partner, material smoke) draws from this seeded
+  // stream, never Math.random, so a card plays the same way twice.
+  const prand = seeded(0x51ed27);
+  const pr = (a, b) => a + prand() * (b - a);
+  const ppick = (a) => a[(prand() * a.length) | 0];
 
   /* ------------------------------------------------------------------ 2 */
   // Which goals a card has, and their order, come from the packs (HB.pack.goals, see packs.js):
   // the occasion lists them, the character names its trick, and either may bring its own game.
   const TARGET = Object.freeze({ pop: 10, pet: 5, fw: 5, fetch: 3 }); // what the counting goals count to
+  const IDLE_FIRST = 60, IDLE_EVERY = 30; // seconds without input before the `idle` event, then how often it repeats
   const goalCopy = copy.goals(character, TARGET);
   const GOALS = HB.pack.goals.map((g) => {
     const text = g.kind === "game" ? g.def.goal(character, TARGET) : g.kind === "trick" ? g.def.goal(TARGET) : goalCopy[g.id];
@@ -78,6 +88,8 @@
     celebrated: false, legend: false, rewarded: false,
     fetches: 0,
     jetT: Infinity, // countdown to the next automatic flyby
+    begun: false, beganAt: 0, // the title screen is gone: the partner walks in, the idle clock starts
+    idleN: 0, hinted: false, momentFound: false, partnerPets: 0,
   };
 
   const balloons = [], particles = [], floaters = [], rockets = [];
@@ -90,10 +102,109 @@
     anim: 0, idleT: 3, blinkT: 3, happyT: 0, mouthT: 0,
     target: null, run: false, eatT: 0, zT: 0,
     bubble: null, bubbleT: 0, hat: occasion.hat, manual: 0,
+    busyT: 0, stepFrame: -1, stepDist: 0, foot: 0, prevPace: 1,
   };
   const HERO_W = character.width;
-  const heroY = () => FEET - character.height + hero.jy;
-  const headX = () => hero.x + (hero.facing > 0 ? A.head : HERO_W - A.head); // centre of the face
+  const heroY = (d = hero) => FEET - character.height + d.jy;
+  const headX = (d = hero) => d.x + (d.facing > 0 ? A.head : HERO_W - A.head); // centre of the face
+
+  // The partner: a second animal of the same character, in another coat (an occasion's `partner: true`).
+  // It has the hero's fields, so the one drawing path serves both.
+  const partnerCoat = { ...HB.DEFAULT_PARTNER_COAT, ...character.partnerCoat };
+  const partnerLines = (character.voice && character.voice.partner) || {};
+  const pn = !PARTNER_ON ? null : {
+    x: -character.width - 6, jy: 0, vy: 0, facing: 1, state: "idle", present: false,
+    anim: 0, idleT: 2, blinkT: 2.4, happyT: 0, mouthT: 0, target: null, run: false, busyT: 0,
+    bubble: null, bubbleT: 0, hat: occasion.partnerHat || null,
+    stepFrame: -1, stepDist: 0, foot: 0, prevPace: 1,
+  };
+
+  /* ---- engine events: env.on(name, fn). Handlers are notifications; the engine's own behaviour keeps running. ---- */
+  const handlers = Object.fromEntries(HB.EVENTS.map((n) => [n, []]));
+  function on(name, fn) {
+    if (!handlers[name]) throw new Error(`env.on("${name}"): not an engine event (${HB.EVENTS.join(", ")})`);
+    if (typeof fn !== "function") throw new Error(`env.on("${name}"): the handler must be a function`);
+    handlers[name].push(fn);
+    return () => { const i = handlers[name].indexOf(fn); if (i >= 0) handlers[name].splice(i, 1); }; // unsubscribe
+  }
+  function emit(name, e) {
+    for (const fn of handlers[name].slice()) {
+      try { fn(e); } catch (err) { console.error(`a "${name}" handler threw`, err); } // one pack's slip must not stop the party
+    }
+  }
+
+  /* ---- the ground: footprints, falling things, digs (driven by the scenery's `material`) ---- */
+  const prints = [], dropped = [];
+  const PRINT_MAX = 320, DROPPED_MAX = 40;
+  let printFlip = 0;
+  function print(x, facing = 1) {
+    if (MAT.prints === "none") return;
+    printFlip ^= 1;
+    prints.push({ x: Math.round(x), y: FEET + 1 + printFlip, f: facing < 0 ? -1 : 1, t: state.t, gone: -1 });
+    if (prints.length > PRINT_MAX) prints.shift();
+  }
+  // how far a print has faded, 0 (fresh) to 1 (gone); a washed print goes in half a second
+  const printFade = (p) => (p.gone >= 0 ? (state.t - p.gone) / 0.5 : (state.t - p.t) / MAT.printFadeS);
+  function clearPrints(a, b) {
+    const lo = Math.min(a, b), hi = Math.max(a, b);
+    for (let i = prints.length - 1; i >= 0; i--) {
+      const p = prints[i];
+      if (p.x < lo || p.x > hi) continue;
+      if (MAT.prints === "wash" && p.gone < 0) p.gone = state.t;
+      else if (MAT.prints !== "wash") prints.splice(i, 1);
+    }
+  }
+  on("step", (e) => { if (!e.hop) print(e.x + e.facing * (e.foot ? -3 : 3), e.facing); });
+  on("land", (e) => { print(e.x - 3, e.facing); print(e.x + 3, e.facing); });
+
+  // A thing meets the ground and the material decides what it does: stop (the engine's own), bounce, sink or roll.
+  // Returns true when it comes to rest.
+  function settle(o, rest) {
+    o.y = rest;
+    if (MAT.fall === "bounce" && Math.abs(o.vy) > 32) { o.vy *= -0.4; o.vx *= 0.7; return false; }
+    o.vy = 0;
+    if (MAT.fall !== "roll") o.vx = 0;
+    return true;
+  }
+  // after it rests: a rolling thing runs out, a sinking one settles in (2 px)
+  function slide(o, dt) {
+    if (MAT.fall === "roll" && o.vx) {
+      o.x = clamp(o.x + o.vx * dt, 2, LW - 12);
+      o.vx *= Math.max(0, 1 - 3.5 * dt);
+      if (Math.abs(o.vx) < 2) o.vx = 0;
+    }
+    if (MAT.fall === "sink" && (o.sink || 0) < 2) o.sink = Math.min(2, (o.sink || 0) + dt * 2.5);
+  }
+  // a sprite with its bottom `sink` rows hidden in the ground
+  function drawSunk(grid, x, y, sink, opts) {
+    if (!sink) { draw(ctx, grid, x, y, opts); return; }
+    ctx.save();
+    ctx.beginPath(); ctx.rect(0, 0, LW, Math.round(y) + grid.length - Math.round(sink)); ctx.clip();
+    draw(ctx, grid, x, y, opts);
+    ctx.restore();
+  }
+  function dropItem(item) {
+    if (!item || !Array.isArray(item.sprite)) throw new Error("env.ground.drop(item): item needs a sprite grid, x, y, vx and vy");
+    const it = Object.assign({ kind: "item", vx: 0, vy: 0, life: Infinity, sink: 0, landed: false }, item);
+    it.remove = () => { const i = dropped.indexOf(it); if (i >= 0) dropped.splice(i, 1); };
+    dropped.push(it);
+    if (dropped.length > DROPPED_MAX) dropped.shift();
+    return it;
+  }
+  // the colours a dig kicks up: the material's own, else its prints, else its smoke, else the tap spark
+  const sprayColors = () => MAT.colors || (MAT.printColor && [MAT.printColor]) || MAT.smoke.colors || [sceneryPack.tapSpark];
+  function dig(x) {
+    const SPRAY = sprayColors();
+    for (let k = 0; k < 10; k++) {
+      particles.push({ kind: "pix", x: x + pr(-3, 3), y: FEET + 2, vx: pr(-22, 22), vy: pr(-42, -18), g: 130, drag: 0.8, life: pr(0.4, 0.75), max: 0.75, color: ppick(SPRAY) });
+    }
+    sfx.play([{ noise: true, freq: 420, dur: 0.09, vol: 0.14, q: 0.8 }]);
+    const loot = MAT.dig ? MAT.dig(env, x) : null;
+    if (!loot) return null;
+    if (!Array.isArray(loot.sprite) || typeof loot.name !== "string") throw new Error(`material "${MAT.id}".dig must return { sprite, name, sound? } or null`);
+    if (loot.sound) sfx.play(loot.sound);
+    return loot;
+  }
 
   // What a pack's runtime sees of the world: the scenery, every game and the character's reactions
   // get this one object. LW, SKY and the layout change on resize, so they are getters.
@@ -110,7 +221,26 @@
     hero: Object.freeze({
       get x() { return hero.x; }, get y() { return heroY(); }, get headX() { return headX(); }, get facing() { return hero.facing; }, get state() { return hero.state; },
       width: HERO_W, walkTo, jump,
+      say,                                                          // a speech bubble (no voice sound)
+      face(dir) { if (hero.state !== "sleep") hero.facing = dir < 0 ? -1 : 1; },
+      busy(seconds) { hero.busyT = Math.max(0, seconds); },         // no idle wander or nap for this long: the pack is choreographing
     }),
+    // events, the ground, who is here with the hero and what the occasion wants (docs/architecture.md, "Combos")
+    on,
+    ground: Object.freeze({ material: MAT, dig, drop: dropItem, print, clearPrints }),
+    get partner() { return partnerApi; },
+    intent: INTENT,
+    momentFound() { state.momentFound = true; }, // the player found this combo's moment: no hint for it
+  });
+  const partnerApi = !pn ? null : Object.freeze({
+    get x() { return pn.x; }, get y() { return heroY(pn); }, get headX() { return headX(pn); }, get facing() { return pn.facing; }, get state() { return pn.state; },
+    get present() { return pn.present; },
+    width: HERO_W,
+    walkTo(x, run) { if (pn.present && pn.state !== "sleep") { pn.target = clamp(x, L.heroMin, L.heroMax); pn.run = !!run; if (pn.state !== "jump") pn.state = "walk"; } },
+    jump() { if (pn.present && pn.state !== "jump") { pn.state = "jump"; pn.vy = -75; } },
+    say(text, dur = 1.2) { pn.bubble = text; pn.bubbleT = dur; },
+    face(dir) { if (pn.state !== "sleep") pn.facing = dir < 0 ? -1 : 1; },
+    busy(seconds) { pn.busyT = Math.max(0, seconds); },
   });
   const scenery = sceneryPack.create(env);
 
@@ -127,6 +257,8 @@
     id: g.id,
     game: checkRuntime(`${g.kind === "game" ? "occasion" : "character"} game "${g.id}"`, g.def.create(env), HB.GAME_KEYS, "next"),
   }));
+  // this combo's own moment, if it has one: it runs like a game, but it is never a goal and needs no next()
+  const moment = MOMENT ? checkRuntime(`moment "${MOMENT.id}"`, MOMENT.create(env), HB.GAME_KEYS) : null;
   // the character's reactions: optional, absent hooks leave today's behaviour alone
   const reactions = character.create
     ? checkRuntime(`character "${character.id}"`, character.create(env), HB.REACTION_KEYS)
@@ -134,6 +266,28 @@
   const gait = { ...HB.DEFAULT_GAIT, ...character.gait, period: { ...HB.DEFAULT_GAIT.period, ...(character.gait && character.gait.period) } };
   // the walking pace this step frame, so a hopper can rest on the ground between hops
   const gaitPace = (d) => gait.speed[Math.floor(d.anim / (d.run ? gait.period.run : gait.period.walk)) % gait.speed.length];
+  // A hopper (a gait with rest frames) lands once per hop; a walker puts a foot down about every 4 px.
+  const HOPPER = gait.speed.some((v) => v === 0);
+  function footfall(d, who, moved) {
+    const f = Math.floor(d.anim / (d.run ? gait.period.run : gait.period.walk));
+    d.stepDist += moved;
+    if (f === d.stepFrame) return;
+    d.stepFrame = f;
+    const pace = gait.speed[f % gait.speed.length], was = d.prevPace;
+    d.prevPace = pace;
+    if (HOPPER ? !(pace === 0 && was > 0) : d.stepDist < 4) return;
+    d.stepDist = 0;
+    d.foot ^= 1;
+    const x = d.x + HERO_W / 2;
+    emit("step", { x, facing: d.facing, foot: d.foot, who, hop: HOPPER });
+    if (HOPPER) emit("land", { x, facing: d.facing, who });
+  }
+  // this combo's moment hint: shown once, when the world has been quiet for a minute and nobody found the moment yet
+  on("idle", () => {
+    if (state.hinted || state.momentFound || !MOMENT || !MOMENT.hint || !ui.showHint) return;
+    state.hinted = true;
+    ui.showHint(MOMENT.hint);
+  });
 
   function layout() {
     L.table = { x: LW - 36 - 6, y: FEET - 12 };
@@ -149,7 +303,9 @@
     }
     buildCandles();
     scenery.layout();
+    if (moment && moment.layout) moment.layout();
     for (const { game } of games) if (game.layout) game.layout();
+    if (pn) pn.x = Math.min(pn.x, L.heroMax);
 
     hero.x = clamp(hero.x, L.heroMin, L.heroMax);
     bakeBackground();
@@ -245,7 +401,7 @@
       hero.facing = bx > hero.x + 12 ? 1 : -1;
       speak(voice.alert);
     }
-    if (b.ambient && !REDUCED) setTimeout(() => spawnBalloon(), rand(800, 3000));
+    if (b.ambient && !REDUCED) setTimeout(() => spawnBalloon(), rand(800, 3000) / INTENT.pace);
   }
 
   function launch(tx, ty, rampName) {
@@ -269,12 +425,31 @@
   function blowCandle(c) {
     if (!c || !c.lit) return false;
     c.lit = false;
-    for (let k = 0; k < 6; k++) {
-      particles.push({ kind: "smoke", x: c.x + c.w / 2, y: c.y - 2, vx: rand(-2, 4), vy: rand(-14, -8), g: 0, drag: 0.5, life: rand(1, 1.8), max: 1.8, ph: rand(0, 6) });
-    }
+    candleSmoke(c);
     sfx.fizz();
-    if (candles.every((x) => !x.lit)) setTimeout(celebrate, 400);
+    const all = candles.every((x) => !x.lit);
+    emit("candleOut", { candle: c, index: candles.indexOf(c), all });
+    if (all) setTimeout(celebrate, 400);
     return true;
+  }
+  // The ground's breath on the candle smoke: grey smoke (the engine's own), seed fluff, flakes, or wisps blown away.
+  function candleSmoke(c) {
+    const x = c.x + c.w / 2, y = c.y - 2, m = MAT.smoke;
+    if (m.kind === "smoke") {
+      for (let k = 0; k < 6; k++) {
+        particles.push({ kind: "smoke", x, y, vx: rand(-2, 4), vy: rand(-14, -8), g: 0, drag: 0.5, life: rand(1, 1.8), max: 1.8, ph: rand(0, 6) });
+      }
+      return;
+    }
+    const away = c.x > LW / 2 ? -1 : 1; // drift toward the roomier side
+    for (let k = 0; k < 7; k++) {
+      const w = { kind: "wisp", style: m.kind, colors: m.colors, x: x + pr(-1, 1), y, ph: pr(0, 6) };
+      if (m.kind === "fluff") Object.assign(w, { vx: pr(-4, 4), vy: pr(-13, -6), g: 0, drag: 0.35, life: pr(2, 3.2), sway: 9 });
+      else if (m.kind === "flake") Object.assign(w, { vx: pr(-6, 6), vy: pr(-16, -9), g: 16, drag: 0.8, life: pr(2.2, 3.4), sway: 5 });
+      else Object.assign(w, { vx: away * pr(10, 22), vy: pr(-9, -3), g: 0, drag: 0.1, life: pr(1.6, 2.6), sway: 3 });
+      w.max = w.life;
+      particles.push(w);
+    }
   }
   function wind() {
     for (let k = 0; k < 10; k++) {
@@ -327,6 +502,7 @@
       for (let i = 0; i < 6; i++) spawnBalloon({ x: g.x + rand(-6, 6), y: g.y - i * 4, ambient: false });
     }
     floatText(g.def.text(character), g.x + 5, g.y - 8, g.def.color);
+    emit("giftOpen", { gift: g, kind: g.kind, x: g.x + 5, y: g.y + 4 });
     if (gifts.every((x) => x.open)) unlock("gifts");
   }
 
@@ -346,6 +522,8 @@
       y: rand(18, 34) - Math.round(SKY * 0.5), // use the extra sky on tall screens
     };
     sfx.flyer(clamp((LW + JET_W * 2) / speed, 2.5, 5));
+    jet.passT = 0;
+    emit("flyby", { phase: "enter", x: jet.x + JET_W / 2, y: jet.y + JET_H / 2, dir });
     return true;
   }
   function rollJet() {
@@ -380,8 +558,17 @@
       j.noticed = true;
       if (hero.state === "idle" || hero.state === "walk") { hero.facing = j.dir; speak(pick(voice.jetPass)); }
     }
+    // "pass": about 15 times a second while the flyer is over the screen
+    const cx = j.x + JET_W / 2;
+    if (cx > 0 && cx < LW) {
+      j.passT -= dt;
+      if (j.passT <= 0) { j.passT = 1 / 15; emit("flyby", { phase: "pass", x: cx, y: j.y + JET_H / 2, dir: j.dir, roll: j.roll > 0 }); }
+    }
     const tail = j.dir > 0 ? j.x - 12 - j.bw : j.x + JET_W + 12 + j.bw;
-    if ((j.dir > 0 && tail > LW + 2) || (j.dir < 0 && tail < -2)) jet = null;
+    if ((j.dir > 0 && tail > LW + 2) || (j.dir < 0 && tail < -2)) {
+      jet = null;
+      emit("flyby", { phase: "exit", x: cx, y: j.y + JET_H / 2, dir: j.dir });
+    }
   }
 
   const bannerBufs = new Map();
@@ -465,7 +652,15 @@
       if (Math.random() < 0.5) speak(pick(voice.pet));
       jump();
     }
+    emit("pet", { count: state.pets, who: "hero" });
     if (state.pets >= TARGET.pet) unlock("pet");
+  }
+  function patPartner() {
+    const d = pn;
+    state.partnerPets++;
+    d.happyT = 1.6;
+    hearts(headX(d), heroY(d) + A.hearts.dy, 3); // hearts only: no hop, no line, no goal
+    emit("pet", { count: state.partnerPets, who: "partner" });
   }
   function jump() {
     if (hero.state === "jump" || hero.state === "eat") return;
@@ -533,6 +728,7 @@
     d.happyT = Math.max(0, d.happyT - dt);
     d.mouthT = Math.max(0, d.mouthT - dt);
     d.bubbleT = Math.max(0, d.bubbleT - dt);
+    d.busyT = Math.max(0, d.busyT - dt);
 
     const kdir = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
     if (kdir && d.state !== "eat") {
@@ -551,6 +747,7 @@
         if (ball.chase) { walkTo(ball.x, true); d.state = "walk"; break; }
         const t = nearestTreat();
         if (t) { walkTo(t.x - A.treatStop, true); break; }
+        if (d.busyT > 0) break; // a pack is choreographing: no wandering, no party hop, no nap
         if (state.partyT > 0 && Math.random() < dt * 2) { jump(); break; }
         d.idleT -= dt;
         if (d.idleT <= 0) {
@@ -598,14 +795,19 @@
         }
         if (!dir) { d.state = "idle"; break; }
         d.facing = dir;
+        const x0 = d.x;
         d.x = clamp(d.x + dir * (d.run ? 46 : 24) * gaitPace(d) * dt, L.heroMin, L.heroMax);
+        footfall(d, "hero", Math.abs(d.x - x0));
         break;
       }
       case "jump": {
         d.vy += 260 * dt;
         d.jy += d.vy * dt;
         if (d.manual) d.x = clamp(d.x + d.manual * 30 * dt, L.heroMin, L.heroMax);
-        if (d.jy >= 0) { d.jy = 0; d.vy = 0; d.state = d.target != null || d.manual ? "walk" : "idle"; }
+        if (d.jy >= 0) {
+          d.jy = 0; d.vy = 0; d.state = d.target != null || d.manual ? "walk" : "idle";
+          emit("land", { x: d.x + HERO_W / 2, facing: d.facing, who: "hero" });
+        }
         break;
       }
       case "eat": {
@@ -633,6 +835,76 @@
     }
   }
 
+  /* ---- the partner: wanders near the hero, faces it when idle, naps when the hero does ---- */
+  // a spot beside the hero, on the side the partner is already on (the other side when that runs off the screen)
+  function partnerSpot() {
+    const d = pn;
+    let side = d.x + HERO_W / 2 <= hero.x + HERO_W / 2 ? -1 : 1;
+    const gap = HERO_W + pr(3, 26);
+    let x = hero.x + side * gap;
+    if (x < L.heroMin || x > L.heroMax) { side = -side; x = hero.x + side * gap; }
+    return clamp(x, L.heroMin, L.heroMax);
+  }
+  function partnerLine(list) { return list && list.length ? ppick(list) : null; }
+  function updatePartner(dt) {
+    const d = pn;
+    if (!d.present) {
+      if (!state.begun) return;
+      d.present = true; d.x = -HERO_W - 2; d.facing = 1; d.run = false; d.arriving = true;
+      d.target = partnerSpot(); d.state = "walk";
+    }
+    d.anim += dt;
+    d.blinkT -= dt;
+    if (d.blinkT < -0.12) d.blinkT = pr(2, 5);
+    d.happyT = Math.max(0, d.happyT - dt);
+    d.mouthT = Math.max(0, d.mouthT - dt);
+    d.bubbleT = Math.max(0, d.bubbleT - dt);
+    d.busyT = Math.max(0, d.busyT - dt);
+
+    switch (d.state) {
+      case "idle": {
+        if (hero.state === "sleep" && !d.busyT) { d.state = "sleep"; break; }
+        if (d.busyT > 0) break;
+        d.facing = hero.x > d.x ? 1 : -1; // looks at the hero
+        d.idleT -= dt;
+        if (d.idleT <= 0) {
+          d.idleT = pr(3.5, 7);
+          const r = prand(), far = Math.abs(hero.x - d.x) > 70;
+          if (far || r < 0.5) { d.target = partnerSpot(); d.state = "walk"; }
+          else if (r < 0.62 && !REDUCED) { d.state = "jump"; d.vy = -75; }
+          else if (r < 0.72) { const t = partnerLine(partnerLines.idle) || partnerLine(voice.idle); if (t) partnerApi.say(t); }
+        }
+        break;
+      }
+      case "walk": {
+        const dx = d.target - d.x;
+        if (Math.abs(dx) < 1.5) {
+          d.target = null; d.state = "idle"; d.idleT = pr(1.5, 3);
+          if (d.arriving) { d.arriving = false; if (partnerLines.hello) partnerApi.say(partnerLines.hello, 1.6); }
+          break;
+        }
+        const dir = Math.sign(dx), x0 = d.x;
+        d.facing = dir;
+        // while it walks in from the edge it may stand off screen; after that the same limits as the hero
+        d.x = clamp(d.x + dir * (d.run ? 46 : 24) * gaitPace(d) * dt, d.arriving ? -HERO_W - 6 : L.heroMin, L.heroMax);
+        footfall(d, "partner", Math.abs(d.x - x0));
+        break;
+      }
+      case "jump": {
+        d.vy += 260 * dt;
+        d.jy += d.vy * dt;
+        if (d.jy >= 0) {
+          d.jy = 0; d.vy = 0; d.state = d.target != null ? "walk" : "idle";
+          emit("land", { x: d.x + HERO_W / 2, facing: d.facing, who: "partner" });
+        }
+        break;
+      }
+      case "sleep":
+        if (hero.state !== "sleep") d.state = "idle";
+        break;
+    }
+  }
+
   /* the character is composited into its own small buffer, then blitted
      (flipped when facing left). Origin of the body inside the buffer: */
   const { ox: HOX, oy: HOY, h: BUF_H } = character.buffer, BUF_W = HERO_W + HOX * 2;
@@ -640,8 +912,10 @@
   heroBuf.width = BUF_W; heroBuf.height = BUF_H;
   const hctx = heroBuf.getContext("2d");
 
-  function renderHero() {
-    const d = hero;
+  // Draws the hero, or the partner (`d` is the partner: same layers, its coat swapped, none of the hero's costume or poses).
+  function renderActor(d) {
+    const isPartner = d === pn, sw = isPartner ? partnerCoat : null;
+    const opts = sw ? { swaps: sw } : undefined, col = (k) => (sw && sw[k]) || k;
     hctx.clearRect(0, 0, BUF_W, BUF_H);
     let dy = 0, legs = CS.legs.stand, legY = HOY + A.legs.y;
     const wagRate = d.happyT > 0 || state.partyT > 0 ? 0.08 : 0.22;
@@ -664,7 +938,8 @@
     // A character's pose() may replace the drawn pose for a moment (a roll-over, a pounce, a twist in the air).
     // It returns null for the engine's own pose, or { body, legs?, legY?, tail?, dy?, face?, hat? } in sprite pixels:
     // `tail: null` hides the tail, `face: false` skips the eye/mouth overlay, `hat: false` hides the hat.
-    const own = reactions.pose ? reactions.pose(d.state) : null;
+    // The partner always takes the engine's own pose (a pack's pose() is written for the hero's state).
+    const own = !isPartner && reactions.pose ? reactions.pose(d.state) : null;
     if (own) {
       dy = own.dy ?? dy;
       draw(hctx, own.body, HOX, HOY + dy);
@@ -672,62 +947,77 @@
       if (own.tail !== null) draw(hctx, own.tail || CS.tail[tail], HOX + A.tail.x, HOY + A.tail.y + dy);
       if (own.face === false) eyes = "skip";
     } else {
-      draw(hctx, CS.body, HOX, HOY + dy);
-      draw(hctx, legs, HOX, legY);
-      draw(hctx, CS.tail[tail], HOX + A.tail.x, HOY + A.tail.y + dy);
+      draw(hctx, CS.body, HOX, HOY + dy, opts);
+      draw(hctx, legs, HOX, legY, opts);
+      draw(hctx, CS.tail[tail], HOX + A.tail.x, HOY + A.tail.y + dy, opts);
     }
 
     const { eyes: fe, mouth: fm } = character.face;
     const ey = HOY + fe.y + dy;
     for (const ex of fe.xs) {
       const x0 = HOX + ex;
-      if (eyes === "closed") { dot(hctx, x0, ey, fe.lid); dot(hctx, x0 + 1, ey, fe.lid); }          // _ _
-      if (eyes === "happy") { dot(hctx, x0, ey + 1, fe.lid); dot(hctx, x0 + 1, ey + 1, fe.lid); }   // ‾ ‾
+      if (eyes === "closed") { dot(hctx, x0, ey, col(fe.lid)); dot(hctx, x0 + 1, ey, col(fe.lid)); }          // _ _
+      if (eyes === "happy") { dot(hctx, x0, ey + 1, col(fe.lid)); dot(hctx, x0 + 1, ey + 1, col(fe.lid)); }   // ‾ ‾
     }
     if (d.mouthT > 0 && eyes !== "skip") {
-      for (const x of fm.xs) { dot(hctx, HOX + x, HOY + fm.y + dy, fm.open[0]); dot(hctx, HOX + x, HOY + fm.y + 1 + dy, fm.open[1]); }
+      for (const x of fm.xs) { dot(hctx, HOX + x, HOY + fm.y + dy, col(fm.open[0])); dot(hctx, HOX + x, HOY + fm.y + 1 + dy, col(fm.open[1])); }
     }
-    if (state.partyT > 0 && state.legend) draw(hctx, CS.shades, HOX + A.shades.x, HOY + A.shades.y + dy);
-    const hat = A[d.hat.anchor];
-    if (!(own && own.hat === false)) draw(hctx, d.hat.sprite, HOX + hat.x, HOY + hat.y + dy);
+    if (!isPartner && state.partyT > 0 && state.legend) draw(hctx, CS.shades, HOX + A.shades.x, HOY + A.shades.y + dy);
+    if (d.hat) {
+      const hat = A[d.hat.anchor];
+      if (!(own && own.hat === false)) draw(hctx, d.hat.sprite, HOX + hat.x, HOY + hat.y + dy);
+    }
 
-    const bx = Math.round(d.x) - HOX, by = Math.round(heroY()) - HOY;
+    const bx = Math.round(d.x) - HOX, by = Math.round(heroY(d)) - HOY;
     // soft ground shadow (shrinks while airborne)
-    const sw = Math.max(8, A.shadowW + Math.round(d.jy / 3));
+    const sw2 = Math.max(8, A.shadowW + Math.round(d.jy / 3));
     ctx.fillStyle = P[sceneryPack.shadow];
-    ctx.fillRect(Math.round(d.x + HERO_W / 2 - sw / 2), FEET + 1, sw, 1);
+    ctx.fillRect(Math.round(d.x + HERO_W / 2 - sw2 / 2), FEET + 1, sw2, 1);
     if (d.facing < 0) {
       ctx.save(); ctx.translate(bx + BUF_W, by); ctx.scale(-1, 1); ctx.drawImage(heroBuf, 0, 0); ctx.restore();
     } else ctx.drawImage(heroBuf, bx, by);
   }
+  const renderHero = () => renderActor(hero);
 
-  function renderBubble() {
-    if (hero.bubbleT <= 0 || !hero.bubble) return;
-    const w = font.measure(hero.bubble) + 6, h = 9;
-    const hx = headX();
-    let x = Math.round(clamp(hx + (hero.facing > 0 ? A.speech.dx : -w - A.speech.dx), 1, LW - w - 1));
-    const y = Math.round(heroY() + A.speech.y);
+  function renderBubble(d = hero) {
+    if (d.bubbleT <= 0 || !d.bubble) return;
+    const w = font.measure(d.bubble) + 6, h = 9;
+    const hx = headX(d);
+    let x = Math.round(clamp(hx + (d.facing > 0 ? A.speech.dx : -w - A.speech.dx), 1, LW - w - 1));
+    const y = Math.round(heroY(d) + A.speech.y);
     ctx.fillStyle = P.K;
     ctx.fillRect(x + 1, y, w - 2, h);
     ctx.fillRect(x, y + 1, w, h - 2);
     ctx.fillStyle = P.W;
     ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
     // tail pointing at the character's head
-    const tx = clamp(Math.round(hx + hero.facing * A.speech.dx), x + 2, x + w - 3);
+    const tx = clamp(Math.round(hx + d.facing * A.speech.dx), x + 2, x + w - 3);
     dot(ctx, tx, y + h - 1, "W"); dot(ctx, tx - 1, y + h - 1, "W");
     dot(ctx, tx, y + h, "K"); dot(ctx, tx - 1, y + h, "K"); dot(ctx, tx - 2, y + h - 1, "K"); dot(ctx, tx + 1, y + h - 1, "K");
-    font.text(ctx, hero.bubble, x + 3, y + 2, { color: "K", outline: null });
+    font.text(ctx, d.bubble, x + 3, y + 2, { color: "K", outline: null });
   }
 
   /* ------------------------------------------------------------------ 6 */
+  let confettiLanded = 0;
   function update(dt) {
     state.t += dt;
     const t = state.t;
 
+    // the title screen is gone: the world starts counting quiet time, and the partner may walk in
+    if (!state.begun && (!ui.hasBegun || ui.hasBegun())) { state.begun = true; state.beganAt = t; }
+    if (state.begun) {
+      const quiet = t - Math.max(state.lastInput, state.beganAt);
+      if (quiet < IDLE_FIRST) state.idleN = 0;
+      else if (quiet >= IDLE_FIRST + IDLE_EVERY * state.idleN) { // once per threshold, even if a long frame skipped several
+        state.idleN = Math.floor((quiet - IDLE_FIRST) / IDLE_EVERY) + 1;
+        emit("idle", { seconds: Math.floor(quiet) });
+      }
+    }
+
     if (state.partyT > 0) {
       state.partyT -= dt;
       state.autoFwT -= dt;
-      if (state.autoFwT <= 0) { state.autoFwT = rand(0.35, 0.7); launch(rand(16, LW - 16), rand(10 - SKY * 0.7, 44)); }
+      if (state.autoFwT <= 0) { state.autoFwT = rand(0.35, 0.7) / INTENT.pace; launch(rand(16, LW - 16), rand(10 - SKY * 0.7, 44)); }
     }
 
     if (!REDUCED) {
@@ -759,10 +1049,22 @@
       const k = Math.max(0, 1 - (p.drag || 0) * dt);
       p.vx *= k; p.vy *= k;
       if (p.kind === "smoke") p.x += Math.sin(t * 4 + p.ph) * 6 * dt;
+      if (p.kind === "wisp") p.x += Math.sin(t * 3 + p.ph) * p.sway * dt;
       if (p.kind === "confetti") {
         p.vy = Math.min(p.vy, 22);
         p.x += Math.sin(t * 5 + p.ph) * 10 * dt;
-        if (p.y >= FEET + 4) { p.y = FEET + 4; p.vx = 0; p.vy = 0; p.g = 0; }
+        if (p.y >= FEET + 4) {
+          if (MAT.fall === "bounce" && !p.hopped) { p.hopped = true; p.vy = -14; } // one little flutter back up
+          else {
+            p.y = FEET + 4; p.vy = 0; p.g = 0;
+            if (MAT.fall !== "roll") p.vx = 0;
+            if (!p.landed) {
+              p.landed = true;
+              if (MAT.fall === "sink") p.life = Math.min(p.life, 0.5); // gone into the ground
+              if ((++confettiLanded & 3) === 0) emit("drop", { item: { kind: "confetti", x: p.x, y: p.y, color: p.color } }); // one in four
+            }
+          }
+        }
       }
       p.x += p.vx * dt;
       p.y += p.vy * dt;
@@ -784,16 +1086,33 @@
     }
 
     for (const tr of treats) {
-      if (tr.landed) continue;
+      if (tr.landed) { slide(tr, dt); continue; }
       tr.vy += 200 * dt; tr.x += tr.vx * dt; tr.y += tr.vy * dt;
-      if (tr.y >= FEET - 4) { tr.y = FEET - 4; tr.landed = true; tr.x = clamp(tr.x, L.heroMin + 10, LW - 10); }
+      if (tr.y >= FEET - 4 && settle(tr, FEET - 4)) {
+        tr.landed = true; tr.x = clamp(tr.x, L.heroMin + 10, LW - 10);
+        emit("drop", { item: { kind: "treat", x: tr.x, y: tr.y, sprite: CS.treat } });
+      }
     }
     for (const g of gifts) {
       const l = g.lid;
-      if (!l || l.rest) continue;
+      if (!l) continue;
+      if (l.rest) { slide(l, dt); continue; }
       l.vy += 220 * dt; l.x += l.vx * dt; l.y += l.vy * dt;
-      if (l.y >= FEET - 5) { l.y = FEET - 5; l.rest = true; }
+      if (l.y >= FEET - 5 && settle(l, FEET - 5)) {
+        l.rest = true;
+        emit("drop", { item: { kind: "lid", x: l.x, y: l.y, sprite: S.GIFT_LID, gift: g } });
+      }
     }
+    for (let i = dropped.length - 1; i >= 0; i--) { // things a pack dropped through env.ground.drop
+      const it = dropped[i];
+      it.life -= dt;
+      if (it.life <= 0) { dropped.splice(i, 1); continue; }
+      if (it.landed) { slide(it, dt); continue; }
+      it.vy += 200 * dt; it.x += it.vx * dt; it.y += it.vy * dt;
+      const rest = FEET + 1 - it.sprite.length; // its bottom row on the ground line
+      if (it.y >= rest && settle(it, rest)) { it.landed = true; emit("drop", { item: it }); }
+    }
+    for (let i = prints.length - 1; i >= 0; i--) if (printFade(prints[i]) >= 1) prints.splice(i, 1);
     for (let i = flyers.length - 1; i >= 0; i--) {
       const f = flyers[i];
       f.t += dt;
@@ -809,8 +1128,10 @@
     for (const c of candles) c.ph += dt;
     updateJet(dt);
     updateBall(dt);
+    if (moment && moment.update) moment.update(dt);
     for (const { game } of games) if (game.update) game.update(dt);
     updateHero(dt);
+    if (pn) updatePartner(dt);
     if (reactions.update) reactions.update(dt);
   }
 
@@ -826,13 +1147,16 @@
     ctx.drawImage(bg, 0, 0);
 
     scenery.drawBack(ctx, t); // sky, clouds, sun
+    if (moment && moment.drawBack) moment.drawBack(ctx, t);
     for (const { game } of games) if (game.drawBack) game.drawBack(ctx, t);
 
     drawParticles("sky");
     renderJet();
 
     scenery.drawMid(ctx, t);
+    if (moment && moment.drawMid) moment.drawMid(ctx, t);
     for (const { game } of games) if (game.drawMid) game.drawMid(ctx, t);
+    drawPrints();
 
     for (const b of balloons) {
       const x = b.x + (REDUCED ? 0 : Math.sin(t * 1.2 + b.ph) * 2);
@@ -860,22 +1184,25 @@
     for (const g of gifts) {
       draw(ctx, g.open ? S.GIFT_OPEN_BOX : S.GIFT_BOX, g.x, g.y + 5, { swaps: g.sw });
       if (!g.open) draw(ctx, S.GIFT_LID, g.x, g.y + (REDUCED ? 0 : Math.round(Math.max(0, Math.sin(t * 3 + g.x)) * -1)), { swaps: g.sw });
-      else if (g.lid) draw(ctx, S.GIFT_LID, g.lid.x, g.lid.y, { swaps: g.sw });
+      else if (g.lid) drawSunk(S.GIFT_LID, g.lid.x, g.lid.y, g.lid.sink, { swaps: g.sw });
     }
     for (const pw of paws) if (pw.life > 0.4 || Math.floor(pw.life * 10) % 2) draw(ctx, S.PAW, pw.x - 2, pw.y);
-    for (const tr of treats) draw(ctx, CS.treat, tr.x, tr.y);
+    for (const tr of treats) drawSunk(CS.treat, tr.x, tr.y, tr.sink);
+    for (const it of dropped) drawSunk(it.sprite, it.x, it.y, it.sink, it.swaps ? { swaps: it.swaps } : undefined);
     for (const f of flyers) {
       const k = f.t / f.dur, tx = headX() + A.hatLanding.dx, ty = heroY() + A.hatLanding.dy;
       draw(ctx, f.def.hat.sprite, f.x + (tx - f.x) * k, f.y + (ty - f.y) * k - Math.sin(k * Math.PI) * 24);
     }
 
     if (HAS_FETCH && ball.state !== "held") draw(ctx, S.BALL, ball.x, ball.y);
+    if (pn && pn.present) renderActor(pn);
     renderHero();
     if (ball.state === "held") draw(ctx, S.BALL, hero.x + (hero.facing > 0 ? A.carry.right : A.carry.left), heroY() + A.carry.y);
     if (reactions.drawFront) reactions.drawFront(ctx, t);
     drawParticles("front");
 
     scenery.drawFront(ctx, t);
+    if (moment && moment.drawFront) moment.drawFront(ctx, t);
     for (const { game } of games) if (game.drawFront) game.drawFront(ctx, t);
 
     for (const f of floaters) {
@@ -884,6 +1211,7 @@
       if (f.sprite) draw(ctx, f.sprite, f.x - 2, f.y);
       else font.text(ctx, f.text, f.x, f.y, { color: f.color, scale: f.scale, align: "center" });
     }
+    if (pn && pn.present) renderBubble(pn);
     renderBubble();
 
     const b = banners[0];
@@ -900,6 +1228,18 @@
     if (state.pops) font.text(ctx, `POP ${state.pops}`, 2, 2, { color: "p" });
   }
 
+  // footprints: two pixels each, thinning out (a dither, no alpha) before they are gone
+  function drawPrints() {
+    if (!prints.length) return;
+    ctx.fillStyle = P[MAT.printColor];
+    for (const p of prints) {
+      const k = printFade(p);
+      if (k > 0.85 || (k > 0.6 && (p.x & 1))) continue;
+      ctx.fillRect(p.x, p.y, 1, 1);
+      ctx.fillRect(p.x + p.f, p.y, 1, 1);
+    }
+  }
+
   function drawParticles(layer) {
     for (const p of particles) {
       if ((p.layer || "front") !== layer) continue;
@@ -910,6 +1250,15 @@
         const s = 1 + Math.floor(k * 2.5);
         ctx.fillStyle = P[p.color];
         ctx.fillRect(Math.round(p.x - s / 2), Math.round(p.y - s / 2), s, s);
+        continue;
+      }
+      if (p.kind === "wisp") { // fluff, flakes and drifting wisps: their own colour ramp, a tail where it helps
+        if (k > 0.8 && Math.floor(p.life * 30) % 2) continue;
+        const c = p.colors[Math.min(p.colors.length - 1, Math.floor(k * p.colors.length))];
+        dot(ctx, p.x, p.y, c);
+        if (p.style === "fluff" && k < 0.7) dot(ctx, p.x + 1, p.y, c);
+        else if (p.style === "flake" && k < 0.5) { dot(ctx, p.x - 1, p.y, c); dot(ctx, p.x + 1, p.y, c); dot(ctx, p.x, p.y - 1, c); dot(ctx, p.x, p.y + 1, c); }
+        else if (p.style === "drift") dot(ctx, p.x - Math.sign(p.vx), p.y, c);
         continue;
       }
       if (p.kind === "flash") { ctx.fillStyle = P.W; ctx.fillRect(Math.round(p.x) - 1, Math.round(p.y) - 1, 3, 3); continue; }
@@ -958,38 +1307,46 @@
     const r = canvas.getBoundingClientRect();
     return { x: ((e.clientX - r.left) / r.width) * LW, y: ((e.clientY - r.top) / r.height) * CH - SKY };
   }
-  canvas.addEventListener("pointerdown", (e) => {
-    HB.audio.ensure();
-    state.lastInput = state.t;
-    const { x, y } = toWorld(e);
-
-    if (jet && inBox(x, y, jet.x - 2, jet.y - 2, JET_W + 4, JET_H + 4)) return rollJet();
-    if (scenery.click(x, y)) return;
-    for (const { game } of games) if (game.click && game.click(x, y)) return;
+  // Who takes a tap: the first of these that wants it. Returns its name, which the `tap` event carries.
+  function routeTap(x, y) {
+    if (jet && inBox(x, y, jet.x - 2, jet.y - 2, JET_W + 4, JET_H + 4)) { rollJet(); return "flyer"; }
+    if (scenery.click(x, y)) return "scenery";
+    if (moment && moment.click && moment.click(x, y)) return "moment";
+    for (const { id, game } of games) if (game.click && game.click(x, y)) return id;
     for (let i = balloons.length - 1; i >= 0; i--) {
       const b = balloons[i], bx = b.x + Math.sin(state.t * 1.2 + b.ph) * 2;
-      if (inBox(x, y, bx - 1, b.y - 1, 11, 12)) return popBalloon(b);
+      if (inBox(x, y, bx - 1, b.y - 1, 11, 12)) { popBalloon(b); return "balloon"; }
     }
     for (const c of candles) {
-      if (c.lit && inBox(x, y, c.x - 2, c.y - 7, c.w + 4, c.kind === "digit" ? 18 : 14)) { sfx.blow(); return blowCandle(c); }
+      if (c.lit && inBox(x, y, c.x - 2, c.y - 7, c.w + 4, c.kind === "digit" ? 18 : 14)) { sfx.blow(); blowCandle(c); return "candle"; }
     }
     for (const g of gifts) {
-      if (!g.open && inBox(x, y, g.x, g.y, 11, 12)) return openGift(g);
+      if (!g.open && inBox(x, y, g.x, g.y, 11, 12)) { openGift(g); return "gift"; }
     }
-    if (HAS_FETCH && ball.state === "rest" && inBox(x, y, ball.x - 3, ball.y - 4, 11, 11)) return throwBall();
+    if (HAS_FETCH && ball.state === "rest" && inBox(x, y, ball.x - 3, ball.y - 4, 11, 11)) { throwBall(); return "ball"; }
     const hit = A.hit;
-    if (inBox(x, y, hero.x + hit.x, heroY() + hit.y, hit.w, hit.h)) return pat();
+    if (inBox(x, y, hero.x + hit.x, heroY() + hit.y, hit.w, hit.h)) { pat(); return "hero"; }
+    // the partner only gets what the hero did not take
+    if (pn && pn.present && inBox(x, y, pn.x + hit.x, heroY(pn) + hit.y, hit.w, hit.h)) { patPartner(); return "partner"; }
     const cp = L.centerpiece.anchor, cph = occasion.centerpiece.hit;
-    if (inBox(x, y, cp.x + cph.x, cp.y + cph.y, cph.w, cph.h)) { floatText(pick(copy.centerpiecePokes), cp.x + 12, cp.y - 12, "p"); return; }
+    if (inBox(x, y, cp.x + cph.x, cp.y + cph.y, cph.w, cph.h)) { floatText(pick(copy.centerpiecePokes), cp.x + 12, cp.y - 12, "p"); return "centerpiece"; }
     if (y < GROUND - 8) {
       launch(x, Math.max(6 - SKY, y));
       state.fireworks++;
       if (state.fireworks >= TARGET.fw) unlock("fw");
-      return;
+      return "sky";
     }
     walkTo(x - HERO_W / 2);
     paws.push({ x: Math.round(x), y: Math.round(clamp(y, GROUND + 2, LH - 6)), life: 1.5 });
     for (let k = 0; k < 4; k++) particles.push({ kind: "pix", x, y: Math.max(y, GROUND + 1), vx: rand(-15, 15), vy: rand(-15, -5), g: 60, drag: 1, life: 0.4, max: 0.4, color: sceneryPack.tapSpark });
+    return "ground";
+  }
+  canvas.addEventListener("pointerdown", (e) => {
+    HB.audio.ensure();
+    state.lastInput = state.t;
+    const { x, y } = toWorld(e);
+    const took = routeTap(x, y);
+    emit("tap", { x, y, took });
   });
 
   const keys = {};
@@ -1048,7 +1405,7 @@
   if ("ResizeObserver" in window) new ResizeObserver(resize).observe(canvas.parentElement);
   else window.addEventListener("resize", resize);
   resize();
-  for (let i = 0; i < 6; i++) spawnBalloon({ y: REDUCED ? rand(18, 70) : rand(20, LH + 30) });
+  for (let i = 0; i < Math.round(6 * INTENT.pace); i++) spawnBalloon({ y: REDUCED ? rand(18, 70) : rand(20, LH + 30) });
   hero.x = Math.round(LW * 0.3);
   ball.x = Math.round(hero.x + HERO_W + 10); // ready to throw right away
   requestAnimationFrame(loop);
@@ -1092,8 +1449,11 @@
   HB.game = {
     GOALS, goals: () => state.goals, next: nextTap,
     blowAll, relight, snapshot, flyby,
+    // this combo's moment (null when it has none) and its partner (null when the occasion has none)
+    moment: moment ? { id: MOMENT.id, hint: MOMENT.hint || null, next: moment.next ? moment.next : () => null, found: () => state.momentFound } : null,
+    partner: partnerApi,
     scheduleFlyby: (sec) => { state.jetT = sec; },
     fireworks: () => { for (let i = 0; i < 4; i++) setTimeout(() => launch(rand(16, LW - 16), rand(10 - SKY * 0.7, 44)), i * 200); state.fireworks += 4; if (state.fireworks >= TARGET.fw) unlock("fw"); },
-    debug: { state, hero, ball, throwBall, jet: () => jet, rollJet, candles: () => candles, gifts: () => gifts, balloons, celebrate, unlock },
+    debug: { state, hero, ball, partner: pn, prints, dropped, emit, ground: env.ground, throwBall, jet: () => jet, rollJet, candles: () => candles, gifts: () => gifts, balloons, celebrate, unlock },
   };
 })(window.HB);

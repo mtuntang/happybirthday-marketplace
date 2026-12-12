@@ -86,6 +86,8 @@ function drawThumb({ kind, frame }: { kind: string; frame: { w: number; h: numbe
       pick: (a: any[]) => a[(r() * a.length) | 0],
       clamp: (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)),
       inBox: () => false, particles: [], sfx: {}, floatText() {}, burst() {}, rebake() {},
+      on: () => () => {}, intent: { tone: "loud", pace: 1 }, partner: null,
+      ground: { material: { id: "default", prints: "none", fall: "land", sound: null, smoke: { kind: "smoke", colors: null }, dig: null }, dig: () => null, drop() {}, print() {}, clearPrints() {} },
     };
     const run = scenery.create(env);
     const world = canvas(LW, LH);
