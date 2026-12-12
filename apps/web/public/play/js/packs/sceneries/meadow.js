@@ -1,7 +1,15 @@
 /* ==========================================================================
    SCENERY PACK: meadow
-   A sunny pastel meadow: the baked sky, hills, village and grass, plus what
-   moves in it (clouds, bunting, butterflies) and the sun with its click gag.
+   A pastel meadow that dresses itself for the occasion (see `moods`): the
+   baked sky, hills, village and grass, plus what moves in it (clouds, party
+   decor, butterflies / snow / petals / fireflies) and the sun with its click
+   gag.
+
+   Value structure (light -> dark -> mid): a calm 3-band sky, hills one step
+   darker, and a clear MID-value play ground, so cream, peach and lilac
+   characters, cakes and presents are the lightest things in the frame.
+   Scenery props live in the back plane only; the ground stays clear.
+
    A scenery may ADD palette keys, never redefine a base one (see packs.js).
    `create(env)` returns this scenery's runtime for one card; `env` is the
    engine's view of the world (sizes, helpers, and the effects it can fire).
@@ -36,6 +44,7 @@ window.HB = window.HB || {};
     "..KKKKKKKK..",
     "..KCK..KCK..",
   ];
+  /* clouds: W = body, g = shade (swapped per mood) */
   const CLOUD = [
     "......gggg......",
     "...gggWWWWgg....",
@@ -50,31 +59,256 @@ window.HB = window.HB || {};
     "gWWWWWWWWg",
     ".gggggggg.",
   ];
+  const CLOUD_HEART = [
+    "..ggg...ggg..",
+    ".gWWWg.gWWWg.",
+    "gWWWWWgWWWWWg",
+    "gWWWWWWWWWWWg",
+    "gWWWWWWWWWWWg",
+    ".gWWWWWWWWWg.",
+    "..gWWWWWWWg..",
+    "...gWWWWWg...",
+    "....gWWWg....",
+    ".....gWg.....",
+    "......g......",
+  ];
   /* bunting pennant: b = colour, a = its shade */
   const FLAG = ["bbbbb", ".bbba", ".bba.", "..a.."];
   const BUTTERFLY = [
     ["b.b", "bKb"],
     ["...", "bKb"],
   ];
+  const PETAL = [["b.", ".b"], ["bb"]];
+  /* little heart star, b = colour */
+  const HEART_STAR = [".b.b.", "bbbbb", ".bbb.", "..b.."];
+  /* a tiny far-away pine: p = needles, s = snow cap */
+  const PINE = [
+    "..s..",
+    ".sps.",
+    "..p..",
+    ".ppp.",
+    "ppppp",
+    "..p..",
+  ];
+  // cottage roof rows above the wall top: [dx from centre, width]
+  const ROOF = [[-3, 7], [-2, 5], [-1, 3]];
 
-  // ordered-dither matrix for the sky bands and the ground fade
+  // ordered-dither matrix for the sky band edges and the ground fade
   const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+
+  /* ------------------------------------------------------------- MOODS ---
+     One row per occasion id (+ "default" for any other id). The code below
+     only reads this table. Colours are palette keys; `colors` lists the keys
+     this mood adds (values are hex).
+       sky      up to 3 wide bands: [start y, key], dithered 3 rows at each edge
+       far/near hill colours, nearEdge = the lit rim of the near hills
+       ground / ground2 / groundEdge, shadow = the ground shadow under the hero
+       cloud    { body, shade, heart }   sun { y }
+       roofs / wall / lit      the far village (lit = windows glow)
+       pines    count of tiny back-plane pines on the far hills
+       deco     { kind: "bunting" | "lights" | "fairy", cord, ... }
+       ambient  list of { kind, n, colors } (see AMBIENT)
+       stars    { n, hearts }                                              */
+  const MOODS = {
+    /* bright daytime party: close to the original meadow, with a calmer sky
+       and a darker, clearer ground so the characters stand out */
+    birthday: {
+      label: "bunting under a smiling sun",
+      colors: { mwFb: "#aeb2ea", mwNb: "#4f9a6e", mwEb: "#86cf93", mwGb: "#6cb67f", mwG2b: "#5ba470", mwSb: "#356f55" },
+      sky: [[0, "N"], [34, "S"], [62, "C"]],
+      far: "mwFb", farCap: null, near: "mwNb", nearEdge: "mwEb",
+      ground: "mwGb", ground2: "mwG2b", groundEdge: "L", shadow: "mwSb",
+      tuft: "L", flowers: ["p", "Y", "W"],
+      cloud: { body: "W", shade: "g", heart: false }, sun: { y: 22 },
+      roofs: ["m", "S", "R"], wall: "W", lit: false, pines: 0,
+      deco: { kind: "bunting", cord: "D", flags: [["p", "m"], ["Y", "O"], ["S", "B"], ["L", "G"], ["g", "D"]] },
+      ambient: [{ kind: "butterfly", n: 4, colors: ["p", "Y", "S", "D"] }],
+      stars: null,
+    },
+
+    /* cozy and festive: dusk-blue sky, snow-capped hills and pines, warm
+       windows, a string of coloured lights, a little slow snow */
+    christmas: {
+      label: "string lights over a snowy meadow",
+      colors: {
+        mwXt: "#a9b1e6", mwXm: "#cdd1f0", mwXl: "#f5e8ee", mwFx: "#8e94cd", mwNx: "#2f7b62", mwEx: "#bfe3d8",
+        mwGx: "#62a888", mwG2x: "#529a7a", mwSx: "#2c6651", mwSnow: "#f4f6ff", mwPine: "#2a6b57", mwCordX: "#3d7c63",
+        mwRed: "#e8474f", mwGold: "#ffd24a", mwGreen: "#3fb36a", mwBlue: "#5aa0ff", mwCx: "#fbfaff", mwCxs: "#d0d3ec",
+      },
+      sky: [[0, "mwXt"], [32, "mwXm"], [62, "mwXl"]],
+      far: "mwFx", farCap: "mwSnow", near: "mwNx", nearEdge: "mwEx",
+      ground: "mwGx", ground2: "mwG2x", groundEdge: "mwEx", shadow: "mwSx",
+      tuft: "mwEx", flowers: [],
+      cloud: { body: "mwCx", shade: "mwCxs", heart: false }, sun: { y: 24 },
+      roofs: ["mwRed", "mwRed", "mwRed"], wall: "W", lit: true, pines: 9, roofSnow: "mwSnow",
+      deco: { kind: "lights", cord: "mwCordX", bulbs: ["mwRed", "mwGold", "mwGreen", "mwBlue"] },
+      ambient: [{ kind: "snow", n: 14, colors: ["W"] }],
+      stars: null,
+    },
+
+    /* soft and romantic: golden-hour sky, heart clouds, fairy lights,
+       a few stars, drifting petals and fireflies */
+    anniversary: {
+      label: "fairy lights under a golden sky",
+      colors: {
+        mwAt: "#8d90d2", mwAm: "#c9a4d2", mwAl: "#ffd3b0", mwFa: "#8b80bb", mwNa: "#3e7d68", mwEa: "#7fb894",
+        mwGa: "#609e78", mwG2a: "#538f6b", mwSa: "#2e5d4c", mwCa: "#ffe6ea", mwCas: "#e5a9c8",
+      },
+      sky: [[0, "mwAt"], [30, "mwAm"], [58, "mwAl"]],
+      far: "mwFa", farCap: null, near: "mwNa", nearEdge: "mwEa",
+      ground: "mwGa", ground2: "mwG2a", groundEdge: "mwEa", shadow: "mwSa",
+      tuft: "mwEa", flowers: ["p", "Y"],
+      cloud: { body: "mwCa", shade: "mwCas", heart: true }, sun: { y: 44 },
+      roofs: ["m", "R", "p"], wall: "W", lit: true, pines: 0,
+      deco: { kind: "fairy", cord: "D", bulbs: ["Y", "W", "O"] },
+      ambient: [{ kind: "petal", n: 8, colors: ["p", "m"] }, { kind: "firefly", n: 7, colors: ["Y"] }],
+      stars: { n: 9, hearts: 3 },
+    },
+  };
+  MOODS.default = Object.assign({}, MOODS.birthday, { label: "a sunny meadow" });
+
+  const moodFor = (id) => MOODS[id] || MOODS.default;
+  const currentId = () => (HB.pack && HB.pack.occasion ? HB.pack.occasion.id : undefined);
+  const PALETTE = Object.assign({}, ...Object.values(MOODS).map((m) => m.colors));
+
+  /* The ambient particles, by kind. `pass` says where they draw: "mid" is
+     behind the hero, "front" in front. Each keeps its own tiny state. */
+  const AMBIENT = {
+    butterfly: {
+      pass: "front",
+      init: (a, i, { rand, LW }) => ({ x: rand(0, LW), y: rand(70, 94), ph: rand(0, 6), vx: rand(6, 12) * (i % 2 ? 1 : -1), c: a.colors[i % a.colors.length] }),
+      update(f, dt, { LW, clamp }) {
+        f.ph += dt;
+        f.x += (f.vx + Math.sin(f.ph * 0.8) * 6) * dt;
+        f.y += Math.cos(f.ph * 1.7) * 10 * dt;
+        if (f.x < -4) f.x = LW + 2;
+        if (f.x > LW + 4) f.x = -2;
+        f.y = clamp(f.y, 64, 96);
+      },
+      draw(f, ctx, t, { draw, REDUCED }) {
+        draw(ctx, BUTTERFLY[REDUCED ? 0 : Math.floor(f.ph * 6) % 2], f.x, f.y, { swaps: { b: f.c }, flip: f.vx < 0 });
+      },
+    },
+    snow: {
+      pass: "front",
+      init: (a, i, { rand, LW, GROUND }) => ({ x: rand(0, LW), y: rand(0, GROUND), ph: rand(0, 6), vy: rand(5, 9), c: a.colors[i % a.colors.length] }),
+      update(f, dt, { GROUND }) {
+        f.ph += dt;
+        f.y += f.vy * dt;
+        if (f.y > GROUND + 8) f.y = -2;
+      },
+      draw(f, ctx, t, { dot, REDUCED }) {
+        dot(ctx, f.x + (REDUCED ? 0 : Math.round(Math.sin(f.ph * 0.7) * 3)), f.y, f.c);
+      },
+    },
+    petal: {
+      pass: "front",
+      init: (a, i, { rand, LW, GROUND }) => ({ x: rand(0, LW), y: rand(0, GROUND), ph: rand(0, 6), vy: rand(6, 10), c: a.colors[i % a.colors.length] }),
+      update(f, dt, { GROUND, LW }) {
+        f.ph += dt;
+        f.y += f.vy * dt;
+        f.x += Math.sin(f.ph * 0.9) * 6 * dt + 2 * dt;
+        if (f.y > GROUND + 8) f.y = -3;
+        if (f.x > LW + 3) f.x = -3;
+      },
+      draw(f, ctx, t, { draw, REDUCED }) {
+        draw(ctx, PETAL[REDUCED ? 0 : Math.floor(f.ph * 2) % 2], f.x, f.y, { swaps: { b: f.c } });
+      },
+    },
+    firefly: {
+      pass: "mid",
+      init: (a, i, { rand, LW }) => ({ x: rand(0, LW), y: rand(74, 97), ph: rand(0, 6), vx: rand(-3, 3), c: a.colors[i % a.colors.length] }),
+      update(f, dt, { LW, clamp }) {
+        f.ph += dt;
+        f.x += (f.vx + Math.sin(f.ph * 0.5) * 3) * dt;
+        f.y += Math.cos(f.ph * 0.7) * 3 * dt;
+        if (f.x < -2) f.x = LW + 1;
+        if (f.x > LW + 2) f.x = -1;
+        f.y = clamp(f.y, 72, 98);
+      },
+      draw(f, ctx, t, { dot, REDUCED }) {
+        const glow = REDUCED ? 1 : Math.sin(f.ph * 1.6);
+        if (glow < -0.3) return;
+        dot(ctx, f.x, f.y, glow > 0.4 ? "W" : f.c);
+      },
+    },
+  };
+
+  /* The decor hung on the cord across the sky, by kind. */
+  const DECOR = {
+    bunting: {
+      build(d, LW, wireY) {
+        const items = [];
+        for (let x = 3, i = 0; x < LW - 3; x += 8, i++) {
+          const [b, a] = d.flags[i % d.flags.length];
+          items.push({ x, y: wireY(x + 2), sw: { b, a }, i });
+        }
+        return items;
+      },
+      draw(items, ctx, t, e) {
+        const flutter = e.state.partyT > 0 ? 10 : 2;
+        for (const f of items) {
+          const sway = e.REDUCED ? 0 : Math.round(Math.sin(t * flutter + f.i * 0.9) * 0.6);
+          e.draw(ctx, FLAG, f.x + sway, f.y + 1, { swaps: f.sw });
+        }
+      },
+    },
+    lights: {
+      build(d, LW, wireY) {
+        const items = [];
+        for (let x = 4, i = 0; x < LW - 3; x += 7, i++) items.push({ x, y: wireY(x), c: d.bulbs[i % d.bulbs.length], i });
+        return items;
+      },
+      draw(items, ctx, t, e, d) {
+        const speed = e.state.partyT > 0 ? 4 : 0.9;
+        for (const l of items) {
+          const on = e.REDUCED || Math.floor(t * speed + l.i) % 3 !== 0; // 1 in 3 dims, stepped
+          e.dot(ctx, l.x, l.y + 1, d.cord);
+          e.dot(ctx, l.x, l.y + 2, on ? l.c : d.cord);
+          e.dot(ctx, l.x, l.y + 3, on ? l.c : d.cord);
+          if (on) e.dot(ctx, l.x - 1, l.y + 2, "W");
+        }
+      },
+    },
+    fairy: {
+      build(d, LW, wireY) {
+        const items = [];
+        for (let x = 2, i = 0; x < LW - 1; x += 5, i++) items.push({ x, y: wireY(x), i });
+        return items;
+      },
+      draw(items, ctx, t, e, d) {
+        const speed = e.state.partyT > 0 ? 3 : 0.8;
+        for (const l of items) {
+          const c = e.REDUCED ? d.bulbs[0] : d.bulbs[Math.floor(t * speed + l.i * 0.7) % d.bulbs.length];
+          e.dot(ctx, l.x, l.y + 1, c);
+        }
+      },
+    },
+  };
 
   HB.packs.sceneries.meadow = {
     id: "meadow",
-    sprites: { sun: SUN, sunShades: SUN_SHADES, cloud: CLOUD, cloudSmall: CLOUD_SMALL, flag: FLAG, butterfly: BUTTERFLY },
-    palette: {},          // extra colours, added to the base palette
-    skyTop: "N",          // colour of the extra sky rows on tall screens
-    label: "bunting under a smiling sun", // for the stage's screen-reader label
+    sprites: {
+      sun: SUN, sunShades: SUN_SHADES, cloud: CLOUD, cloudSmall: CLOUD_SMALL, cloudHeart: CLOUD_HEART,
+      flag: FLAG, butterfly: BUTTERFLY, petal: PETAL, heartStar: HEART_STAR, pine: PINE,
+    },
+    palette: PALETTE,     // extra colours (every mood's), added to the base palette
+    moods: MOODS,
+    // these follow the occasion, read when the engine needs them (HB.pack is set by then)
+    get skyTop() { return moodFor(currentId()).sky[0][1]; }, // colour of the extra sky rows on tall screens
+    get label() { return moodFor(currentId()).label; },      // for the stage's screen-reader label
+    get shadow() { return moodFor(currentId()).shadow; },    // the ground shadow under the character
     ground: "grass",      // what a tap on the floor lands on, for hints
-    shadow: "T",          // the ground shadow under the character
     tapSpark: "L",        // the specks a tap on the ground kicks up
     hint: "Psst... the sun is ticklish",
 
     create(env) {
       const { P, draw, dot, rand, pick, seeded, clamp, REDUCED, state } = env;
-      let clouds = [], butterflies = [], flags = [];
-      const sun = { x: 0, y: 22 };
+      const M = moodFor(env.occasion);
+      const E = { P, draw, dot, rand, pick, clamp, REDUCED, state, get LW() { return env.LW; }, get GROUND() { return env.GROUND; } };
+      let clouds = [], decor = [], stars = [];
+      const ambient = [];
+      const sun = { x: 0, y: M.sun.y };
       let sunClicks = 0, sunCool = false;
 
       function wireY(x) {
@@ -86,7 +320,7 @@ window.HB = window.HB || {};
          Keeps the clouds' x so nothing jumps when the window changes. */
       function layout() {
         const LW = env.LW, SKY = env.SKY;
-        sun.x = Math.round(LW * 0.12); sun.y = 22;
+        sun.x = Math.round(LW * 0.12); sun.y = M.sun.y;
 
         const r = seeded(7);
         const prevX = clouds.map((c) => c.x);
@@ -95,15 +329,17 @@ window.HB = window.HB || {};
         }));
         clouds.forEach((c, i) => { if (prevX[i] != null) c.x = prevX[i]; }); // no jump on resize
 
-        flags = [];
-        const flagCols = [["p", "m"], ["Y", "O"], ["S", "B"], ["L", "G"], ["g", "D"]];
-        for (let x = 3, i = 0; x < LW - 3; x += 8, i++) flags.push({ x, y: wireY(x + 2), sw: { b: flagCols[i % 5][0], a: flagCols[i % 5][1] }, i });
+        decor = DECOR[M.deco.kind].build(M.deco, LW, wireY);
 
-        if (!butterflies.length)
-          butterflies = Array.from({ length: 4 }, (_, i) => ({
-            x: rand(0, LW), y: rand(70, 94), ph: rand(0, 6), vx: rand(6, 12) * (i % 2 ? 1 : -1),
-            sw: { b: ["p", "Y", "S", "D"][i] },
-          }));
+        stars = [];
+        if (M.stars) {
+          const rs = seeded(31);
+          for (let i = 0; i < M.stars.n; i++) stars.push({ x: 4 + Math.floor(rs() * (LW - 8)), y: 3 + Math.floor(rs() * 24) - Math.floor(rs() * SKY * 0.8), ph: rs() * 6, heart: i < M.stars.hearts });
+        }
+
+        if (!ambient.length)
+          for (const a of M.ambient)
+            for (let i = 0; i < a.n; i++) ambient.push({ kind: AMBIENT[a.kind], ...AMBIENT[a.kind].init(a, i, E) });
       }
 
       /* Paints the static background into `b`, an LW x LH 2d context. */
@@ -111,19 +347,16 @@ window.HB = window.HB || {};
         const { LW, LH, GROUND } = env;
         const r = seeded(42);
 
-        // sky: pastel day bands with ordered-dither transitions
-        const bands = [[0, "N"], [20, "S"], [44, "C"], [62, "p"], [72, "Y"]];
+        // sky: wide calm bands, a 3-row ordered dither only at each band edge
+        const bands = M.sky;
         for (let y = 0; y < GROUND; y++) {
           for (let x = 0; x < LW; x++) {
             let col = bands[0][1];
-            for (let i = 0; i < bands.length; i++) {
+            for (let i = 1; i < bands.length; i++) {
               const [by, c] = bands[i];
-              if (y >= by + 3) col = c;
-              else if (y >= by - 3 && i > 0) {
-                const t = (y - (by - 3)) / 6; // 0..1 through the transition
-                col = BAYER[y & 3][x & 3] < t * 16 ? c : bands[i - 1][1];
-                break;
-              } else break;
+              if (y >= by + 2) col = c;
+              else if (y >= by - 1) { if (BAYER[y & 3][x & 3] < ((y - (by - 1) + 1) / 4) * 16) col = c; break; }
+              else break;
             }
             dot(b, x, y, col);
           }
@@ -138,66 +371,77 @@ window.HB = window.HB || {};
           }
         }
 
-        // far hills + tiny village of pastel cottages
+        // far hills + tiny village of cottages
         const farY = (x) => Math.round(72 + 4 * Math.sin(x * 0.045 + 0.5) + 2 * Math.sin(x * 0.11));
-        for (let x = 0; x < LW; x++) for (let y = farY(x); y < GROUND; y++) dot(b, x, y, "F");
+        for (let x = 0; x < LW; x++) for (let y = farY(x); y < GROUND; y++) dot(b, x, y, M.far);
+        if (M.farCap) for (let x = 0; x < LW; x++) { // snow on the far ridge
+          const y0 = farY(x);
+          dot(b, x, y0, M.farCap);
+          if (y0 < 71) dot(b, x, y0 + 1, M.farCap);
+        }
         for (let i = 0; i < Math.max(2, LW / 60); i++) {
           const hx = Math.floor(10 + r() * (LW - 20)), hy = farY(hx);
-          b.fillStyle = P.W;
+          b.fillStyle = P[M.wall];
           b.fillRect(hx - 2, hy - 3, 5, 4);
-          b.fillStyle = P[["m", "S", "R"][Math.floor(r() * 3)]];
-          b.fillRect(hx - 3, hy - 4, 7, 1);
-          b.fillRect(hx - 2, hy - 5, 5, 1);
-          b.fillRect(hx - 1, hy - 6, 3, 1);
-          dot(b, hx - 1, hy - 2, "S");
-          dot(b, hx + 1, hy - 1, "P");
+          const roof = P[M.roofs[Math.floor(r() * 3)]];
+          ROOF.forEach(([dx, w], k) => { b.fillStyle = M.roofSnow && k > 1 ? P[M.roofSnow] : roof; b.fillRect(hx + dx, hy - 4 - k, w, 1); });
+          dot(b, hx - 1, hy - 2, M.lit ? "Y" : "S");
+          dot(b, hx + 1, hy - 1, M.lit ? "Y" : "P");
+        }
+        // tiny pines along the far hills (back plane only)
+        if (M.pines) {
+          const rp = seeded(77);
+          for (let i = 0; i < M.pines; i++) {
+            const px = Math.floor(4 + rp() * (LW - 8)), py = farY(px) - 5;
+            draw(b, PINE, px - 2, py, { swaps: { p: "mwPine", s: "mwSnow" } });
+          }
         }
         // near hills
         const nearY = (x) => Math.round(84 + 3 * Math.sin(x * 0.06 + 2) + 1.5 * Math.sin(x * 0.17));
         for (let x = 0; x < LW; x++) {
           const ny = nearY(x);
-          for (let y = ny; y < GROUND; y++) dot(b, x, y, y === ny ? "G" : "T");
+          for (let y = ny; y < GROUND; y++) dot(b, x, y, y === ny ? M.nearEdge : M.near);
         }
-        // ground: lit top edge, dithered fade to teal
+        // ground: lit top edge, a mid-value field, a slightly deeper lower band
         for (let y = GROUND; y < LH; y++) {
           for (let x = 0; x < LW; x++) {
-            let col = y === GROUND ? "L" : "G";
+            let col = y === GROUND ? M.groundEdge : M.ground;
             const d = y - (GROUND + 8);
-            if (d >= 0) col = BAYER[y & 3][x & 3] < Math.min(16, d * 3) ? "T" : "G";
+            if (d >= 0) col = BAYER[y & 3][x & 3] < Math.min(16, d * 4) ? M.ground2 : M.ground;
             dot(b, x, y, col);
           }
         }
-        // grass tufts + flowers
+        // grass tufts + a few flowers (texture only, kept sparse and low in contrast)
         for (let i = 0; i < LW / 4; i++) {
           const x = Math.floor(r() * LW), y = GROUND + Math.floor(r() * 14);
-          if (y === GROUND) { dot(b, x, y - 1, "L"); dot(b, x + 2, y - 1, "L"); }
-          else if (r() < 0.25) { dot(b, x, y, pick(["p", "Y", "W"])); dot(b, x, y + 1, "T"); }
-          else dot(b, x, y, "L");
+          if (y === GROUND) { dot(b, x, y - 1, M.tuft); dot(b, x + 2, y - 1, M.tuft); }
+          else if (r() < 0.25 && M.flowers.length) { dot(b, x, y, pick(M.flowers)); dot(b, x, y + 1, M.ground2); }
+          else dot(b, x, y, M.tuft);
         }
-        // bunting string
-        for (let x = 0; x < LW; x++) dot(b, x, wireY(x), "D");
+        // the cord the decor hangs from
+        for (let x = 0; x < LW; x++) dot(b, x, wireY(x), M.deco.cord);
       }
 
       /* Drift. Only called when the player has not asked for reduced motion. */
       function update(dt) {
         const LW = env.LW;
-        for (const f of butterflies) {
-          f.ph += dt;
-          f.x += (f.vx + Math.sin(f.ph * 0.8) * 6) * dt;
-          f.y += Math.cos(f.ph * 1.7) * 10 * dt;
-          if (f.x < -4) f.x = LW + 2;
-          if (f.x > LW + 4) f.x = -2;
-          f.y = clamp(f.y, 64, 96);
-        }
+        for (const f of ambient) f.kind.update(f, dt, E);
         for (const c of clouds) {
           c.x += c.speed * dt;
           if (c.x > LW + 2) c.x = -18;
         }
       }
 
-      // behind everything: clouds drift, then the sun with slowly turning rays
+      const cloudSwaps = { W: M.cloud.body, g: M.cloud.shade };
+
+      // behind everything: stars, clouds drift, then the sun with slowly turning rays
       function drawBack(ctx, t) {
-        for (const c of clouds) draw(ctx, c.small ? CLOUD_SMALL : CLOUD, c.x, c.y);
+        for (const s of stars) {
+          if (s.heart) { draw(ctx, HEART_STAR, s.x, s.y, { swaps: { b: s.x % 2 ? "p" : "W" } }); continue; }
+          dot(ctx, s.x, s.y, "W");
+          if (!REDUCED && Math.floor(t * 1.2 + s.ph) % 4 === 0) { dot(ctx, s.x - 1, s.y, "W"); dot(ctx, s.x + 1, s.y, "W"); dot(ctx, s.x, s.y - 1, "W"); dot(ctx, s.x, s.y + 1, "W"); }
+        }
+        for (const c of clouds) draw(ctx, c.small ? CLOUD_SMALL : (M.cloud.heart ? CLOUD_HEART : CLOUD), c.x, c.y, { swaps: cloudSwaps });
         const sx = sun.x + 6, sy = sun.y + 6;
         const spin = REDUCED ? 0 : t * 0.4;
         for (let k = 0; k < 8; k++) {
@@ -208,21 +452,15 @@ window.HB = window.HB || {};
         if (sunCool) draw(ctx, SUN_SHADES, sun.x, sun.y);
       }
 
-      // bunting: pennants sway; party mode makes them flutter fast
+      // decor on the cord (party mode makes it flutter / blink faster), then back-plane ambience
       function drawMid(ctx, t) {
-        const flutter = state.partyT > 0 ? 10 : 2;
-        for (const f of flags) {
-          const sway = REDUCED ? 0 : Math.round(Math.sin(t * flutter + f.i * 0.9) * 0.6);
-          draw(ctx, FLAG, f.x + sway, f.y + 1, { swaps: f.sw });
-        }
+        DECOR[M.deco.kind].draw(decor, ctx, t, E, M.deco);
+        for (const f of ambient) if (f.kind.pass === "mid") f.kind.draw(f, ctx, t, E);
       }
 
       // in front of the party
-      function drawFront(ctx) {
-        for (const f of butterflies) {
-          const frame = REDUCED ? 0 : Math.floor(f.ph * 6) % 2;
-          draw(ctx, BUTTERFLY[frame], f.x, f.y, { swaps: f.sw, flip: f.vx < 0 });
-        }
+      function drawFront(ctx, t) {
+        for (const f of ambient) if (f.kind.pass === "front") f.kind.draw(f, ctx, t, E);
       }
 
       function clickSun() {
