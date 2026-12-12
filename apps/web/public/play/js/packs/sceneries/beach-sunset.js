@@ -62,6 +62,49 @@ window.HB = window.HB || {};
     ".HHHHH.",
   ];
 
+  /* things the sand gives up when dug: a scallop shell, a starfish, a bottle cap, a crab (two frames) */
+  const SHELL = [
+    "..KKK..",
+    ".KpWpK.",
+    "KpWmWpK",
+    "KmpWpmK",
+    ".KKKKK.",
+  ];
+  const STARFISH = [
+    "...K...",
+    "..KOK..",
+    "KKKOKKK",
+    "KOOYOOK",
+    ".KOOOK.",
+    ".KOKOK.",
+    ".KK.KK.",
+  ];
+  const CAP = [
+    ".KKKK.",
+    "KCWCBK",
+    ".KKKK.",
+  ];
+  const CRAB = [
+    [
+      "KK.....KK",
+      "KRKKKKKRK",
+      ".KRYRYRK.",
+      "..KRRRK..",
+      ".K.K.K.K.",
+    ],
+    [
+      "KK.....KK",
+      "KRKKKKKRK",
+      ".KRYRYRK.",
+      "..KRRRK..",
+      "K.K...K.K",
+    ],
+  ];
+
+  /* the module's handle on the running card: material.dig(env, x) is called by the engine with no
+     scenery context, so the runtime parks its seeded stream and crab list here */
+  let LIVE = null;
+
   /* Palm tree. k = 1 is the 36x46 near palm (a leaning trunk and seven
      drooping fronds, plum outline, light from the top-left); k = 0.5 is the
      far-off one, outline-free, painted in a single haze colour. */
@@ -223,12 +266,119 @@ window.HB = window.HB || {};
     hint: "Psst... the sun is about to set",
     moods: MOODS,
 
+    /* MATERIAL: sand and a waterline. Prints stay until a wave washes them (the runtime calls
+       env.ground.clearPrints); things that fall roll a little and settle; sound is a soft hiss; candle
+       smoke drifts out to sea; a dig turns up a shell, a starfish, a bottle cap or a crab. */
+    material: {
+      id: "sand",
+      prints: "wash",
+      printColor: "I",
+      printFadeS: 120,                 // backstop only: a wave normally gets there first
+      fall: "roll",
+      sound: { lowpass: 4200, gain: 0.9 },
+      smoke: { kind: "drift", colors: ["g", "W"] },
+      colors: ["H", "W", "Y"],
+      dig(env, x) {
+        const r = LIVE ? LIVE.rs() : 0.5;
+        if (r < 0.3) return { sprite: SHELL, name: "SHELL", sound: [{ freq: 1250, dur: 0.05, type: "triangle", vol: 0.08 }, { freq: 1670, dur: 0.07, type: "triangle", vol: 0.07, at: 0.05 }] };
+        if (r < 0.52) return { sprite: STARFISH, name: "STARFISH", sound: [{ freq: 880, dur: 0.06, type: "triangle", vol: 0.07, slide: 300 }] };
+        if (r < 0.78) return { sprite: CRAB[0], name: "CRAB", sound: [{ freq: 1500, dur: 0.04, type: "square", vol: 0.04 }, { freq: 1500, dur: 0.04, type: "square", vol: 0.04, at: 0.07 }] };
+        return { sprite: CAP, name: "BOTTLE CAP", sound: [{ freq: 2100, dur: 0.04, type: "square", vol: 0.04, slide: -900 }] };
+      },
+    },
+
     create(env) {
       const { draw, dot, rand, pick, seeded, REDUCED } = env;
       const mood = MOODS[env.occasion] || MOODS.default;
       let gulls = [], motes = [];
       const sun = { x: 0, y: HORIZON - 9 };
       let sunClicks = 0, sunSet = false, leapT0 = -Infinity, landed = true;
+
+      /* ---- the waves: about every 8 s one runs up the play strip over a span of the beach, foam at its
+         edge, and washes the footprints it covers (env.ground.clearPrints). Driven by the clock the draw
+         calls pass in, so it also runs under REDUCED, where it shows as a still sheet for a couple of seconds. ---- */
+      const rw = seeded(133);
+      const crabs = [];
+      LIVE = { rs: seeded(61), crabs };
+      const WAVE_UP = 1.8, WAVE_HOLD = 0.7, WAVE_BACK = 2.2, WAVE_LEN = WAVE_UP + WAVE_HOLD + WAVE_BACK, WAVE_EVERY = 8;
+      const wave = { t0: -1, next: 5, x0: 0, x1: 0, e: 0, washed: false };
+      const waveEdge = (x) => { // how far into the span x sits, 0 at its ends to 1 across the middle half
+        const a = (x - wave.x0) / (wave.x1 - wave.x0);
+        return a < 0 || a > 1 ? 0 : Math.min(1, Math.min(a, 1 - a) * 4);
+      };
+      const waveY = (x, t) => { // the water's front edge at x
+        const peak = env.FEET + 5, s = shoreY(x);
+        return Math.round(s + (peak - s) * wave.e * waveEdge(x) + (REDUCED ? 0 : Math.sin(x * 0.35 + t * 3) * 0.8));
+      };
+      const inReach = (x) => wave.t0 >= 0 && wave.e > 0.8 && waveEdge(x) > 0.5 && waveY(x, env.state.t) >= env.FEET;
+      function waveStep(t) {
+        if (wave.t0 < 0) {
+          if (t < wave.next) return;
+          const room = env.table.x - 30, w = Math.round(room * (0.5 + rw() * 0.25)); // the water stops short of the table and the presents
+          wave.x0 = Math.round(rw() * (room - w)); wave.x1 = wave.x0 + w;
+          wave.t0 = t; wave.washed = false;
+          env.sfx.play([{ noise: true, freq: 1300, dur: 1.5, vol: 0.035, q: 0.5 }]); // a soft hiss
+        }
+        const u = t - wave.t0;
+        if (u >= WAVE_LEN) { wave.next = wave.t0 + WAVE_EVERY + (rw() - 0.5) * 2; wave.t0 = -1; wave.e = 0; return; }
+        if (REDUCED) wave.e = u > 1.2 && u < 3.2 ? 1 : 0;
+        else if (u < WAVE_UP) { const a = u / WAVE_UP; wave.e = 1 - (1 - a) * (1 - a); }
+        else if (u < WAVE_UP + WAVE_HOLD) wave.e = 1;
+        else { const b = (u - WAVE_UP - WAVE_HOLD) / WAVE_BACK; wave.e = Math.max(0, 1 - b * b); }
+        if (!wave.washed && wave.e >= 0.9) { // the front has reached the footprints
+          wave.washed = true;
+          const w = wave.x1 - wave.x0;
+          env.ground.clearPrints(wave.x0 + w * 0.25, wave.x1 - w * 0.25);
+        }
+      }
+      function drawWave(ctx, t) {
+        if (wave.t0 < 0 || wave.e < 0.04) return;
+        const sea = mood.sea[1];
+        ctx.save();
+        ctx.globalAlpha = 0.42;
+        ctx.fillStyle = sunSet ? mix(sea, NIGHT, 0.4) : mix(sea, "#ffffff", 0.22);
+        for (let x = Math.max(0, wave.x0); x <= Math.min(env.LW - 1, wave.x1); x++) {
+          const top = shoreY(x) + 2, fy = waveY(x, t);
+          if (fy > top) ctx.fillRect(x, top, 1, fy - top + 1);
+        }
+        ctx.restore();
+        const roll = REDUCED ? 0 : Math.floor(t * 3);
+        for (let x = Math.max(0, wave.x0); x <= Math.min(env.LW - 1, wave.x1); x++) {
+          if (waveEdge(x) * wave.e < 0.05) continue;
+          const fy = waveY(x, t);
+          if ((x + roll) % 4 !== 0) dot(ctx, x, fy, "W");
+          if ((x + roll) % 3 === 0) dot(ctx, x, fy - 1, "C");
+        }
+      }
+      let splashT = -1;
+      function footSplash(x, t) {
+        if (t - splashT < 0.2) return;
+        splashT = t;
+        for (let k = 0; k < 6; k++) env.particles.push({ kind: "pix", x: x + rand(-3, 3), y: env.FEET + 1, vx: rand(-20, 20), vy: rand(-38, -14), g: 110, drag: 0.6, life: 0.45, max: 0.45, color: pick(["W", "C", "S"]) });
+        env.sfx.play([{ noise: true, freq: 900, dur: 0.12, vol: 0.05, q: 0.6 }]);
+      }
+      // sandy footsteps, and splashes when a foot lands where the water reaches
+      env.on("step", (e) => {
+        env.sfx.play([{ noise: true, freq: 1900, dur: 0.035, vol: e.who === "partner" ? 0.015 : 0.025, q: 0.7 }]);
+        if (inReach(e.x)) footSplash(e.x + e.facing * 3, env.state.t);
+      });
+      env.on("land", (e) => { if (inReach(e.x)) footSplash(e.x, env.state.t); });
+      // a crab dug up scuttles off instead of lying there
+      env.on("drop", (e) => {
+        const it = e.item;
+        if (!it || it.sprite !== CRAB[0] || typeof it.remove !== "function") return;
+        it.remove();
+        const toward = it.x < env.LW / 2 ? -1 : 1;
+        crabs.push({ x: it.x, y: env.FEET + 1 - CRAB[0].length, dir: toward, t0: env.state.t });
+      });
+      function drawCrabs(ctx, t) {
+        for (let i = crabs.length - 1; i >= 0; i--) {
+          const c = crabs[i], u = t - c.t0;
+          if (REDUCED ? u > 1.6 : (c.x + c.dir * 26 * Math.max(0, u - 0.7) < -10 || c.x + c.dir * 26 * Math.max(0, u - 0.7) > env.LW + 10)) { crabs.splice(i, 1); continue; }
+          const run = !REDUCED && u > 0.7, x = c.x + (run ? c.dir * 26 * (u - 0.7) : 0);
+          draw(ctx, CRAB[run ? Math.floor(t * 10) % 2 : 0], Math.round(x) - 4, c.y);
+        }
+      }
 
       /* The edge palms (base off-screen) and the far islet palms, with their crowns:
          the string of bunting or lights hangs between the crowns. */
@@ -437,12 +587,14 @@ window.HB = window.HB || {};
       }
       // the waves: foam creeps up the sand and slips back, a little differently every second
       function drawMid(ctx, t) {
+        waveStep(t);
         const tt = REDUCED ? 0 : t;
         for (let x = 0; x < env.LW; x++) {
           const w = Math.sin(x * 0.09 + tt * 1.2), y = shoreY(x) + Math.round(w * 1.3);
           if ((x + Math.floor(tt * 3)) % 7 < 5) dot(ctx, x, y, "W");
           if (w > 0.4) dot(ctx, x, y - 1, "C");
         }
+        drawCrabs(ctx, t);
       }
 
       function splash(x, y) {
@@ -475,7 +627,7 @@ window.HB = window.HB || {};
         return true;
       }
 
-      return { layout, bake, update, drawBack, drawMid, drawFront() {}, click };
+      return { layout, bake, update, drawBack, drawMid, drawFront: drawWave, click };
     },
   };
 })(window.HB);
