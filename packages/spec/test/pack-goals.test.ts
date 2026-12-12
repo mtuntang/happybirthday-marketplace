@@ -31,7 +31,8 @@ const TRICK: Record<string, string> = { pup: "fetch", cat: "pounce", bunny: "pat
 /** An occasion that brings a game of its own swaps it in for one engine goal. */
 const OWN: Record<string, string[]> = {
   birthday: ["wish", "pop", "pet", "gifts", "pinata", "fetch", "topgun"],
-  anniversary: ["wish", "pet", "gifts", "lanterns", "fetch", "roses", "topgun"],
+  anniversary: ["wish", "pet", "gifts", "lanterns", "roses", "fetch", "topgun"],
+  christmas: ["wish", "deck", "snowman", "pet", "gifts", "fetch", "topgun"],
 };
 const game = (over: Pack = {}) => ({ goal: () => ({ name: "X", desc: "y" }), create: () => ({ next: () => null }), ...over });
 
