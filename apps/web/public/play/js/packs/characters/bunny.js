@@ -25,7 +25,7 @@
      flyby    it freezes, ears up, then thumps
      pet      snow: flops and leaves a bunny-shaped print; sand: hops in place shaking sand off;
               grass: flops into the clover
-     partner  a grey-lilac bunny with its own lines (partnerCoat, voice.partner)
+     partner  a lilac-grey bunny with the same pink ears and its own lines (partnerCoat, voice.partner)
    ========================================================================== */
 window.HB = window.HB || {};
 
@@ -33,240 +33,245 @@ window.HB = window.HB || {};
   "use strict";
 
   /* --------------------------------------------------------------- BUNNY --
-     24 x 23 upper body, facing RIGHT: a mochi with ears that are the tallest
-     thing on it. Two upright ears, 11 px tall (as tall as the head is high, standing clear of it),
-     pink insides, the right one bending over at the tip; a round 16 px head
-     under them, and a small haunch peeking out behind. Cream fur lit from the
-     top-left. Eyes are solid dark 3x3 with a 1 px white glint (the engine's
-     blink lays a lid across the top row, see `face`), a rose nose at
-     (12-13, 18) and blush at (6-7, 18) and (18-19, 18). Legs and the
-     cotton-ball tail are separate so poses can be composed. BUNNY_FLOP is
-     the same head with both ears flopped down, for petting and munching.
+     Redrawn after the reference: a white bunny sitting in side view with its
+     head turned to face us. 24 x 23 body, facing RIGHT: two tall upright ears
+     (10 px, the tallest thing on it) with pink insides, a big round head a
+     little wider than the ears, small solid 2x3 dark eyes, a tiny rose nose
+     over a little 'w' mouth, a compact body with a chunky plum outline and a
+     short fluffy curled tail. Cream fur lit from the top-left, lavender shade
+     on the right and under the chin; the only colours are cream, lavender,
+     pink and the plum ink. The face sits a pixel right of the head's centre
+     (the three-quarter turn). The engine's blink lays a lid across the top
+     eye row, see `face`. BUNNY_FLOP is the same head with both ears hanging
+     down beside it, for petting and munching (27 wide).
      VIEW_* are the frames of the binky's twist: a three-quarter turn toward
-     us, the face front on, the other three-quarter, and the back with the
-     cotton tail toward the viewer (they are 26 wide, mirrored about x 12.5). */
+     us (the sitting view with its tail baked in), the face front on, the other
+     three-quarter (body and tail swing to the right, 30 wide) and the back
+     with the cotton tail toward the viewer. */
   const BUNNY_TOP = [
-    "......KKK...........KKK.",
-    ".....KWWgK.........KWWgK",
-    ".....KWppK........KppgK.",
-    ".....KWppK.......KppgK..",
-    ".....KWppK......KppgK...",
-    ".....KWppK......KppgK...",
-    ".....KWppK......KppgK...",
-    ".....KWppK......KppgK...",
-    ".....KWppK......KppgK...",
-    ".....KWppK......KppgK...",
-    ".....KWppK......KppgK...",
-    ".....KWppKKKKKKKKppgK...",
-    ".....KWWWWWWWWWWWWWgK...",
-    ".....KWWWWWWWWWWWWWgK...",
-    "...KKWWWWWWWWWWWWWWWgK..",
-    "..KWKWWWWKKWWWWWKKWWgK..",
-    ".KWWKWWWKKKWWWWKKKWWgK..",
-    ".KWWKgWWKKKWWWWKKKWWgK..",
-    "KgWWWKppWWWWmmWWWWppK...",
-    ".KWWWWKpWWWWWWWWWWpK....",
-    ".KgWWWWKggggWWggggK.....",
-    "..KgggWWKKKKggKKKK......",
-    "...KKKWWWgKKKK..........",
+    ".........KKK.....KKK....",
+    "........KWWWK...KWWWK...",
+    "........KppWK...KppgK...",
+    "........KppWK...KppgK...",
+    "........KppWK...KppgK...",
+    "........KppWK...KppgK...",
+    "........KppWK...KppgK...",
+    "........KppWK...KppgK...",
+    "........KppWK...KppgK...",
+    "........KppWK...KppgK...",
+    ".......KWWWWWKKKWWWWWK..",
+    "......KWWWWWWWWWWWWWWWK.",
+    "......KWWWWWWWWWWWWWWgK.",
+    "......KWWWWKKWWWWWKKWgK.",
+    "......KWWWWKKWWWWWKKWgK.",
+    "......KWWWWKKWWWWWKKWgK.",
+    "......KWWWWWWWWmmWWWWgK.",
+    "......KWWWWWWKWKWKWWWgK.",
+    ".......KWWWWWWKWKWgggK..",
+    "........KKKKKKKKKKKKK...",
+    "......KWgggggggWWWgK....",
+    "......KWWWWWWWWWWWgK....",
+    "......KKKKKKKKKKKKKK....",
   ];
   const BUNNY_FLOP = [
-    "..........................",
-    "..........................",
-    "..........................",
-    "..........................",
-    "..........................",
-    "..........................",
-    "..........................",
-    "..........................",
-    "..........................",
-    "..........................",
-    "...KKKKK..........KKKKK...",
-    "..KWWWWgKKKKKKKKKKgWWWWK..",
-    ".KWWppWWgKWWWWWWKgWWppWWK.",
-    ".KWppWgKWWWWWWWWWWKgWppWK.",
-    ".KWppgKWWWWWWWWWWWWKgppWK.",
-    ".KWppgKWWKKWWWWWKKWKgppWK.",
-    ".KWppgKWKKKWWWWKKKWKgppWK.",
-    ".KpppgKWKKKWWWWKKKWKgpppK.",
-    "KgKKKKppWWWWmmWWWWppKKKK..",
-    ".KWWWWKpWWWWWWWWWWpK......",
-    ".KgWWWWKggggWWggggK.......",
-    "..KgggWWKKKKggKKKK........",
-    "...KKKWWWgKKKK............",
+    "...........................",
+    "...........................",
+    "...........................",
+    "...........................",
+    "...........................",
+    "...........................",
+    "...........................",
+    "...........................",
+    "...KKK.................KKK.",
+    "..KWWWK...............KgggK",
+    "..KWppK..KKKKKKKKKKK..KppgK",
+    "..KWppKKKWWWWWWWWWWgKKKppgK",
+    "..KpppKWWWWWWWWWWWWWWgKpppK",
+    "..KpppKWWWWWWWWWWWWWWgKpppK",
+    "..KpppKWWWWKKWWWWWKKWgKpppK",
+    "..KWppKWWWKWWKWWWKWWKgKppgK",
+    "...KpgKWWWWWWWWmmWWWWgKgpK.",
+    "....KKKWWWWWWKWKWKWWWgKKK..",
+    ".......KWWWWWWKWKWgggK.....",
+    "........KKKKKKKKKKKKK......",
+    "......KWgggggggWWWgK.......",
+    "......KWWWWWWWWWWWgK.......",
+    "......KKKKKKKKKKKKKK.......",
   ];
   const VIEW_FRONT = [
-    "......KKK...........KKK...",
-    ".....KWWgK.........KWWgK..",
-    ".....KWppK........KppgK...",
-    ".....KWppK.......KppgK....",
-    ".....KWppK......KppgK.....",
-    ".....KWppK......KppgK.....",
-    ".....KWppK......KppgK.....",
-    ".....KWppK......KppgK.....",
-    ".....KWppK......KppgK.....",
-    ".....KWppK......KppgK.....",
-    ".....KWppK......KppgK.....",
-    ".....KWppKKKKKKKKppgK.....",
-    ".....KWWWWWWWWWWWWWgK.....",
-    ".....KWWWWWWWWWWWWWgK.....",
-    "....KWWWWWWWWWWWWWWWgK....",
-    "....KWWWWKKWWWWWKKWWgK....",
-    "....KWWWKKKWWWWKKKWWgK....",
-    "....KWWWKKKWWWWKKKWWgK....",
-    ".....KppWWWWmmWWWWppK.....",
-    "......KpWWWWWWWWWWpK......",
-    ".......KggggWWggggK.......",
-    "........KKKKggKKKK........",
-    "..........................",
+    ".........KKK.....KKK....",
+    "........KWWWK...KWWWK...",
+    "........KppWK...KppgK...",
+    "........KppWK...KppgK...",
+    "........KppWK...KppgK...",
+    "........KppWK...KppgK...",
+    "........KppWK...KppgK...",
+    "........KppWK...KppgK...",
+    "........KppWK...KppgK...",
+    "........KppWK...KppgK...",
+    ".......KWWWWWKKKWWWWWK..",
+    "......KWWWWWWWWWWWWWWWK.",
+    "......KWWWWWWWWWWWWWWgK.",
+    "......KWWWKKWWWWWKKWWgK.",
+    "......KWWWKKWWWWWKKWWgK.",
+    "......KWWWKKWWWWWKKWWgK.",
+    "......KWWWWWWWmWWWWWWgK.",
+    "......KWWWWWKWKWKWWWWgK.",
+    ".......KWWWWWKWKWggggK..",
+    "........KKKKKKKKKKKKK...",
+    "........KWgggggggWWgK...",
+    "........KWWWWWWWWWWgK...",
+    "........KKKKKKKKKKKKK...",
   ];
   const VIEW_THREEQ = [
-    "......KKK...........KKK...",
-    ".....KWWgK.........KWWgK..",
-    ".....KWppK........KppgK...",
-    ".....KWppK.......KppgK....",
-    ".....KWppK......KppgK.....",
-    ".....KWppK......KppgK.....",
-    ".....KWppK......KppgK.....",
-    ".....KWppK......KppgK.....",
-    ".....KWppK......KppgK.....",
-    ".....KWppK......KppgK.....",
-    ".....KWppK......KppgK.....",
-    ".....KWppKKKKKKKKppgK.....",
-    ".....KWWWWWWWWWWWWWgK.....",
-    ".....KWWWWWWWWWWWWWgK.....",
-    "....KWWWWWWWWWWWWWWWgK....",
-    "....KWWWWWWKKWWWWWKKgK....",
-    "....KWWWWWKKKWWWWKKKgK....",
-    "....KWWWWWKKKWWWWKKKgK....",
-    ".....KWWppWWWWmmWWWWK.....",
-    "......KWWWWWWWWWWWWK......",
-    ".......KggggWWggggK.......",
-    "........KKKKggKKKK........",
-    "..........................",
+    ".........KKK.....KKK....",
+    "........KWWWK...KWWWK...",
+    "........KppWK...KppgK...",
+    "........KppWK...KppgK...",
+    "........KppWK...KppgK...",
+    "........KppWK...KppgK...",
+    "........KppWK...KppgK...",
+    "........KppWK...KppgK...",
+    "........KppWK...KppgK...",
+    "........KppWK...KppgK...",
+    ".......KWWWWWKKKWWWWWK..",
+    "......KWWWWWWWWWWWWWWWK.",
+    "......KWWWWWWWWWWWWWWgK.",
+    "......KWWWWKKWWWWWKKWgK.",
+    "......KWWWWKKWWWWWKKWgK.",
+    "......KWWWWKKWWWWWKKWgK.",
+    "...KKKKWWWWWWWWmmWWWWgK.",
+    "..KWWWKWWWWWWKWKWKWWWgK.",
+    ".KWWWWKKWWWWWWKWKWgggK..",
+    ".KWgKgK.KKKKKKKKKKKKK...",
+    "..KgggKWgggggggWWWgK....",
+    "...KKKKWWWWWWWWWWWgK....",
+    "......KKKKKKKKKKKKKK....",
   ];
   const VIEW_THREEQ_L = [
-    "...KKK...........KKK......",
-    "..KgWWK.........KgWWK.....",
-    "...KgppK........KppWK.....",
-    "....KgppK.......KppWK.....",
-    ".....KgppK......KppWK.....",
-    ".....KgppK......KppWK.....",
-    ".....KgppK......KppWK.....",
-    ".....KgppK......KppWK.....",
-    ".....KgppK......KppWK.....",
-    ".....KgppK......KppWK.....",
-    ".....KgppK......KppWK.....",
-    ".....KgppKKKKKKKKppWK.....",
-    ".....KgWWWWWWWWWWWWWK.....",
-    ".....KgWWWWWWWWWWWWWK.....",
-    "....KgWWWWWWWWWWWWWWWK....",
-    "....KgKKWWWWWKKWWWWWWK....",
-    "....KgKKKWWWWKKKWWWWWK....",
-    "....KgKKKWWWWKKKWWWWWK....",
-    ".....KWWWWmmWWWWppWWK.....",
-    "......KWWWWWWWWWWWWK......",
-    ".......KggggWWggggK.......",
-    "........KKKKggKKKK........",
-    "..........................",
+    ".........KKK.....KKK..........",
+    "........KWWWK...KWWWK.........",
+    "........KppWK...KppgK.........",
+    "........KppWK...KppgK.........",
+    "........KppWK...KppgK.........",
+    "........KppWK...KppgK.........",
+    "........KppWK...KppgK.........",
+    "........KppWK...KppgK.........",
+    "........KppWK...KppgK.........",
+    "........KppWK...KppgK.........",
+    ".......KWWWWWKKKWWWWWK........",
+    "......KWWWWWWWWWWWWWWWK.......",
+    "......KWWWWWWWWWWWWWWgK.......",
+    "......KWWKKWWWWWKKWWWgK.......",
+    "......KWWKKWWWWWKKWWWgK.......",
+    "......KWWKKWWWWWKKWWWgK.......",
+    "......KWWWWWmmWWWWWWWgKKKK....",
+    "......KWWWWKWKWKWWWWWgKWWWK...",
+    ".......KWWWWKWKWgggggKKWWWWK..",
+    "........KKKKKKKKKKKKK.KgKgWK..",
+    ".........KWgggggggWWWgKgggK...",
+    ".........KWWWWWWWWWWWgKKKK....",
+    ".........KKKKKKKKKKKKKK.......",
   ];
   const VIEW_BACK = [
-    "...KKK...........KKK......",
-    "..KgWWK.........KgWWK.....",
-    "...KgWWK........KWWWK.....",
-    "....KgWWK.......KWWWK.....",
-    ".....KgWWK......KWWWK.....",
-    ".....KgWWK......KWWWK.....",
-    ".....KgWWK......KWWWK.....",
-    ".....KgWWK......KWWWK.....",
-    ".....KgWWK......KWWWK.....",
-    ".....KgWWK......KWWWK.....",
-    ".....KgWWK......KWWWK.....",
-    ".....KgWWKKKKKKKKWWWK.....",
-    ".....KWWWWWWWWWWWWWgK.....",
-    ".....KWWWWWWWWWWWWWgK.....",
-    "....KWWWWWWWWWWWWWWWgK....",
-    "....KWWWWWWWWWWWWWWWgK....",
-    "....KWWWWWKKKKKKWWWWgK....",
-    "....KWWWWKWWWWWWKWWWgK....",
-    "....KWWWKWWWWWWWWKWWgK....",
-    ".....KWWKWWWWWWWgKWgK.....",
-    "......KWKWWWWWWggKgK......",
-    ".......KKKgggggggKK.......",
-    "..........KKKKKK..........",
+    ".........KKK.....KKK....",
+    "........KWWWK...KWWWK...",
+    "........KWWWK...KWWgK...",
+    "........KWWWK...KWWgK...",
+    "........KWWWK...KWWgK...",
+    "........KWWWK...KWWgK...",
+    "........KWWWK...KWWgK...",
+    "........KWWWK...KWWgK...",
+    "........KWWWK...KWWgK...",
+    "........KWWWK...KWWgK...",
+    ".......KWWWWWKKKWWWWWK..",
+    "......KWWWWWWWWWWWWWWWK.",
+    "......KWWWWWWWWWWWWWWgK.",
+    "......KWWWWWWWWWWWWWWgK.",
+    "......KWWWWWWWWWWWWWWgK.",
+    "......KWWWWWWWWWWWWWWgK.",
+    "......KWWWWWKKKKWWWWWgK.",
+    "......KWWWWKWWWWKWWWWgK.",
+    ".......KWWWKWWWgKggggK..",
+    "........KKKKWgKgKKKKK...",
+    "........KWggKgggKWWgK...",
+    "........KWWWWKKKWWWgK...",
+    "........KKKKKKKKKKKKK...",
   ];
   const LEGS = {
     stand: [
-      "..KWWWWWK.KWWKWWK.......",
-      "..KKKKKKK.KKKKKKK.......",
-      "........................",
+      "......KWWWKWWWKWWWgK..........",
+      "......KKKKKKKKKKKKKK..........",
+      "..............................",
     ],
     // landing squash: the paws spread a pixel
     crouch: [
-      ".KWWWWWWWKKWWWKWWWK.....",
-      ".KKKKKKKKKKKKKKKKKK.....",
-      "........................",
+      ".....KWWWWKWWWKWWWWgK.........",
+      ".....KKKKKKKKKKKKKKKK.........",
+      "..............................",
     ],
     // mid-hop: the feet are tucked up into the fur, nothing hangs below
     tuck: [
-      "........................",
-      "........................",
-      "........................",
+      "..............................",
+      "..............................",
+      "..............................",
     ],
     // the hind foot is up for a thump: only the front paws touch the ground
     lift: [
-      "..........KWWKWWK.......",
-      "..........KKKKKKK.......",
-      "........................",
+      "..............KWWWgK..........",
+      "..............KKKKKK..........",
+      "..............................",
     ],
-    splay: [
-      "..KWWWWWK.KWWKWWK.......",
-      "..KKKKKKK.KKKKKKK.......",
-      "........................",
-    ],
-    // a leap: hind feet stretched back, front paws reaching forward
+    // a leap: hind foot stretched back, front paw reaching forward
     jump: [
-      "KWWWWWK.........KWWWWWK.",
-      ".KKKKKK.........KKKKKK..",
-      "........................",
+      "....................KWWWK.....",
+      "....KWWWWWWK........KKKKK.....",
+      "....KKKKKKKK..................",
     ],
     // facing us (the twist): both front paws under the chin
     front: [
-      "........KWWK..KWWK......",
-      "........KKKK..KKKK......",
-      "........................",
+      "..........KWWK.KWWK...........",
+      "..........KKKK.KKKK...........",
+      "..............................",
     ],
-    // the back of it: two big hind feet either side of the cotton ball
+    // the back of it: two hind feet either side of the cotton ball
     back: [
-      ".....KWWWWK..KWWWWK.....",
-      ".....KKKKKK..KKKKKK.....",
-      "........................",
+      "........KWWWK...KWWWK.........",
+      "........KKKKK...KKKKK.........",
+      "..............................",
     ],
+    // loaf
     sleep: [
-      "..KgggggggggggK.........",
-      "...KKKKKKKKKKK..........",
+      "......KgggggggggggK...........",
+      "......KKKKKKKKKKKKKK..........",
+    ],
+    splay: [
+      "......KWWWKWWWKWWWgK..........",
+      "......KKKKKKKKKKKKKK..........",
+      "..............................",
     ],
   };
-  /* round cotton-ball tail, drawn at (-4, +12) relative to the body */
+  /* the fluffy curled tail, drawn at (1, 16) relative to the body; the second frame sits a pixel lower */
   const TAIL = [
     [
-      "..KK..",
-      ".KWWK.",
+      "..KKK.",
+      ".KWWWK",
       "KWWWWK",
-      "KWWWgK",
-      ".KggK.",
-      "..KK..",
+      "KWgKgK",
+      ".KgggK",
+      "..KKK.",
     ],
     [
       "......",
-      "..KK..",
-      ".KWWK.",
+      "..KKK.",
+      ".KWWWK",
       "KWWWWK",
-      "KWWWgK",
-      ".KggK.",
+      "KWgKgK",
+      ".KgggK",
+      "..KKK.",
     ],
   ];
-  /* drawn at (8, 15) relative to the body: covers both eyes */
+  /* drawn at (10, 13) relative to the body: covers both eyes */
   const SHADES = [
     "KKKKKKKKKK",
     "KKCKKKKCKK",
@@ -286,20 +291,21 @@ window.HB = window.HB || {};
     for (const [ex, ey, ch] of edits) if (ey === y) out[ex] = ch;
     return out.join("");
   });
-  const both = (f) => [...f(8), ...f(15)]; // the same edit on both eyes
-  // eyes: blissful ^ ^ (a pet, a bite), a closed line
-  const HAPPY = both((x) => [[x, 15, "W"], [x + 1, 15, "W"], [x + 2, 15, "W"], [x, 16, "W"], [x + 1, 16, "K"], [x + 2, 16, "W"], [x, 17, "K"], [x + 1, 17, "W"], [x + 2, 17, "K"]]);
-  const SLEEP = both((x) => [[x, 15, "W"], [x + 1, 15, "W"], [x + 2, 15, "W"], [x, 16, "W"], [x + 1, 16, "W"], [x + 2, 16, "W"], [x, 17, "K"], [x + 1, 17, "K"], [x + 2, 17, "K"]]);
-  // nose wiggle: the rose nose steps left or right of centre
+  const both = (f) => [...f(11), ...f(18)]; // the same edit on both eyes (each is 2 wide, rows 13-15)
+  const wipe = (x) => [[x - 1, 13, "W"], [x, 13, "W"], [x + 1, 13, "W"], [x + 2, 13, "W"], [x - 1, 14, "W"], [x, 14, "W"], [x + 1, 14, "W"], [x + 2, 14, "W"], [x - 1, 15, "W"], [x, 15, "W"], [x + 1, 15, "W"], [x + 2, 15, "W"]];
+  // eyes: blissful ^ ^ (a pet, a bite: the little arches of the second reference), a closed line
+  const HAPPY = both((x) => [...wipe(x), [x, 14, "K"], [x + 1, 14, "K"], [x - 1, 15, "K"], [x + 2, 15, "K"]]);
+  const SLEEP = both((x) => [...wipe(x), [x - 1, 15, "K"], [x, 15, "K"], [x + 1, 15, "K"], [x + 2, 15, "K"]]);
+  // nose wiggle: the rose nose (15-16, row 16) steps left or right
   const NOSE = {
     mid: [],
-    left: [[12, 18, "W"], [13, 18, "W"], [11, 18, "m"], [12, 18, "m"]],
-    right: [[12, 18, "W"], [13, 18, "W"], [13, 18, "m"], [14, 18, "m"]],
+    left: [[15, 16, "W"], [16, 16, "W"], [14, 16, "m"], [15, 16, "m"]],
+    right: [[15, 16, "W"], [16, 16, "W"], [16, 16, "m"], [17, 16, "m"]],
   };
-  // chewing: the mouth opens under the nose
-  const CHEW = [[12, 19, "K"], [13, 19, "K"], [12, 20, "m"], [13, 20, "m"]];
-  // pulse the blush rose while it chews
-  const CHEEKS = [[6, 18, "m"], [7, 18, "m"], [18, 18, "m"], [19, 18, "m"]];
+  // chewing: the little 'w' opens into a mouth under the nose
+  const CHEW = [[13, 17, "W"], [14, 17, "K"], [15, 17, "K"], [16, 17, "K"], [17, 17, "W"], [13, 18, "W"], [14, 18, "K"], [15, 18, "m"], [16, 18, "K"], [17, 18, "W"]];
+  // pulse a rose blush on the cheeks while it chews
+  const CHEEKS = [[9, 16, "p"], [21, 16, "p"]];
 
   const variants = {};
   const variant = (key, make) => variants[key] || (variants[key] = make());
@@ -428,12 +434,12 @@ window.HB = window.HB || {};
     id: "bunny",
     noun: "bunny",       // what occasion copy calls this character
     plural: "bunnies",
-    look: "a cream bunny with long ears", // how the stage's screen-reader label describes it
+    look: "a white bunny with long pink-lined ears", // how the stage's screen-reader label describes it
     sendoff: "nose wiggles", // "with love & ..." on the wish card
     moveVerb: "hops over",  // how it comes when the ground is tapped: for the occasion's hint ("... and the bunny hops over")
     trickHint: "Tap the grass to plant a carrot!", // the hint for its trick, standing in for "Tap the ball to play fetch!"
-    // the partner bunny: grey-lilac, pink in the ears (the engine's default swap is a butter-yellow one)
-    partnerCoat: { W: "g", g: "D" },
+    // the partner bunny: a lilac-grey coat (lilac fur, mauve shade) with the same pink ears and nose, so it never reads as a second white bunny
+    partnerCoat: { W: "D", g: "P" },
     treatName: "CARROT",
     // for tests and close-ups: the pose frames without running the card
     peek: () => ({
@@ -442,6 +448,8 @@ window.HB = window.HB || {};
         thump: (up) => ({ body: body("flop", "happy", "mid", false, false), legs: up ? LEGS.lift : LEGS.crouch, dy: up ? -1 : 1, face: false }),
         munch: (open) => ({ body: body("flop", "happy", "right", open, open), legs: LEGS.crouch, dy: 1, face: false }),
         sleep: () => ({ body: body("base", "closed", "mid", false, false), legs: LEGS.sleep, legY: 23, dy: 2, face: false }),
+        wiggle: (nose) => ({ body: body("base", "open", nose, false, false), legs: LEGS.stand }),
+        burrow: (k) => ({ body: sunk(k), dy: k, tail: null, face: false }),
         view: (v) => { const f = { q3r: TWIST[0], front: TWIST[1], q3l: TWIST[2], back: TWIST[3] }[v]; return { body: f.body, legs: f.legs, dy: f.dy, tail: null, face: false }; },
       },
     }),
@@ -454,13 +462,13 @@ window.HB = window.HB || {};
     buffer: { ox: 5, oy: 4, h: 32 },
 
     anchors: {
-      head: 13,                              // x of the face centre
-      mouth: { right: 14, left: 9 },         // x of the mouth from the body's left edge, by facing
-      carry: { right: 13, left: 6, y: 16 },  // where a carried ball is drawn
-      hat: { x: 10, y: 4 },                  // between the ears (4 px apart), its base on the head
-      crown: { x: 9, y: 6 },                 // in front of the ear roots
-      shades: { x: 8, y: 15 },
-      tail: { x: -4, y: 16 },
+      head: 14,                              // x of the face centre
+      mouth: { right: 15, left: 8 },         // x of the mouth from the body's left edge, by facing
+      carry: { right: 14, left: 7, y: 18 },  // where a carried ball is drawn
+      hat: { x: 11, y: 4 },                  // between the ears (3 px apart), its base in the dip between them
+      crown: { x: 10, y: 6 },                // in front of the ear roots
+      shades: { x: 10, y: 13 },
+      tail: { x: 1, y: 16 },
       legs: { y: 22, sleepY: 23 },
       hit: { x: -2, y: 0, w: 28, h: 26 },    // tap box around the body
       shadowW: 18,                           // ground shadow width when standing
@@ -468,15 +476,15 @@ window.HB = window.HB || {};
       hearts: { dy: -4 },                    // hearts rise from above the ears
       cheer: { dy: -12 },                    // "crowned" text above the ears
       snore: { dx: 6, dy: 12 },               // sleep Z, beside the head
-      crumbs: { x: 17, y: 19 },              // bits that fly while eating
+      crumbs: { x: 17, y: 18 },              // bits that fly while eating
       hatLanding: { dx: -4, dy: 5 },         // where a flying hat lands, from the head x and body top
       treatStop: 17,                         // how far left of a treat it stops to eat
     },
 
-    // solid 3x3 eyes and the open mouth, drawn over the body. The lid is drawn across 3 px (each eye lists two x's), over the top row.
+    // solid 2x3 eyes and the open mouth, drawn over the body. The lid is drawn across the eye's top row (2 px).
     face: {
-      eyes: { xs: [8, 9, 15, 16], y: 15, lid: "W" },
-      mouth: { xs: [12, 13], y: 19, open: ["K", "m"] },
+      eyes: { xs: [11, 18], y: 13, lid: "W" },
+      mouth: { xs: [14, 15, 16], y: 17, open: ["K", "m"] },
     },
 
     // tiny hops: crouch, spring, peak, fall, land. The pace is 0 on the ground, so it rests between hops.
@@ -530,7 +538,7 @@ window.HB = window.HB || {};
         const ground = (y) => y >= FEET + 3 && y <= env.LH - 1; // the grass in front of the bunny's feet
         const age = (p) => (REDUCED ? 9 : p.age);
         const stage = (p) => (age(p) >= GROW[2] ? 2 : age(p) >= GROW[1] ? 1 : 0);
-        const mouthX = () => hero.x + (hero.facing > 0 ? 14 : 9);
+        const mouthX = () => hero.x + (hero.facing > 0 ? 15 : 8);
 
         function plant(x, y) {
           if (B.patches.filter((p) => p.state !== "gone").length >= 6) { env.floatText("FULL!", x, y - 8, "p"); return; }
@@ -552,7 +560,7 @@ window.HB = window.HB || {};
         }
         function go(job) {
           const p = job.patch, face = p.x >= hero.x + hero.width / 2 ? 1 : -1;
-          hero.walkTo(p.x - (face > 0 ? 14 : 9), true);
+          hero.walkTo(p.x - (face > 0 ? 15 : 8), true);
           job.tries++;
         }
 
@@ -627,7 +635,7 @@ window.HB = window.HB || {};
               if (m.t > 0.22 && bite + 1 > m.bites) {
                 m.bites = Math.min(4, bite + 1);
                 env.sfx.chomp();
-                env.particles.push({ kind: "pix", x: mouthX(), y: hero.y + 15, vx: env.rand(-12, 12), vy: -20, g: 120, drag: 0, life: 0.5, max: 0.5, color: "O" });
+                env.particles.push({ kind: "pix", x: mouthX(), y: hero.y + 17, vx: env.rand(-12, 12), vy: -20, g: 120, drag: 0, life: 0.5, max: 0.5, color: "O" });
               }
               if (m.bites >= 4 && m.t > 1.2) finish();
               return;
@@ -657,9 +665,9 @@ window.HB = window.HB || {};
             const cols = 10 - m.bites * 2.5;
             if (cols < 1) return;
             const w = Math.round(cols), crop = CARROT.map((r) => r.slice(0, w)); // the leafy end goes first
-            const mx = hero.x + (hero.facing > 0 ? 15 : 9);
+            const mx = hero.x + (hero.facing > 0 ? 16 : 8);
             const k = Math.min(1, m.t / 0.25); // flies up from the ground into the paws
-            const tx = hero.facing > 0 ? mx - w : mx, ty = hero.y + 14;
+            const tx = hero.facing > 0 ? mx - w : mx, ty = hero.y + 17;
             const x = m.from[0] + (tx - m.from[0]) * k, y = m.from[1] + (ty - m.from[1]) * k - Math.sin(k * Math.PI) * 6;
             env.draw(ctx, crop, x, y, { flip: hero.facing < 0 });
           },
