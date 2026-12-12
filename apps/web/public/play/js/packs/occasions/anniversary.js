@@ -423,6 +423,8 @@ window.HB = window.HB || {};
 
   HB.packs.occasions.anniversary = {
     id: "anniversary",
+    // the page around the card: soft gingham behind the canvas (style.css)
+    page: { bg: "#ead9ee", check: "rgba(255, 250, 242, 0.30)" },
     /* The goals, in the order of the goals sheet. "trick" is the character's signature goal.
        lanterns and roses are this occasion's own games (below). The engine unlocks pop, fw and the
        rest by id; a built-in this list leaves out still plays its trigger and unlocks nothing. Seven goals.
