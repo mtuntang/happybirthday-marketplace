@@ -268,10 +268,6 @@ window.HB = window.HB || {};
         { freq: 650, dur: 0.05, slide: 500, vol: 0.18, type: "triangle" },
         { freq: 1150, dur: 0.06, slide: -250, vol: 0.14, type: "triangle", at: 0.05 },
       ],
-      purr: PURR,                             // the pack's own: played through the voice slot, see `note`
-      purrDeep: PURR_DEEP,
-      pounce: POUNCE,
-      whiff: WHIFF,
     },
 
     voice: {
@@ -314,7 +310,7 @@ window.HB = window.HB || {};
           if (hero.state !== "jump") return;
           C.phase = "pounce"; C.left = false; C.t = 0; C.dir = dir;
           C.dodge = C.caught === 1 && !C.dot.dodged; // the second dot slips away once
-          note(env, POUNCE);
+          env.sfx.play(POUNCE);
         }
 
         function land() {
@@ -324,7 +320,7 @@ window.HB = window.HB || {};
             C.phase = "stalk"; C.t = 0;
             env.say("MRRP?", 1);
             env.floatText("MISS!", hero.headX, hero.y - 8, "p");
-            note(env, WHIFF);
+            env.sfx.play(WHIFF);
             return;
           }
           C.caught++;
@@ -431,7 +427,7 @@ window.HB = window.HB || {};
           }
           C.petKind = n === 5 ? "melt" : n === 2 ? "blink" : n === 4 ? "knead+blink" : "knead";
           C.petT = n === 5 ? 2.8 : 1.7;
-          note(env, n === 5 ? PURR_DEEP : PURR);
+          env.sfx.play(n === 5 ? PURR_DEEP : PURR);
           env.hearts(hero.headX, hero.y - 4, n === 5 ? 5 : 3);
           env.say(n === 5 ? "♥" : "PRRR", 1.2);
           return true;
@@ -472,11 +468,4 @@ window.HB = window.HB || {};
       };
     },
   };
-
-  /* A pack's own sounds play through the engine's voice slot, so they keep its master volume and mute. */
-  function note(env, notes) {
-    const sounds = HB.pack.character.sounds, own = sounds.voice;
-    sounds.voice = notes;
-    try { env.sfx.voice(); } finally { sounds.voice = own; }
-  }
 })(window.HB);
