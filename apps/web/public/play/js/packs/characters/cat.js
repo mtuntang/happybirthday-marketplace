@@ -181,6 +181,51 @@ window.HB = window.HB || {};
   const CAT_SHUT = edit(CAT_TOP, SHUT);
   const CAT_LICK = [edit(CAT_TOP, [...SHUT, ...PAW(8)]), edit(CAT_TOP, [...SHUT, ...PAW(7)])];
 
+  // write a patch of text rows over a grid (padded wider if needed); "." leaves the pixel alone
+  const patch = (grid, x0, y0, rows) => {
+    const w = Math.max(grid[0].length, x0 + Math.max(...rows.map((r) => r.length)));
+    const out = grid.map((r) => r.padEnd(w, ".").split(""));
+    rows.forEach((row, dy) => [...row].forEach((ch, dx) => { if (ch !== "." && out[y0 + dy]) out[y0 + dy][x0 + dx] = ch; }));
+    return out.map((r) => r.join(""));
+  };
+  // a swat: the front paw cocked beside the head, then flung out forward along the chin
+  const CAT_WINDUP = patch(CAT_TOP, 22, 5, [".KK", "KWWK", "KWWK", ".KK"]);
+  const CAT_SWING = patch(CAT_TOP, 15, 10, [".....KKK", "KWWWWWWK", ".KKKKKKK"]);
+  // a front paw reaching up beside the head (the cat grabs at the hand), in two heights
+  const CAT_REACH = [patch(CAT_TOP, 22, 2, [".KK.", "KWWK", "KWWK", ".KK."]), patch(CAT_TOP, 22, 3, [".KK.", "KWWK", "KWWK", ".KK."])];
+  const CAT_REACH_SHUT = patch(CAT_SHUT, 22, 3, [".KK.", "KWWK", "KWWK", ".KK."]);
+  // chattering at a bird: the mouth works
+  const CAT_CHATTER = edit(CAT_TOP, [[13, 8, "K"], [14, 8, "K"], [13, 9, "m"], [14, 9, "m"]]);
+  // belly up, hind paws in the air (legs overlay drawn over the trunk; legY = 8 + the body's dy)
+  const belly = (j) => {
+    const blank = Array(24).fill(".");
+    const row = (s) => s.padEnd(24, ".");
+    return [
+      row(j ? ".KK..KK" : "KK.KK"), row(j ? "KWWKWWK" : "KWWKWWK"), row("KWWKWWK"),
+      row("KWWWWWWWWWWWWWWK"), row("KWWpWWWWWWWWWWK"), row(".KKKKKKKKKKKKKK"),
+    ].map((r) => r || blank.join(""));
+  };
+  const BELLY = [belly(0), belly(1)];
+  /* one front paw shaken in disgust: the other three stay down. legY = 11, the lifted paw hangs ahead of the chest */
+  const shakeLegs = (side, j) => {
+    const rows = LEGS.stand.map((r) => r.split(""));
+    for (let x = side ? 9 : 12; x <= (side ? 11 : 14); x++) rows.forEach((r) => { r[x] = "."; });
+    const up = Array.from({ length: 3 }, () => Array(24).fill("."));
+    [[0, "KWWK"], [1, "KWWK"], [2, ".KK."]].forEach(([y, s]) => [...s].forEach((ch, i) => { if (ch !== ".") up[y][16 + j + i] = ch; }));
+    return [...up, ...rows].map((r) => r.join(""));
+  };
+  const SHAKE = [[shakeLegs(0, 0), shakeLegs(0, 1)], [shakeLegs(1, 0), shakeLegs(1, 1)]];
+  /* the cardboard box it settles into: 22 x 7, kraft with a strip of tape */
+  const BOX = [
+    ".KKKKKKKKKKKKKKKKKKKK.",
+    "KYYYYYYYYYYYYYYYYYYYYK",
+    "KOOOOOOOOOOWWWOOOOOOOK",
+    "KOOOOOOOOOOWWWOOOOOOOK",
+    "KOOOOOOOOOOWWWOOOOOOOK",
+    "KRRRRRRRRRRRRRRRRRRRRK",
+    ".KKKKKKKKKKKKKKKKKKKK.",
+  ];
+
   /* ---------------------------------------------------- sounds, as notes */
   // a purr is a low rumble in pulses; a deeper, longer one when it melts
   const purr = (n) => Array.from({ length: n }, (_, i) => [
@@ -193,17 +238,25 @@ window.HB = window.HB || {};
     { freq: 220, dur: 0.12, slide: -120, vol: 0.18, type: "triangle", at: 0.28 },
   ];
   const WHIFF = [{ freq: 520, dur: 0.18, slide: -300, vol: 0.12, type: "triangle" }];
+  const SWISH = [{ noise: true, freq: 2400, dur: 0.09, vol: 0.12, q: 0.9 }, { freq: 700, dur: 0.08, slide: -400, vol: 0.08, type: "triangle" }];
+  const PLOP = [{ freq: 300, dur: 0.1, slide: -120, vol: 0.12, type: "triangle" }, { noise: true, freq: 700, dur: 0.07, vol: 0.08, q: 0.6, at: 0.02 }];
+  const PFT = [{ noise: true, freq: 3000, dur: 0.06, vol: 0.06, q: 0.7 }];
+  const BLEH = [{ freq: 330, dur: 0.18, slide: -90, vol: 0.12, type: "sawtooth" }];
 
   const SLEEP_Y = 16;    // where the engine puts the sleep legs (anchors.legs.sleepY)
   const TARGET_CATCHES = 3;
   const STANDOFF = 26;   // how far from the dot it stops to wiggle
   const POUNCE_FROM = 14; // and how close it creeps before it springs
+  const BOX_SIT = 6;     // seconds it stays in the box
+  const BAT_EVERY = 14;  // seconds between bats at dropped things
+  const PET_LEN = { sand: 2.4, snow: 2.6, grass: 3.4 }; // how long each material verb runs
 
   // the pack's own runtime state, shared by the trick and the reactions (one card, one cat)
   const C = {};
   const reset = () => Object.assign(C, {
     dot: null, phase: "none", t: 0, wiggleFor: 0.9, left: false, dodge: false, caught: 0,
-    petT: 0, petKind: "", groomT: 0, loafT: 0,
+    petT: 0, petKind: "", petLen: 0, groomT: 0, loafT: 0,
+    swipeT: 0, swat: null, flyT: 0, flyX: 0, box: null, bat: null, batCool: 3,
   });
   reset();
 
@@ -283,7 +336,11 @@ window.HB = window.HB || {};
       fetchMany: "AGAIN!!",
       eaten: "YUM!",
       cheer: "MEOW MEOW",                      // a line in the wish pool
+      partner: { idle: ["MRRP", "MEW?", "PRRT"], pet: ["PRRR", "♥", "MRRP!"], hello: "MEW!" },
     },
+
+    // the partner cat: a tuxedo, deep mauve fur where the hero is lilac, the same cream chest and face
+    partnerCoat: { D: "P", P: "K", g: "D" },
 
     trick: {
       id: "pounce",
@@ -407,6 +464,67 @@ window.HB = window.HB || {};
       const { hero, REDUCED } = env;
       let tick = 0;
       const settle = () => hero.walkTo(hero.x); // stop where it is: it is being petted
+      const centre = () => hero.x + hero.width / 2;
+      const idle = () => hero.state === "idle";
+      // the world x of a body column (the engine mirrors a left-facing cat about the body's centre)
+      const colX = (c) => hero.x + (hero.facing > 0 ? c : hero.width - 1 - c);
+      const puff = (x, y, colors, n, up = 22) => {
+        for (let k = 0; k < n; k++) env.particles.push({ kind: "pix", x: x + env.rand(-2, 2), y, vx: env.rand(-18, 18), vy: -env.rand(up * 0.4, up), g: 110, drag: 0.7, life: env.rand(0.35, 0.6), max: 0.6, color: env.pick(colors) });
+      };
+      // what the ground is, said in the cat's terms: sand, snow, grass or neither (then the pets are the old ones)
+      const mat = () => {
+        const m = env.ground.material, id = String(m.id || "").toLowerCase();
+        if (/sand|beach/.test(id) || m.prints === "wash") return "sand";
+        if (/snow/.test(id) || m.prints === "keep") return "snow";
+        if (/grass|soil|meadow|clover/.test(id) || (m.prints === "none" && id !== "default")) return "grass";
+        return "";
+      };
+      const swipe = (secs = 0.5) => { C.swipeT = secs; env.sfx.play(SWISH); };
+      const jobless = () => !C.dot && C.phase === "none" && !C.box && !C.swat && !C.bat && C.petT <= 0 && C.flyT <= 0;
+
+      /* candleOut: the cat swats the flame; the flame flicks off sideways */
+      env.on("candleOut", (e) => {
+        const c = e.candle, x = c.x + Math.floor((c.w || 2) / 2), dir = x >= centre() ? 1 : -1;
+        for (let k = 0; k < 5; k++) env.particles.push({ kind: "pix", x, y: c.y - 3, vx: dir * env.rand(25, 55), vy: env.rand(-35, -10), g: 70, drag: 0.4, life: 0.5, max: 0.5, color: env.pick(["Y", "O", "R"]) });
+        if (hero.state === "sleep" || C.dot || C.phase !== "none") return;
+        C.swat = { x, dir, left: 8 };
+      });
+
+      /* giftOpen: it ignores the present and sits in the box instead */
+      env.on("giftOpen", (e) => {
+        if (hero.state === "sleep" || C.dot || C.phase !== "none") return;
+        C.box = { x: e.x, phase: "walk", sat: 0, total: 0 };
+        C.swat = C.bat = null;
+      });
+      function endBox(leave) {
+        const b = C.box;
+        C.box = null;
+        if (!b) return;
+        if (b.phase === "sit") {
+          puff(centre(), env.FEET - 4, ["O", "Y", "W"], 8, 30);
+          env.sfx.play(PLOP);
+          if (leave && idle()) hero.jump();
+          hero.busy(0);
+        }
+      }
+
+      /* flyby: it drops into a crouch, tail lashing, and follows the flyer with its head */
+      env.on("flyby", (e) => {
+        if (e.phase === "exit") { C.flyT = Math.min(C.flyT, 0.9); return; }
+        if (hero.state === "sleep" || C.dot || C.phase !== "none" || C.box) return;
+        if (e.phase === "enter" && hero.state === "walk") settle();
+        C.flyT = e.phase === "enter" ? 1.4 : 0.8;
+        C.flyX = e.x;
+        if (e.phase === "enter") { env.say("?", 0.8); C.swat = C.bat = null; }
+      });
+
+      /* drop: now and then it walks over to a thing that landed and bats it along the ground */
+      env.on("drop", (e) => {
+        const it = e.item;
+        if (!it || typeof it.remove !== "function" || !Array.isArray(it.sprite)) return; // only things the ground tracks can be moved
+        if (C.batCool > 0 || !jobless() || hero.state === "sleep" || env.rand(0, 1) > 0.6) return;
+        C.bat = { it, stage: "walk", wait: 0, v: 0, t: 0 };
+      });
 
       return {
         update(dt) {
@@ -414,19 +532,109 @@ window.HB = window.HB || {};
           C.petT = Math.max(0, C.petT - dt);
           C.groomT = Math.max(0, C.groomT - dt);
           C.loafT = Math.max(0, C.loafT - dt);
+          C.swipeT = Math.max(0, C.swipeT - dt);
+          C.batCool = Math.max(0, C.batCool - dt);
+
+          // swat the flame: walk up to the table if need be, then swipe
+          if (C.swat) {
+            const s = C.swat;
+            s.left -= dt;
+            if (s.left <= 0 || hero.state === "sleep") C.swat = null;
+            else if (idle() && C.swipeT <= 0 && C.petT <= 0) {
+              hero.busy(0.8);
+              if (Math.abs(centre() - (s.x - s.dir * 20)) > 8) hero.walkTo(s.x - s.dir * 20 - hero.width / 2);
+              else { hero.face(s.dir); swipe(0.5); C.swat = null; env.burst(s.x, env.FEET - 22, 4, { colors: ["Y", "O"], min: 10, max: 30, up: 15 }); }
+            }
+          }
+
+          // flyby crouch: head follows the flyer, the engine's own wander is held off
+          if (C.flyT > 0) {
+            C.flyT -= dt;
+            if (idle()) {
+              hero.busy(0.5);
+              const dx = C.flyX - centre();
+              if (Math.abs(dx) > 8) hero.face(dx > 0 ? 1 : -1);
+            }
+          }
+
+          // the box: walk to the opened present, climb in, stay six seconds, hop out
+          if (C.box) {
+            const b = C.box;
+            b.total += dt;
+            if (b.total > 18 || hero.state === "sleep") endBox(false);
+            else if (b.phase === "walk") {
+              if (idle() && C.flyT <= 0) {
+                hero.busy(0.6);
+                if (Math.abs(centre() - b.x) > 3) hero.walkTo(b.x - hero.width / 2);
+                else { b.phase = "sit"; settle(); hero.busy(1); env.sfx.play(PLOP); puff(b.x, env.FEET - 6, ["O", "Y"], 6, 26); env.say("MRRP.", 1.2); }
+              }
+            } else {
+              if (hero.state !== "idle") b.phase = "walk"; // a treat or a hop pulled it out: it comes back
+              else { hero.busy(1); b.sat += dt; if (b.sat >= BOX_SIT) endBox(true); }
+            }
+          }
+
+          // batting a dropped thing along the ground
+          const bt = C.bat;
+          if (bt) {
+            bt.t += dt;
+            const it = bt.it, w = it.sprite[0].length, mid = it.x + w / 2;
+            if (bt.stage === "walk") {
+              if (bt.t > 7 || it.life <= 0 || hero.state === "sleep" || C.box || C.dot || C.phase !== "none") C.bat = null;
+              else if (idle() && C.swipeT <= 0 && C.petT <= 0 && C.flyT <= 0) {
+                bt.dir = bt.dir || (mid < env.LW / 2 ? 1 : -1); // it sends the thing toward the middle of the beach
+                const stand = mid - bt.dir * (w / 2 + 17);
+                hero.busy(0.8);
+                if (Math.abs(centre() - stand) > 4) hero.walkTo(stand - hero.width / 2);
+                else { hero.face(bt.dir); swipe(0.5); bt.stage = "strike"; bt.t = 0; }
+              }
+            } else if (bt.stage === "strike") {
+              hero.busy(0.8);
+              if (bt.t >= 0.22) {
+                bt.stage = "roll"; bt.t = 0; bt.v = bt.dir * env.rand(62, 85); it.vx = 0;
+                puff(mid, env.FEET - 2, ["Y", "W"], 4, 18);
+                env.say("!", 0.8);
+              }
+            } else {
+              it.x = env.clamp(it.x + bt.v * dt, 2, env.LW - w - 2);
+              bt.v *= Math.max(0, 1 - 3.2 * dt);
+              if (Math.abs(bt.v) < 3 || it.x <= 2 || it.x >= env.LW - w - 2 || it.life <= 0) { C.bat = null; C.batCool = BAT_EVERY; hero.busy(0.8); }
+            }
+          }
+
+          // little extras while a material pet plays
+          if (C.petT > 0 && !REDUCED) {
+            const e = C.petLen - C.petT;
+            if (C.petKind === "sand" && Math.floor(e * 6) !== Math.floor((e - dt) * 6)) { puff(colX(18), hero.y + 12, ["Y", "O", "W"], 2, 16); env.sfx.play(PFT); }
+            if (C.petKind === "snow" && Math.floor(e * 8) !== Math.floor((e - dt) * 8)) puff(colX(19), hero.y + 12, ["W", "C"], 2, 20);
+          }
         },
 
         onPet(count) {
           const n = ((count - 1) % 5) + 1;
           C.groomT = C.loafT = 0;
           settle();
+          if (C.box && C.box.phase === "sit") { // purring in the box
+            env.sfx.play(PURR); env.hearts(hero.headX, hero.y - 4, 3); env.say("PRRR", 1.2);
+            return true;
+          }
+          C.swipeT = 0; C.flyT = 0; C.swat = C.bat = null;
+          const m = mat();
+          if (m && (n === 2 || n === 4)) { // the ground shows up in the pet: sand grooms, snow is shaken off, grass is rolled in
+            C.petKind = m; C.petLen = C.petT = PET_LEN[m];
+            env.hearts(hero.headX, hero.y - 4, m === "grass" ? 4 : 2);
+            if (m === "sand") { env.say("PFT", 1); }
+            else if (m === "snow") { env.say("BLEH", 1.2); env.sfx.play(BLEH); }
+            else { env.sfx.play(PURR_DEEP); env.say("PRRR", 1.2); }
+            return true;
+          }
           if (n === 3 && Math.random() < 0.5) { // not now, human
-            C.petKind = "flick"; C.petT = 1.1;
+            C.petKind = "flick"; C.petT = C.petLen = 1.1;
             env.say("HMPH.", 1.1);
             return true;
           }
           C.petKind = n === 5 ? "melt" : n === 2 ? "blink" : n === 4 ? "knead+blink" : "knead";
-          C.petT = n === 5 ? 2.8 : 1.7;
+          C.petT = C.petLen = n === 5 ? 2.8 : 1.7;
           env.sfx.play(n === 5 ? PURR_DEEP : PURR);
           env.hearts(hero.headX, hero.y - 4, n === 5 ? 5 : 3);
           env.say(n === 5 ? "♥" : "PRRR", 1.2);
@@ -434,7 +642,7 @@ window.HB = window.HB || {};
         },
 
         onIdle() {
-          if (C.dot || C.phase !== "none") return true; // busy with the dot
+          if (C.dot || C.phase !== "none" || C.box || C.bat || C.swat) return true; // busy
           const r = Math.random();
           if (r < 0.3) { C.groomT = 2.4; return true; }
           if (r < 0.55) { C.loafT = 3.4; return true; }
@@ -446,17 +654,42 @@ window.HB = window.HB || {};
           if (state !== "idle") return null;
           const flip = REDUCED ? 0 : Math.floor(tick / 0.18) % 2;
 
+          if (C.box && C.box.phase === "sit") { // in the box: just ears and eyes over the rim, a slow blink now and then
+            const blink = !REDUCED && tick % 3.2 > 2.7;
+            return { body: blink || C.petT > 0 ? CAT_SHUT : CAT_TOP, legs: LEGS.sleep, legY: SLEEP_Y + 2, dy: 3, tail: null, face: false };
+          }
+          if (C.swipeT > 0) { // the swat: paw cocked, then flung out
+            const e = 0.5 - C.swipeT;
+            return { body: e < 0.2 ? CAT_WINDUP : CAT_SWING, legs: LEGS.stand, dy: e < 0.2 ? 0 : 1, tail: TAIL_UP[0], face: false };
+          }
           if (C.phase === "wiggle") { // rump up, tail up, feet shuffling
             const w = REDUCED ? 0 : Math.floor(tick / 0.07) % 2;
             return { body: CAT_TOP, legs: w ? LEGS.wiggleB : LEGS.wiggleA, dy: 2, tail: TAIL_UP[w] };
           }
           if (C.petT > 0) {
+            const e = C.petLen - C.petT;
+            if (C.petKind === "sand") return { body: CAT_LICK[flip], legs: LEGS.stand, tail: TAIL[0], face: false }; // licking the sand off its paws
+            if (C.petKind === "snow") { // shaking each paw in turn, eyes screwed shut
+              const side = Math.floor(e / 0.65) % 2, j = REDUCED ? 0 : Math.floor(tick / 0.09) % 2;
+              return { body: CAT_SHUT, legs: SHAKE[side][j], legY: 11, dy: 0, tail: TAIL[flip], face: false };
+            }
+            if (C.petKind === "grass") { // flops over, shows its belly, then grabs at the hand
+              const w = REDUCED ? 0 : Math.floor(tick / 0.25) % 2;
+              if (e < 0.5) return { body: CAT_SHUT, legs: LEGS.sleep, legY: SLEEP_Y, dy: 2, tail: TAIL[1], face: false };
+              if (e < 1.7) { const shut = e > 0.9 && e < 1.5; return { body: shut ? CAT_SHUT : CAT_TOP, legs: BELLY[w], legY: 11, dy: 3, tail: TAIL[flip], face: false }; }
+              if (e < 2.9) return { body: CAT_REACH[REDUCED ? 0 : flip], legs: BELLY[w], legY: 11, dy: 3, tail: TAIL[flip], face: false };
+              return { body: e > 3.0 && e < 3.3 ? CAT_REACH_SHUT : CAT_REACH[0], legs: BELLY[0], legY: 11, dy: 3, tail: TAIL[0], face: false }; // the slow blink
+            }
             if (C.petKind === "melt") return { body: CAT_SHUT, legs: LEGS.sleep, legY: SLEEP_Y, dy: 2, tail: TAIL[1], face: false };
             if (C.petKind === "flick") return { body: CAT_SHUT, legs: LEGS.stand, tail: flip ? TAIL_FLICK : TAIL_UP[0], face: false };
-            const e = 1.7 - C.petT;
             const shut = C.petKind === "knead" || (e > 0.3 && e < 0.8) || e > 1.1; // a slow blink: open, shut, open, shut
             const kneading = C.petKind !== "blink";
             return { body: shut ? CAT_SHUT : CAT_TOP, legs: kneading ? (flip ? LEGS.kneadB : LEGS.kneadA) : LEGS.stand, dy: kneading ? flip : 0, tail: TAIL[flip], face: false };
+          }
+          if (C.flyT > 0 && C.phase === "none" && !C.dot) { // crouched at the flyer, tail lashing
+            const lash = REDUCED ? 0 : Math.floor(tick / 0.1) % 3;
+            const near = Math.abs(C.flyX - centre()) < 36;
+            return { body: near && !REDUCED && Math.floor(tick / 0.12) % 2 ? CAT_CHATTER : CAT_TOP, legs: LEGS.crouch, dy: near ? 2 : 3, tail: lash === 2 ? TAIL_FLICK : TAIL_UP[lash], face: false };
           }
           if (C.groomT > 0) return { body: CAT_LICK[flip], legs: LEGS.stand, tail: TAIL[0], face: false };
           if (C.loafT > 0) {
@@ -464,6 +697,13 @@ window.HB = window.HB || {};
             return { body: blink ? CAT_SHUT : CAT_TOP, legs: LEGS.sleep, legY: SLEEP_Y, dy: 2, tail: TAIL[1], face: false };
           }
           return null;
+        },
+
+        // the box's front goes over the cat so only ears and eyes show above the rim
+        drawFront(ctx) {
+          const b = C.box;
+          if (!b || b.phase !== "sit" || !idle()) return;
+          env.draw(ctx, BOX, Math.round(centre()) - 11, env.FEET - 6);
         },
       };
     },
