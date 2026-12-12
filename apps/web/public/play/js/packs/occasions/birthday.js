@@ -322,6 +322,8 @@ window.HB = window.HB || {};
     id: "birthday",
     // the page around the card: soft gingham behind the canvas (style.css)
     page: { bg: "#ffc9df", check: "rgba(255, 250, 242, 0.24)" },
+    // loud and fast: more balloons, quicker sparkles; the moments are surprises (js/packs/moments/birthday-*.js)
+    intent: { tone: "loud", pace: 1.3 },
     // the goals, in the order of the goals sheet. "trick" is the character's signature goal.
     goals: ["wish", "pop", "pet", "gifts", "pinata", "trick", "topgun"],
     games: { pinata: pinataGame },
@@ -411,7 +413,7 @@ window.HB = window.HB || {};
       celebrate: "HAPPY BIRTHDAY!",
       relit: "PARTY AGAIN!",
       allOut: "ALL OUT! RELIGHT?",
-      centerpiecePokes: ["NOT YET!", "AFTER THE WISH", "MMM CAKE"],
+      centerpiecePokes: ["NOT YET!", "AFTER THE WISH", "MMM CAKE", "WAIT FOR IT!"],
       barrelRoll: "BARREL ROLL!",
       flyerText: (name) => (name ? `HAPPY BIRTHDAY ${name}!` : "HAPPY BIRTHDAY!"),
       snapshotFile: "happy-birthday",
@@ -455,6 +457,7 @@ window.HB = window.HB || {};
         c.trickHint,
         "Open the presents!",
         "Blow out the candles!",
+        "Poke around: this party is full of surprises!",
         "Tap the sky for sparkles. Three quick taps bring a pinata!",
         "Tap the F-14 for a barrel roll!",
         ...(coarse
