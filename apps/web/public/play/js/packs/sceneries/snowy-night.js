@@ -1,7 +1,8 @@
 /* ==========================================================================
    SCENERY PACK: snowy-night
    A quiet snowy night, dressed for the occasion (see `moods`). Value structure:
-   a dark, calm sky (4 wide bands, 2 px dither only at the seams), far and near
+   a calm dusk sky (4 wide bands, the top one a gentle step deeper blue-violet, 2 px
+   dither only at the seams) with a sparse field of cream stars, far and near
    hills that step lighter toward you, and a MID-value moonlit shadow-snow play
    ground, so the cream characters, cakes and presents are the lightest things
    in the frame. Cottages and pines live on the far hills, behind the horizon,
@@ -69,6 +70,16 @@ window.HB = window.HB || {};
     "KKKeKKK",
     "...K...",
   ];
+  /* the star field: [x as a fraction of the width, y, size (1 | 3 plus | 5 four-point), twinkles].
+     Fixed on purpose (no dice): thick high where the sky is deepest, thinning toward the horizon,
+     and it leaves the sagging wire, the moon and the cottage line alone (layout() filters). */
+  const STARS = [
+    [0.50, 4, 1], [0.40, 7, 1, 1], [0.58, 9, 3], [0.33, 3, 1], [0.66, 5, 1, 1], [0.45, 11, 1], [0.74, 8, 1],
+    [0.62, 10, 5], [0.05, 17, 1], [0.10, 22, 3], [0.03, 28, 1, 1], [0.16, 19, 1], [0.20, 31, 1], [0.08, 36, 1],
+    [0.26, 25, 1, 1], [0.31, 35, 1], [0.38, 26, 5], [0.64, 25, 1], [0.70, 21, 1, 1], [0.91, 17, 1], [0.95, 27, 3],
+    [0.88, 36, 1], [0.60, 33, 1], [0.52, 29, 1], [0.47, 40, 1], [0.56, 46, 1], [0.12, 45, 1], [0.22, 42, 1],
+    [0.68, 41, 1], [0.94, 45, 1, 1], [0.34, 48, 1], [0.78, 47, 1], [0.84, 11, 1],
+  ];
   const HEART = ["..#.#..", ".#####.", ".#####.", "..###..", "...#..."]; // sky heart, 7x5, '#' = filled
 
   /* things buried in the snow (a dig turns one up) */
@@ -105,37 +116,39 @@ window.HB = window.HB || {};
 
   /* Per-occasion dressing. Pure data: the code below reads it, never branches on ids.
      colours: sky[4] dark->light, far/near hills (+ rim = lit top edge), gnd/gnd2 play ground
-     (+ gndRim), shadow under the character, glint (specks), wire, star (dim), halo (moon ring).
+     (+ gndRim), shadow under the character, glint (specks), wire, star (cream) / starDim (butter),
+     halo (moon ring), starLine (constellation thread).
      decor: "bunting" | "lights" | "fairy"; bulbs colour the lights; glow = warm window spill;
-     pineStar = a gold star on some pines; hearts = hearts among the stars.
+     pineStar = a gold star on some pines; hearts = pink hearts among the stars;
+     wonder = one brighter gold star of wonder; constellation = a tiny heart drawn in stars.
      ambient: list of { kind: snow|confetti|petals|fireflies, per: LW/per far, nearPer: LW/nearPer in front }. */
   const MOODS = {
     default: {
-      colors: { sky0: "#b2b8e8", sky1: "#c3c7ec", sky2: "#d4d5f0", sky3: "#e3ddf2", far: "#b9bde6", farRim: "#d6d8f2",
+      colors: { sky0: "#9aa2dc", sky1: "#c3c7ec", sky2: "#d4d5f0", sky3: "#e3ddf2", far: "#b9bde6", farRim: "#d6d8f2",
         near: "#b0b8e4", nearRim: "#d0d6f4", gnd: "#8c9ad0", gnd2: "#7f8ec6", gndRim: "#c4ccf0", shadow: "#5c669f",
-        glint: "#d2daf6", wire: "#8f94cc", star: "#f1f1fb", halo: "#c9c7ee", snow: "#e6eaf9" },
-      decor: "lights", bulbs: ["R", "Y", "G", "S", "p"], glow: false, pineStar: false, hearts: 0, stars: 1,
+        glint: "#d2daf6", wire: "#8f94cc", star: "#fff1c9", starDim: "#e9d7a2", halo: "#c9c7ee", snow: "#e6eaf9" },
+      decor: "lights", bulbs: ["R", "Y", "G", "S", "p"], glow: false, pineStar: false, hearts: 0,
       ambient: [{ kind: "snow", colors: ["snow", "W"], per: 15, nearPer: 55 }],
     },
     birthday: { // a bright little party under the moon: bunting, confetti
-      colors: { sky0: "#a9c3ee", sky1: "#bdd2f2", sky2: "#d0e0f5", sky3: "#e2eaf6", far: "#b3c7ec", farRim: "#d3e0f6",
+      colors: { sky0: "#96b0e6", sky1: "#bdd2f2", sky2: "#d0e0f5", sky3: "#e2eaf6", far: "#b3c7ec", farRim: "#d3e0f6",
         near: "#aec2e8", nearRim: "#cddcf5", gnd: "#869fd0", gnd2: "#7a94c6", gndRim: "#c0d2f1", shadow: "#566fa4",
-        glint: "#d0def6", wire: "#8aa0d0", star: "#eef3fc", halo: "#c4d4f0", snow: "#e3ebf9" },
-      decor: "bunting", bulbs: ["p", "Y", "S", "G", "O", "R"], glow: false, pineStar: false, hearts: 0, stars: 1,
+        glint: "#d0def6", wire: "#8aa0d0", star: "#fff1c9", starDim: "#e9d7a2", halo: "#c4d4f0", snow: "#e3ebf9" },
+      decor: "bunting", bulbs: ["p", "Y", "S", "G", "O", "R"], glow: false, pineStar: false, hearts: 0,
       ambient: [{ kind: "confetti", colors: ["Y", "p", "S", "G", "O", "R"], per: 15, nearPer: 70 }],
     },
     christmas: { // cozy: string lights, warm windows, gold-starred pines, quiet snow
-      colors: { sky0: "#a3b0e2", sky1: "#b6c0e8", sky2: "#c9d0ee", sky3: "#dcdcf0", far: "#a9b6e0", farRim: "#ccd5f0",
+      colors: { sky0: "#8e9cd8", sky1: "#b6c0e8", sky2: "#c9d0ee", sky3: "#dcdcf0", far: "#a9b6e0", farRim: "#ccd5f0",
         near: "#a2b0dc", nearRim: "#c2cfee", gnd: "#7f94c8", gnd2: "#7388be", gndRim: "#b8c8ea", shadow: "#50639b",
-        glint: "#cdd8f4", wire: "#8696c8", star: "#eef1fb", halo: "#bfc9ee", snow: "#e0e7f8" },
-      decor: "lights", bulbs: ["R", "Y", "G", "R", "Y", "G"], glow: true, pineStar: true, hearts: 0, stars: 1,
+        glint: "#cdd8f4", wire: "#8696c8", star: "#fff1c9", starDim: "#e9d7a2", halo: "#bfc9ee", snow: "#e0e7f8" },
+      decor: "lights", bulbs: ["R", "Y", "G", "R", "Y", "G"], glow: true, pineStar: true, hearts: 0, wonder: true,
       ambient: [{ kind: "snow", colors: ["snow", "snow", "W"], per: 16, nearPer: 60 }],
     },
     anniversary: { // dusk: plum sky with a rose horizon, fairy lights, hearts, petals, fireflies
-      colors: { sky0: "#b7aee4", sky1: "#cdb5e4", sky2: "#e5c0e0", sky3: "#f5d2dc", far: "#bfaee0", farRim: "#e0cdea",
+      colors: { sky0: "#a398dc", sky1: "#cdb5e4", sky2: "#e5c0e0", sky3: "#f5d2dc", far: "#bfaee0", farRim: "#e0cdea",
         near: "#b8aade", nearRim: "#dccdf0", gnd: "#968ac9", gnd2: "#8a7ebf", gndRim: "#cdbff0", shadow: "#62578f",
-        glint: "#e2d6f6", wire: "#a58ac0", star: "#fbf1f8", halo: "#e6bcdc", snow: "#ece2f8", heart: "#ef9fc2" },
-      decor: "fairy", bulbs: ["Y", "W", "p", "Y"], glow: true, pineStar: false, hearts: 4, stars: 0.5,
+        glint: "#e2d6f6", wire: "#a58ac0", star: "#fff1c9", starDim: "#ecd6aa", starLine: "#bcade8", halo: "#e6bcdc", snow: "#ece2f8", heart: "#ef9fc2" },
+      decor: "fairy", bulbs: ["Y", "W", "p", "Y"], glow: true, pineStar: false, hearts: 2, constellation: true,
       ambient: [
         { kind: "petals", colors: ["p", "m", "R"], per: 24, nearPer: 90 },
         { kind: "fireflies", colors: ["Y"], per: 26 },
@@ -144,7 +157,7 @@ window.HB = window.HB || {};
   };
 
   const key = (mood, name) => `sn-${mood}-${name}`;
-  const PALETTE = { u: "#dfe2f6", v: "#aab0e0", e: "#6aa59a", "sn-print": "#6674b4" }; // sprite keys; the ramps below are per mood
+  const PALETTE = { u: "#dfe2f6", v: "#aab0e0", e: "#6aa59a", "sn-print": "#6674b4", "sn-wonder": "#ffe590" }; // sprite keys; the ramps below are per mood
   for (const [id, m] of Object.entries(MOODS)) for (const [name, hex] of Object.entries(m.colors)) PALETTE[key(id, name)] = hex;
 
   HB.packs.sceneries["snowy-night"] = {
@@ -184,7 +197,7 @@ window.HB = window.HB || {};
       self.skyTop = C("sky0"); self.shadow = C("shadow"); self.tapSpark = C("glint");
       const col = (c) => (M.colors[c] ? C(c) : c); // a mood colour name or a base palette key
 
-      let parts = [], stars = [], bulbs = [];
+      let parts = [], stars = [], extras = [], bulbs = [];
       const moon = { x: 0, y: 20 };
       let moonClicks = 0, moonCool = false;
       let breathT = 2 + rand(0, 2), breathP = 3.5 + rand(0, 2), lastCrunch = -1;
@@ -219,6 +232,29 @@ window.HB = window.HB || {};
         }
       }
 
+      /* One star: size 1 (a pixel), 3 (plus), 5 (four-point sparkle), 7 (the star of wonder).
+         `lit` false is the dim step of a twinkle: the arms are gone, the heart stays. */
+      function drawStar(ctx, s, lit) {
+        const { x, y, size } = s, A = C("star"), B = C("starDim");
+        const gold = size === 7;
+        dot(ctx, x, y, lit ? (gold ? "sn-wonder" : A) : B);
+        if (size < 3 || !lit) return;
+        const arm = gold ? "sn-wonder" : A;
+        dot(ctx, x - 1, y, arm); dot(ctx, x + 1, y, arm); dot(ctx, x, y - 1, arm); dot(ctx, x, y + 1, arm);
+        if (size >= 5) { dot(ctx, x - 2, y, B); dot(ctx, x + 2, y, B); dot(ctx, x, y - 2, B); dot(ctx, x, y + 2, B); }
+        if (gold) { dot(ctx, x, y - 3, B); dot(ctx, x, y + 3, B); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) dot(ctx, x + a, y + b, B); }
+      }
+      /* a tiny heart drawn in stars: six nodes joined by a faint thread */
+      function drawHeart(ctx, ox, oy) {
+        const N = [[0, 2], [2, 0], [4, 2], [6, 0], [8, 2], [4, 7]];
+        for (let k = 0; k < N.length; k++) {
+          const a = N[k], b = N[(k + 1) % N.length], n = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
+          for (let i = 1; i < n; i++) dot(ctx, ox + Math.round(a[0] + ((b[0] - a[0]) * i) / n), oy + Math.round(a[1] + ((b[1] - a[1]) * i) / n), C("starLine"));
+        }
+        for (const [nx, ny] of N) dot(ctx, ox + nx, oy + ny, C("star"));
+        for (const [nx, ny] of [[2, 0], [6, 0]]) { dot(ctx, ox + nx - 1, oy + ny, C("starDim")); dot(ctx, ox + nx + 1, oy + ny, C("starDim")); }
+      }
+
       function wireY(x) {
         const half = env.LW / 2, u = (x - half) / half;
         return Math.round(3 + 13 * (1 - u * u));
@@ -246,10 +282,23 @@ window.HB = window.HB || {};
         }
         parts.forEach((p, i) => { if (prev[i]) { p.x = prev[i][0]; p.y = prev[i][1]; } });
 
-        const rs = seeded(5);
-        stars = Array.from({ length: 8 }, () => ({ x: Math.floor(rs() * LW), y: 3 + Math.floor(rs() * 38), ph: rs() * 6 }));
-        // keep clear of the wire and moon
-        stars = stars.filter((s) => Math.abs(s.y - wireY(s.x)) > 4 && Math.hypot(s.x - moon.x - 6, s.y - moon.y - 6) > 16);
+        // the star field: a fixed table, thinned where it would touch the wire, the moon or a set piece
+        const reach = (z) => (z === 5 ? 2 : z === 3 ? 1 : 0);
+        extras = [];
+        if (M.wonder) extras.push({ x: Math.round(LW * 0.5), y: 31, size: 7, tw: 1, ph: 1.3 });
+        if (M.constellation) extras.push({ x: Math.round(LW * 0.5) - 4, y: 4, size: 0, ph: 0 }); // heart, 9x8, above the sagging wire
+        const keepOut = extras.map((e) => [e.x - 5, e.y - 5, e.x + (e.size ? 5 : 13), e.y + (e.size ? 6 : 12)]);
+        stars = [];
+        STARS.forEach(([fx, y, size, tw], i) => {
+          if (LW < 150 && i % 3 === 2) return; // a narrow frame gets a lighter field
+          const x = Math.round(fx * LW), e = reach(size);
+          const wy = wireY(x);
+          if (!(y + e < wy - 1 || y - e > wy + 6)) return; // above the wire or well below its bulbs
+          if (Math.hypot(x - moon.x - 6, y - moon.y - 6) < 17) return;
+          if (keepOut.some((k) => x >= k[0] && x <= k[2] && y >= k[1] && y <= k[3])) return;
+          stars.push({ x, y, size, tw: !!tw, ph: (i * 1.7) % 6 });
+        });
+        for (const e of extras) if (e.size) stars.push(e);
 
         makeBulbs();
       }
@@ -265,7 +314,7 @@ window.HB = window.HB || {};
         const r = seeded(42);
 
         // sky: four wide bands; the only dither is a 2 px checker at each seam
-        const edges = [0, 20, 40, 58];
+        const edges = [0, 24, 42, 58];
         for (let y = 0; y < GROUND; y++) {
           for (let x = 0; x < LW; x++) {
             let i = 0;
@@ -277,11 +326,9 @@ window.HB = window.HB || {};
           }
         }
 
-        // stars: a quiet scatter of dim single pixels, fewer toward the horizon
-        for (let i = 0; i < (LW / 7) * M.stars; i++) {
-          const x = Math.floor(r() * LW), y = Math.floor(r() * 44);
-          if (Math.abs(y - wireY(x)) > 3) dot(b, x, y, C("star"));
-        }
+        // stars: the steady ones are baked; the few that twinkle are drawn live (drawBack)
+        for (const s of stars) if (!s.tw) drawStar(b, s, true);
+        for (const e of extras) if (!e.size) drawHeart(b, e.x, e.y);
         // hearts among the stars (anniversary)
         for (let i = 0; i < M.hearts; i++) {
           const hx = Math.round(LW * (0.12 + 0.2 * i + (i % 2) * 0.04)), hy = 22 + (i % 2) * 9 + Math.round(r() * 4);
@@ -396,13 +443,10 @@ window.HB = window.HB || {};
         } else dot(ctx, x, y, p.col);
       }
 
-      // behind everything: a few twinkling stars, the moon in its ring, far ambient
+      // behind everything: the few twinkling stars, the moon in its ring, far ambient
       function drawBack(ctx, t) {
-        for (const s of stars) {
-          const bright = REDUCED || Math.sin(t * 1.3 + s.ph) > 0.1;
-          dot(ctx, s.x, s.y, "W");
-          if (bright) { dot(ctx, s.x - 1, s.y, C("glint")); dot(ctx, s.x + 1, s.y, C("glint")); dot(ctx, s.x, s.y - 1, C("glint")); dot(ctx, s.x, s.y + 1, C("glint")); }
-        }
+        // a slow, stepped twinkle on the few that have one: dim for a beat out of every four
+        for (const s of stars) if (s.tw) drawStar(ctx, s, REDUCED || Math.floor(t * 0.8 + s.ph) % 4 !== 0);
         const mx = moon.x + 6, my = moon.y + 6;
         for (let y = -11; y <= 11; y++) for (let x = -11; x <= 11; x++) {
           const d = Math.hypot(x + 0.5, y + 0.5);
