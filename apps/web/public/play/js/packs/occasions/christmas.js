@@ -300,15 +300,37 @@ window.HB = window.HB || {};
     const free = () => SLOTS.map((s, i) => i).filter((i) => !hung.some((o) => o.slot === i));
     const onHero = (x, y) => inBox(x, y, hero.x - 2, hero.y - 5, hero.width + 4, 26);
     const at = (i) => { const t = tree(); return [t.x + SLOTS[i][0], t.y + SLOTS[i][1]]; };
+    const halfAt = (y) => TIERS.reduce((m, t) => (y >= t.r0 && y <= t.r1 ? Math.max(m, tierHalf(t, y)) : m), 0);
+
+    /* A small door for a moment (js/packs/moments/christmas-*): it reads the tree and may add to it.
+       `hangs` counts every ornament ever hung; `afterHang(hungNow)` and `afterCrown()` are called by the
+       tree; `knock()` takes the newest ornament off and returns where it hung; `holdStar` keeps the star
+       off the top (a cat sits there) until `giveStar()`; `glow` > 0 turns the lights on without the star. */
+    const hook = (HB.christmasTree = {
+      hangs: 0, holdStar: false, glow: 0, afterHang: null, afterCrown: null,
+      tree, halfAt, TREE_W, TREE_H, TCX,
+      hung: () => hung.length,
+      crowned: () => starT >= 0,
+      knock() {
+        const o = hung.pop();
+        if (!o) return null;
+        const [x, y] = at(o.slot);
+        return { x, y, col: o.col };
+      },
+      giveStar() { hook.holdStar = false; starT = 0; },
+      lightsOn() { if (hook.glow <= 0) hook.glow = 0.001; },
+    });
 
     function hang(x, y) {
       const open = free();
       const slot = open.sort((a, b) => Math.hypot(at(a)[0] - x, at(a)[1] - y) - Math.hypot(at(b)[0] - x, at(b)[1] - y))[0];
       const col = ORN_COLORS[hung.length % ORN_COLORS.length];
       hung.push({ slot, col, t: REDUCED ? 1 : 0 });
+      hook.hangs++;
       const [px, py] = at(slot);
       sfx.play(jingle(hung.length - 1));
       burst(px, py, 6, { colors: ["Y", "W", col.a], min: 8, max: 26, up: 14 });
+      if (hook.afterHang) hook.afterHang(hung.length, px, py);
     }
     function crown() {
       starT = REDUCED ? 1 : 0;
@@ -318,6 +340,7 @@ window.HB = window.HB || {};
       unlock("deck");
       cheerAt = REDUCED ? 0.4 : 1.2;
       hero.walkTo(t.x + TREE_W - 4);
+      if (hook.afterCrown) hook.afterCrown();
     }
 
     return {
@@ -336,6 +359,7 @@ window.HB = window.HB || {};
       update(dt) {
         for (const o of hung) o.t += dt;
         if (starT >= 0) { starT += dt; doneT += dt; }
+        if (hook.glow > 0) hook.glow += dt;
         if (cheerAt >= 0 && (cheerAt -= dt) < 0) {
           cheered = true; cheerAt = -1;
           hero.jump(); say("SO PRETTY!", 1.8);
@@ -347,8 +371,8 @@ window.HB = window.HB || {};
         const t = tree(), done = starT >= 0;
         draw(ctx, TREE, t.x, t.y);
         // the string of lights: they chase round the tree once it has its star
-        if (done && (REDUCED || starT > 0.5)) {
-          const head = REDUCED ? -1 : Math.floor(doneT * 9);
+        if ((done && (REDUCED || starT > 0.5)) || hook.glow > 0) {
+          const head = REDUCED ? -1 : Math.floor((done ? doneT : hook.glow) * 9);
           LIGHTS.forEach(([lx, ly], i) => {
             const d = head < 0 ? 0 : (((head - i) % 6) + 6) % 6;
             const col = LIGHT_COLORS[i % LIGHT_COLORS.length];
@@ -365,7 +389,8 @@ window.HB = window.HB || {};
           draw(ctx, ORNAMENT, px - 2, py - 2 + off, { swaps: o.col });
         }
         // the star: a ghost once every bauble is hung, then the real one dropping on
-        if (done) {
+        if (done && hook.holdStar) { /* a cat has the top spot */ }
+        else if (done) {
           const u = REDUCED ? 1 : Math.min(1, starT / 0.4);
           draw(ctx, STAR, t.x + TCX - 3, t.y - Math.round((1 - u) * 10));
           if (!REDUCED && u >= 1) {
@@ -412,6 +437,12 @@ window.HB = window.HB || {};
     const hatT = () => dress - 0.35, scarfT = () => dress - 0.8;   // negative until the hat / scarf is due
     const built = () => hatT() >= 0 && scarfT() >= 0;
     const ease = (u) => 1 - Math.pow(1 - u, 3);
+    /* the door for a moment (js/packs/moments/christmas-*): where the face is, and what the nose is */
+    const sm = (HB.christmasSnowman = {
+      nose: "carrot",                                   // "carrot" | "none" | "big"
+      done: () => doneT >= 0,
+      cx, headTop, base, bodyW: () => BALLS[0],
+    });
 
     function land(r) {
       r.landed = true; landed++;
@@ -495,7 +526,10 @@ window.HB = window.HB || {};
           const hy = headTop(), my = midTop();
           // face and buttons on the balls: coal eyes and smile, a carrot nose, rosy cheeks
           dot(ctx, X - 2, hy + 3, "K"); dot(ctx, X + 2, hy + 3, "K");
-          dot(ctx, X, hy + 4, "O"); dot(ctx, X + 1, hy + 4, "O"); dot(ctx, X + 2, hy + 5, "R");
+          if (sm.nose !== "none") {
+            dot(ctx, X, hy + 4, "O"); dot(ctx, X + 1, hy + 4, "O"); dot(ctx, X + 2, hy + 5, "R");
+            if (sm.nose === "big") { dot(ctx, X + 2, hy + 4, "O"); dot(ctx, X + 3, hy + 5, "O"); dot(ctx, X + 4, hy + 6, "R"); dot(ctx, X, hy + 5, "R"); }
+          }
           dot(ctx, X - 3, hy + 5, "p"); dot(ctx, X + 3, hy + 4, "p");
           dot(ctx, X - 2, hy + 6, "K"); dot(ctx, X - 1, hy + 7, "K"); dot(ctx, X, hy + 7, "K"); dot(ctx, X + 1, hy + 7, "K"); dot(ctx, X + 2, hy + 6, "K");
           dot(ctx, X, my + 5, "K"); dot(ctx, X, my + 7, "K");
@@ -542,6 +576,8 @@ window.HB = window.HB || {};
     id: "christmas",
     // the page around the card: soft gingham behind the canvas (style.css)
     page: { bg: "#cfe3d6", check: "rgba(255, 250, 242, 0.30)" },
+    // cozy: fewer balloons, slower sparkles
+    intent: { tone: "cozy", pace: 0.7 },
     /* The goals, in the order of the goals sheet. "trick" is the character's signature goal;
        deck and snowman are this occasion's own games (below). Balloons and the sky still
        pop and sparkle, but unlock nothing here. */
@@ -646,15 +682,15 @@ window.HB = window.HB || {};
       celebrate: "MERRY CHRISTMAS!",
       relit: "LIGHT IT UP!",
       allOut: "ALL OUT! RELIGHT?",
-      centerpiecePokes: ["NOT YET!", "AFTER THE WISH", "SO YUMMY"],
+      centerpiecePokes: ["SMELLS COZY", "SAVE A SLICE", "MAKE A WISH FIRST"],
       barrelRoll: "LOOP-DE-LOOP!",
       flyerText: (name) => (name ? `MERRY CHRISTMAS ${name}!` : "MERRY CHRISTMAS!"),
       snapshotFile: "merry-christmas",
       // `name` is null when the recipient has none (or the font cannot draw it)
       wishes: (c, name) =>
         [
-          "YAY!", "HO HO HO!", "SNOW DAY!", "MORE COCOA!", c.voice.cheer,
-          "LEVEL UP!", "HUGS!", "SO COZY", "PEACE & JOY", "WISH BIG",
+          "HO HO HO!", "MORE COCOA?", "SO COZY", "WARM HUGS", c.voice.cheer,
+          "PEACE & JOY", "STAY AWHILE", "GLOW GLOW", "WISH BIG", "SOFT SNOW",
           "JINGLE BELLS", "♥ ♥ ♥", "NICE LIST!",
         ].concat(name ? [`HI ${name}!`, `MERRY ${name}!`] : []),
       // `n` holds the thresholds the engine counts to, so copy and rule cannot drift
