@@ -110,6 +110,60 @@ window.HB = window.HB || {};
   // cottage roof rows above the wall top: [dx from centre, width]
   const ROOF = [[-3, 7], [-2, 5], [-1, 3]];
 
+  /* what a dig turns up (dug_up by the pup, shown by whoever dug) */
+  const LOOT = {
+    root: { name: "ROOT", weight: 3, sprite: [
+      ".....KK..",
+      "...KKOOK.",
+      ".KKOORK..",
+      "KOOORK...",
+      ".KKK.....",
+    ] },
+    beetle: { name: "BEETLE", weight: 3, sprite: [
+      ".K...K.",
+      "..KKK..",
+      ".KBCBK.",
+      "KBBCBBK",
+      ".KBCBK.",
+      "K.KKK.K",
+    ] },
+    bone: { name: "BONE", weight: 2, sprite: [
+      "KK....KK",
+      "KWKKKKWK",
+      ".KWWWWK.",
+      "KWKKKKWK",
+      "KK....KK",
+    ] },
+    toy: { name: "TOY", weight: 1, sprite: [   // a lost rubber duck
+      "..KKK...",
+      ".KYYYK..",
+      ".KYKYOOK",
+      ".KYYYKKK",
+      "KYYYYYYK",
+      ".KKKKKK.",
+    ] },
+  };
+  /* a flower that springs up where the ground is tapped: b = petals, Y = heart, T/L = stem and leaf */
+  const SPROUT = [
+    "..T..",
+    ".TT..",
+    "..T..",
+  ];
+  const BUD = [
+    "..b..",
+    "..T..",
+    ".LT..",
+    "..T..",
+  ];
+  const BLOOM = [
+    "..b..",
+    ".bYb.",
+    "..b..",
+    "..T..",
+    ".LT..",
+    "..T..",
+  ];
+
   // ordered-dither matrix for the sky band edges and the ground fade
   const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
 
@@ -140,7 +194,7 @@ window.HB = window.HB || {};
       roofs: ["m", "S", "R"], wall: "W", lit: false, pines: 0,
       deco: { kind: "bunting", cord: "D", flags: [["p", "m"], ["Y", "O"], ["S", "B"], ["L", "G"], ["g", "D"]] },
       ambient: [{ kind: "butterfly", n: 4, colors: ["p", "Y", "S", "D"] }],
-      stars: null,
+      stars: null, bloom: ["p", "W", "m", "S"],
     },
 
     /* cozy and festive: dusk-blue sky, snow-capped hills and pines, warm
@@ -160,7 +214,7 @@ window.HB = window.HB || {};
       roofs: ["mwRed", "mwRed", "mwRed"], wall: "W", lit: true, pines: 9, roofSnow: "mwSnow",
       deco: { kind: "lights", cord: "mwCordX", bulbs: ["mwRed", "mwGold", "mwGreen", "mwBlue"] },
       ambient: [{ kind: "snow", n: 14, colors: ["W"] }],
-      stars: null,
+      stars: null, bloom: ["W", "mwBlue", "mwGold"],
     },
 
     /* soft and romantic: golden-hour sky, heart clouds, fairy lights,
@@ -179,14 +233,16 @@ window.HB = window.HB || {};
       roofs: ["m", "R", "p"], wall: "W", lit: true, pines: 0,
       deco: { kind: "fairy", cord: "D", bulbs: ["Y", "W", "O"] },
       ambient: [{ kind: "petal", n: 8, colors: ["p", "m"] }, { kind: "firefly", n: 7, colors: ["Y"] }],
-      stars: { n: 9, hearts: 3 },
+      stars: { n: 9, hearts: 3 }, bloom: ["p", "m", "W", "Y"],
     },
   };
   MOODS.default = Object.assign({}, MOODS.birthday, { label: "a sunny meadow" });
 
   const moodFor = (id) => MOODS[id] || MOODS.default;
   const currentId = () => (HB.pack && HB.pack.occasion ? HB.pack.occasion.id : undefined);
-  const PALETTE = Object.assign({}, ...Object.values(MOODS).map((m) => m.colors));
+  // soil, for the specks a dig kicks up (a scenery may add keys, never redefine one)
+  const SOIL = { mwDirt: "#b58a74", mwDirtD: "#8f6a62" };
+  const PALETTE = Object.assign({}, SOIL, ...Object.values(MOODS).map((m) => m.colors));
 
   /* The ambient particles, by kind. `pass` says where they draw: "mid" is
      behind the hero, "front" in front. Each keeps its own tiny state. */
@@ -315,6 +371,23 @@ window.HB = window.HB || {};
     get skyTop() { return moodFor(currentId()).sky[0][1]; }, // colour of the extra sky rows on tall screens
     get label() { return moodFor(currentId()).label; },      // for the stage's screen-reader label
     get shadow() { return moodFor(currentId()).shadow; },    // the ground shadow under the character
+    /* THE GROUND: grass over soft soil. No prints, things bounce, sound is a little muffled,
+       candle smoke becomes dandelion fluff, and digs turn things up. */
+    material: {
+      id: "grass",
+      prints: "none",
+      fall: "bounce",
+      sound: { lowpass: 5600, gain: 0.95 },
+      smoke: { kind: "fluff", colors: ["W", "g"] },
+      colors: ["mwDirt", "mwDirtD", "G", "T"],
+      dig(env) {
+        let r = env.rand(0, Object.values(LOOT).reduce((a, l) => a + l.weight, 0));
+        for (const l of Object.values(LOOT)) {
+          if ((r -= l.weight) <= 0) return { sprite: l.sprite, name: l.name, sound: [{ freq: 520, dur: 0.06, slide: 300, vol: 0.14, type: "triangle" }] };
+        }
+        return { sprite: LOOT.root.sprite, name: LOOT.root.name };
+      },
+    },
     ground: "grass",      // what a tap on the floor lands on, for hints
     tapSpark: "L",        // the specks a tap on the ground kicks up
     hint: "Psst... the sun is ticklish",
@@ -327,6 +400,24 @@ window.HB = window.HB || {};
       const ambient = [];
       const sun = { x: 0, y: M.sun.y };
       let sunClicks = 0, sunCool = false;
+      const flowers = [];   // sprung up where the ground was tapped: { x, y, age, c }
+      let rustleAt = -1;
+
+      /* a tap on the ground sprouts a flower (a few stay, the oldest wilts away) */
+      env.on("tap", (e) => {
+        if (e.took !== "ground") return;
+        const x = Math.round(e.x), y = Math.round(clamp(e.y, env.GROUND + 3, env.LH - 4));
+        if (flowers.some((f) => Math.abs(f.x - x) < 4 && Math.abs(f.y - y) < 3)) return;
+        flowers.push({ x, y, age: REDUCED ? 9 : 0, c: pick(M.bloom) });
+        if (flowers.length > 14) flowers.shift();
+        env.sfx.play([{ freq: 900, dur: 0.05, slide: 400, vol: 0.05, type: "triangle", at: 0.25 }]);
+      });
+      /* every footstep rustles: quiet, and no more than about six a second */
+      env.on("step", () => {
+        if (state.t - rustleAt < 0.16) return;
+        rustleAt = state.t;
+        env.sfx.play([{ noise: true, freq: 2400, dur: 0.05, vol: 0.03, q: 0.5 }]);
+      });
 
       function wireY(x) {
         const half = env.LW / 2, u = (x - half) / half;
@@ -442,12 +533,14 @@ window.HB = window.HB || {};
       /* Drift. Only called when the player has not asked for reduced motion. */
       function update(dt) {
         const LW = env.LW;
+        for (const f of flowers) f.age += dt;   // REDUCED flowers start in bloom
         for (const f of ambient) f.kind.update(f, dt, E);
         for (const c of clouds) {
           c.x += c.speed * dt;
           if (c.x > LW + 2) c.x = -18;
         }
       }
+
 
       const cloudSwaps = { W: M.cloud.body, g: M.cloud.shade };
 
@@ -473,6 +566,10 @@ window.HB = window.HB || {};
       function drawMid(ctx, t) {
         DECOR[M.deco.kind].draw(decor, ctx, t, E, M.deco);
         for (const f of ambient) if (f.kind.pass === "mid") f.kind.draw(f, ctx, t, E);
+        for (const f of flowers) {
+          const grid = f.age < 0.3 ? SPROUT : f.age < 0.7 ? BUD : BLOOM;
+          draw(ctx, grid, f.x - 2, f.y - grid.length, { swaps: { b: f.c, Y: f.c === "Y" ? "O" : "Y" } });
+        }
       }
 
       // in front of the party

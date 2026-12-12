@@ -34,6 +34,17 @@
        What the partner says: wandering (falls back to voice.idle), when petted, and when
        it arrives. Lines follow the same rules as the rest of voice (font glyphs only).
      The partner always uses the engine's own poses; pose(), onPet and the rest are the hero's.
+
+   COMBO VERBS (all of it reacts to what the player does; nothing here fires on an untouched card)
+     material  what it does with the ground it stands on (env.ground.material.id: grass, snow, sand)
+       steps   a paw sound per material (a pat on grass, a crunch in snow, a hush on sand)
+       pet     on snow it rolls a snow angel (prints), on sand it shakes the sand off,
+               on grass it rolls in the clover
+       dig     tap the ground close to an idle pup: it scrapes, env.ground.dig(x) turns something up,
+               it shows it and wags
+     occasion  candles: it trots over and HUFFS (puffed cheeks, a gust); presents: it rips the paper
+               (shreds fly and land by the ground's rules); flyby: it barks and chases the shadow a few steps
+     partner   a cream pup with chocolate ears, its own lines
    ========================================================================== */
 window.HB = window.HB || {};
 
@@ -227,7 +238,23 @@ window.HB = window.HB || {};
     return rows(g);
   }
 
+  /* HUFFING: the DOG_TOP head with its eyes squeezed shut, the cheeks puffed out
+     (pink bulges either side of the muzzle) and the mouth drawn small and round. */
+  function buildPuff() {
+    const g = DOG_TOP.map((r) => [...r]);
+    for (const x of [11, 12, 15, 16]) g[4][x] = "O";                 // eyes shut: just the lower lid line
+    for (const x of [9, 10, 17, 18]) { g[6][x] = "p"; g[7][x] = "p"; }  // cheeks
+    g[8][9] = "m"; g[8][18] = "m";
+    g[7][12] = "K"; g[7][13] = "m"; g[7][14] = "m"; g[7][15] = "K";    // the round mouth
+    g[8][13] = "K"; g[8][14] = "K";
+    return g.map((r) => r.join(""));
+  }
+
+  /* torn wrapping paper: b = the colour */
+  const SHRED = [["bb.", ".bb"], ["b.b", "bb."], ["bbb"]];
+
   const POSES = {
+    puff: buildPuff(),
     back: [buildBack(0), buildBack(1)],
     sniff: [buildSniff(0), buildSniff(1)],
     turned: [buildTurned(0), buildTurned(1)],
@@ -241,7 +268,23 @@ window.HB = window.HB || {};
   const SNIFF = [{ freq: 1500, dur: 0.04, slide: 500, vol: 0.2, type: "sawtooth" }, { freq: 1700, dur: 0.04, slide: 400, vol: 0.2, at: 0.07, type: "sawtooth" }];
   const ACHOO = [{ freq: 1200, dur: 0.12, slide: -200, vol: 0.3, type: "sawtooth" }, { freq: 400, dur: 0.14, slide: -250, vol: 0.5, at: 0.13, type: "square" }];
   const ZOOM = [{ freq: 300, dur: 0.25, slide: 900, vol: 0.35, type: "triangle" }];
+  const BARK = [{ freq: 380, dur: 0.07, slide: -120, vol: 0.28, type: "square" }, { freq: 340, dur: 0.08, slide: -110, vol: 0.28, at: 0.12, type: "square" }];
+  const RIP = [{ noise: true, freq: 3200, dur: 0.14, vol: 0.12, q: 0.6, type: "highpass" }];
+  const GUST = [{ noise: true, freq: 900, dur: 0.4, vol: 0.14, q: 0.4, type: "lowpass" }];
+  // a paw on the ground, by material id: [notes]
+  const STEP = {
+    snow: [{ noise: true, freq: 1700, dur: 0.07, vol: 0.05, q: 0.9 }],                                  // a crunch
+    sand: [{ noise: true, freq: 3200, dur: 0.1, vol: 0.035, q: 0.5, type: "highpass" }],                // a hush
+    pat: [{ freq: 210, dur: 0.05, slide: -70, vol: 0.05, type: "triangle" }],                           // grass and anything else
+  };
   const WHEE = [{ freq: 500, dur: 0.18, slide: 700, vol: 0.3, type: "triangle" }, { freq: 900, dur: 0.14, slide: -500, vol: 0.3, at: 0.18, type: "triangle" }];
+
+  const CLOVER = ["G", "L", "T", "p"];                 // what a roll in the grass shakes loose
+  const SANDY = ["Y", "O", "W"];                       // what a shake throws off
+  const ANGEL = [-12, -9, -6, -3, 0, 3, 6, 9, 12];     // where a snow angel's prints go, from the pup's middle
+  const SHRED_COLORS = ["p", "Y", "S", "L", "W", "m"];
+  const ROUTE = ["zoom", "trot", "shadow", "dig"];     // tricks that walk the pup about themselves
+  const BUSY = ["zoom", "huff", "rip", "dig", "shadow", "shake"];
 
   /* TAIL WAG PACE by excitement level 0-5 (seconds per tail frame): the engine's
      wag while petted is 0.08; every pet in a streak makes it quicker. */
@@ -257,6 +300,8 @@ window.HB = window.HB || {};
     moveVerb: "trots over",  // how it comes when the ground is tapped: for the occasion's hint ("... and the pup trots over")
     trickHint: "Tap the ball to play fetch!", // the hint for its trick, standing in for "Tap the ball to play fetch!"
     treatName: "BONE",
+    // the anniversary partner: cream with chocolate ears (fur goes cream, the muzzle and belly butter, the ears and shade plum)
+    partnerCoat: { O: "W", W: "Y", Y: "W", R: "P" },
     sprites: { body: DOG_TOP, legs: LEGS, tail: TAIL, shades: SHADES, treat: BONE, poses: POSES },
 
     width: 24,         // body sprite width
@@ -297,11 +342,17 @@ window.HB = window.HB || {};
                on, then front, then the other side, then its back, round
                again.                                                    */
     create(env) {
-      const { state, hero, REDUCED, TARGET, particles, FEET, hearts, say, rand, pick, sfx } = env;
+      const { state, hero, REDUCED, TARGET, particles, FEET, hearts, say, rand, pick, clamp, sfx } = env;
       const played = () => state.pets + state.pops + state.fetches + state.goals.size > 0;
       let clock = 0;
       let act = null;          // { kind: "roll" | "sniff" | "chase" | "zoom", t, ... }
       let wag = 0, wagT = 0;   // tail excitement 0-5, and seconds until it calms
+
+      const ground = env.ground;
+      const matId = () => ground.material.id;
+      let jetX = 0, shadowOn = false, stepAt = -1, wasIdle = false;
+      const mid = () => hero.x + hero.width / 2;
+      const nose = () => hero.x + (hero.facing > 0 ? 17 : hero.width - 17);     // the sniffing nose, from the ground's view
 
       const rollHeadX = () => hero.headX + hero.facing * 3; // the head rests a little further forward
       function puff(x, y, n, cols) {
@@ -310,9 +361,73 @@ window.HB = window.HB || {};
 
       function startRoll(zoom) {
         const fresh = !act || act.kind !== "roll";
-        act = { kind: "roll", t: 0, hold: 1.5, rubs: fresh ? 1 : act.rubs + 1, zoom: !!zoom || (act && act.zoom) };
-        if (fresh) { sfx.play(THUMP); puff(hero.x + hero.width / 2, FEET, 5); }
+        act = { kind: "roll", t: 0, hold: 1.5, rubs: fresh ? 1 : act.rubs + 1, zoom: !!zoom || (act && act.zoom), flavour: fresh ? matId() : act.flavour, angel: fresh ? 0 : act.angel };
+        if (fresh) { sfx.play(THUMP); puff(hero.x + hero.width / 2, FEET, 5, act.flavour === "grass" ? CLOVER : undefined); }
       }
+      function startShake(zoom) {
+        act = { kind: "shake", t: 0, dur: REDUCED ? 0.8 : 1.2, zoom: !!zoom, sprayed: 0 };
+        sfx.play(SQUEAK);
+      }
+      /* the pup comes over to `left` (its left edge) and then does `then` there; nothing else is under way */
+      function trotTo(left, then, extra) {
+        if (act && BUSY.concat("trot").includes(act.kind)) return false;
+        if (hero.state !== "idle" && hero.state !== "walk") return false;
+        act = Object.assign({ kind: "trot", t: 0, then, left }, extra);
+        hero.busy(4);
+        if (!REDUCED && Math.abs(left - hero.x) > 3) hero.walkTo(left, false);
+        return true;
+      }
+      function gust() {
+        sfx.play(GUST);
+        say("HUFF!", 0.9);
+        const x = hero.headX + hero.facing * 9, y = hero.y + 8;
+        for (let i = 0; i < 9; i++) particles.push({ kind: "pix", x: x + hero.facing * rand(0, 3), y: y + rand(-2, 2), vx: hero.facing * rand(40, 80), vy: rand(-16, -2), g: -4, drag: 1.2, life: 0.55, max: 0.55, color: pick(["W", "g", "C"]) });
+      }
+      function shred() {
+        const x = act.x + rand(-5, 5), y = act.y - 4;
+        for (let i = 0; i < 3; i++) particles.push({ kind: "pix", x, y, vx: rand(-30, 30), vy: rand(-55, -20), g: 120, drag: 0.6, life: 0.7, max: 0.7, color: pick(SHRED_COLORS) });
+        if (act.dropped < 6) { act.dropped++; ground.drop({ sprite: pick(SHRED), x: x - 1, y, vx: rand(-26, 26), vy: rand(-70, -35), life: 9, swaps: { b: pick(SHRED_COLORS) } }); }
+        sfx.play(RIP);
+      }
+      function startDig(toX) {
+        hero.face(toX > mid() ? 1 : -1);
+        act = { kind: "dig", t: 0, phase: "walk", spray: 0 };
+        if (!REDUCED && Math.abs(toX - hero.width / 2 - hero.x) > 3) hero.walkTo(toX - hero.width / 2, false);
+        hero.busy(4);
+      }
+
+      /* ---- events ---- */
+      env.on("step", () => {                                      // a paw on the ground, whatever the ground is
+        if (state.t - stepAt < 0.12) return;
+        stepAt = state.t;
+        sfx.play(STEP[matId()] || STEP.pat);
+      });
+      env.on("candleOut", (e) => {
+        const c = e.candle;
+        if (act && act.kind === "huff") { act.queue = Math.min(2, (act.queue || 0) + 1); return; }
+        const left = c.x - 28;
+        trotTo(left, "huff", { cx: c.x, queue: 0 });
+      });
+      env.on("giftOpen", (e) => {
+        if (act && act.kind === "rip") return;
+        trotTo(e.x - 24, "rip", { x: e.x, y: e.y, gift: e.gift, dropped: 0, shreds: 0 });
+      });
+      env.on("flyby", (e) => {
+        jetX = e.x;
+        if (e.phase === "exit") { shadowOn = false; return; }
+        if (e.phase !== "enter" || shadowOn) return;
+        if (act && BUSY.concat("trot").includes(act.kind)) return;
+        if (hero.state !== "idle" && hero.state !== "walk") return;
+        act = { kind: "shadow", t: 0, last: -1, x0: hero.x, dur: 2.4 };
+        shadowOn = true;
+        say("WOOF!", 0.9); sfx.play(BARK);
+        hero.busy(3);
+      });
+      env.on("tap", (e) => {                                      // the ground, tapped near a pup at rest: it digs there
+        if (e.took !== "ground" || !wasIdle || act) return;
+        if (Math.abs(e.x - mid()) > 26) return;
+        startDig(e.x);
+      });
       function startZoom() {
         say("ZOOMIES!", 1.2);
         if (REDUCED) { hearts(hero.headX, hero.y - 4, 4); return; } // still completable, no lap
@@ -329,12 +444,97 @@ window.HB = window.HB || {};
         update(dt) {
           clock += dt;
           if (wagT > 0 && (wagT -= dt) <= 0) wag = 0;
+          wasIdle = hero.state === "idle" && !act;           // the tap handler asks: was the pup at rest before this tap?
           if (!act) return;
           act.t += dt;
-          // anything that gets the pup moving (a treat, the ball, a tap on the ground) ends the trick
-          if (act.kind !== "zoom" && hero.state !== "idle") { act = null; return; }
+          // anything that gets the pup moving (a treat, the ball, a tap on the ground) ends the trick,
+          // except the ones that walk it about themselves
+          if (!ROUTE.includes(act.kind) && hero.state !== "idle") { act = null; return; }
+
+          if (act.kind === "trot") {                          // on its way to the candle or the present
+            if (act.t > 5) { act = null; return; }
+            if (hero.state !== "idle" || act.t < 0.1) return;
+            if (act.then === "huff") {
+              hero.face(act.cx > mid() ? 1 : -1);
+              act = { kind: "huff", t: 0, dur: 1.15, blown: false, queue: act.queue };
+            } else {
+              hero.face(act.x > mid() ? 1 : -1);
+              act = { kind: "rip", t: 0, dur: 1.4, x: act.x, y: act.y, gift: act.gift, dropped: 0, shreds: 0 };
+              say("GRRR!", 0.8);
+            }
+            hero.busy(2);
+            return;
+          }
+          if (act.kind === "huff") {
+            if (!act.blown && act.t >= 0.5) { act.blown = true; gust(); }
+            if (act.t >= act.dur) {
+              if (act.queue > 0) { act.queue--; act.t = 0; act.blown = false; }
+              else { act = null; wag = 3; wagT = 3; hearts(hero.headX, hero.y - 4, 1); }
+            }
+            return;
+          }
+          if (act.kind === "rip") {
+            if (!REDUCED && act.t >= act.shreds * 0.14 && act.shreds < 8) { act.shreds++; shred(); }
+            else if (REDUCED && !act.shreds) { act.shreds = 8; shred(); shred(); }
+            if (act.t >= act.dur) { act = null; wag = 4; wagT = 3; hearts(hero.headX, hero.y - 4, 2); say(pick(["WOOF!", "YUM!"]), 0.9); }
+            return;
+          }
+          if (act.kind === "shadow") {                        // barks, then chases the flyer's shadow a few steps
+            if (act.t >= act.dur) { act = null; if (!REDUCED) hero.walkTo(hero.x, false); return; }
+            if (!REDUCED && act.t - act.last > 0.2) {
+              act.last = act.t;
+              hero.walkTo(clamp(jetX - hero.width / 2, act.x0 - 34, act.x0 + 34), true);
+            }
+            hero.busy(0.6);
+            return;
+          }
+          if (act.kind === "dig") {
+            if (act.phase === "walk") {
+              if (act.t > 3) { act = null; return; }
+              if (hero.state !== "idle" || act.t < 0.1) return;
+              act.phase = "scrape"; act.t = 0;
+              hero.busy(3);
+              return;
+            }
+            const cols = ground.material.colors || (ground.material.printColor && [ground.material.printColor]) || ["W", "g"];
+            if (act.t >= (REDUCED ? 0.5 : 1.1)) {
+              const loot = ground.dig(nose());
+              const dir = hero.facing;
+              if (loot) {
+                ground.drop({ sprite: loot.sprite, x: nose() + dir * 3 - loot.sprite[0].length / 2, y: FEET - 16, vx: dir * rand(8, 18), vy: -90, life: 14 });
+                env.floatText(loot.name, nose() + dir * 3, FEET - 22, "Y");
+              }
+              act = null; wag = 4; wagT = 4;
+              say(pick(["WOOF!", "ARF!"]), 1); hearts(hero.headX, hero.y - 4, 2); sfx.play(SQUEAK);
+              hero.busy(1.5);
+              return;
+            }
+            if (!REDUCED && Math.floor((act.t - dt) / 0.09) !== Math.floor(act.t / 0.09)) {
+              for (let i = 0; i < 2; i++) particles.push({ kind: "pix", x: nose() - hero.facing * 3, y: FEET, vx: -hero.facing * rand(10, 34), vy: rand(-46, -22), g: 150, drag: 0.5, life: 0.5, max: 0.5, color: pick(cols) });
+              if (act.t > 0.2) sfx.play([{ noise: true, freq: 700, dur: 0.05, vol: 0.05, q: 0.7 }]);
+            }
+            return;
+          }
+          if (act.kind === "shake") {
+            if (!REDUCED && act.t >= act.sprayed * 0.07 && act.sprayed < 14) {
+              act.sprayed++;
+              const side = act.sprayed % 2 ? 1 : -1;
+              particles.push({ kind: "pix", x: mid() + side * 8, y: hero.y + 6, vx: side * rand(24, 52), vy: rand(-34, -8), g: 120, drag: 0.6, life: 0.55, max: 0.55, color: pick(SANDY) });
+            }
+            if (act.t >= act.dur) {
+              const zoom = act.zoom;
+              act = null;
+              hearts(hero.headX, hero.y - 4, 1);
+              if (zoom) startZoom(); else hero.jump();
+            }
+            return;
+          }
 
           if (act.kind === "roll") {
+            if (act.flavour === "snow") {                      // a snow angel: the kicks press the snow
+              while (act.angel < ANGEL.length && (REDUCED || act.t >= act.angel * 0.09)) { ground.print(mid() + ANGEL[act.angel], act.angel % 2 ? 1 : -1); act.angel++; }
+            }
+            if (act.flavour === "grass" && !REDUCED && Math.floor((act.t - dt) / 0.2) !== Math.floor(act.t / 0.2)) puff(mid(), FEET - 1, 2, CLOVER);
             if (act.t >= act.hold) {
               const zoom = act.zoom;
               act = null;
@@ -376,6 +576,11 @@ window.HB = window.HB || {};
           const zoom = state.pets % TARGET.pet === 0;        // the 5th pet, the 10th...
           const resting = hero.state === "idle" || (act && act.kind === "roll");
           if (!resting) return false;                        // walking, eating, mid-jump: the usual hearts and hop
+          if (matId() === "sand" && !(act && act.kind === "roll")) {    // on sand it shakes the sand off instead
+            startShake(zoom);
+            hearts(rollHeadX(), hero.y + 2, 2);
+            return true;
+          }
           startRoll(zoom);
           hearts(rollHeadX(), hero.y + 2, 2 + Math.min(2, act.rubs));
           sfx.play(SQUEAK);
@@ -400,6 +605,20 @@ window.HB = window.HB || {};
             const hop = !REDUCED && act.t < 0.12 ? -3 : 0; // the flop: up, then down on its back
             return { body: POSES.back[kick], tail: null, face: false, hat: false, dy: hop };
           }
+          if (act && act.kind === "huff") {
+            if (act.blown) return { body: DOG_TOP, legs: LEGS.stand, tail: TAIL[Math.floor(clock / 0.12) % 2], dy: 0 };
+            return { body: POSES.puff, legs: LEGS.stand, tail: TAIL[0], face: false, dy: REDUCED ? 0 : (act.t > 0.25 ? -1 : 0) };
+          }
+          if (act && (act.kind === "rip" || act.kind === "dig")) {
+            // head down, worrying the paper / scraping at the ground
+            if (act.kind === "dig" && act.phase === "walk") return null;
+            const f = REDUCED ? 0 : Math.floor(clock / 0.07) % 2;
+            return { body: POSES.sniff[f], face: false, hat: false, tail: TAIL[Math.floor(clock / 0.1) % 2] };
+          }
+          if (act && act.kind === "shake") {
+            const f = REDUCED ? 0 : Math.floor(clock / 0.05) % 2;
+            return { body: DOG_TOP, legs: f ? LEGS.splay : LEGS.stand, tail: TAIL[f], dy: f ? -1 : 0 };
+          }
           if (act && act.kind === "sniff") {
             const f = REDUCED ? 0 : Math.floor(clock / 0.15) % 2;
             return { body: POSES.sniff[f], face: false, hat: false, tail: TAIL[Math.floor(clock / 0.3) % 2] };
@@ -420,6 +639,14 @@ window.HB = window.HB || {};
         },
 
         drawFront(ctx) {
+          if (shadowOn) {
+            // the flyer's shadow slides along the ground (a dithered ellipse, so it reads as soft)
+            const k = (HB.pack.scenery && HB.pack.scenery.shadow) || "P", sx = Math.round(jetX);
+            for (let dy = 0; dy < 3; dy++) {
+              const half = dy === 1 ? 7 : 5;
+              for (let dx = -half; dx <= half; dx++) if ((dx + dy) % 2 === 0) env.dot(ctx, sx + dx, FEET + 1 + dy, k);
+            }
+          }
           if (act && act.kind === "chase" && !REDUCED) {
             // a swirl of dust round the whole pup, as it spins
             const cx = hero.x + hero.width / 2, cy = FEET - 4;
@@ -470,6 +697,7 @@ window.HB = window.HB || {};
       fetchMany: "AGAIN!!",
       eaten: "YUM!",
       cheer: "WOOF WOOF",                      // a line in the wish pool
+      partner: { idle: ["YIP!", "ARF!", "♥"], pet: ["♥", "AWOO!", "WOOF!"], hello: "HI!" },
     },
   };
 })(window.HB);
