@@ -11,3 +11,6 @@ playwright-report/
 # next
 next-env.d.ts
 *.tsbuildinfo
+
+# local preview fixtures
+apps/web/public/play/fixtures/_tmp-*.json
