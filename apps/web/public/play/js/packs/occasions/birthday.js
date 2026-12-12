@@ -141,26 +141,7 @@ window.HB = window.HB || {};
   const LOLLY = [".KKK.", "KaWaK", "KaaaK", ".KKK.", "..O..", "..O.."];
   const CANDY_COLORS = ["p", "S", "G", "Y", "m", "L"];
 
-  /* A tiny synth for the pinata's sounds, through the engine's audio context. */
-  function chirp(notes) {
-    const A = HB.audio;
-    if (!A || A.isMuted()) return;
-    const ac = A.ensure();
-    if (!ac) return;
-    for (const n of notes) {
-      const t = ac.currentTime + (n.at || 0);
-      const o = ac.createOscillator(), g = ac.createGain();
-      o.type = n.type || "square";
-      o.frequency.setValueAtTime(n.freq, t);
-      if (n.slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, n.freq + n.slide), t + n.dur);
-      g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime((n.vol || 0.2) * 0.22, t + 0.008);
-      g.gain.exponentialRampToValueAtTime(0.001, t + n.dur);
-      o.connect(g).connect(ac.destination);
-      o.start(t);
-      o.stop(t + n.dur + 0.02);
-    }
-  }
+  /* The pinata's sounds, as data for env.sfx.play: [{ freq, dur, type, vol, slide, at }]. */
   const WHACK = [{ freq: 220, dur: 0.07, slide: -120, vol: 0.9, type: "triangle" }, { freq: 1300, dur: 0.04, slide: -600, vol: 0.4, at: 0.02 }];
   const CREAK = [{ freq: 330, dur: 0.12, slide: 120, vol: 0.25, type: "sawtooth" }, { freq: 300, dur: 0.12, slide: 120, vol: 0.25, at: 0.14, type: "sawtooth" }];
   const DROP = [{ freq: 900, dur: 0.35, slide: -650, vol: 0.3, type: "triangle" }, { freq: 120, dur: 0.1, slide: -50, vol: 0.5, at: 0.34, type: "triangle" }];
@@ -191,7 +172,7 @@ window.HB = window.HB || {};
         pin.side = -pin.side;
         pin.stick = REDUCED ? 0.18 : 0.26;
         if (!REDUCED) pin.svx += pin.side * -70;
-        sfx.click(); chirp(WHACK);
+        sfx.click(); sfx.play(WHACK);
         floatText(pick(["BONK!", "WHACK!", "THWACK!", "POW!", "BAM!"]), px(), pin.y - 6, pick(["Y", "p", "W"]));
         burst(px() + pin.side * 8, pin.y + 10, 7, { angle: pin.side > 0 ? 0 : Math.PI, spread: 1, min: 20, max: 45, up: 10, colors: ["p", "Y", "m", "W"] });
         if (hero.state === "idle") say(pick(["GO GO!", "HIT IT!", "AGAIN!"]), 0.9);
@@ -200,7 +181,7 @@ window.HB = window.HB || {};
 
       function split() {
         phase = DONE;
-        sfx.unwrap(); sfx.pop(); chirp(CANDY_RAIN);
+        sfx.unwrap(); sfx.pop(); sfx.play(CANDY_RAIN);
         const x = px(), y = pin.y + 10;
         burst(x, y, 50, { min: 25, max: 85, up: 35 });
         for (let i = 0; i < 18; i++) {
@@ -221,10 +202,6 @@ window.HB = window.HB || {};
         layout() { cx = Math.round(env.LW * 0.52); },
 
         update(dt) {
-          // The engine counts sky taps as sparkles; this card has no sparkle goal to finish, so
-          // keep the count from ever reaching it.
-          if (state.fireworks >= env.TARGET.fw - 1) state.fireworks = 0;
-
           if (phase === DROPPING) {
             if (REDUCED) { pin.y = rest(); phase = HANGING; }
             else {
@@ -293,7 +270,6 @@ window.HB = window.HB || {};
         },
 
         click(x, y) {
-          if (state.fireworks >= env.TARGET.fw - 1) state.fireworks = 0;
           if (phase === HANGING || phase === DROPPING) {
             const b = box();
             if (phase === HANGING && inBox(x, y, b.x, b.y, b.w, b.h)) { whack(); return true; }
@@ -307,7 +283,7 @@ window.HB = window.HB || {};
           if (taps >= 3) {
             phase = DROPPING;
             pin.y = REDUCED ? rest() : top() - 26; pin.vy = 0;
-            sfx.twinkle(); chirp(DROP);
+            sfx.twinkle(); sfx.play(DROP);
             floatText("PINATA!", cx, 18, "Y");
             if (hero.state === "idle") say("!", 1);
           }
@@ -456,14 +432,14 @@ window.HB = window.HB || {};
       hints: (c, { coarse, ground, sceneryHint }) => [
         "Tap the balloons to pop them",
         `Tap the ${c.noun} for pets`,
-        `Tap the ${ground} and the ${c.noun} trots over`,
-        "Tap the ball to play fetch!",
+        `Tap the ${ground} and the ${c.noun} ${c.moveVerb}`,
+        c.trickHint,
         "Open the presents!",
         "Blow out the candles!",
-        "Tap the sky for sparkles. Three in a row? A surprise drops in!",
+        "Tap the sky for sparkles. Three quick taps bring a pinata!",
         "Tap the F-14 for a barrel roll!",
         ...(coarse
-          ? ["Tap high in the sky: three in a row bring a surprise"]
+          ? ["Tap high in the sky: three quick taps bring a pinata"]
           : [`Arrow keys walk the ${c.noun}, space jumps, J calls the jet`]),
         `The ${c.noun} naps if you go quiet...`,
         ...(sceneryHint ? [sceneryHint] : []),
