@@ -179,33 +179,54 @@ window.HB = window.HB || {};
     return mirror(rows(g));
   }
 
+  /* THE SPIN (tail chase): the head stays where the hat sits, so the hat rides
+     round with it. FRONT looks at you (the head is already a face-on head) on a
+     narrow chest and two paws; BACK is the same head from behind, no face, with
+     the tail stub wagging on the rump. Side on / turned are the poses above. */
+  const SPIN_PAWS = [".KWK....KWK.", ".KWK....KWK.", ".KKK....KKK."];
+  const SPIN_PAWS_BACK = [".KOK....KOK.", ".KOK....KOK.", ".KKK....KKK."];
+  function buildFront() {
+    const g = blank(27, 17);
+    paste(g, HEAD, 6, 0);
+    paste(g, [
+      "..KKKKKKKK..",
+      "KOOWWWWWWOOK",
+      "KOOWWWWWWOOK",
+      "KROWWWWWWORK",
+      ".KRRRRRRRRK.",
+    ], 8, 9);
+    paste(g, SPIN_PAWS, 8, 14);
+    return rows(g);
+  }
+  function buildBehind(frame) {
+    const g = blank(27, 17);
+    const head = HEAD.slice();
+    // wipe the face: eyes, nose and muzzle become fur
+    for (let y = 4; y <= 8; y++) {
+      for (let x = y === 8 ? 5 : 4; x <= (y === 8 ? 10 : 11); x++) cell(head, x, y, "O");
+    }
+    paste(g, head, 6, 0);
+    paste(g, [
+      "..KKKKKKKK..",
+      "KOOOOOOOOOOK",
+      "KOOOYYOOOOOK",
+      "KOOOOOOOOOOK",
+      ".KRRRRRRRRK.",
+    ], 8, 9);
+    paste(g, [".KK.", "KOYK", ".KK."], 12 + frame, 10);   // the tail stub, wagging
+    paste(g, SPIN_PAWS_BACK, 8, 14);
+    return rows(g);
+  }
+
   const POSES = {
     back: [buildBack(0), buildBack(1)],
     sniff: [buildSniff(0), buildSniff(1)],
     turned: [buildTurned(0), buildTurned(1)],
+    front: buildFront(),
+    behind: [buildBehind(0), buildBehind(1)],
   };
 
-  /* A tiny synth for the pup's own sounds, played through the engine's audio
-     context (sounds as data: [{ freq, dur, slide, vol, at, type }]). */
-  function chirp(notes) {
-    const A = HB.audio;
-    if (!A || A.isMuted()) return;
-    const ac = A.ensure();
-    if (!ac) return;
-    for (const n of notes) {
-      const t = ac.currentTime + (n.at || 0), dur = n.dur;
-      const o = ac.createOscillator(), g = ac.createGain();
-      o.type = n.type || "square";
-      o.frequency.setValueAtTime(n.freq, t);
-      if (n.slide) o.frequency.exponentialRampToValueAtTime(Math.max(30, n.freq + n.slide), t + dur);
-      g.gain.setValueAtTime(0, t);
-      g.gain.linearRampToValueAtTime((n.vol || 0.2) * 0.22, t + 0.008);
-      g.gain.exponentialRampToValueAtTime(0.001, t + dur);
-      o.connect(g).connect(ac.destination);
-      o.start(t);
-      o.stop(t + dur + 0.02);
-    }
-  }
+  /* The pup's own sounds, as data for env.sfx.play: [{ freq, dur, slide, vol, at, type }]. */
   const SQUEAK = [{ freq: 620, dur: 0.07, slide: 420, vol: 0.5 }, { freq: 900, dur: 0.1, slide: -380, vol: 0.5, at: 0.09 }];
   const THUMP = [{ freq: 170, dur: 0.13, slide: -110, vol: 0.9, type: "triangle" }, { freq: 90, dur: 0.1, slide: -40, vol: 0.7, at: 0.05, type: "triangle" }];
   const SNIFF = [{ freq: 1500, dur: 0.04, slide: 500, vol: 0.2, type: "sawtooth" }, { freq: 1700, dur: 0.04, slide: 400, vol: 0.2, at: 0.07, type: "sawtooth" }];
@@ -224,6 +245,8 @@ window.HB = window.HB || {};
     plural: "pups",
     look: "a peach puppy", // how the stage's screen-reader label describes it
     sendoff: "tail wags", // "with love & ..." on the wish card
+    moveVerb: "trots over",  // how it comes when the ground is tapped: for the occasion's hint ("... and the pup trots over")
+    trickHint: "Tap the ball to play fetch!", // the hint for its trick, standing in for "Tap the ball to play fetch!"
     treatName: "BONE",
     sprites: { body: DOG_TOP, legs: LEGS, tail: TAIL, shades: SHADES, treat: BONE, poses: POSES },
 
@@ -261,9 +284,11 @@ window.HB = window.HB || {};
                each further pet kicks its legs faster and wags its tail quicker;
                the 5th (10th...) ends in a lap of ZOOMIES.
          IDLE  once played with, now and then it sniffs the ground (sometimes
-               ending in a sneeze) or chases its own tail.               */
+               ending in a sneeze) or chases its own tail: a real spin, side
+               on, then front, then the other side, then its back, round
+               again.                                                    */
     create(env) {
-      const { state, hero, REDUCED, TARGET, particles, FEET, hearts, say, rand, pick } = env;
+      const { state, hero, REDUCED, TARGET, particles, FEET, hearts, say, rand, pick, sfx } = env;
       const played = () => state.pets + state.pops + state.fetches + state.goals.size > 0;
       let clock = 0;
       let act = null;          // { kind: "roll" | "sniff" | "chase" | "zoom", t, ... }
@@ -277,12 +302,12 @@ window.HB = window.HB || {};
       function startRoll(zoom) {
         const fresh = !act || act.kind !== "roll";
         act = { kind: "roll", t: 0, hold: 1.5, rubs: fresh ? 1 : act.rubs + 1, zoom: !!zoom || (act && act.zoom) };
-        if (fresh) { chirp(THUMP); puff(hero.x + hero.width / 2, FEET, 5); }
+        if (fresh) { sfx.play(THUMP); puff(hero.x + hero.width / 2, FEET, 5); }
       }
       function startZoom() {
         say("ZOOMIES!", 1.2);
         if (REDUCED) { hearts(hero.headX, hero.y - 4, 4); return; } // still completable, no lap
-        chirp(ZOOM);
+        sfx.play(ZOOM);
         const home = hero.x;
         act = { kind: "zoom", t: 0, last: 0, stage: 0, legs: [home - 55, home + 55, home], dust: 0 };
         hero.walkTo(act.legs[0], true);
@@ -310,16 +335,16 @@ window.HB = window.HB || {};
             }
           } else if (act.kind === "sniff") {
             if (!REDUCED && Math.floor((act.t - dt) / 0.3) !== Math.floor(act.t / 0.3)) {
-              chirp(SNIFF);
+              sfx.play(SNIFF);
               puff(hero.headX + hero.facing * 4, FEET - 1, 2, ["g", "W"]);
             }
             if (act.t >= act.dur) {
               const sneeze = act.sneeze;
               act = null;
-              if (sneeze) { say("ACHOO!", 1); chirp(ACHOO); puff(hero.headX + hero.facing * 6, FEET - 3, 8); hero.jump(); }
+              if (sneeze) { say("ACHOO!", 1); sfx.play(ACHOO); puff(hero.headX + hero.facing * 6, FEET - 3, 8); hero.jump(); }
             }
           } else if (act.kind === "chase") {
-            if (act.t >= act.dur) { act = null; say("WHEE!", 1); chirp(WHEE); hearts(hero.headX, hero.y - 4, 2); }
+            if (act.t >= act.dur) { act = null; say("WHEE!", 1); sfx.play(WHEE); hearts(hero.headX, hero.y - 4, 2); }
           } else if (act.kind === "zoom") {
             if (act.t > 9) { act = null; return; }
             if (hero.state === "walk" || hero.state === "jump") {
@@ -331,7 +356,7 @@ window.HB = window.HB || {};
             } else if (hero.state === "idle" && act.t - act.last > 0.06) {
               act.last = act.t;
               if (++act.stage < act.legs.length) { hero.walkTo(act.legs[act.stage], true); }
-              else { act = null; hearts(hero.headX, hero.y - 4, 4); chirp(WHEE); hero.jump(); }
+              else { act = null; hearts(hero.headX, hero.y - 4, 4); sfx.play(WHEE); hero.jump(); }
             }
           }
         },
@@ -344,7 +369,7 @@ window.HB = window.HB || {};
           if (!resting) return false;                        // walking, eating, mid-jump: the usual hearts and hop
           startRoll(zoom);
           hearts(rollHeadX(), hero.y + 2, 2 + Math.min(2, act.rubs));
-          chirp(SQUEAK);
+          sfx.play(SQUEAK);
           if (act.rubs % 2) say(pick(["WOOF!", "♥", "ARF!"]), 0.9);
           return true;
         },
@@ -371,10 +396,12 @@ window.HB = window.HB || {};
             return { body: POSES.sniff[f], face: false, hat: false, tail: TAIL[Math.floor(clock / 0.3) % 2] };
           }
           if (act && act.kind === "chase") {
-            const f = Math.floor(clock / 0.1) % 2, dy = Math.floor(clock / 0.2) % 2 ? -1 : 0;
-            return f
-              ? { body: POSES.turned[Math.floor(clock / 0.2) % 2], tail: null, dy }
-              : { body: DOG_TOP, legs: LEGS.stand, tail: TAIL[Math.floor(clock / 0.2) % 2], dy };
+            // four frames a turn, 0.1 s each: side, face on, the other side, its back; a hop on every other frame
+            const f = Math.floor(act.t / 0.1) % 4, w = Math.floor(act.t / 0.2) % 2, dy = f % 2 ? -1 : 0;
+            if (f === 0) return { body: DOG_TOP, legs: LEGS.stand, tail: TAIL[w], dy: 0, face: false };
+            if (f === 1) return { body: POSES.front, tail: null, dy, face: false };
+            if (f === 2) return { body: POSES.turned[w], tail: null, dy: 0, face: false };
+            return { body: POSES.behind[w], tail: null, dy, face: false };
           }
           if (wagT > 0 && wag > 0) {
             // petted lately: the tail goes faster the more it was petted, and it keeps the engine's breathing
