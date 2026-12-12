@@ -1,8 +1,12 @@
 /* ==========================================================================
    SCENERY PACK: snowy-night
-   A quiet snowy night: a navy-to-violet sky with stars, a sleepy moon, snow
-   hills with pines and cottages whose windows are lit, a string of fairy
-   lights, and snow that falls. The moon has a click gag, like the sun's.
+   A quiet snowy night, dressed for the occasion (see `moods`). Value structure:
+   a dark, calm sky (4 wide bands, 2 px dither only at the seams), far and near
+   hills that step lighter toward you, and a MID-value moonlit shadow-snow play
+   ground, so the cream characters, cakes and presents are the lightest things
+   in the frame. Cottages and pines live on the far hills, behind the horizon,
+   and clear of the tree (left) and the table (right). Ambient motion is sparse
+   and slow. The moon has a click gag, like the sun's.
    A scenery may ADD palette keys, never redefine a base one (see packs.js).
    `create(env)` returns this scenery's runtime for one card; `env` is the
    engine's view of the world (sizes, helpers, and the effects it can fire).
@@ -35,11 +39,12 @@ window.HB = window.HB || {};
     ".KRRRRRmK.",
     "KWWWWWWWWK",
   ];
+  /* u = dim moonlit snow (not the cream W, which belongs to the characters) */
   const COTTAGE = [
     "...KK....",
-    "..KWWK.K.",
-    ".KWWWWKDK",
-    "KWWgWWgKK",
+    "..KuuK.K.",
+    ".KuuuuKDK",
+    "KuuvuuvKK",
     "KKKKKKKKK",
     ".KPPPPPK.",
     ".KPYYPPK.",
@@ -48,35 +53,84 @@ window.HB = window.HB || {};
   ];
   const PINE = [
     "...K...",
-    "..KWK..",
+    "..KuK..",
     "..KeK..",
-    ".KeWeK.",
+    ".KeueK.",
     ".KeeeK.",
-    "KeWeeeK",
+    "KeueeeK",
     "KeeeeeK",
     "KKKeKKK",
     "...K...",
   ];
+  const HEART = ["..#.#..", ".#####.", ".#####.", "..###..", "...#..."]; // sky heart, 7x5, '#' = filled
 
-  // ordered-dither matrix for the sky bands and the ground fade
-  const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
+  /* Per-occasion dressing. Pure data: the code below reads it, never branches on ids.
+     colours: sky[4] dark->light, far/near hills (+ rim = lit top edge), gnd/gnd2 play ground
+     (+ gndRim), shadow under the character, glint (specks), wire, star (dim), halo (moon ring).
+     decor: "bunting" | "lights" | "fairy"; bulbs colour the lights; glow = warm window spill;
+     pineStar = a gold star on some pines; hearts = hearts among the stars.
+     ambient: list of { kind: snow|confetti|petals|fireflies, per: LW/per far, nearPer: LW/nearPer in front }. */
+  const MOODS = {
+    default: {
+      colors: { sky0: "#2a2860", sky1: "#3a3878", sky2: "#4d4a90", sky3: "#615ea4", far: "#403d82", farRim: "#7b78bc",
+        near: "#575896", nearRim: "#8a8fcc", gnd: "#6a72ad", gnd2: "#5f67a2", gndRim: "#9399cf", shadow: "#3c4078",
+        glint: "#aab0e0", wire: "#7b78bc", star: "#8d8ad0", halo: "#7f7cc2", snow: "#c9cdf0" },
+      decor: "lights", bulbs: ["R", "Y", "G", "S", "p"], glow: false, pineStar: false, hearts: 0, stars: 1,
+      ambient: [{ kind: "snow", colors: ["snow", "W"], per: 15, nearPer: 55 }],
+    },
+    birthday: { // a bright little party under the moon: bunting, confetti
+      colors: { sky0: "#2d3f7a", sky1: "#3b5598", sky2: "#4f6cb0", sky3: "#6a85c4", far: "#3e5190", farRim: "#8aa2d8",
+        near: "#566ea8", nearRim: "#93aadc", gnd: "#6a82b6", gnd2: "#5f77ac", gndRim: "#9ab2de", shadow: "#3a4a80",
+        glint: "#b4c8ec", wire: "#aab8e4", star: "#93a8dc", halo: "#8aa6dc", snow: "#d0dcf6" },
+      decor: "bunting", bulbs: ["p", "Y", "S", "G", "O", "R"], glow: false, pineStar: false, hearts: 0, stars: 1,
+      ambient: [{ kind: "confetti", colors: ["Y", "p", "S", "G", "O", "R"], per: 15, nearPer: 70 }],
+    },
+    christmas: { // cozy: string lights, warm windows, gold-starred pines, quiet snow
+      colors: { sky0: "#1d2b52", sky1: "#283c68", sky2: "#36507f", sky3: "#496a98", far: "#2b4070", farRim: "#6f8cba",
+        near: "#475f90", nearRim: "#84a0cc", gnd: "#5f78a8", gnd2: "#556d9e", gndRim: "#93acd2", shadow: "#33456f",
+        glint: "#b0c6e8", wire: "#8da0c8", star: "#7f98c8", halo: "#6f90bb", snow: "#cfdcf4" },
+      decor: "lights", bulbs: ["R", "Y", "G", "R", "Y", "G"], glow: true, pineStar: true, hearts: 0, stars: 1,
+      ambient: [{ kind: "snow", colors: ["snow", "snow", "W"], per: 16, nearPer: 60 }],
+    },
+    anniversary: { // dusk: plum sky with a rose horizon, fairy lights, hearts, petals, fireflies
+      colors: { sky0: "#2c2352", sky1: "#482f66", sky2: "#6e3f77", sky3: "#9a5882", far: "#442d63", farRim: "#a876a0",
+        near: "#5e4278", nearRim: "#b48ab4", gnd: "#6e5c98", gnd2: "#634f8c", gndRim: "#a48ac4", shadow: "#44366f",
+        glint: "#d0b8e4", wire: "#b690b8", star: "#a07ab0", halo: "#b37aa4", snow: "#e2cdee", heart: "#d58fb6" },
+      decor: "fairy", bulbs: ["Y", "W", "p", "Y"], glow: true, pineStar: false, hearts: 4, stars: 0.5,
+      ambient: [
+        { kind: "petals", colors: ["p", "m", "R"], per: 24, nearPer: 90 },
+        { kind: "fireflies", colors: ["Y"], per: 26 },
+      ],
+    },
+  };
+
+  const key = (mood, name) => `sn-${mood}-${name}`;
+  const PALETTE = { u: "#c5c9ee", v: "#9aa0d8", e: "#3f7c86" }; // sprite keys; the ramps below are per mood
+  for (const [id, m] of Object.entries(MOODS)) for (const [name, hex] of Object.entries(m.colors)) PALETTE[key(id, name)] = hex;
 
   HB.packs.sceneries["snowy-night"] = {
     id: "snowy-night",
     sprites: { moon: MOON, nightcap: NIGHTCAP, cottage: COTTAGE, pine: PINE },
-    // additions only: the night sky, its far hills and the evergreens
-    palette: { n: "#2e2e68", i: "#45428a", v: "#635aa5", u: "#8a7cc4", h: "#574f93", e: "#3f7c86" },
-    skyTop: "n",          // colour of the extra sky rows on tall screens
+    moods: MOODS,
+    palette: PALETTE,
+    skyTop: key("default", "sky0"),   // create() re-points these at the card's mood
     label: "snowy cottages under a sleepy moon", // for the stage's screen-reader label
     ground: "snow",       // what a tap on the floor lands on, for hints
-    shadow: "D",          // the ground shadow under the character
-    tapSpark: "S",        // the specks a tap on the ground kicks up
+    shadow: key("default", "shadow"),
+    tapSpark: key("default", "glint"),
     hint: "Psst... the moon is sleepy",
 
     create(env) {
-      const { draw, dot, rand, seeded, clamp, REDUCED, state } = env;
-      let flakes = [], stars = [], lights = [];
-      const moon = { x: 0, y: 14 };
+      const self = HB.packs.sceneries["snowy-night"];
+      const { draw, dot, rand, seeded, REDUCED, state } = env;
+      const moodId = MOODS[env.occasion] ? env.occasion : "default";
+      const M = MOODS[moodId];
+      const C = (name) => key(moodId, name);
+      self.skyTop = C("sky0"); self.shadow = C("shadow"); self.tapSpark = C("glint");
+      const col = (c) => (M.colors[c] ? C(c) : c); // a mood colour name or a base palette key
+
+      let parts = [], stars = [], bulbs = [];
+      const moon = { x: 0, y: 20 };
       let moonClicks = 0, moonCool = false;
 
       function wireY(x) {
@@ -85,26 +139,38 @@ window.HB = window.HB || {};
       }
 
       /* Called on every resize, after the engine has laid out its own parts.
-         Keeps the flakes' places so nothing jumps when the window changes. */
+         Keeps the particles' places so nothing jumps when the window changes. */
       function layout() {
         const LW = env.LW, SKY = env.SKY, GROUND = env.GROUND;
-        moon.x = Math.round(LW * 0.8); moon.y = 14;
+        moon.x = Math.round(LW * 0.8); moon.y = 20;
 
         const r = seeded(11);
-        const prev = flakes.map((f) => [f.x, f.y]);
-        const count = Math.round(LW / 5) + Math.round(LW / 9);
-        flakes = Array.from({ length: count }, (_, i) => ({
-          x: r() * LW, y: -SKY + r() * (GROUND + SKY), vy: 6 + r() * 10, ph: r() * 6, sway: 2 + r() * 4,
-          near: i % 3 === 0, big: i % 9 === 0,
-        }));
-        flakes.forEach((f, i) => { if (prev[i]) { f.x = prev[i][0]; f.y = prev[i][1]; } });
+        const prev = parts.map((p) => [p.x, p.y]);
+        parts = [];
+        for (const a of M.ambient) {
+          const n = Math.round(LW / a.per) + (a.nearPer ? Math.round(LW / a.nearPer) : 0);
+          for (let i = 0; i < n; i++) {
+            const near = !!a.nearPer && i >= Math.round(LW / a.per);
+            const p = { kind: a.kind, near, ph: r() * 6, col: col(a.colors[Math.floor(r() * a.colors.length)]),
+              x: r() * LW, y: -SKY + r() * (GROUND + SKY), vy: (near ? 9 : 4) + r() * 4, sway: 2 + r() * 3, rest: GROUND - 4 + r() * 10 };
+            if (a.kind === "petals") { p.vy *= 0.8; p.sway += 3; }
+            if (a.kind === "fireflies") { p.y = 52 + r() * 38; p.sway = 3 + r() * 3; }
+            parts.push(p);
+          }
+        }
+        parts.forEach((p, i) => { if (prev[i]) { p.x = prev[i][0]; p.y = prev[i][1]; } });
 
         const rs = seeded(5);
-        stars = Array.from({ length: 14 }, () => ({ x: Math.floor(rs() * LW), y: 3 + Math.floor(rs() * 40), ph: rs() * 6 }));
+        stars = Array.from({ length: 8 }, () => ({ x: Math.floor(rs() * LW), y: 3 + Math.floor(rs() * 38), ph: rs() * 6 }));
+        // keep clear of the wire and moon
+        stars = stars.filter((s) => Math.abs(s.y - wireY(s.x)) > 4 && Math.hypot(s.x - moon.x - 6, s.y - moon.y - 6) > 16);
 
-        lights = [];
-        const cols = ["R", "Y", "G", "S", "p"];
-        for (let x = 3, i = 0; x < LW - 3; x += 7, i++) lights.push({ x, y: wireY(x), col: cols[i % cols.length], i });
+        makeBulbs();
+      }
+      function makeBulbs() {
+        bulbs = [];
+        const step = M.decor === "fairy" ? 11 : M.decor === "lights" ? 8 : 6;
+        for (let x = 4, i = 0; x < env.LW - 3; x += step, i++) bulbs.push({ x, y: wireY(x), col: M.bulbs[i % M.bulbs.length], i });
       }
 
       /* Paints the static background into `b`, an LW x LH 2d context. */
@@ -112,28 +178,29 @@ window.HB = window.HB || {};
         const { LW, LH, GROUND } = env;
         const r = seeded(42);
 
-        // sky: navy to violet bands with ordered-dither transitions
-        const bands = [[0, "n"], [16, "i"], [36, "v"], [54, "u"], [68, "D"]];
+        // sky: four wide bands; the only dither is a 2 px checker at each seam
+        const edges = [0, 20, 40, 58];
         for (let y = 0; y < GROUND; y++) {
           for (let x = 0; x < LW; x++) {
-            let col = bands[0][1];
-            for (let i = 0; i < bands.length; i++) {
-              const [by, c] = bands[i];
-              if (y >= by + 3) col = c;
-              else if (y >= by - 3 && i > 0) {
-                const t = (y - (by - 3)) / 6; // 0..1 through the transition
-                col = BAYER[y & 3][x & 3] < t * 16 ? c : bands[i - 1][1];
-                break;
-              } else break;
-            }
-            dot(b, x, y, col);
+            let i = 0;
+            for (let k = 1; k < edges.length; k++) if (y >= edges[k]) i = k;
+            let c = i;
+            const nxt = edges[i + 1];
+            if (nxt !== undefined && y === nxt - 1 && ((x + y) & 1) === 0) c = i + 1;
+            dot(b, x, y, C("sky" + c));
           }
         }
 
-        // stars: single pixels, brighter and denser high up
-        for (let i = 0; i < LW / 2.2; i++) {
-          const x = Math.floor(r() * LW), y = Math.floor(r() * 50);
-          dot(b, x, y, y < 22 ? (r() < 0.5 ? "W" : "C") : y < 38 ? "C" : "g");
+        // stars: a quiet scatter of dim single pixels, fewer toward the horizon
+        for (let i = 0; i < (LW / 7) * M.stars; i++) {
+          const x = Math.floor(r() * LW), y = Math.floor(r() * 44);
+          if (Math.abs(y - wireY(x)) > 3) dot(b, x, y, C("star"));
+        }
+        // hearts among the stars (anniversary)
+        for (let i = 0; i < M.hearts; i++) {
+          const hx = Math.round(LW * (0.12 + 0.2 * i + (i % 2) * 0.04)), hy = 22 + (i % 2) * 9 + Math.round(r() * 4);
+          if (Math.hypot(hx - moon.x - 6, hy - moon.y - 6) < 16) continue;
+          HEART.forEach((row, yy) => { for (let xx = 0; xx < row.length; xx++) if (row[xx] === "#") dot(b, hx + xx, hy + yy, C("heart")); });
         }
 
         // secret aurora, drawn into the sky before the hills cover its feet
@@ -146,101 +213,131 @@ window.HB = window.HB || {};
             for (let x = 0; x < LW; x++) {
               const base = rb.y0 + rb.amp * Math.sin(x * rb.k + rb.ph) + 3 * Math.sin(x * 0.11 + rb.ph);
               for (let k = 0; k < 9; k++) {
-                if (BAYER[(Math.round(base) + k) & 3][x & 3] < 15 - k * 1.6) dot(b, x, Math.round(base) + k, rb.cols[Math.min(2, Math.floor(k / 3))]);
+                if ((((Math.round(base) + k) & 1) === (x & 1)) && k < 8) dot(b, x, Math.round(base) + k, rb.cols[Math.min(2, Math.floor(k / 3))]);
               }
             }
           }
         }
 
-        // far hills with pines and cottages whose windows are lit
+        // far hills: a dark silhouette with a thin moonlit rim. Cottages and pines sit on it, behind the
+        // horizon, clear of the tree (left) and the table (right).
         const farY = (x) => Math.round(72 + 4 * Math.sin(x * 0.045 + 0.5) + 2 * Math.sin(x * 0.11));
-        for (let x = 0; x < LW; x++) for (let y = farY(x); y < GROUND; y++) dot(b, x, y, y === farY(x) ? "C" : "h");
-        for (let i = 0; i < Math.max(2, LW / 70); i++) {
-          const hx = Math.floor(14 + r() * (LW - 40));
+        for (let x = 0; x < LW; x++) for (let y = farY(x); y < GROUND; y++) dot(b, x, y, y === farY(x) ? C("farRim") : C("far"));
+        const cottages = [0.4, 0.62, 0.87];
+        cottages.forEach((f, i) => {
+          const hx = Math.round(LW * f + (i - 1) * 3);
           draw(b, COTTAGE, hx - 4, farY(hx + 4) - 7);
-        }
-        for (let i = 0; i < LW / 26; i++) {
-          const px = Math.floor(r() * (LW - 8));
+          if (M.glow) { // warm light spilling onto the snow below the door
+            const cy = farY(hx + 4) - 7;
+            for (let x = hx - 3; x <= hx + 3; x++) { dot(b, x, cy + 9, ((x + cy) & 1) ? "#d8a070" : C("far")); }
+            for (let x = hx - 1; x <= hx + 1; x += 2) dot(b, x, cy + 10, "#b07a6a");
+          }
+        });
+        const pines = [0.3, 0.46, 0.52, 0.7, 0.76, 0.94];
+        pines.forEach((f, i) => {
+          if (LW < 150 && i % 2) return;
+          const px = Math.round(LW * f);
           draw(b, PINE, px, farY(px + 3) - 7);
-        }
-        // near hills, deep snow
+          if (M.pineStar && i % 2 === 0) dot(b, px + 3, farY(px + 3) - 8, "Y");
+        });
+        // near hills, a step lighter
         const nearY = (x) => Math.round(84 + 3 * Math.sin(x * 0.06 + 2) + 1.5 * Math.sin(x * 0.17));
         for (let x = 0; x < LW; x++) {
           const ny = nearY(x);
-          for (let y = ny; y < GROUND; y++) dot(b, x, y, y === ny ? "C" : y < ny + 3 ? "W" : "g");
+          for (let y = ny; y < GROUND; y++) dot(b, x, y, y === ny ? C("nearRim") : C("near"));
         }
-        // ground: lit top edge, dithered fade to lavender shade
+        // play ground: mid-value moonlit shadow snow, lit top edge, one soft seam lower down
         for (let y = GROUND; y < LH; y++) {
           for (let x = 0; x < LW; x++) {
-            let col = y === GROUND ? "C" : "W";
-            const d = y - (GROUND + 8);
-            if (d >= 0) col = BAYER[y & 3][x & 3] < Math.min(16, d * 3) ? "g" : "W";
-            dot(b, x, y, col);
+            let c = "gnd";
+            if (y === GROUND) c = "gndRim";
+            else if (y >= GROUND + 12) c = "gnd2";
+            else if (y === GROUND + 11 && ((x + y) & 1) === 0) c = "gnd2";
+            dot(b, x, y, C(c));
           }
         }
-        // glints and little drifts
-        for (let i = 0; i < LW / 3; i++) {
-          const x = Math.floor(r() * LW), y = GROUND + 1 + Math.floor(r() * 18);
-          if (r() < 0.4) { dot(b, x, y, "C"); dot(b, x + 1, y, "C"); }
-          else if (r() < 0.5) dot(b, x, y, "S");
-          else { dot(b, x, y, "g"); dot(b, x + 1, y, "g"); dot(b, x + 2, y, "g"); }
+        // a few glints and little drifts, sparse
+        for (let i = 0; i < LW / 14; i++) {
+          const x = Math.floor(r() * LW), y = GROUND + 2 + Math.floor(r() * 16);
+          if (r() < 0.5) dot(b, x, y, C("glint"));
+          else { dot(b, x, y, C("gnd2")); dot(b, x + 1, y, C("gnd2")); dot(b, x + 2, y, C("gnd2")); }
         }
-        // the string of lights hangs from a wire
-        for (let x = 0; x < LW; x++) dot(b, x, wireY(x), "D");
+        // the wire (lights or bunting hang from it)
+        for (let x = 0; x < LW; x++) dot(b, x, wireY(x), C("wire"));
+        if (M.decor === "bunting") {
+          makeBulbs();
+          bulbs.forEach((l) => {
+            const c = l.col;
+            for (let dx = -1; dx <= 1; dx++) { dot(b, l.x + dx, l.y + 1, c); dot(b, l.x + dx, l.y + 2, c); }
+            dot(b, l.x, l.y + 3, c);
+          });
+        }
       }
 
       /* Drift. Only called when the player has not asked for reduced motion. */
       function update(dt) {
         const { LW, SKY, GROUND } = env;
-        for (const f of flakes) {
-          f.ph += dt;
-          f.y += f.vy * dt * (f.near ? 1.5 : 1);
-          f.x += Math.cos(f.ph) * f.sway * dt;
-          if (f.y > GROUND + 14) { f.y = -SKY - 2; f.x = rand(0, LW); }
-          if (f.x < -2) f.x = LW + 1;
-          if (f.x > LW + 2) f.x = -1;
+        for (const p of parts) {
+          p.ph += dt;
+          if (p.kind === "fireflies") {
+            p.x += Math.cos(p.ph * 0.6) * p.sway * dt;
+            p.y = Math.max(50, Math.min(92, p.y + Math.sin(p.ph * 0.45) * 3 * dt));
+          } else {
+            p.y += p.vy * dt;
+            p.x += Math.cos(p.ph) * p.sway * dt;
+            if (p.y > (p.near ? GROUND + 14 : p.rest)) { p.y = -SKY - 2; p.x = rand(0, LW); }
+          }
+          if (p.x < -2) p.x = LW + 1;
+          if (p.x > LW + 2) p.x = -1;
         }
       }
 
-      function flake(ctx, f) {
-        const x = Math.round(f.x), y = Math.round(f.y);
-        if (f.near) {
-          dot(ctx, x, y, "W");
-          if (f.big) { dot(ctx, x - 1, y, "C"); dot(ctx, x + 1, y, "C"); dot(ctx, x, y - 1, "C"); dot(ctx, x, y + 1, "C"); }
-        } else dot(ctx, x, y, "C");
+      function particle(ctx, p, t) {
+        const x = Math.round(p.x), y = Math.round(p.y);
+        if (p.kind === "confetti") {
+          if (Math.sin(p.ph * 3) > 0) { dot(ctx, x, y, p.col); dot(ctx, x + 1, y, p.col); }
+          else { dot(ctx, x, y, p.col); dot(ctx, x, y + 1, p.col); }
+        } else if (p.kind === "petals") {
+          dot(ctx, x, y, p.col); dot(ctx, x + 1, y + (Math.sin(p.ph * 2) > 0 ? 0 : 1), p.col);
+        } else if (p.kind === "fireflies") {
+          const on = REDUCED || Math.sin(p.ph * 1.6) > -0.2;
+          dot(ctx, x, y, on ? p.col : C("glint"));
+          if (on) { dot(ctx, x - 1, y, C("glint")); dot(ctx, x + 1, y, C("glint")); }
+        } else dot(ctx, x, y, p.col);
       }
 
-      // behind everything: twinkling stars, the moon in its glow, far snow
+      // behind everything: a few twinkling stars, the moon in its ring, far ambient
       function drawBack(ctx, t) {
         for (const s of stars) {
-          const bright = REDUCED || Math.sin(t * 2.2 + s.ph) > 0.2;
+          const bright = REDUCED || Math.sin(t * 1.3 + s.ph) > 0.1;
           dot(ctx, s.x, s.y, "W");
-          if (bright) { dot(ctx, s.x - 1, s.y, "C"); dot(ctx, s.x + 1, s.y, "C"); dot(ctx, s.x, s.y - 1, "C"); dot(ctx, s.x, s.y + 1, "C"); }
+          if (bright) { dot(ctx, s.x - 1, s.y, C("glint")); dot(ctx, s.x + 1, s.y, C("glint")); dot(ctx, s.x, s.y - 1, C("glint")); dot(ctx, s.x, s.y + 1, C("glint")); }
         }
         const mx = moon.x + 6, my = moon.y + 6;
-        for (let y = -12; y <= 12; y++) for (let x = -12; x <= 12; x++) {
+        for (let y = -11; y <= 11; y++) for (let x = -11; x <= 11; x++) {
           const d = Math.hypot(x + 0.5, y + 0.5);
-          if (d > 7 && d < 11.5 && (x + y) % 2 === 0) dot(ctx, mx + x - 0.5, my + y - 0.5, d < 9.2 ? "u" : "v");
+          if (d > 7 && d < 9.4 && (x + y) % 2 === 0) dot(ctx, mx + x - 0.5, my + y - 0.5, C("halo"));
         }
         draw(ctx, MOON, moon.x, moon.y);
         if (moonCool) draw(ctx, NIGHTCAP, moon.x + 1, moon.y - 4);
-        for (const f of flakes) if (!f.near) flake(ctx, f);
+        for (const p of parts) if (!p.near) particle(ctx, p, t);
       }
 
-      // the fairy lights: bulbs hang from the wire and twinkle, faster at a party
+      // the lights: bulbs hang from the wire and twinkle gently (a bit faster at a party)
       function drawMid(ctx, t) {
-        const rate = state.partyT > 0 ? 8 : 2;
-        for (const l of lights) {
+        if (M.decor === "bunting") return; // flags are baked
+        const rate = state.partyT > 0 ? 4 : 1.2;
+        for (const l of bulbs) {
           const on = REDUCED ? l.i % 2 === 0 : Math.floor(t * rate + l.i * 0.7) % 3 !== 0;
-          dot(ctx, l.x, l.y + 1, on ? l.col : "g");
-          dot(ctx, l.x, l.y + 2, on ? l.col : "D");
-          if (on) { dot(ctx, l.x - 1, l.y + 2, "W"); }
+          dot(ctx, l.x, l.y + 1, on ? l.col : C("wire"));
+          dot(ctx, l.x, l.y + 2, on ? l.col : C("wire"));
+          if (on) dot(ctx, l.x - 1, l.y + 2, "W");
         }
       }
 
-      // in front of the party: the snow nearest to you
-      function drawFront(ctx) {
-        for (const f of flakes) if (f.near) flake(ctx, f);
+      // in front of the party: the few specks nearest to you
+      function drawFront(ctx, t) {
+        for (const p of parts) if (p.near) particle(ctx, p, t);
       }
 
       function clickMoon() {
