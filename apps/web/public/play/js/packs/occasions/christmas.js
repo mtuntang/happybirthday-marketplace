@@ -660,6 +660,7 @@ window.HB = window.HB || {};
         wish:   { name: "MAKE A WISH", desc: "Blow out every candle on the yule log" },
         pet:    { name: `GOOD ${up(c.noun)}`, desc: `Pet the ${c.noun} ${n.pet} times` },
         gifts:  { name: "UNWRAPPED",   desc: "Open every present" },
+        fetch:  { name: "FETCH!",      desc: `Throw the ball for the ${c.noun} ${n.fetch} times` },
         topgun: { name: "SLEIGH RIDE", desc: "Make Santa's sleigh do a loop-de-loop" },
       }),
 
