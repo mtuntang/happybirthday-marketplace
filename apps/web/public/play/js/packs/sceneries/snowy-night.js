@@ -111,30 +111,30 @@ window.HB = window.HB || {};
      ambient: list of { kind: snow|confetti|petals|fireflies, per: LW/per far, nearPer: LW/nearPer in front }. */
   const MOODS = {
     default: {
-      colors: { sky0: "#2a2860", sky1: "#3a3878", sky2: "#4d4a90", sky3: "#615ea4", far: "#403d82", farRim: "#7b78bc",
-        near: "#575896", nearRim: "#8a8fcc", gnd: "#6a72ad", gnd2: "#5f67a2", gndRim: "#9399cf", shadow: "#3c4078",
-        glint: "#aab0e0", wire: "#7b78bc", star: "#8d8ad0", halo: "#7f7cc2", snow: "#c9cdf0" },
+      colors: { sky0: "#b2b8e8", sky1: "#c3c7ec", sky2: "#d4d5f0", sky3: "#e3ddf2", far: "#b9bde6", farRim: "#d6d8f2",
+        near: "#b0b8e4", nearRim: "#d0d6f4", gnd: "#8c9ad0", gnd2: "#7f8ec6", gndRim: "#c4ccf0", shadow: "#5c669f",
+        glint: "#d2daf6", wire: "#8f94cc", star: "#f1f1fb", halo: "#c9c7ee", snow: "#e6eaf9" },
       decor: "lights", bulbs: ["R", "Y", "G", "S", "p"], glow: false, pineStar: false, hearts: 0, stars: 1,
       ambient: [{ kind: "snow", colors: ["snow", "W"], per: 15, nearPer: 55 }],
     },
     birthday: { // a bright little party under the moon: bunting, confetti
-      colors: { sky0: "#2d3f7a", sky1: "#3b5598", sky2: "#4f6cb0", sky3: "#6a85c4", far: "#3e5190", farRim: "#8aa2d8",
-        near: "#566ea8", nearRim: "#93aadc", gnd: "#6a82b6", gnd2: "#5f77ac", gndRim: "#9ab2de", shadow: "#3a4a80",
-        glint: "#b4c8ec", wire: "#aab8e4", star: "#93a8dc", halo: "#8aa6dc", snow: "#d0dcf6" },
+      colors: { sky0: "#a9c3ee", sky1: "#bdd2f2", sky2: "#d0e0f5", sky3: "#e2eaf6", far: "#b3c7ec", farRim: "#d3e0f6",
+        near: "#aec2e8", nearRim: "#cddcf5", gnd: "#869fd0", gnd2: "#7a94c6", gndRim: "#c0d2f1", shadow: "#566fa4",
+        glint: "#d0def6", wire: "#8aa0d0", star: "#eef3fc", halo: "#c4d4f0", snow: "#e3ebf9" },
       decor: "bunting", bulbs: ["p", "Y", "S", "G", "O", "R"], glow: false, pineStar: false, hearts: 0, stars: 1,
       ambient: [{ kind: "confetti", colors: ["Y", "p", "S", "G", "O", "R"], per: 15, nearPer: 70 }],
     },
     christmas: { // cozy: string lights, warm windows, gold-starred pines, quiet snow
-      colors: { sky0: "#1d2b52", sky1: "#283c68", sky2: "#36507f", sky3: "#496a98", far: "#2b4070", farRim: "#6f8cba",
-        near: "#475f90", nearRim: "#84a0cc", gnd: "#5f78a8", gnd2: "#556d9e", gndRim: "#93acd2", shadow: "#33456f",
-        glint: "#b0c6e8", wire: "#8da0c8", star: "#7f98c8", halo: "#6f90bb", snow: "#cfdcf4" },
+      colors: { sky0: "#a3b0e2", sky1: "#b6c0e8", sky2: "#c9d0ee", sky3: "#dcdcf0", far: "#a9b6e0", farRim: "#ccd5f0",
+        near: "#a2b0dc", nearRim: "#c2cfee", gnd: "#7f94c8", gnd2: "#7388be", gndRim: "#b8c8ea", shadow: "#50639b",
+        glint: "#cdd8f4", wire: "#8696c8", star: "#eef1fb", halo: "#bfc9ee", snow: "#e0e7f8" },
       decor: "lights", bulbs: ["R", "Y", "G", "R", "Y", "G"], glow: true, pineStar: true, hearts: 0, stars: 1,
       ambient: [{ kind: "snow", colors: ["snow", "snow", "W"], per: 16, nearPer: 60 }],
     },
     anniversary: { // dusk: plum sky with a rose horizon, fairy lights, hearts, petals, fireflies
-      colors: { sky0: "#2c2352", sky1: "#482f66", sky2: "#6e3f77", sky3: "#9a5882", far: "#442d63", farRim: "#a876a0",
-        near: "#5e4278", nearRim: "#b48ab4", gnd: "#6e5c98", gnd2: "#634f8c", gndRim: "#a48ac4", shadow: "#44366f",
-        glint: "#d0b8e4", wire: "#b690b8", star: "#a07ab0", halo: "#b37aa4", snow: "#e2cdee", heart: "#d58fb6" },
+      colors: { sky0: "#b7aee4", sky1: "#cdb5e4", sky2: "#e5c0e0", sky3: "#f5d2dc", far: "#bfaee0", farRim: "#e0cdea",
+        near: "#b8aade", nearRim: "#dccdf0", gnd: "#968ac9", gnd2: "#8a7ebf", gndRim: "#cdbff0", shadow: "#62578f",
+        glint: "#e2d6f6", wire: "#a58ac0", star: "#fbf1f8", halo: "#e6bcdc", snow: "#ece2f8", heart: "#ef9fc2" },
       decor: "fairy", bulbs: ["Y", "W", "p", "Y"], glow: true, pineStar: false, hearts: 4, stars: 0.5,
       ambient: [
         { kind: "petals", colors: ["p", "m", "R"], per: 24, nearPer: 90 },
@@ -144,7 +144,7 @@ window.HB = window.HB || {};
   };
 
   const key = (mood, name) => `sn-${mood}-${name}`;
-  const PALETTE = { u: "#c5c9ee", v: "#9aa0d8", e: "#3f7c86", "sn-print": "#434d8f" }; // sprite keys; the ramps below are per mood
+  const PALETTE = { u: "#dfe2f6", v: "#aab0e0", e: "#6aa59a", "sn-print": "#6674b4" }; // sprite keys; the ramps below are per mood
   for (const [id, m] of Object.entries(MOODS)) for (const [name, hex] of Object.entries(m.colors)) PALETTE[key(id, name)] = hex;
 
   HB.packs.sceneries["snowy-night"] = {
@@ -167,8 +167,8 @@ window.HB = window.HB || {};
       printFadeS: 20,
       fall: "sink",
       sound: { lowpass: 1800, gain: 0.6 },
-      smoke: { kind: "flake", colors: ["W", "W", "C", "S"] },
-      colors: ["W", "C", "S"], // the spray of a dig
+      smoke: { kind: "flake", colors: ["W", "W", "g", "S"] },
+      colors: ["W", "g", "B"], // the spray of a dig
       dig(env) {
         const loot = env.pick(LOOT);
         return { sprite: loot.sprite, name: loot.name, sound: FOUND };
@@ -315,7 +315,7 @@ window.HB = window.HB || {};
           draw(b, COTTAGE, hx - 4, farY(hx + 4) - 7);
           if (M.glow) { // warm light spilling onto the snow below the door
             const cy = farY(hx + 4) - 7;
-            for (let x = hx - 3; x <= hx + 3; x++) { dot(b, x, cy + 9, ((x + cy) & 1) ? "#d8a070" : C("far")); }
+            for (let x = hx - 3; x <= hx + 3; x++) { dot(b, x, cy + 9, ((x + cy) & 1) ? "#f0b98a" : C("far")); }
             for (let x = hx - 1; x <= hx + 1; x += 2) dot(b, x, cy + 10, "#b07a6a");
           }
         });

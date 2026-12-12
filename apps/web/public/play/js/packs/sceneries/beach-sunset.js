@@ -227,27 +227,27 @@ window.HB = window.HB || {};
        gulls, stars, hearts: counts; hat, sandman: Christmas extras */
   const MOODS = {
     birthday: {
-      sky: ["#8fb2e6", "#b9c4ea", "#f0c4c0", "#f6c3a0"], sea: ["#8fc3d0", "#74aec4", "#5f9ab5"], horizon: "#fde2b8",
-      sand: { back: "#e2bc90", dry: "#d0a574", wet: "#ac7f5c", front: "#c49a6c", speck: ["#bb8e60", "#dcb386"] },
-      halo: ["#ffeaa0", "#ffc09a"], path: ["#ffeaa0", "#ffc09a"], far: "#5d6f9e",
+      sky: ["#a9c8f0", "#c6d4f2", "#f6d6d2", "#fbd8b8"], sea: ["#a6d8da", "#93cad2", "#82bbca"], horizon: "#fdeccb",
+      sand: { back: "#e6cdae", dry: "#d3b08c", wet: "#b8967a", front: "#c8a584", speck: ["#bf9a76", "#e0c3a2"] },
+      halo: ["#ffeaa0", "#ffc09a"], path: ["#fff0b8", "#ffcfa8"], far: "#8d9fca",
       decor: "bunting", bulbs: ["#f4978e", "#ffeaa0", "#a5e3a9", "#8fa8f5", "#ffc4dd"],
       ambient: [["confetti", ["#f4978e", "#ffeaa0", "#a5e3a9", "#8fa8f5", "#ffc4dd"], 9]],
       gulls: 3, stars: 0, hearts: 0, hat: false, sandman: false,
     },
     christmas: {
-      sky: ["#3b4783", "#66589b", "#b06592", "#e8957f"], sea: ["#a1799f", "#6b6aa0", "#4a5688"], horizon: "#ffc9a0",
-      sand: { back: "#b38f74", dry: "#a07b66", wet: "#765850", front: "#906d58", speck: ["#8c6a58", "#b38f74"] },
-      halo: ["#ffd89a", "#e8957f"], path: ["#ffd89a", "#f0a47f"], far: "#2f3766",
+      sky: ["#aaa8dd", "#c9b2dc", "#f1c2c6", "#fbd2b2"], sea: ["#dcb4c0", "#b0a8d2", "#919cc8"], horizon: "#ffe2c2",
+      sand: { back: "#dcc2aa", dry: "#c6a48c", wet: "#a68772", front: "#b89580", speck: ["#a98672", "#dcc2aa"] },
+      halo: ["#ffe2a8", "#f0a48a"], path: ["#ffe2a8", "#f5b293"], far: "#7a7fb4",
       decor: "lights", bulbs: ["#ff6b6b", "#7ae08f", "#ffe27a", "#8fd0ff"],
-      ambient: [["twinkle", ["#fffaf2", "#dcfbff", "#ffe9a8"], 10]],
-      gulls: 0, stars: 14, hearts: 0, hat: true, sandman: true,
+      ambient: [["twinkle", ["#fffaf2", "#fff0c4"], 8]],
+      gulls: 0, stars: 8, hearts: 0, hat: true, sandman: true,
     },
     anniversary: {
-      sky: ["#6f5f9f", "#ad7ba4", "#e39a9c", "#f7c392"], sea: ["#cf93a2", "#9a7ba6", "#745f98"], horizon: "#ffd9a8",
-      sand: { back: "#c9a088", dry: "#b3836a", wet: "#8a6355", front: "#a2745c", speck: ["#9a6c58", "#c79c82"] },
-      halo: ["#ffe2a8", "#f3a897"], path: ["#ffe2a8", "#f3a897"], far: "#4b4378",
+      sky: ["#b8aee2", "#d8b6dc", "#f6c3c6", "#fcd7b2"], sea: ["#e6b8c4", "#c0a8d0", "#a398c6"], horizon: "#ffe6c6",
+      sand: { back: "#e0c4b2", dry: "#cba594", wet: "#ab8a7c", front: "#bd9888", speck: ["#ad8a7a", "#e0c4b2"] },
+      halo: ["#ffe6b0", "#f6b0a0"], path: ["#ffe6b0", "#f6b0a0"], far: "#8d82b6",
       decor: "fairy", bulbs: ["#fff2c0", "#ffd6e2"],
-      ambient: [["petals", ["#ffb3cb", "#ff8fb1", "#ffd6e2"], 7], ["fireflies", ["#fff0a0"], 5]],
+      ambient: [["petals", ["#f6b4ca", "#f29ab8", "#ffd6e2"], 7], ["fireflies", ["#fff0a0"], 5]],
       gulls: 2, stars: 12, hearts: 3, hat: false, sandman: false,
     },
   };
@@ -257,7 +257,7 @@ window.HB = window.HB || {};
     id: "beach-sunset",
     sprites: { sun: SUN, gull: GULL, boat: BOAT, palm: PALM, dolphin: DOLPHIN, sandman: SANDMAN },
     // additions only: V is the sky-top colour (set per mood), then palm wood/leaf, shadow and sand tones
-    palette: { V: "#8fb2e6", J: "#8fcf9a", Q: "#4f9a80", X: "#2f6360", Z: "#a06c52", M: "#74493f", I: "#8c6048", H: "#e3bf92" },
+    palette: { V: "#a9c8f0", J: "#8fcf9a", Q: "#4f9a80", X: "#2f6360", Z: "#a06c52", M: "#74493f", I: "#8c6048", H: "#e3bf92" },
     skyTop: "V",          // colour of the extra sky rows on tall screens (set from the mood in bake)
     label: "palm trees by a sunset sea", // for the stage's screen-reader label
     ground: "sand",       // what a tap on the floor lands on, for hints
