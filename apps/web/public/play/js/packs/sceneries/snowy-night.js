@@ -8,6 +8,13 @@
    and clear of the tree (left) and the table (right). Ambient motion is sparse
    and slow. The moon has a click gag, like the sun's.
    A scenery may ADD palette keys, never redefine a base one (see packs.js).
+
+   MATERIAL: snow. Every step leaves a blue print that fades over ~20 s; whatever drops
+   sinks a couple of px and gets a little snow rim; sound is muffled (low-pass 1800 Hz,
+   quieter); candle smoke turns into slow flakes; a dig turns up a buried mitten, an
+   acorn or a frozen berry; footsteps crunch softly; and the hero (and the partner)
+   puff a breath of cold air every few seconds. Shape of `material`: see meadow.js.
+
    `create(env)` returns this scenery's runtime for one card; `env` is the
    engine's view of the world (sizes, helpers, and the effects it can fire).
    ========================================================================== */
@@ -64,6 +71,38 @@ window.HB = window.HB || {};
   ];
   const HEART = ["..#.#..", ".#####.", ".#####.", "..###..", "...#..."]; // sky heart, 7x5, '#' = filled
 
+  /* things buried in the snow (a dig turns one up) */
+  const MITTEN = [
+    "..KKK..",
+    ".KRRRK.",
+    "KKRRRK.",
+    "KRRRRK.",
+    ".KKRRK.",
+    "..KmmK.",
+    "..KWWK.",
+    "..KKKK.",
+  ];
+  const ACORN = [
+    "..K..",
+    ".KPK.",
+    "KPPPK",
+    "KYOOK",
+    ".KOK.",
+    "..K..",
+  ];
+  const BERRY = [
+    ".KGK.",
+    "KmCmK",
+    "KmmmK",
+    ".KmK.",
+  ];
+  const LOOT = [
+    { sprite: MITTEN, name: "MITTEN" },
+    { sprite: ACORN, name: "ACORN" },
+    { sprite: BERRY, name: "FROZEN BERRY" },
+  ];
+  const FOUND = [{ freq: 784, dur: 0.07, type: "triangle", vol: 0.1 }, { freq: 1175, dur: 0.1, type: "triangle", vol: 0.1, at: 0.07 }];
+
   /* Per-occasion dressing. Pure data: the code below reads it, never branches on ids.
      colours: sky[4] dark->light, far/near hills (+ rim = lit top edge), gnd/gnd2 play ground
      (+ gndRim), shadow under the character, glint (specks), wire, star (dim), halo (moon ring).
@@ -105,7 +144,7 @@ window.HB = window.HB || {};
   };
 
   const key = (mood, name) => `sn-${mood}-${name}`;
-  const PALETTE = { u: "#c5c9ee", v: "#9aa0d8", e: "#3f7c86" }; // sprite keys; the ramps below are per mood
+  const PALETTE = { u: "#c5c9ee", v: "#9aa0d8", e: "#3f7c86", "sn-print": "#434d8f" }; // sprite keys; the ramps below are per mood
   for (const [id, m] of Object.entries(MOODS)) for (const [name, hex] of Object.entries(m.colors)) PALETTE[key(id, name)] = hex;
 
   HB.packs.sceneries["snowy-night"] = {
@@ -120,6 +159,22 @@ window.HB = window.HB || {};
     tapSpark: key("default", "glint"),
     hint: "Psst... the moon is sleepy",
 
+    // the ground is snow: it keeps every print for a while, swallows what falls, muffles sound, turns candle smoke into flakes
+    material: {
+      id: "snow",
+      prints: "keep",
+      printColor: "sn-print", // a mid-value blue, darker than every mood's snow so a print reads
+      printFadeS: 20,
+      fall: "sink",
+      sound: { lowpass: 1800, gain: 0.6 },
+      smoke: { kind: "flake", colors: ["W", "W", "C", "S"] },
+      colors: ["W", "C", "S"], // the spray of a dig
+      dig(env) {
+        const loot = env.pick(LOOT);
+        return { sprite: loot.sprite, name: loot.name, sound: FOUND };
+      },
+    },
+
     create(env) {
       const self = HB.packs.sceneries["snowy-night"];
       const { draw, dot, rand, seeded, REDUCED, state } = env;
@@ -132,6 +187,37 @@ window.HB = window.HB || {};
       let parts = [], stars = [], bulbs = [];
       const moon = { x: 0, y: 20 };
       let moonClicks = 0, moonCool = false;
+      let breathT = 2 + rand(0, 2), breathP = 3.5 + rand(0, 2), lastCrunch = -1;
+      const rims = []; // snow settling round what dropped: { x, w, t }
+
+      /* soft crunch under every foot (and a squashier one when a hopper lands) */
+      env.on("step", (e) => {
+        const t = state.t;
+        if (t - lastCrunch < 0.09) return;
+        lastCrunch = t;
+        const q = e.who === "partner" ? 0.7 : 1;
+        env.sfx.play([
+          { noise: true, freq: (e.hop ? 700 : 1100) + (e.foot ? 250 : 0), dur: e.hop ? 0.07 : 0.05, vol: (e.hop ? 0.08 : 0.05) * q, q: 1.4 },
+          { noise: true, freq: 1700 - (e.foot ? 300 : 0), dur: 0.03, vol: 0.03 * q, q: 2, at: 0.025 },
+        ]);
+      });
+
+      /* what drops gets a little snow rim once it has sunk in (the engine sinks it; this is the snow on top) */
+      env.on("drop", (e) => {
+        const it = e.item;
+        if (!it || !it.sprite) return; // confetti has no sprite: it just goes into the snow
+        rims.push({ x: it.x, w: it.sprite[0].length, t: state.t });
+        if (rims.length > 12) rims.shift();
+      });
+
+      /* a breath of cold air from an animal's mouth, drifting the way it faces */
+      function breath(a) {
+        const CH = HB.pack.character, A = CH.anchors, f = a.facing;
+        const mx = a.x + (f > 0 ? A.mouth.right : A.mouth.left) + f, my = a.y + CH.face.mouth.y + 1;
+        for (let k = 0; k < 2; k++) {
+          env.particles.push({ kind: "puff", x: mx + f * k * 2, y: my - k, vx: f * (7 + k * 3), vy: -3 - k, g: 0, drag: 1.4, life: 0.9 + k * 0.25, max: 1.15, color: k ? "C" : "W" });
+        }
+      }
 
       function wireY(x) {
         const half = env.LW / 2, u = (x - half) / half;
@@ -277,6 +363,10 @@ window.HB = window.HB || {};
       /* Drift. Only called when the player has not asked for reduced motion. */
       function update(dt) {
         const { LW, SKY, GROUND } = env;
+        breathT -= dt;
+        if (breathT <= 0) { breathT = 3 + rand(0, 2.5); if (env.hero.state !== "sleep") breath(env.hero); }
+        const pn = env.partner;
+        if (pn && pn.present) { breathP -= dt; if (breathP <= 0) { breathP = 3.5 + rand(0, 2.5); if (pn.state !== "sleep") breath(pn); } }
         for (const p of parts) {
           p.ph += dt;
           if (p.kind === "fireflies") {
@@ -338,6 +428,20 @@ window.HB = window.HB || {};
       // in front of the party: the few specks nearest to you
       function drawFront(ctx, t) {
         for (const p of parts) if (p.near) particle(ctx, p, t);
+        // snow drifting over the foot of what dropped: grows in as the thing sinks, melts away after a while
+        for (let i = rims.length - 1; i >= 0; i--) {
+          const r = rims[i], age = state.t - r.t;
+          if (age > 12) { rims.splice(i, 1); continue; }
+          if (age < 0.3 || (age > 10 && Math.floor(age * 6) % 2)) continue;
+          const y = env.FEET, lit = C("snow");
+          for (let x = 0; x < r.w; x++) dot(ctx, r.x + x, y - 1, x < r.w / 2 ? "W" : lit);
+          if (age >= 0.8) {
+            for (let x = -1; x <= r.w; x++) dot(ctx, r.x + x, y, x < r.w / 2 ? lit : C("glint"));
+            for (let x = 1; x < r.w - 1; x += 2) dot(ctx, r.x + x, y - 2, "W");
+          } else {
+            for (let x = 0; x < r.w; x++) dot(ctx, r.x + x, y, lit);
+          }
+        }
       }
 
       function clickMoon() {

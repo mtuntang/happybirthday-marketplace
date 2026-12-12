@@ -16,6 +16,16 @@
      onPet    nose wiggle, ears flop, a contented tooth-purr, and a hind-foot
               thump (with a puff of dust) on every other pet
      onIdle   a sniff
+   And how it meets the ground and the occasion (events, see docs/architecture.md, "Combos"):
+     burrow   tap the ground right next to it while it is idle and it digs in, sinks into a mound
+              that travels under the ground, and pops up elsewhere with whatever env.ground.dig turned up
+     landings every hop kicks up the ground's own puff (snow, sand spray, grass blades)
+     candles  it hops near the candle and wiggles its nose (a tiny sparkle snuffs the flame)
+     presents it nibbles through the ribbon (bits drop)
+     flyby    it freezes, ears up, then thumps
+     pet      snow: flops and leaves a bunny-shaped print; sand: hops in place shaking sand off;
+              grass: flops into the clover
+     partner  a grey-lilac bunny with its own lines (partnerCoat, voice.partner)
    ========================================================================== */
 window.HB = window.HB || {};
 
@@ -323,6 +333,52 @@ window.HB = window.HB || {};
   ];
   const BINKY = [523, 659, 784, 1047, 1319].map((f, i) => ({ freq: f, dur: 0.09, vol: 0.12, type: "triangle", at: i * 0.05 }));
 
+  const ALERT = [{ freq: 1500, dur: 0.05, slide: 600, vol: 0.12, type: "sine" }];
+  const TSS = [{ freq: 2400, dur: 0.05, slide: -900, vol: 0.07, type: "triangle" }, { freq: 3100, dur: 0.04, slide: -1200, vol: 0.05, type: "triangle", at: 0.04 }];
+  const NIBBLE = [{ noise: true, freq: 2600, dur: 0.04, vol: 0.12, q: 1.5 }, { freq: 900, dur: 0.03, vol: 0.05, type: "square", at: 0.01 }];
+  const DIGGING = [{ noise: true, freq: 500, dur: 0.12, vol: 0.14, q: 0.8 }, { noise: true, freq: 380, dur: 0.12, vol: 0.12, q: 0.8, at: 0.14 }, { noise: true, freq: 450, dur: 0.1, vol: 0.12, q: 0.8, at: 0.28 }];
+  const POPUP = [{ freq: 330, dur: 0.08, slide: 500, vol: 0.12, type: "triangle" }, { freq: 660, dur: 0.06, slide: 300, vol: 0.1, type: "triangle", at: 0.07 }];
+
+  /* ----------------------------------------------- the ground it meets */
+  /* a mound of whatever the ground is (a/b/c = light, body, shade; swapped per ground) and the hole it leaves */
+  const BUMP = [
+    "...KKKKK...",
+    "..KaaabbK..",
+    ".KaabbbbcK.",
+    "KabbbbbbccK",
+    ".KKKKKKKKK.",
+  ];
+  const HOLE = [
+    ".aaaaaaa.",
+    "KKKKKKKKK",
+    ".KKKKKKK.",
+  ];
+  /* a bunny lying in the snow, seen as the dent it leaves ('x' = the print colour) */
+  const BUNNY_PRINT = [
+    "..........xx.xx.",
+    "..........xx.xx.",
+    "......xxxxxxxxxx",
+    "..xxxxxxxxxxxxxx",
+    ".xxxxxxxxxxxxxx.",
+    "x.xxxxxxxxxxxx..",
+    "..xx..xx........",
+  ];
+  const TERRAIN = {
+    snow:  { bits: ["W", "C", "S"], mound: { a: "W", b: "C", c: "S" }, fx: [{ noise: true, freq: 420, dur: 0.1, vol: 0.07, q: 0.6 }], line: ["FLUMP!", "♥"] },
+    sand:  { bits: ["Y", "O", "W"], mound: { a: "Y", b: "O", c: "R" }, fx: [{ noise: true, freq: 3200, dur: 0.07, vol: 0.05, q: 0.6 }], line: ["SHAKE SHAKE", "PTOO!"] },
+    grass: { bits: ["L", "G", "T"], mound: { a: "D", b: "P", c: "P" }, fx: [{ noise: true, freq: 2200, dur: 0.06, vol: 0.04, q: 0.8 }], line: ["FLOP!", "CLOVER!"] },
+  };
+  // the ground's name from the scenery's material (a scenery with none, today's meadow, is grass)
+  const groundKind = (env) => {
+    const id = String((env.ground && env.ground.material && env.ground.material.id) || "");
+    return /snow/i.test(id) ? "snow" : /sand|beach/i.test(id) ? "sand" : "grass";
+  };
+  // the body with its bottom rows hidden in the ground, k px deep (ears go last)
+  const sunk = (k) => variant(`sunk${k}`, () => {
+    const g = BUNNY_TOP.slice(0, Math.max(1, 24 - k));
+    return g.length < 2 ? ["."] : g;
+  });
+
   /* ---------------------------------------------------- the carrot patch */
   const MOUND = [
     "..KKKKK..",
@@ -360,9 +416,11 @@ window.HB = window.HB || {};
 
   // the pack's own runtime state, shared by the trick and the reactions (one card, one bunny)
   const B = {};
+  const G = {}; // what the reactions hand to the trick (startBurrow)
   const reset = () => Object.assign(B, {
     patches: [], eaten: 0, job: null, munch: null, binky: null,
     petT: 0, petN: 0, thumpT: 0, sniffT: 0,
+    burrow: null, burrowCool: 0, decals: [], wig: null, nib: null, freeze: null, shake: 0, shakeT: 0, shakeSpark: 0,
   });
   reset();
 
@@ -374,6 +432,8 @@ window.HB = window.HB || {};
     sendoff: "nose wiggles", // "with love & ..." on the wish card
     moveVerb: "hops over",  // how it comes when the ground is tapped: for the occasion's hint ("... and the bunny hops over")
     trickHint: "Tap the grass to plant a carrot!", // the hint for its trick, standing in for "Tap the ball to play fetch!"
+    // the partner bunny: grey-lilac, pink in the ears (the engine's default swap is a butter-yellow one)
+    partnerCoat: { W: "g", g: "D" },
     treatName: "CARROT",
     // for tests and close-ups: the pose frames without running the card
     peek: () => ({
@@ -451,6 +511,11 @@ window.HB = window.HB || {};
       fetchMany: "AGAIN!!",
       eaten: "CRUNCH!",
       cheer: "BOING BOING",                   // a line in the wish pool
+      partner: {                              // the other bunny: shy and soft
+        hello: "HI!",
+        idle: ["SNIFF", "...", "♥", "SQUEAK"],
+        pet: ["♥", "SQUEAK!", "NUZZLE"],
+      },
     },
 
     trick: {
@@ -520,6 +585,13 @@ window.HB = window.HB || {};
         return {
           click(x, y) {
             if (!ground(y)) return false;
+            if (B.burrow) return true; // under the ground: nothing to plant for
+            // a tap right next to an idle bunny: it burrows instead of planting
+            const cx = hero.x + hero.width / 2;
+            if (Math.abs(x - cx) < 28 && hero.state === "idle" && !B.job && !B.munch && !B.binky && !B.patches.length && B.burrowCool <= 0 && !B.freeze) {
+              G.startBurrow();
+              return true;
+            }
             plant(x, y);
             return true;
           },
@@ -593,7 +665,7 @@ window.HB = window.HB || {};
           },
 
           next() {
-            if (env.state.goals.has("patch") || B.patches.length || B.munch || B.job) return null;
+            if (env.state.goals.has("patch") || B.patches.length || B.munch || B.job || B.burrow) return null;
             const left = hero.x + hero.width / 2 < env.LW / 2;
             return [Math.round(env.clamp(hero.x + hero.width / 2 + (left ? 40 : -40), 24, env.LW - 24)), FEET + 7];
           },
@@ -603,42 +675,271 @@ window.HB = window.HB || {};
 
     create(env) {
       const { hero, REDUCED } = env;
-      const A = HB.packs.characters.bunny.anchors;
+      const A = HB.pack.character.anchors;
+      const kind = groundKind(env), T = TERRAIN[kind];
       let tick = 0;
-      const dust = () => env.particles.push(...Array.from({ length: 4 }, () => ({ kind: "pix", x: hero.x + (hero.facing > 0 ? 6 : 18) + env.rand(-3, 3), y: env.FEET, vx: env.rand(-14, 14) * (hero.facing > 0 ? -1 : 1), vy: env.rand(-22, -8), g: 60, drag: 1, life: 0.4, max: 0.4, color: "g" })));
+      const rand = env.rand, pick = env.pick;
+      const cx = (a = hero) => a.x + a.width / 2;
+      const mouthX = (a = hero) => a.x + (a.facing > 0 ? A.mouth.right : A.mouth.left);
+      const dust = () => env.particles.push(...Array.from({ length: 4 }, () => ({ kind: "pix", x: hero.x + (hero.facing > 0 ? 6 : 18) + rand(-3, 3), y: env.FEET, vx: rand(-14, 14) * (hero.facing > 0 ? -1 : 1), vy: rand(-22, -8), g: 60, drag: 1, life: 0.4, max: 0.4, color: "g" })));
       const settle = () => hero.walkTo(hero.x); // stop where it is: it is being petted
+      const bit = (x, y, vx, vy, color, g = 90, life = 0.5) => env.particles.push({ kind: "pix", x, y, vx, vy, g, drag: 0.6, life, max: life, color });
+      const idle = () => hero.state === "idle";
+      const busyAct = () => B.burrow || B.freeze || B.wig || B.nib || B.shake > 0;
+
+      /* ---- what a landing kicks up, by ground ---- */
+      function landPuff(x, big) {
+        const y = env.FEET, n = big ? 7 : 5;
+        for (let i = 0; i < n; i++) {
+          const side = i % 2 ? 1 : -1;
+          if (kind === "snow") bit(x + rand(-5, 5), y - 1, rand(-10, 10), rand(-22, -8), pick(T.bits), 26, rand(0.55, 0.9));
+          else if (kind === "sand") bit(x + side * rand(2, 6), y, side * rand(25, 60), rand(-16, -5), pick(T.bits), 90, rand(0.3, 0.5));
+          else bit(x + rand(-6, 6), y - 1, rand(-14, 14), rand(-34, -16), pick(T.bits), 70, rand(0.5, 0.8));
+        }
+        if (kind === "snow") for (let i = 0; i < 2; i++) env.particles.push({ kind: "puff", x: x + (i ? 4 : -4), y: y - 1, vx: i ? 6 : -6, vy: -5, g: 0, drag: 1.5, life: 0.5, max: 0.5, color: "W" });
+        env.sfx.play(T.fx);
+      }
+      env.on("land", (e) => {
+        if (e.who === "hero" && B.burrow && B.burrow.phase === "under") { // tunnelling: a little spray where it surfaces for air
+          for (let i = 0; i < 3; i++) bit(e.x + rand(-4, 4), env.FEET - 2, rand(-14, 14), rand(-24, -10), pick(T.bits), 80, 0.45);
+          return;
+        }
+        landPuff(e.x, false);
+        if (e.who === "hero" && B.shake > 0 && hero.state !== "jump") { B.shake--; B.shakeT = 0.9; hero.jump(); } // sand: hop again, shaking
+      });
+
+      /* ---- candles: hops near, wiggles its nose, a tiny sparkle snuffs the flame ---- */
+      env.on("candleOut", (e) => {
+        const c = e.candle, fx = c.x + (c.w || 6) / 2;
+        for (let i = 0; i < 5; i++) env.particles.push({ kind: "pix", x: fx + rand(-2, 2), y: c.y - 4 + rand(-2, 1), vx: rand(-14, 14), vy: rand(-20, -4), g: 25, drag: 1, life: 0.45, max: 0.45, ramp: HB.FIRE_RAMPS.gold });
+        env.sfx.play(TSS);
+        if (B.burrow || B.freeze || B.job || B.munch || B.binky || hero.state === "sleep") return;
+        if (B.wig) { B.wig.dur = Math.max(B.wig.dur, B.wig.t + 0.8); return; } // more candles: keep wiggling
+        if (B.nib) return;
+        B.wig = { x: fx, t: 0, wait: 0, dur: 1.3, start: false };
+        hero.walkTo(env.clamp(fx - A.mouth.right - 8, 4, env.LW - hero.width - 4), false);
+        hero.busy(6);
+      });
+
+      /* ---- presents: nibbles through the ribbon, the bits drop ---- */
+      env.on("giftOpen", (e) => {
+        if (B.burrow || B.freeze || B.wig || B.nib || B.job || B.munch || B.binky || hero.state === "sleep") return;
+        const sw = e.gift && e.gift.sw, ribbon = (sw && sw.r) || "R";
+        B.nib = { x: e.x, t: 0, wait: 0, bit: 0, color: ribbon };
+        for (let i = 0; i < 4; i++) bit(e.x + rand(-3, 3), e.y, rand(-12, 12), rand(-26, -10), ribbon, 90, 0.7);
+        hero.walkTo(env.clamp(e.x - A.mouth.right - 6, 4, env.LW - hero.width - 4), false);
+        hero.busy(6);
+      });
+
+      /* ---- flyby: freezes, ears up, then thumps ---- */
+      env.on("flyby", (e) => {
+        if (B.burrow) return;
+        if (e.phase === "enter") {
+          if (B.freeze || hero.state === "sleep" || hero.state === "jump") return;
+          B.wig = null; B.nib = null; B.shake = 0;
+          B.freeze = { t: 0, go: false };
+          settle(); hero.busy(10);
+          env.say("!", 1.2);
+          env.sfx.play(ALERT);
+        } else if (B.freeze) {
+          if (e.phase === "pass" && Math.abs(e.x - cx()) > 8) hero.face(e.x > cx() ? 1 : -1); // the ears follow it
+          if (e.phase === "exit") { B.freeze.go = true; B.freeze.t = Math.max(B.freeze.t, 0.8); }
+        }
+      });
+
+      /* ---- burrow ---- */
+      function startBurrow() {
+        const x = cx();
+        B.burrow = { phase: "down", t: 0, x, loot: null, dir: hero.facing };
+        B.wig = null; B.nib = null;
+        settle(); hero.busy(30);
+        for (let i = 0; i < 10; i++) bit(x + rand(-4, 4), env.FEET, rand(-24, 24), rand(-44, -18), pick(T.bits), 130, rand(0.4, 0.75));
+        env.sfx.play(DIGGING);
+      }
+      G.startBurrow = startBurrow;
+      const hole = (x) => { B.decals.push({ kind: "hole", x, t: 0, life: 9 }); if (B.decals.length > 8) B.decals.shift(); };
+      function pickTarget(x) {
+        const LW = env.LW, left = x - 24, right = LW - 24 - x;
+        const dir = left > right ? -1 : 1, room = Math.max(left, right);
+        const dist = Math.min(room, rand(50, 90));
+        return Math.round(env.clamp(x + dir * dist, 20, LW - hero.width - 20));
+      }
+      function updateBurrow(dt) {
+        const b = B.burrow;
+        b.t += dt;
+        hero.busy(2);
+        if (b.phase === "down") {
+          if (b.t >= 0.5) {
+            hole(b.x);
+            b.phase = "under"; b.t = 0;
+            hero.walkTo(pickTarget(b.x), true);
+          }
+        } else if (b.phase === "under") {
+          b.x = cx();
+          if (!REDUCED && Math.floor(b.t * 18) !== Math.floor((b.t - dt) * 18)) bit(b.x + rand(-5, 5), env.FEET - 1, rand(-8, 8), rand(-14, -6), pick(T.bits), 60, 0.35);
+          if ((idle() && b.t > 0.5) || b.t > 7) {
+            b.phase = "up"; b.t = 0; b.x = cx();
+            hole(b.x);
+            const loot = env.ground.dig(b.x); // pops up with what it found
+            b.loot = loot;
+            env.sfx.play(POPUP);
+            if (loot && loot.sprite) {
+              const w = loot.sprite[0].length;
+              env.ground.drop({ sprite: loot.sprite, x: b.x - w / 2 + b.dir * 6, y: env.FEET - 22 - loot.sprite.length, vx: b.dir * rand(8, 20), vy: -45 });
+            }
+          }
+        } else if (b.t >= 0.45) {
+          B.burrow = null; B.burrowCool = 1.2;
+          hero.busy(0.6);
+          hero.face(b.dir);
+          env.hearts(hero.headX, hero.y - 4, 2);
+          env.say(b.loot ? b.loot.name + "!" : "BOING!", 1.6);
+        }
+      }
+      // how deep it has sunk (0 = out, 24 = gone)
+      function depth() {
+        const b = B.burrow;
+        if (b.phase === "under") return 24;
+        if (b.phase === "down") return Math.round(22 * Math.min(1, b.t / 0.5));
+        return Math.round(22 * (1 - Math.min(1, b.t / 0.45)));
+      }
+
+      /* ---- pets, by ground ---- */
+      function printAt(x) {
+        const col = env.ground.material.printColor;
+        if (kind !== "snow" || !col) return;
+        if (B.decals.some((d) => d.kind === "print" && Math.abs(d.x - x) < 14)) return;
+        B.decals.push({ kind: "print", x, t: 0, life: Math.min(env.ground.material.printFadeS || 20, 20), col });
+        if (B.decals.length > 8) B.decals.shift();
+      }
 
       return {
         update(dt) {
           tick += dt;
           B.petT = Math.max(0, B.petT - dt);
           B.sniffT = Math.max(0, B.sniffT - dt);
+          B.burrowCool = Math.max(0, B.burrowCool - dt);
+          for (const d of B.decals) d.t += dt;
+          B.decals = B.decals.filter((d) => d.t < d.life);
           if (B.thumpT > 0) {
             const before = B.thumpT;
             B.thumpT = Math.max(0, B.thumpT - dt);
             // each thump lands when the foot comes down
             for (const edge of [0.39, 0.13]) if (before > edge && B.thumpT <= edge) { env.sfx.play(THUMP); dust(); }
           }
+          if (B.burrow) { updateBurrow(dt); return; }
+
+          // sand flies off a shaking bunny
+          if (B.shakeT > 0) {
+            B.shakeT -= dt;
+            B.shakeSpark -= dt;
+            if (B.shakeSpark <= 0 && !REDUCED) {
+              B.shakeSpark = 0.04;
+              const s = Math.random() < 0.5 ? -1 : 1;
+              bit(cx() + s * 8, hero.y + rand(6, 18), s * rand(20, 45), rand(-18, -2), pick(T.bits), 110, 0.5);
+            }
+          }
+          if (B.shake > 0 && hero.state === "idle" && B.shakeT <= 0) B.shake = 0; // the second hop got lost
+
+          // the flyby freeze, then the thump
+          if (B.freeze) {
+            const f = B.freeze;
+            f.t += dt;
+            hero.busy(2);
+            if ((f.go && f.t > 1.1) || f.t > 8) {
+              B.freeze = null; B.thumpT = 0.52;
+              env.say("THUMP!", 1.1);
+            }
+            return;
+          }
+
+          // nose wiggle at the candle
+          const w = B.wig;
+          if (w) {
+            hero.busy(2);
+            w.wait += dt;
+            const near = Math.abs(mouthX() - w.x) < 22;
+            if (idle() && (near || w.wait > 3)) {
+              if (!w.start) { w.start = true; for (let i = 0; i < 3; i++) bit(mouthX() + rand(-2, 2), hero.y + 17 + rand(-2, 0), rand(-8, 8), rand(-16, -6), "Y", 30, 0.4); env.sfx.play(TSS); }
+              hero.face(w.x > cx() ? 1 : -1);
+              w.t += dt;
+              if (w.t >= w.dur) { B.wig = null; hero.busy(0.5); env.hearts(hero.headX, hero.y - 4, 1); }
+            }
+          }
+          // ribbon nibbling
+          const n = B.nib;
+          if (n) {
+            hero.busy(2);
+            n.wait += dt;
+            const near = Math.abs(mouthX() - n.x) < 22;
+            if (idle() && (near || n.wait > 3)) {
+              hero.face(n.x > cx() ? 1 : -1);
+              n.t += dt;
+              if (Math.floor(n.t / 0.24) > n.bit && n.t < 1.5) {
+                n.bit++;
+                env.sfx.play(NIBBLE);
+                bit(mouthX() + hero.facing * 2, hero.y + 17, rand(-10, 10), rand(-16, -6), n.color, 110, 0.6);
+              }
+              if (n.t >= 1.7) { B.nib = null; hero.busy(0.5); env.say("NOM NOM", 1.1); }
+            }
+          }
         },
 
         onPet(count) {
+          if (B.burrow || B.freeze) return true;
           const n = ((count - 1) % 5) + 1;
           B.petT = 1.6; B.petN = n;
+          B.wig = null; B.nib = null;
           settle();
           env.sfx.play(PURR);
           env.hearts(hero.headX, hero.y - 4, n === 5 ? 5 : 3);
+          if (kind === "sand") {
+            // hops in place, shaking the sand off
+            B.shake = 1; B.shakeT = 0.9;
+            hero.jump();
+            env.say(pick(T.line), 1.3);
+            return true;
+          }
           if (n % 2 === 0) B.thumpT = 0.52;
-          env.say(n % 2 === 0 ? "THUMP!" : n === 5 ? "♥" : env.pick(["SQUEAK!", "SNIFF SNIFF"]), 1.1);
+          if (kind === "snow") {
+            B.petT = 2; landPuff(cx(), true);
+            printAt(Math.round(cx()) - 7);
+          } else {
+            B.petT = 2.2; // into the clover
+            for (let i = 0; i < 8; i++) bit(cx() + rand(-12, 12), env.FEET - rand(0, 4), rand(-12, 12), rand(-30, -12), pick(["L", "G", "T", "W"]), 60, rand(0.6, 0.95));
+          }
+          env.say(n % 2 === 0 ? "THUMP!" : n === 5 ? "♥" : pick(T.line), 1.2);
           return true;
         },
 
         onIdle() {
-          if (B.job || B.munch || B.patches.length) return true; // busy with a carrot
+          if (B.job || B.munch || B.patches.length || busyAct()) return true; // busy
           if (Math.random() < 0.4) { B.sniffT = 1.3; env.say("SNIFF SNIFF", 1.2); return true; }
           return false;
         },
 
+        // the mound it digs in and travels under, and what it leaves on the ground
+        drawFront(ctx) {
+          for (const d of B.decals) {
+            if (d.life - d.t < 2.5 && Math.floor(d.t * 8) % 2) continue; // blink out
+            if (d.kind === "hole") env.draw(ctx, HOLE, d.x - 4, env.FEET + 1, { swaps: { a: T.mound.a } });
+            else env.draw(ctx, BUNNY_PRINT, d.x, env.FEET + 2, { swaps: { x: d.col } });
+          }
+          const b = B.burrow;
+          if (!b) return;
+          let rows = 5, bob = 0;
+          if (b.phase === "down") rows = Math.max(1, Math.ceil(5 * Math.min(1, b.t / 0.5)));
+          else if (b.phase === "under") bob = REDUCED ? 0 : Math.floor(b.t * 8) % 2;
+          else rows = Math.max(1, Math.ceil(5 * (1 - Math.min(1, b.t / 0.45))));
+          env.draw(ctx, BUMP.slice(5 - rows), b.x - 5, env.FEET - rows + 1 - bob, { swaps: T.mound });
+        },
+
         pose(state) {
+          if (B.burrow) {
+            const k = depth();
+            if (k >= 23) return { body: ["."], tail: null, face: false, hat: false };
+            return { body: sunk(Math.max(1, k)), dy: Math.max(1, k), tail: k >= 3 ? null : undefined, face: false, hat: k < 9 };
+          }
           if (state === "jump" && B.binky) {
             // a twist in the air: three-quarter, face on, the other three-quarter, the back (cotton tail to us), round again
             const i = Math.floor((B.binky.t - TWIST_AT) / TWIST_STEP);
@@ -650,6 +951,12 @@ window.HB = window.HB || {};
           if (state === "eat") return { body: body("flop", "happy", "mid", false, false), legs: LEGS.stand, face: false };
           if (state !== "idle") return null;
           const flip = REDUCED ? 0 : Math.floor(tick / 0.12) % 2;
+          if (B.freeze) return { body: body("base", "open", "mid", false, false), legs: LEGS.stand, dy: -1 }; // stretched tall, ears up, not a hair moving
+          if (B.wig && B.wig.start) return { body: body("base", "open", REDUCED ? "right" : Math.floor(tick / 0.07) % 2 ? "left" : "right", false, false), legs: LEGS.stand, dy: !REDUCED && Math.floor(tick / 0.14) % 2 ? 0 : 1 };
+          if (B.nib && B.nib.t > 0) {
+            const open = !REDUCED && Math.floor(B.nib.t / 0.12) % 2 === 0 && B.nib.t < 1.5;
+            return { body: body("flop", "happy", flip ? "left" : "right", open, open), legs: LEGS.crouch, dy: 1, face: false };
+          }
           if (B.munch && B.munch.t > 0.2) {
             const m = B.munch, open = !REDUCED && Math.floor(m.t / 0.13) % 2 === 0 && m.bites < 4;
             return { body: body("flop", "happy", flip ? "left" : "right", open, open), legs: LEGS.crouch, dy: 1, face: false };
@@ -658,7 +965,11 @@ window.HB = window.HB || {};
             const up = B.thumpT > 0.39 || (B.thumpT <= 0.26 && B.thumpT > 0.13); // up, down (thump), up, down (thump)
             return { body: body("flop", "happy", "mid", false, false), legs: up ? LEGS.lift : LEGS.crouch, dy: up ? -1 : 1, face: false };
           }
-          if (B.petT > 0) return { body: body("flop", "happy", flip ? "left" : "right", false, false), legs: LEGS.stand, face: false };
+          if (B.petT > 0) {
+            // snow and clover: it flops right down (low, ears out)
+            const low = kind !== "sand" && B.petT > 0.2;
+            return { body: body("flop", "happy", flip ? "left" : "right", false, false), legs: low ? LEGS.crouch : LEGS.stand, dy: low ? 1 : 0, face: false };
+          }
           if (B.sniffT > 0) return { body: body("base", "open", flip ? "left" : "right", false, false), legs: LEGS.stand };
           return null;
         },
