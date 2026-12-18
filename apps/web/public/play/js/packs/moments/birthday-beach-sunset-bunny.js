@@ -20,7 +20,7 @@ window.HB = window.HB || {};
 
   HB.packs.moments["birthday/beach-sunset/bunny"] = {
     id: "burrow-surprise",
-    hint: "Psst... tap the sand and see where the bunny pops up",
+    hint: "Psst... tap the shore above the carrots for a sweet",
     create(env) {
       const { hero, GROUND, FEET, sfx, burst, banner, draw, dot, REDUCED } = env;
       const holes = [];                 // { x, t }
@@ -114,7 +114,8 @@ window.HB = window.HB || {};
             hero.walkTo(lx - hero.width / 2, true); hero.busy(3);
             return true;
           }
-          if (phase !== "tap" || x > env.table.x - 40) return false;
+          // Reserve the foreground for the carrot game, even on a phone.
+          if (phase !== "tap" || y >= FEET + 3 || x > env.table.x - 40) return false;
           const hx = pickX(x);
           holes.push({ x: hx, t });
           pending = { x: hx, t: 0, settle: 0, last: false };
@@ -125,7 +126,7 @@ window.HB = window.HB || {};
 
         next() {
           if (phase === "final") return [lastX(), FEET + 2];
-          if (phase === "tap") return [Math.round(env.LW * (0.16 + 0.17 * pops)), GROUND + 12];
+          if (phase === "tap") return [Math.round(env.LW * (0.16 + 0.17 * pops)), FEET + 1];
           return null;
         },
       };

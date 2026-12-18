@@ -9,9 +9,8 @@
 
    What makes the cat the cat (see the header of pup.js for the hooks):
      gait     a slink: low, slow and smooth, a hair of speed variation
-     trick    LASER CHASE: tap the grass to aim a laser dot. The cat stalks it,
-              wiggles its rump, then pounces. The dot slips away once, to
-              keep it honest. Three catches
+     trick    Tap the ground to give the cat something local to chase.
+              It stalks, wiggles and pounces. The second target dodges once.
      onPet    a purr (a low rumble), kneading paws, a slow blink; sometimes the
               3rd pet earns a dismissive tail flick; the 5th melts it into a loaf
      onIdle   grooms a paw, or loafs
@@ -79,7 +78,7 @@ window.HB = window.HB || {};
       "..KDK.KPKKWKKWK.........",
       "..KKK.KKKKKKKKK.........",
     ],
-    // the pounce: hind legs stretched back, front paws reaching for the dot
+    // the pounce: hind legs stretched back, front paws reaching for the target
     pounce: [
       "KDDK.........KWWWWWK....",
       ".KKK.........KKKKKKK....",
@@ -245,16 +244,51 @@ window.HB = window.HB || {};
 
   const SLEEP_Y = 16;    // where the engine puts the sleep legs (anchors.legs.sleepY)
   const TARGET_CATCHES = 3;
-  const STANDOFF = 26;   // how far from the dot it stops to wiggle
+  const STANDOFF = 26;   // how far from the target it stops to wiggle
   const POUNCE_FROM = 14; // and how close it creeps before it springs
   const BOX_SIT = 6;     // seconds it stays in the box
   const BAT_EVERY = 14;  // seconds between bats at dropped things
   const PET_LEN = { sand: 2.4, snow: 2.6, grass: 3.4 }; // how long each material verb runs
 
+  // Each catch leaves a burst of the same colours as the sprite.
+  const CHASE = {
+    grass: {
+      name: "BUTTERFLY CHASE", target: "butterfly", colors: ["p", "m", "Y", "L"],
+      frames: [
+        ["KK...KK", "KpK.KpK", "KYmKmYK", ".KmKmK.", ".KpKpK.", "..K.K.."],
+        ["..K.K..", ".KpKpK.", ".KYKYK.", "..mKm..", "..pKp..", "...K..."],
+      ],
+    },
+    frost: {
+      name: "JINGLE CHASE", target: "jingle bell", colors: ["Y", "R", "W", "G"],
+      frames: [["..KKK..", "..KRK..", ".KYYYK.", ".KWYOK.", ".KYYOK.", "KYYYOOK", ".KKKKK.", "...O..."]],
+    },
+    snow: {
+      name: "SNOWFLAKE CHASE", target: "snowflake", colors: ["W", "C", "S", "B"],
+      frames: [[
+        "....K....",
+        ".K..W..K.",
+        "..W.W.W..",
+        "...WCW...",
+        "KWWCSCWWK",
+        "...WCW...",
+        "..W.W.W..",
+        ".K..W..K.",
+        "....K....",
+      ]],
+    },
+    sand: {
+      name: "BUBBLE CHASE", target: "sea bubble", colors: ["W", "C", "S", "p"],
+      frames: [["..KKK..", ".KCWSK.", "KCW..SK", "KW...BK", "KS..SpK", ".KBpWK.", "..KKK.."]],
+    },
+  };
+  const chase = (ground) => ground === "grass" && HB.spec.occasion === "christmas" ? CHASE.frost : CHASE[ground] || CHASE.grass;
+  const trickHint = (ground) => `Tap the ${ground} to make a ${chase(ground).target} appear!`;
+
   // the pack's own runtime state, shared by the trick and the reactions (one card, one cat)
   const C = {};
   const reset = () => Object.assign(C, {
-    dot: null, phase: "none", t: 0, wiggleFor: 0.9, left: false, dodge: false, caught: 0,
+    target: null, phase: "none", t: 0, wiggleFor: 0.9, left: false, dodge: false, caught: 0,
     petT: 0, petKind: "", petLen: 0, groomT: 0, loafT: 0,
     swipeT: 0, swat: null, flyT: 0, flyX: 0, box: null, bat: null, batCool: 3,
   });
@@ -267,7 +301,7 @@ window.HB = window.HB || {};
     look: "a lilac cat", // how the stage's screen-reader label describes it
     sendoff: "purrs", // "with love & ..." on the wish card
     moveVerb: "slinks over",  // how it comes when the ground is tapped: for the occasion's hint ("... and the cat slinks over")
-    trickHint: "Tap the grass to aim the laser dot!", // the hint for its trick, standing in for "Tap the ball to play fetch!"
+    trickHint,
     treatName: "FISH",
     sprites: { body: CAT_TOP, legs: LEGS, tail: TAIL, shades: SHADES, treat: FISH },
 
@@ -339,23 +373,25 @@ window.HB = window.HB || {};
       partner: { idle: ["MRRP", "MEW?", "PRRT"], pet: ["PRRR", "♥", "MRRP!"], hello: "MEW!" },
     },
 
-    // the partner cat: a tuxedo, deep mauve fur where the hero is lilac, the same cream chest and face
-    partnerCoat: { D: "P", P: "K", g: "D" },
+    // the partner cat: a ginger, peach fur and a coral shade where the hero is lilac, the same cream chest and face.
+    // Every default swap is pinned, so the chest stays cream instead of going butter.
+    partnerCoat: { D: "O", P: "R", O: "Y", R: "R", Y: "Y", W: "W", g: "g" },
 
     trick: {
       id: "pounce",
-      goal: () => ({
-        name: "LASER CHASE",
-        desc: `Tap the grass to aim a laser dot. The cat stalks it, wiggles and POUNCES. Catch it ${TARGET_CATCHES} times`,
+      goal: (_, ground) => ({
+        name: chase(ground).name,
+        desc: `${trickHint(ground)} Help the cat catch it ${TARGET_CATCHES} times`,
       }),
       create(env) {
         reset();
         const { FEET, REDUCED, hero } = env;
-        const ground = (y) => y >= FEET + 3 && y <= env.LH - 1; // the grass in front of the cat's feet
+        const { frames, colors } = chase(env.ground.material.id);
+        const ground = (y) => y >= FEET + 3 && y <= env.LH - 1;
 
         function aim(x, y) {
-          const first = !C.dot;
-          C.dot = { x: Math.round(env.clamp(x, 8, env.LW - 8)), y: Math.round(env.clamp(y, FEET + 4, FEET + 9)), t: 0, dodged: false };
+          const first = !C.target;
+          C.target = { x: Math.round(env.clamp(x, 8, env.LW - 8)), y: Math.round(env.clamp(y, FEET + 4, FEET + 9)), t: 0, dodged: false };
           if (C.phase === "none" || C.phase === "stalk" || C.phase === "turn") { C.phase = "stalk"; C.t = 0; hero.walkTo(hero.x); } // look up from whatever it was doing
           env.sfx.click();
           if (first) env.say("?", 0.8);
@@ -366,12 +402,12 @@ window.HB = window.HB || {};
           hero.jump();
           if (hero.state !== "jump") return;
           C.phase = "pounce"; C.left = false; C.t = 0; C.dir = dir;
-          C.dodge = C.caught === 1 && !C.dot.dodged; // the second dot slips away once
+          C.dodge = C.caught === 1 && !C.target.dodged;
           env.sfx.play(POUNCE);
         }
 
         function land() {
-          const d = C.dot;
+          const d = C.target;
           if (C.dodge) { // it was never there
             C.dodge = false;
             C.phase = "stalk"; C.t = 0;
@@ -381,9 +417,9 @@ window.HB = window.HB || {};
             return;
           }
           C.caught++;
-          C.dot = null; C.phase = "none"; C.groomT = 1.8; // it meant to do that
-          env.burst(d.x, d.y - 2, 12, { colors: ["R", "m", "W", "p"], min: 15, max: 40, up: 25 });
-          env.sfx.chomp();
+          C.target = null; C.phase = "none"; C.groomT = 1.8; // it meant to do that
+          env.burst(d.x, d.y - 2, 12, { colors, min: 15, max: 40, up: 25 });
+          env.sfx.pop();
           env.sfx.twinkle();
           env.hearts(hero.headX, hero.y - 4, 3);
           env.say("GOT IT!", 1);
@@ -399,8 +435,9 @@ window.HB = window.HB || {};
           },
 
           update(dt) {
-            const d = C.dot;
+            const d = C.target;
             if (!d) return;
+            hero.busy(0.5); // a pause to turn or wiggle is part of the chase, not time for a nap
             d.t += dt;
             const cx = hero.x + hero.width / 2, dist = d.x - cx, dir = dist >= 0 ? 1 : -1, ad = Math.abs(dist);
             switch (C.phase) {
@@ -435,24 +472,17 @@ window.HB = window.HB || {};
           },
 
           drawMid(ctx) {
-            const d = C.dot;
+            const d = C.target;
             if (!d) return;
-            const t = env.state.t, still = REDUCED;
-            const x = Math.round(d.x + (still ? 0 : Math.sin(t * 17) * 0.6)), y = Math.round(d.y);
-            const flash = still || Math.floor(t * 8) % 2;
-            for (let dx = -1; dx <= 2; dx++) for (let dy = -1; dy <= 2; dy++) {
-              if ((dx === -1 || dx === 2) && (dy === -1 || dy === 2)) continue; // the glow is round
-              if (dx >= 0 && dx <= 1 && dy >= 0 && dy <= 1) continue;
-              env.dot(ctx, x + dx, y + dy, flash ? "Y" : "p");
-            }
-            env.dot(ctx, x, y + 3, "K"); env.dot(ctx, x + 1, y + 3, "K"); // a speck of shadow, so it reads on pale ground
-            ctx.fillStyle = env.P.R; ctx.fillRect(x, y, 2, 2);
-            env.dot(ctx, x + 1, y + 1, "m");
-            env.dot(ctx, x, y, "W");
+            const t = REDUCED ? 0 : d.t;
+            const sprite = frames[Math.floor(t * 8) % frames.length];
+            const lift = Math.round(1 + Math.sin(t * 6));
+            env.draw(ctx, sprite, d.x - Math.floor(sprite[0].length / 2) + Math.sin(t * 4), d.y + 3 - sprite.length - lift);
+            for (let dx = -1; dx <= 1; dx++) env.dot(ctx, d.x + dx, d.y + 3, HB.pack.scenery.shadow);
           },
 
           next() {
-            if (env.state.goals.has("pounce") || C.dot || C.phase !== "none") return null;
+            if (env.state.goals.has("pounce") || C.target || C.phase !== "none") return null;
             const left = hero.x + hero.width / 2 < env.LW / 2;
             return [Math.round(env.clamp(hero.x + hero.width / 2 + (left ? 56 : -56), 24, env.LW - 24)), FEET + 7];
           },
@@ -480,19 +510,19 @@ window.HB = window.HB || {};
         return "";
       };
       const swipe = (secs = 0.5) => { C.swipeT = secs; env.sfx.play(SWISH); };
-      const jobless = () => !C.dot && C.phase === "none" && !C.box && !C.swat && !C.bat && C.petT <= 0 && C.flyT <= 0;
+      const jobless = () => !C.target && C.phase === "none" && !C.box && !C.swat && !C.bat && C.petT <= 0 && C.flyT <= 0;
 
       /* candleOut: the cat swats the flame; the flame flicks off sideways */
       env.on("candleOut", (e) => {
         const c = e.candle, x = c.x + Math.floor((c.w || 2) / 2), dir = x >= centre() ? 1 : -1;
         for (let k = 0; k < 5; k++) env.particles.push({ kind: "pix", x, y: c.y - 3, vx: dir * env.rand(25, 55), vy: env.rand(-35, -10), g: 70, drag: 0.4, life: 0.5, max: 0.5, color: env.pick(["Y", "O", "R"]) });
-        if (hero.state === "sleep" || C.dot || C.phase !== "none") return;
+        if (hero.state === "sleep" || C.target || C.phase !== "none") return;
         C.swat = { x, dir, left: 8 };
       });
 
       /* giftOpen: it ignores the present and sits in the box instead */
       env.on("giftOpen", (e) => {
-        if (hero.state === "sleep" || C.dot || C.phase !== "none") return;
+        if (hero.state === "sleep" || C.target || C.phase !== "none") return;
         C.box = { x: e.x, phase: "walk", sat: 0, total: 0 };
         C.swat = C.bat = null;
       });
@@ -511,7 +541,7 @@ window.HB = window.HB || {};
       /* flyby: it drops into a crouch, tail lashing, and follows the flyer with its head */
       env.on("flyby", (e) => {
         if (e.phase === "exit") { C.flyT = Math.min(C.flyT, 0.9); return; }
-        if (hero.state === "sleep" || C.dot || C.phase !== "none" || C.box) return;
+        if (hero.state === "sleep" || C.target || C.phase !== "none" || C.box) return;
         if (e.phase === "enter" && hero.state === "walk") settle();
         C.flyT = e.phase === "enter" ? 1.4 : 0.8;
         C.flyX = e.x;
@@ -561,7 +591,7 @@ window.HB = window.HB || {};
           if (C.box) {
             const b = C.box;
             b.total += dt;
-            if (b.total > 18 || hero.state === "sleep") endBox(false);
+            if (C.target || b.total > 18 || hero.state === "sleep") endBox(false);
             else if (b.phase === "walk") {
               if (idle() && C.flyT <= 0) {
                 hero.busy(0.6);
@@ -580,7 +610,7 @@ window.HB = window.HB || {};
             bt.t += dt;
             const it = bt.it, w = it.sprite[0].length, mid = it.x + w / 2;
             if (bt.stage === "walk") {
-              if (bt.t > 7 || it.life <= 0 || hero.state === "sleep" || C.box || C.dot || C.phase !== "none") C.bat = null;
+              if (bt.t > 7 || it.life <= 0 || hero.state === "sleep" || C.box || C.target || C.phase !== "none") C.bat = null;
               else if (idle() && C.swipeT <= 0 && C.petT <= 0 && C.flyT <= 0) {
                 bt.dir = bt.dir || (mid < env.LW / 2 ? 1 : -1); // it sends the thing toward the middle of the beach
                 const stand = mid - bt.dir * (w / 2 + 17);
@@ -642,7 +672,7 @@ window.HB = window.HB || {};
         },
 
         onIdle() {
-          if (C.dot || C.phase !== "none" || C.box || C.bat || C.swat) return true; // busy
+          if (C.target || C.phase !== "none" || C.box || C.bat || C.swat) return true; // busy
           const r = Math.random();
           if (r < 0.3) { C.groomT = 2.4; return true; }
           if (r < 0.55) { C.loafT = 3.4; return true; }
@@ -686,7 +716,7 @@ window.HB = window.HB || {};
             const kneading = C.petKind !== "blink";
             return { body: shut ? CAT_SHUT : CAT_TOP, legs: kneading ? (flip ? LEGS.kneadB : LEGS.kneadA) : LEGS.stand, dy: kneading ? flip : 0, tail: TAIL[flip], face: false };
           }
-          if (C.flyT > 0 && C.phase === "none" && !C.dot) { // crouched at the flyer, tail lashing
+          if (C.flyT > 0 && C.phase === "none" && !C.target) { // crouched at the flyer, tail lashing
             const lash = REDUCED ? 0 : Math.floor(tick / 0.1) % 3;
             const near = Math.abs(C.flyX - centre()) < 36;
             return { body: near && !REDUCED && Math.floor(tick / 0.12) % 2 ? CAT_CHATTER : CAT_TOP, legs: LEGS.crouch, dy: near ? 2 : 3, tail: lash === 2 ? TAIL_FLICK : TAIL_UP[lash], face: false };

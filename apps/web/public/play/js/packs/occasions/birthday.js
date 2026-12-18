@@ -156,7 +156,11 @@ window.HB = window.HB || {};
   /* sweets: a gumdrop and a lollipop, 'a' swapped per piece */
   const CANDY = [".KKK.", "KWaaK", "KaaaK", ".KKK."];
   const LOLLY = [".KKK.", "KaWaK", "KaaaK", ".KKK.", "..O..", "..O.."];
-  const CANDY_COLORS = ["p", "S", "G", "Y", "m", "L"];
+  const PINATA_STYLES = {
+    grass: { colors: ["p", "S", "G", "Y", "m", "L"] },
+    sand: { swaps: { p: "O", m: "R", Y: "Y" }, colors: ["O", "R", "Y", "S"] },
+    snow: { swaps: { p: "C", m: "B", Y: "S" }, colors: ["W", "C", "S", "D"] },
+  };
 
   /* The pinata's sounds, as data for env.sfx.play: [{ freq, dur, type, vol, slide, at }]. */
   const WHACK = [{ freq: 220, dur: 0.07, slide: -120, vol: 0.9, type: "triangle" }, { freq: 1300, dur: 0.04, slide: -600, vol: 0.4, at: 0.02 }];
@@ -174,6 +178,7 @@ window.HB = window.HB || {};
     goal: (c, n) => ({ name: "PINATA BASH", desc: "Tap the sky three times, then whack the pinata open" }),
     create(env) {
       const { state, REDUCED, GROUND, FEET, hero, burst, floatText, say, unlock, sfx, hearts, particles, rand, pick, inBox, draw, dot } = env;
+      const style = PINATA_STYLES[env.ground.material.id] || PINATA_STYLES.grass;
       const IDLE = 0, DROPPING = 1, HANGING = 2, DONE = 3;
       let phase = IDLE, taps = 0, lastTap = -99, hits = 0;
       let cx = 100;                                  // where it hangs
@@ -191,7 +196,7 @@ window.HB = window.HB || {};
         if (!REDUCED) pin.svx += pin.side * -70;
         sfx.click(); sfx.play(WHACK);
         floatText(pick(["BONK!", "WHACK!", "THWACK!", "POW!", "BAM!"]), px(), pin.y - 6, pick(["Y", "p", "W"]));
-        burst(px() + pin.side * 8, pin.y + 10, 7, { angle: pin.side > 0 ? 0 : Math.PI, spread: 1, min: 20, max: 45, up: 10, colors: ["p", "Y", "m", "W"] });
+        burst(px() + pin.side * 8, pin.y + 10, 7, { angle: pin.side > 0 ? 0 : Math.PI, spread: 1, min: 20, max: 45, up: 10, colors: style.colors });
         if (hero.state === "idle") say(pick(["GO GO!", "HIT IT!", "AGAIN!"]), 0.9);
         if (hits >= WHACKS) split();
       }
@@ -204,7 +209,7 @@ window.HB = window.HB || {};
         for (let i = 0; i < 18; i++) {
           candies.push({
             x: x + rand(-6, 6), y: y + rand(-4, 4), vx: rand(-55, 55), vy: rand(-110, -40),
-            floor: FEET - 3 + Math.floor(rand(-1, 4)), kind: i % 5 === 4 ? "lolly" : "candy", color: pick(CANDY_COLORS),
+            floor: FEET - 3 + Math.floor(rand(-1, 4)), kind: i % 5 === 4 ? "lolly" : "candy", color: pick(style.colors),
             landed: false, bounced: false, age: 0,
           });
         }
@@ -271,7 +276,7 @@ window.HB = window.HB || {};
             const x = px(), ay = top(), ty = pin.y + 2;
             const n = Math.max(2, Math.round(ty - ay));
             for (let i = 0; i <= n; i++) dot(ctx, cx + (x - cx) * (i / n), ay + (ty - ay) * (i / n), i % 2 ? "O" : "Y");
-            draw(ctx, PINATA, x - 10, pin.y);
+            draw(ctx, PINATA, x - 10, pin.y, style);
             for (let k = 0; k < Math.min(hits, CRACKS.length); k++) for (const [cxk, cyk] of CRACKS[k]) dot(ctx, x - 10 + cxk, pin.y + cyk, "K");
             if (pin.stick > 0) {
               // a stick swings in from the side the hit came from: wind-up, then contact
@@ -425,12 +430,12 @@ window.HB = window.HB || {};
           "HIP HIP HOORAY", "♥ ♥ ♥", "CAKE O'CLOCK",
         ].concat(name ? [`HI ${name}!`, `GO ${name}!`] : []),
       // `n` holds the thresholds the engine counts to, so copy and rule cannot drift
-      goals: (c, n) => ({
+      goals: (c, n, ballName) => ({
         wish:   { name: "MAKE A WISH", desc: "Blow out every candle" },
         pop:    { name: "POP STAR",    desc: `Pop ${n.pop} balloons` },
         pet:    { name: `GOOD ${up(c.noun)}`, desc: `Pet the ${c.noun} ${n.pet} times` },
         gifts:  { name: "UNWRAPPED",   desc: "Open every present" },
-        fetch:  { name: "FETCH!",      desc: `Throw the ball for the ${c.noun} ${n.fetch} times` },
+        fetch:  { name: "FETCH!",      desc: `Throw the ${ballName} for the ${c.noun} ${n.fetch} times` },
         topgun: { name: "TOP GUN",     desc: "Make the Tomcat do a barrel roll" },
       }),
 
@@ -454,7 +459,7 @@ window.HB = window.HB || {};
         "Tap the balloons to pop them",
         `Tap the ${c.noun} for pets`,
         `Tap the ${ground} and the ${c.noun} ${c.moveVerb}`,
-        c.trickHint,
+        c.trickHint(ground),
         "Open the presents!",
         "Blow out the candles!",
         "Poke around: this party is full of surprises!",

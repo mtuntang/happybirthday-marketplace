@@ -119,8 +119,10 @@ the core files read.
 
 ```
 occasion.goals  = ["wish", "pop", "pet", "gifts", "fw", "trick", "topgun"]   // order of the goals sheet
-occasion.games  = { <id>: { goal: (c, n) => ({ name, desc }), create(env) => Game } }   // optional
-character.trick = "fetch" | { id, goal: (n) => ({ name, desc }), create(env) => Game }
+occasion.games  = { <id>: { goal: (c, n, ground) => ({ name, desc }), create(env) => Game } }   // optional
+character.trick = "fetch" | { id, goal: (n, ground) => ({ name, desc }), create(env) => Game }
+character.trickHint(ground) => string
+scenery.lockColors = [sky, halo, light, floor]   // palette keys or hex colors
 character.gait  = { period: { walk, run }, bob: [dy per frame], legs: [pose names], speed: [pace per frame] }   // optional
 character.create(env) => { update?(dt), drawFront?(ctx, t), onPet?(count) -> true replaces the default, onIdle?(), pose?(state) -> null | { body, legs?, ... } }   // optional
 Game = { layout?(), update?(dt), drawBack?/drawMid?/drawFront?(ctx, t),
@@ -227,17 +229,17 @@ The catalog today:
 
 | Kind      | Id            | Name        | What it is                                                         |
 | --------- | ------------- | ----------- | ------------------------------------------------------------------ |
-| character | `pup`         | Pup         | A peach puppy with droopy ears. Treat: a bone.                     |
-| character | `cat`         | Cat         | A lilac cat with pointy ears. Slinks. Trick: a laser dot it stalks, wiggles at and pounces on. Pets: a purr, kneading paws, a slow blink, sometimes a tail flick. Treat: a fish. |
-| character | `bunny`       | Bunny       | A cream mochi bunny with a round head, one lopped ear and a cotton tail. Moves in tiny hops. Trick: a carrot patch, and a BINKY after every third carrot. Pets: nose wiggle, floppy ears, a tooth-purr, a hind-foot thump. Treat: a carrot. |
+| character | `pup`         | Pup         | A peach puppy with droopy ears. It fetches a ball, a snowball or a beach ball.                     |
+| character | `cat`         | Cat         | A lilac cat that stalks a butterfly, a jingle bell at Christmas in the meadow, a snowflake or a sea bubble. |
+| character | `bunny`       | Bunny       | A white bunny with a bent ear and gold bell. Plant carrots in grass or dig them out of snow or dry sand. Every third carrot earns a binky. |
 | occasion  | `birthday`    | Birthday    | A cake with candles, a party hat, the F-14 flyby, "Happy Birthday". |
-| occasion  | `christmas`   | Christmas   | An advent wreath with candles, a Santa hat, Santa's sleigh, "We Wish You a Merry Christmas". |
+| occasion  | `christmas`   | Christmas   | Decorate a tree and build a snowman. At the beach, use shells and a starfish on the tree and build a sand pal. |
 | occasion  | `anniversary` | Anniversary | A two-tier cake with candles for the years together, a tiny top hat, a biplane towing "HAPPY ANNIVERSARY", Pachelbel's Canon in D. |
-| scenery   | `meadow`      | Meadow      | A pastel day with clouds, bunting, butterflies and a ticklish sun. |
-| scenery   | `snowy-night` | Snowy night | A violet night with stars, falling snow, fairy lights and a sleepy moon. |
+| scenery   | `meadow`      | Meadow      | A bright day with clouds, bunting, butterflies and a ticklish sun. |
+| scenery   | `snowy-night` | Snowy night | An indigo sky with stars, falling snow, mountain ridges and an ivory crescent moon. |
 | scenery   | `beach-sunset` | Beach sunset | A peach-to-violet sky, a shy sun on the horizon, a shimmering sea, palms, gulls and waves. Tap the sun three times: it sets and a dolphin leaps. |
 
-Every combination plays the same game. `tests/e2e/packs.spec.ts` plays all 27 of
+Every combination shares the reward flow and has its own interactive moment. Game instructions and sprites use the selected scenery’s ground material. `tests/e2e/packs.spec.ts` plays all 27 of
 them and freezes the lock, party and flyby of 26 (parity pins the other).
 `bun scripts/contact-sheet.ts` tiles combinations for review. One sheet of all 27
 would be about 13,000 px tall, so `PACK=<id>` tiles the nine that use one pack. The sheets

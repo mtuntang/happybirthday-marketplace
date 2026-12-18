@@ -118,11 +118,11 @@ test("recipient and message come from the spec, not the URL", async ({ page }) =
   await expect(page).toHaveTitle("Happy Birthday, Sam!");
 });
 
-test("the engine loads exactly the three packs the spec names", async ({ page }) => {
+test("the engine loads the three selected packs and their matching moment", async ({ page }) => {
   const packs: string[] = [];
   page.on("request", (r) => { const m = r.url().match(/\/js\/(packs\/[^?]+)/); if (m) packs.push(m[1]); });
   await openCard(page, DEMO);
-  expect(packs.sort()).toEqual(["packs/characters/pup.js", "packs/occasions/birthday.js", "packs/sceneries/meadow.js"]);
+  expect(packs.sort()).toEqual(["packs/characters/pup.js", "packs/moments/birthday-meadow-pup.js", "packs/occasions/birthday.js", "packs/sceneries/meadow.js"]);
 });
 
 test.describe("spec sources", () => {

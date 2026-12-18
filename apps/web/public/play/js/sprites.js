@@ -1,15 +1,8 @@
 /* ==========================================================================
    PALETTE + SPRITES
    --------------------------------------------------------------------------
-   Palette: an 18-colour bright pastel set built as hue-shifted ramps
-   (butter -> peach -> salmon -> rose -> mauve, ice -> baby blue ->
-   cornflower, pistachio -> mint -> sea-mint). Every pixel on the canvas
-   comes from this table, which keeps the scene cohesive. Outlines are a
-   soft plum, never black, so everything stays cute and gentle.
-
-   Lighting rule used by every sprite: light comes from the TOP-LEFT (the
-   sun). Highlights sit top-left, shadows bottom-right, and shadows are
-   hue-shifted (peach -> salmon -> rose) instead of just darkened.
+   Shared sprite colours. The darkest ink separates the silhouettes from
+   every backdrop. Sceneries add their own ramps for sky and ground.
 
    Sprite format: an array of equal-length strings, one char per pixel,
    looked up in PALETTE. "." is transparent. Lowercase a/b/c/r/s are
@@ -21,25 +14,25 @@ window.HB = window.HB || {};
   "use strict";
 
   const PALETTE = {
-    K: "#4b3b57", // soft plum ink: outlines, eyes (never pure black — keeps it cute)
-    P: "#a27fae", // mauve: deep shadow
-    R: "#f4978e", // salmon: warm shadow on fur, jam
-    O: "#ffc09a", // peach: fur, flame edge
-    Y: "#ffeaa0", // butter: highlights, sun, flame
-    L: "#d2f7b8", // pistachio: grass highlight
-    G: "#a5e3a9", // mint: grass
-    T: "#74c4a8", // sea-mint: grass shadow, near hills
-    N: "#b9c6ff", // periwinkle: top of the sky
-    B: "#8fa8f5", // cornflower: blue shadows
-    S: "#ade0ff", // baby blue: sky
-    C: "#dcfbff", // ice: sky near horizon, glints
-    W: "#fffaf2", // cream white
-    g: "#e2d8ee", // lavender mist: cloud shade, smoke
-    D: "#c0a9d6", // lilac: bunting string
-    F: "#cdbdf0", // lavender: far hills
+    K: "#241c3a", // midnight outline and eyes
+    P: "#705188", // mauve: deep shadow
+    R: "#fa5954", // coral: warm shadow on fur, jam
+    O: "#ff9952", // peach: fur, flame edge
+    Y: "#ffda52", // butter: highlights, sun, flame
+    L: "#c2f66b", // pistachio: grass highlight
+    G: "#53d886", // mint: grass
+    T: "#19907d", // sea-mint: grass shadow, near hills
+    N: "#9ca1ff", // periwinkle: top of the sky
+    B: "#5072dd", // cornflower: blue shadows
+    S: "#55c8ff", // baby blue: sky
+    C: "#cffaff", // ice: sky near horizon, glints
+    W: "#fff9eb", // cream white
+    g: "#dcd1ed", // lavender mist: cloud shade, smoke
+    D: "#ae8cdb", // lilac: bunting string
+    F: "#8071cd", // lavender: far hills
     // party extensions
-    p: "#ffc4dd", // bubblegum: icing, blush, party hat
-    m: "#f290b8", // rose: icing shadow
+    p: "#ff94bb", // bubblegum: icing, blush, party hat
+    m: "#e54179", // rose: icing shadow
   };
 
   /* Colour ramps, dark -> light. Balloons/gifts use [shade, base, light]. */

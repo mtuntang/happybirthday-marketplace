@@ -210,7 +210,7 @@ window.HB = window.HB || {};
   /* ---- LOVE LANTERNS: tap the basket and a lantern lights and floats up, swaying, to hang in the
      sky. Each one that arrives warms the sky a step; the fifth lights all of it. ---- */
   const LANTERN_GOAL = 5;
-  const SLOTS = [[0.5, 14], [0.2, 28], [0.8, 28], [0.35, 40], [0.65, 40], [0.1, 14], [0.9, 14], [0.5, 34], [0.28, 8], [0.72, 8]];
+  const SLOTS = [[0.5, 14], [0.2, 28], [0.7, 25], [0.35, 40], [0.65, 40], [0.1, 14], [0.9, 14], [0.5, 34], [0.28, 8], [0.72, 8]];
   const CAP = 10; // lanterns hanging at once; the oldest drifts away
   const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
 
@@ -238,7 +238,7 @@ window.HB = window.HB || {};
       for (let y = top; y < bottom; y++) {
         const strength = Math.round(BANDS[Math.min(BANDS.length - 1, Math.floor((y - top) / rows))] * level / LANTERN_GOAL);
         if (strength <= 0) continue;
-        x.fillStyle = env.P.Y;
+        x.fillStyle = env.ground.material.id === "snow" ? env.P.D : env.P.Y;
         for (let px = 0; px < W; px++) if (BAYER[y & 3][px & 3] < strength) x.fillRect(px, y, 1, 1);
       }
       washes.clear(); // one size at a time
@@ -337,7 +337,13 @@ window.HB = window.HB || {};
 
   function roseGarden(env) {
     const { REDUCED, draw, dot, inBox, burst, sfx, hearts, say, unlock, hero, state } = env;
-    const CX = 44, TOP = env.FEET - 1; // garden centre, and the row of the top seeds
+    const CX = 44, TOP = env.FEET - 5; // garden centre, and the row of the top seeds
+    // Glazed pots on the coast, ice-blue planters under the moon.
+    const pots = {
+      sand: { swaps: { Y: "C", O: "S", R: "T" } },
+      snow: { swaps: { Y: "W", O: "C", R: "B" } },
+    };
+    const pot = pots[env.ground.material.id];
     const plots = HEART_PLOTS.map(([dx, dy], i) => ({ x: CX + dx, y: TOP + dy, sw: ROSE_COLORS[i], t: -1 }));
     let blooms = 0, done = false, doneT = 0, cheered = false;
 
@@ -369,6 +375,8 @@ window.HB = window.HB || {};
 
     return {
       click(x, y) {
+        // After the heart blooms the ground belongs to the pet game again.
+        if (done) return false;
         // the nearest pot under the tap; an empty pot wins over a bloom beside it
         const hit = plots.filter((q) => inBox(x, y, q.x - 5, q.y - 11, 11, 14));
         const dist = (q) => Math.hypot(x - q.x, y - (q.y - 3)) + (q.t < 0 ? 0 : 6);
@@ -395,7 +403,7 @@ window.HB = window.HB || {};
           });
         }
         plots.forEach((p, i) => {
-          draw(ctx, POT, p.x - 3, p.y - 4);
+          draw(ctx, POT, p.x - 3, p.y - 4, pot);
           if (p.t < 0) {
             // a green sprout in the soil that bobs, and a twinkle over the pot that says "tap me"
             const a = REDUCED ? 0 : Math.floor(state.t * 1.6 + i) & 1;
@@ -548,13 +556,13 @@ window.HB = window.HB || {};
           "ALWAYS ♥", "♥ ♥ ♥", "XOXO",
         ].concat(name ? [`HI ${name}!`, `${name} ♥`] : []),
       // `n` holds the thresholds the engine counts to, so copy and rule cannot drift
-      goals: (c, n) => ({
+      goals: (c, n, ballName) => ({
         wish:   { name: "MAKE A WISH", desc: "Blow out every candle on the cake" },
         pop:    { name: "POP STAR",    desc: `Pop ${n.pop} balloons` },
         pet:    { name: `GOOD ${up(c.noun)}`, desc: `Pet the ${c.noun} ${n.pet} times` },
         gifts:  { name: "UNWRAPPED",   desc: "Open every present" },
         fw:     { name: "SKY PAINTER", desc: `Launch ${n.fw} sky sparkles` },
-        fetch:  { name: "FETCH!",      desc: `Throw the ball for the ${c.noun} ${n.fetch} times` },
+        fetch:  { name: "FETCH!",      desc: `Throw the ${ballName} for the ${c.noun} ${n.fetch} times` },
         topgun: { name: "LOVE LOOP",   desc: "Make the biplane do a loop-de-loop" },
       }),
 
@@ -582,7 +590,7 @@ window.HB = window.HB || {};
         "Bloom all seven roses to draw a heart",
         `Tap the ${c.noun} for pets`,
         `Tap the ${ground} and the ${c.noun} ${c.moveVerb}`,
-        c.trickHint,
+        c.trickHint(ground),
         "Open the presents!",
         "Blow out the candles and make a wish!",
         "Tap the sky for sparkle bursts",

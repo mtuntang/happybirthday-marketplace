@@ -8,7 +8,7 @@
 
    WHAT THE PACK MAY ADD (all optional; leaving them out keeps the engine's own
    behaviour, which is what this pack does today)
-     trick: "fetch" | { id, goal: (n) => ({ name, desc }), create(env) => Game }
+     trick: "fetch" | { id, goal: (n, ground) => ({ name, desc }), create(env) => Game }
        The goal the occasion's "trick" slot stands for. "fetch" is the built-in
        ball game. A custom trick is a Game like an occasion's `games` entry
        (see the occasion pack) and unlocks its own `id`.
@@ -44,7 +44,7 @@
                it shows it and wags
      occasion  candles: it trots over and HUFFS (puffed cheeks, a gust); presents: it rips the paper
                (shreds fly and land by the ground's rules); flyby: it barks and chases the shadow a few steps
-     partner   a cream pup with chocolate ears, its own lines
+     partner   a cream pup with peach ears, its own lines
    ========================================================================== */
 window.HB = window.HB || {};
 
@@ -290,6 +290,14 @@ window.HB = window.HB || {};
      wag while petted is 0.08; every pet in a streak makes it quicker. */
   const WAG = [0.22, 0.08, 0.065, 0.05, 0.04, 0.032];
 
+  // The fetch game uses the same 5x5 hitbox at rest, in flight and in the pup's mouth.
+  const BALLS = {
+    grass: { name: "ball", sprite: HB.SPRITES.BALL },
+    snow: { name: "snowball", sprite: [".KKK.", "KWWWK", "KWWCK", "KCSBK", ".KKK."] },
+    sand: { name: "beach ball", sprite: [".KKK.", "KWRYK", "KRWWK", "KBSYK", ".KKK."] },
+  };
+  const ball = (ground) => BALLS[ground] || BALLS.grass;
+
   HB.packs.characters.pup = {
     id: "pup",
     trick: "fetch",    // the signature goal: the built-in ball game (or { id, goal, create }: see the header)
@@ -298,10 +306,13 @@ window.HB = window.HB || {};
     look: "a peach puppy", // how the stage's screen-reader label describes it
     sendoff: "tail wags", // "with love & ..." on the wish card
     moveVerb: "trots over",  // how it comes when the ground is tapped: for the occasion's hint ("... and the pup trots over")
-    trickHint: "Tap the ball to play fetch!", // the hint for its trick, standing in for "Tap the ball to play fetch!"
+    fetchBall: (ground) => ball(ground).sprite,
+    fetchName: (ground) => ball(ground).name,
+    trickHint: (ground) => `Tap the ${ball(ground).name} to play fetch!`,
     treatName: "BONE",
-    // the anniversary partner: cream with chocolate ears (fur goes cream, the muzzle and belly butter, the ears and shade plum)
-    partnerCoat: { O: "W", W: "Y", Y: "W", R: "P" },
+    // the anniversary partner: cream with peach ears (fur goes cream, the ears and shade peach, the muzzle stays cream).
+    // Every default swap is pinned, so the face never goes butter.
+    partnerCoat: { O: "W", R: "O", W: "W", Y: "Y", D: "D", P: "P", g: "g" },
     sprites: { body: DOG_TOP, legs: LEGS, tail: TAIL, shades: SHADES, treat: BONE, poses: POSES },
 
     width: 24,         // body sprite width
@@ -344,7 +355,7 @@ window.HB = window.HB || {};
     create(env) {
       const { state, hero, REDUCED, TARGET, particles, FEET, hearts, say, rand, pick, clamp, sfx } = env;
       const played = () => state.pets + state.pops + state.fetches + state.goals.size > 0;
-      let clock = 0;
+      let clock = 0, nextTrick = "sniff";
       let act = null;          // { kind: "roll" | "sniff" | "chase" | "zoom", t, ... }
       let wag = 0, wagT = 0;   // tail excitement 0-5, and seconds until it calms
 
@@ -591,10 +602,15 @@ window.HB = window.HB || {};
         onIdle() {
           if (act) return true;                         // a trick is on: let it finish
           if (REDUCED || !played()) return false;       // untouched party: the engine's idle, byte for byte
-          const r = Math.random();
-          if (r < 0.2) act = { kind: "sniff", t: 0, dur: 2.4, sneeze: Math.random() < 0.45 };
-          else if (r < 0.36) act = { kind: "chase", t: 0, dur: 2.2 };
-          else return false;
+          // Vary the delay, but show both tricks before repeating one.
+          if (Math.random() >= 0.36) return false;
+          if (nextTrick === "sniff") {
+            act = { kind: "sniff", t: 0, dur: 2.4, sneeze: Math.random() < 0.45 };
+            nextTrick = "chase";
+          } else {
+            act = { kind: "chase", t: 0, dur: 2.2 };
+            nextTrick = "sniff";
+          }
           return true;
         },
 

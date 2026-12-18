@@ -21,19 +21,20 @@ window.HB = window.HB || {};
 
   HB.packs.moments["christmas/beach-sunset/cat"] = {
     id: "lights-tightrope",
+    ownsLights: true,
     hint: "Psst... the string lights look walkable",
     create(env) {
       const { REDUCED, draw, dot, hero, sfx, burst, banner, say, floatText, hearts, FEET, clamp } = env;
       const N = 9;
       let phase = "idle", t = 0, lit = 0, catU = 0, chase = 0, nextBulb = 0;
-      const x0 = () => 14, x1 = () => env.LW - 14, Y = 50, SAG = 9;
+      const x0 = () => 5, x1 = () => env.LW - 6, Y = 23, SAG = 12;
       const ropeY = (x) => { const u = (x - x0()) / (x1() - x0()); return Math.round(Y + SAG * 4 * u * (1 - u)); };
       const bulbX = (i) => Math.round(x0() + (x1() - x0()) * (i + 0.5) / N);
 
       return {
         click(x, y) {
           if (phase !== "idle") return false;
-          if (x < x0() - 4 || x > x1() + 4 || y < Y - 8 || y > Y + SAG + 8) return false;
+          if (x < x0() - 4 || x > x1() + 4 || Math.abs(y - ropeY(x)) > 5) return false;
           phase = "walk"; t = 0; catU = 0; lit = 0;
           sfx.play([note(1319, 0.12), note(1760, 0.18, 0.08)]);
           say("MEOW!", 1.2); hero.face(-1);
@@ -70,7 +71,7 @@ window.HB = window.HB || {};
             if (phase === "chase" && !REDUCED) { const head = Math.floor(chase * 8) % (N + 3); on = ((i - head) % (N + 3) + N + 3) % (N + 3) < 4; }
             if (phase === "done") on = (REDUCED || Math.floor(t2 * 1.2 + i) % 3 !== 0);
             if (on) { for (const [gx, gy] of [[-1, 1], [-1, 2], [2, 1], [2, 2], [0, 3], [1, 3], [0, 0], [1, 0]]) dot(ctx, bx + gx, by + gy, "rgba(255,255,255,0.3)"); }
-            for (const [gx, gy] of [[0, 1], [1, 1], [0, 2], [1, 2]]) dot(ctx, bx + gx, by + gy, on ? col : "#6a5a80");
+            for (const [gx, gy] of [[0, 1], [1, 1], [0, 2], [1, 2]]) dot(ctx, bx + gx, by + gy, on ? col : "#dc9e9d");
             if (on) dot(ctx, bx, by + 1, "W");
           }
         },

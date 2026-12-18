@@ -122,7 +122,7 @@ for (const combo of [COMBO, CAT]) {
       await advance(page, 6000);
       for (let i = 0; i < 8; i++) { await clickWorld(page, 20 + i * 17, 14); await advance(page, 200); }
       expect(await debug(page, (_d, game) => game.goals().has("fw"))).toBe(false);
-      expect(await debug(page, (d) => d.state.fireworks)).toBeLessThan(5);
+      expect(await debug(page, (d) => d.state.fireworks)).toBeGreaterThanOrEqual(5);
       expect(errors).toEqual([]);
     });
 

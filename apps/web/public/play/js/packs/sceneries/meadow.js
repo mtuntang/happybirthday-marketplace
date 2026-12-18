@@ -181,18 +181,16 @@ window.HB = window.HB || {};
        ambient  list of { kind, n, colors } (see AMBIENT)
        stars    { n, hearts }                                              */
   const MOODS = {
-    /* bright daytime party: close to the original meadow, with a calmer sky
-       and a darker, clearer ground so the characters stand out */
     birthday: {
       label: "bunting under a smiling sun",
-      colors: { mwBt: "#bcd2f2", mwBm: "#d2e3f4", mwBl: "#f4ebc9", mwFb: "#bcc3ea", mwNb: "#a3d6ae", mwEb: "#c9ecc9", mwGb: "#8fcc9d", mwG2b: "#82c092", mwSb: "#4f8f6c" },
+      colors: { mwBt: "#3893ed", mwBm: "#60ccff", mwBl: "#b6f6ff", mwFb: "#5089c1", mwNb: "#269f86", mwEb: "#77de86", mwGb: "#8ad955", mwG2b: "#56b84f", mwSb: "#226d61" },
       sky: [[0, "mwBt"], [34, "mwBm"], [62, "mwBl"]],
       far: "mwFb", farCap: null, near: "mwNb", nearEdge: "mwEb",
       ground: "mwGb", ground2: "mwG2b", groundEdge: "L", shadow: "mwSb",
       tuft: "L", flowers: ["p", "Y", "W"],
       cloud: { body: "W", shade: "g", heart: false }, sun: { y: 22 },
       roofs: ["m", "S", "R"], wall: "W", lit: false, pines: 0,
-      deco: { kind: "bunting", cord: "D", flags: [["p", "m"], ["Y", "O"], ["S", "B"], ["L", "G"], ["g", "D"]] },
+      deco: { kind: "bunting", cord: "K", flags: [["p", "m"], ["Y", "O"], ["S", "B"], ["L", "G"], ["g", "D"]] },
       ambient: [{ kind: "butterfly", n: 4, colors: ["p", "Y", "S", "D"] }],
       stars: null, bloom: ["p", "W", "m", "S"],
     },
@@ -202,9 +200,9 @@ window.HB = window.HB || {};
     christmas: {
       label: "string lights over a snowy meadow",
       colors: {
-        mwXt: "#b3bbe8", mwXm: "#cdd2ee", mwXl: "#eedde4", mwFx: "#a6aadb", mwNx: "#7cbb9e", mwEx: "#cfeadf",
-        mwGx: "#86c2a2", mwG2x: "#79b696", mwSx: "#3f7f66", mwSnow: "#eef0fb", mwPine: "#4d9179", mwCordX: "#5f9a82",
-        mwRed: "#e46a70", mwGold: "#ffd66a", mwGreen: "#58c183", mwBlue: "#7db4f5", mwCx: "#f6f3fb", mwCxs: "#d3d5ec",
+        mwXt: "#4560b4", mwXm: "#81b9ea", mwXl: "#ffe1b7", mwFx: "#687fbd", mwNx: "#378b85", mwEx: "#beefea",
+        mwGx: "#69c494", mwG2x: "#419f81", mwSx: "#276066", mwSnow: "#eef0fb", mwPine: "#174968", mwCordX: "#273c68",
+        mwRed: "#ff454c", mwGold: "#ffd66a", mwGreen: "#52ef8f", mwBlue: "#4adeff", mwCx: "#f6f3fb", mwCxs: "#d3d5ec",
       },
       sky: [[0, "mwXt"], [32, "mwXm"], [62, "mwXl"]],
       far: "mwFx", farCap: "mwSnow", near: "mwNx", nearEdge: "mwEx",
@@ -222,8 +220,8 @@ window.HB = window.HB || {};
     anniversary: {
       label: "fairy lights under a golden sky",
       colors: {
-        mwAt: "#bab4e6", mwAm: "#e0c3e2", mwAl: "#fbddc9", mwFa: "#b8a9dc", mwNa: "#95c8a6", mwEa: "#c3e3c6",
-        mwGa: "#93c9a4", mwG2a: "#86bd98", mwSa: "#547f6b", mwCa: "#fbe3ea", mwCas: "#e8b8d0",
+        mwAt: "#7251b6", mwAm: "#f17e9d", mwAl: "#ffcd82", mwFa: "#9c6096", mwNa: "#457983", mwEa: "#8bce91",
+        mwGa: "#74c579", mwG2a: "#43a274", mwSa: "#236160", mwCa: "#fff2c8", mwCas: "#ffae91",
       },
       sky: [[0, "mwAt"], [30, "mwAm"], [58, "mwAl"]],
       far: "mwFa", farCap: null, near: "mwNa", nearEdge: "mwEa",
@@ -231,7 +229,7 @@ window.HB = window.HB || {};
       tuft: "mwEa", flowers: ["p", "Y"],
       cloud: { body: "mwCa", shade: "mwCas", heart: true }, sun: { y: 44 },
       roofs: ["m", "R", "p"], wall: "W", lit: true, pines: 0,
-      deco: { kind: "fairy", cord: "D", bulbs: ["Y", "W", "O"] },
+      deco: { kind: "fairy", cord: "K", bulbs: ["Y", "W", "O"] },
       ambient: [{ kind: "petal", n: 8, colors: ["p", "m"] }, { kind: "firefly", n: 7, colors: ["Y"] }],
       stars: { n: 9, hearts: 3 }, bloom: ["p", "m", "W", "Y"],
     },
@@ -368,6 +366,10 @@ window.HB = window.HB || {};
     palette: PALETTE,     // extra colours (every mood's), added to the base palette
     moods: MOODS,
     // these follow the occasion, read when the engine needs them (HB.pack is set by then)
+    get lockColors() {
+      const { sky, ground } = moodFor(currentId());
+      return [sky[0][1], sky[1][1], sky[2][1], ground];
+    },
     get skyTop() { return moodFor(currentId()).sky[0][1]; }, // colour of the extra sky rows on tall screens
     get label() { return moodFor(currentId()).label; },      // for the stage's screen-reader label
     get shadow() { return moodFor(currentId()).shadow; },    // the ground shadow under the character
@@ -479,6 +481,11 @@ window.HB = window.HB || {};
           }
         }
 
+        // The long cloud bank sits lower than the small drifting clouds.
+        for (let x = 0; x < LW; x++) {
+          const y = Math.round(67 + 4 * Math.sin(x * 0.067) - 6 * Math.abs(Math.sin(x * 0.14)) - 2 * Math.abs(Math.sin(x * 0.32)));
+          for (let k = y; k < 76; k++) dot(b, x, k, k < y + 2 ? M.cloud.body : M.sky[2][1]);
+        }
         // far hills + tiny village of cottages
         const farY = (x) => Math.round(72 + 4 * Math.sin(x * 0.045 + 0.5) + 2 * Math.sin(x * 0.11));
         for (let x = 0; x < LW; x++) for (let y = farY(x); y < GROUND; y++) dot(b, x, y, M.far);
@@ -510,6 +517,12 @@ window.HB = window.HB || {};
           const ny = nearY(x);
           for (let y = ny; y < GROUND; y++) dot(b, x, y, y === ny ? M.nearEdge : M.near);
         }
+        // A hedge at the foot of the hill, with a few sunlit leaf clusters.
+        for (let x = 0; x < LW; x++) {
+          const h = Math.round(4 + 2 * Math.sin(x * 0.27) + 1.5 * Math.sin(x * 0.58));
+          for (let k = 1; k <= h; k++) dot(b, x, GROUND - k, k === h ? M.nearEdge : M.shadow);
+          if (h > 3 && x % 5 === 0) dot(b, x, GROUND - h + 2, M.near);
+        }
         // ground: lit top edge, a mid-value field, a slightly deeper lower band
         for (let y = GROUND; y < LH; y++) {
           for (let x = 0; x < LW; x++) {
@@ -525,6 +538,17 @@ window.HB = window.HB || {};
           if (y === GROUND) { dot(b, x, y - 1, M.tuft); dot(b, x + 2, y - 1, M.tuft); }
           else if (r() < 0.25 && M.flowers.length) { dot(b, x, y, pick(M.flowers)); dot(b, x, y + 1, M.ground2); }
           else dot(b, x, y, M.tuft);
+        }
+        // Clumps of grass break up the front edge, clear of the walking path.
+        for (let x = 3; x < LW; x += 7 + Math.floor(r() * 11)) {
+          const y = LH - 2 - Math.floor(r() * 4);
+          dot(b, x, y, M.shadow); dot(b, x + 1, y + 1, M.shadow); dot(b, x + 2, y, M.shadow);
+          dot(b, x + 1, y - 1, M.tuft);
+          if (M.flowers.length && r() < 0.4) {
+            const c = M.flowers[Math.floor(r() * M.flowers.length)];
+            dot(b, x, y - 2, c); dot(b, x + 2, y - 2, c); dot(b, x + 1, y - 3, c);
+            dot(b, x + 1, y - 2, "Y");
+          }
         }
         // the cord the decor hangs from
         for (let x = 0; x < LW; x++) dot(b, x, wireY(x), M.deco.cord);

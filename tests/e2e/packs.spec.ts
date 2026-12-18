@@ -18,7 +18,8 @@ const GREETING: Record<string, string> = { birthday: "Happy Birthday, Mia!", chr
 /** Where each scenery keeps its sun or moon, in world pixels, for a canvas `lw` wide. */
 const CELESTIAL: Record<string, (lw: number) => [number, number]> = {
   meadow: (lw) => [Math.round(lw * 0.12) + 6, 28],
-  "snowy-night": (lw) => [Math.round(lw * 0.8) + 6, 20],
+  "anniversary-meadow": (lw) => [Math.round(lw * 0.12) + 6, 50],
+  "snowy-night": (lw) => [Math.round(lw * 0.8) + 6, 30],
   "beach-sunset": (lw) => [Math.round(lw * 0.4) + 6, 59],
 };
 
@@ -55,9 +56,10 @@ async function clickWorld(page: Page, x: number, y: number) {
     const c = document.getElementById("stage") as HTMLCanvasElement;
     const r = c.getBoundingClientRect();
     const sky = c.height - 120; // the world is 120 px tall; a tall screen adds sky above it
-    return { x: r.left + (wx / c.width) * r.width, y: r.top + ((wy + sky) / c.height) * r.height };
+    return { x: r.left + (wx / c.width) * r.width, y: r.top + ((wy + sky) / c.height) * r.height, touch: navigator.maxTouchPoints > 0 };
   }, [x, y]);
-  await page.mouse.click(p.x, p.y);
+  if (p.touch) await page.touchscreen.tap(p.x, p.y);
+  else await page.mouse.click(p.x, p.y);
 }
 
 /** Run the fake clock in 100 ms steps until `done` holds. */
@@ -97,7 +99,7 @@ const clearBalloons = async (page: Page) => {
 
 const goalCount = (page: Page) => debug(page, (_d, game) => game.goals().size);
 
-for (const combo of COMBOS) {
+function playCombo(combo: Combo) {
   test(`plays: ${combo.id}`, async ({ page }) => {
     test.setTimeout(90_000);
     const errors = watchErrors(page);
@@ -116,13 +118,27 @@ for (const combo of COMBOS) {
     await advance(page, 500);
     expect((await readCanvas(page, "#stage")).png.equals(before.png), "the party canvas animates").toBe(false);
     await advance(page, 1700);
+    const goals = await page.locator("#goal-list").innerText();
+    const beach = combo.scenery === "beach-sunset", snow = combo.scenery === "snowy-night";
+    const target = {
+      pup: beach ? "beach ball" : snow ? "snowball" : "the ball",
+      cat: beach ? "sea bubble" : snow ? "snowflake" : combo.occasion === "christmas" ? "jingle bell" : "butterfly",
+      bunny: beach ? "dry sand" : snow ? "snow to uncover" : "grass to plant",
+    };
+    expect(goals).toContain(target[combo.character as keyof typeof target]);
+    if (combo.occasion === "christmas") {
+      expect(goals).toContain(beach ? "BUILD A SAND PAL" : "BUILD A SNOWMAN");
+      if (beach) expect(goals).toContain("starfish");
+    }
+    if (snow) await expect(page.locator("#stage")).toHaveAttribute("aria-label", /crescent moon/);
     await page.locator("#goals [data-close]").click();
     await page.waitForTimeout(150);
     await advance(page, 500);
 
     // the sun or the moon takes the tap, so it is not a sky sparkle; a plain sky tap is
     const lw = await page.evaluate(() => (document.getElementById("stage") as HTMLCanvasElement).width);
-    const [sx, sy] = celestial(combo.scenery, lw);
+    const skyKey = `${combo.occasion}-${combo.scenery}`;
+    const [sx, sy] = celestial(skyKey in CELESTIAL ? skyKey : combo.scenery, lw);
     for (let i = 0; i < 3; i++) { await clickWorld(page, sx, sy); await advance(page, 300); }
     expect(await debug(page, (d) => d.state.fireworks), "celestial clicks are not sparkles").toBe(0);
 
@@ -160,6 +176,16 @@ for (const combo of COMBOS) {
     expect(errors).toEqual([]);
   });
 }
+
+for (const combo of COMBOS) playCombo(combo);
+
+// Narrow layouts bring the shore, rose pots and sand pal close to the pet.
+test.describe("portrait", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  for (const combo of COMBOS) {
+    if (["birthday-beach-sunset-bunny", "anniversary-snowy-night-cat", "christmas-beach-sunset-pup"].includes(combo.id)) playCombo(combo);
+  }
+});
 
 test("fixtures/christmas-cat-snowy.json opens and is worded by the christmas pack", async ({ page }) => {
   await openCard(page, "fixtures/christmas-cat-snowy.json");
@@ -225,12 +251,12 @@ for (const { scenery, combo } of SCENERIES) {
 const SNOWY = COMBOS.find((c) => c.id === "christmas-snowy-night-cat")!;
 const BEACH = COMBOS.find((c) => c.id === "anniversary-beach-sunset-bunny")!;
 
-/** Sea pixels in the dolphin's lane: the rows it leaps through, to the right of the sun and clear of the character's speech bubble. */
+/** The dolphin crosses the horizon at row 62. The bunny's speech starts at row 67. */
 const sea = (page: Page) =>
   page.locator("#stage").evaluate((el) => {
     const c = el as HTMLCanvasElement;
     const x0 = Math.round(c.width * 0.4) + 12;
-    const px = c.getContext("2d")!.getImageData(x0, c.height - 120 + 40, 70, 44).data;
+    const px = c.getContext("2d")!.getImageData(x0, c.height - 120 + 40, 70, 26).data;
     let h = 0x811c9dc5;
     for (let i = 0; i < px.length; i++) h = Math.imul(h ^ px[i], 0x01000193) >>> 0;
     return h;
@@ -310,7 +336,7 @@ test("a built-in the occasion leaves out still plays and unlocks nothing", async
   await page.route(/\/js\/packs\/occasions\/birthday\.js(\?.*)?$/, async (route) => {
     const res = await route.fetch();
     const text = await res.text();
-    const body = text.replace(/goals: \["wish", "pop", "pet", "gifts", "fw", "trick", "topgun"\]/, 'goals: ["wish", "pet", "gifts", "trick", "topgun"]');
+    const body = text.replace(/goals: \["wish", "pop", "pet", "gifts", "pinata", "trick", "topgun"\]/, 'goals: ["wish", "pet", "gifts", "pinata", "trick", "topgun"]');
     patched = body !== text;
     await route.fulfill({ response: res, body });
   });
@@ -318,11 +344,11 @@ test("a built-in the occasion leaves out still plays and unlocks nothing", async
   await openCard(page, "fixtures/demo.json");
   expect(patched, "the test served its own goal list").toBe(true);
   await page.locator("#btn-start").click();
-  await advance(page, 2700);
+  await advance(page, 3500);
   await page.locator("#goals [data-close]").click();
   await page.waitForTimeout(150);
   await advance(page, 500);
-  expect(await debug(page, (_d, game) => game.GOALS.map((g: any) => g.id))).toEqual(["wish", "pet", "gifts", "fetch", "topgun"]);
+  expect(await debug(page, (_d, game) => game.GOALS.map((g: any) => g.id))).toEqual(["wish", "pet", "gifts", "pinata", "fetch", "topgun"]);
 
   const lw = await page.evaluate(() => (document.getElementById("stage") as HTMLCanvasElement).width);
   for (let i = 0; i < 6; i++) { await clickWorld(page, 25 + ((i * 37) % (lw - 50)), 45); await advance(page, 300); }

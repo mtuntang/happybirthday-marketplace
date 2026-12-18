@@ -69,16 +69,18 @@
   // the occasion lists them, the character names its trick, and either may bring its own game.
   const TARGET = Object.freeze({ pop: 10, pet: 5, fw: 5, fetch: 3 }); // what the counting goals count to
   const IDLE_FIRST = 60, IDLE_EVERY = 30; // seconds without input before the `idle` event, then how often it repeats
-  const goalCopy = copy.goals(character, TARGET);
+  const ground = sceneryPack.ground;
+  const goalCopy = copy.goals(character, TARGET, character.fetchName?.(ground) ?? "ball");
   const GOALS = HB.pack.goals.map((g) => {
-    const text = g.kind === "game" ? g.def.goal(character, TARGET) : g.kind === "trick" ? g.def.goal(TARGET) : goalCopy[g.id];
+    const text = g.kind === "game" ? g.def.goal(character, TARGET, ground) : g.kind === "trick" ? g.def.goal(TARGET, ground) : goalCopy[g.id];
     if (!text || !text.name || !text.desc) throw new Error(`goal "${g.id}" has no { name, desc } (occasion "${occasion.id}", character "${character.id}")`);
     return { id: g.id, ...text };
   });
   const HAS_FETCH = HB.pack.goals.some((g) => g.kind === "fetch"); // the built-in ball game
 
+  const fetchBall = character.fetchBall?.(ground) ?? S.BALL;
   const nameOk = params.name && font.supports(params.name);
-  const WISHES = copy.wishes(character, nameOk ? params.name : null);
+  const WISHES = copy.wishes(character, nameOk ? params.name : null, ground);
 
   const state = {
     t: 0, lastInput: 0,
@@ -747,7 +749,7 @@
         if (ball.chase) { walkTo(ball.x, true); d.state = "walk"; break; }
         const t = nearestTreat();
         if (t) { walkTo(t.x - A.treatStop, true); break; }
-        if (d.busyT > 0) break; // a pack is choreographing: no wandering, no party hop, no nap
+        if (REDUCED || d.busyT > 0) break; // no automatic wandering, party hops or naps
         if (state.partyT > 0 && Math.random() < dt * 2) { jump(); break; }
         d.idleT -= dt;
         if (d.idleT <= 0) {
@@ -758,7 +760,7 @@
           else if (r < 0.8) speak(pick(voice.idle));
           else d.facing *= -1;
         }
-        if (!REDUCED && state.t - state.lastInput > 22 && state.partyT <= 0) {
+        if (state.t - state.lastInput > 22 && state.partyT <= 0) {
           d.state = "sleep";
           d.zT = 0.3;
         }
@@ -864,14 +866,14 @@
     switch (d.state) {
       case "idle": {
         if (hero.state === "sleep" && !d.busyT) { d.state = "sleep"; break; }
-        if (d.busyT > 0) break;
+        if (REDUCED || d.busyT > 0) break;
         d.facing = hero.x > d.x ? 1 : -1; // looks at the hero
         d.idleT -= dt;
         if (d.idleT <= 0) {
           d.idleT = pr(3.5, 7);
           const r = prand(), far = Math.abs(hero.x - d.x) > 70;
           if (far || r < 0.5) { d.target = partnerSpot(); d.state = "walk"; }
-          else if (r < 0.62 && !REDUCED) { d.state = "jump"; d.vy = -75; }
+          else if (r < 0.62) { d.state = "jump"; d.vy = -75; }
           else if (r < 0.72) { const t = partnerLine(partnerLines.idle) || partnerLine(voice.idle); if (t) partnerApi.say(t); }
         }
         break;
@@ -1194,10 +1196,10 @@
       draw(ctx, f.def.hat.sprite, f.x + (tx - f.x) * k, f.y + (ty - f.y) * k - Math.sin(k * Math.PI) * 24);
     }
 
-    if (HAS_FETCH && ball.state !== "held") draw(ctx, S.BALL, ball.x, ball.y);
+    if (HAS_FETCH && ball.state !== "held") draw(ctx, fetchBall, ball.x, ball.y);
     if (pn && pn.present) renderActor(pn);
     renderHero();
-    if (ball.state === "held") draw(ctx, S.BALL, hero.x + (hero.facing > 0 ? A.carry.right : A.carry.left), heroY() + A.carry.y);
+    if (ball.state === "held") draw(ctx, fetchBall, hero.x + (hero.facing > 0 ? A.carry.right : A.carry.left), heroY() + A.carry.y);
     if (reactions.drawFront) reactions.drawFront(ctx, t);
     drawParticles("front");
 
@@ -1311,6 +1313,12 @@
   function routeTap(x, y) {
     if (jet && inBox(x, y, jet.x - 2, jet.y - 2, JET_W + 4, JET_H + 4)) { rollJet(); return "flyer"; }
     if (scenery.click(x, y)) return "scenery";
+    // On narrow screens a game can share the ball's landing spot. Only
+    // the visible ball takes priority. Its larger touch margin stays below.
+    if (HAS_FETCH && ball.state === "rest" && x >= ball.x && x < ball.x + 5 && y >= ball.y && y < ball.y + 5) { throwBall(); return "ball"; }
+    // The pet stands in front of the scenery. Keep its face tappable even
+    // when a pot or a lantern's touch margin reaches across it.
+    if (Math.abs(x - headX()) <= 4 && Math.abs(y - heroY() - character.face.eyes.y) <= 2) { pat(); return "hero"; }
     if (moment && moment.click && moment.click(x, y)) return "moment";
     for (const { id, game } of games) if (game.click && game.click(x, y)) return id;
     for (let i = balloons.length - 1; i >= 0; i--) {
@@ -1423,10 +1431,7 @@
       const b = balloons.find((x) => x.y > 4 && x.y < 100);
       return b ? [b.x + Math.sin(state.t * 1.2 + b.ph) * 2 + 4, b.y + 5] : null;
     },
-    pet() {
-      const h = A.hit;
-      return [hero.x + h.x + h.w / 2, heroY() + h.y + h.h / 2];
-    },
+    pet() { return [headX(), heroY() + character.face.eyes.y]; },
     gifts() {
       const g = gifts.find((x) => !x.open);
       return g ? [g.x + 5, g.y + 5] : null;
