@@ -234,7 +234,7 @@ The catalog today:
 | character | `bunny`       | Bunny       | A white bunny with a bent ear and gold bell. Plant carrots in grass or dig them out of snow or dry sand. Every third carrot earns a binky. |
 | occasion  | `birthday`    | Birthday    | A strawberry shortcake with candles, a party hat, the F-14 flyby, "Happy Birthday". |
 | occasion  | `christmas`   | Christmas   | A snow-dusted Yule log. Decorate a tree and build a snowman. At the beach, use shells and a starfish on the tree and build a sand pal. |
-| occasion  | `anniversary` | Anniversary | A three-tier heart cake with candles for the years together, a gold heart tiara, five paper lanterns and a rose garden. |
+| occasion  | `anniversary` | Anniversary | A three-tier heart cake with candles for the years together, a gold heart tiara, five paper lanterns and a milkshake with two straws. |
 | scenery   | `meadow`      | Meadow      | A bright day with clouds, bunting, butterflies and a ticklish sun. |
 | scenery   | `snowy-night` | Snowy night | An indigo sky with stars, falling snow, mountain ridges and an ivory crescent moon. |
 | scenery   | `beach-sunset` | Beach sunset | A peach-to-violet sky, a shy sun on the horizon, a shimmering sea, palms, gulls and waves. Tap the sun three times: it sets and a dolphin leaps. |
