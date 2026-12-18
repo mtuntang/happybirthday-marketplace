@@ -499,7 +499,9 @@ window.HB = window.HB || {};
           draw(ctx, g, cx() - (g[0].length >> 1), FEET - character.height - 3 - g.length - (REDUCED ? 0 : Math.min(4, popT * 12)));
         }
       },
-      next() { return phase === "done" ? null : [cx(), gy() + 8]; },
+      // One tap per sip, and only once the last one is drunk: the pair walk over the glass on their way
+      // to it, and a tap that lands on a face pats it (a hop) instead of ordering the next sip.
+      next() { return phase === "idle" && want === 0 ? [cx(), gy() + 8] : null; },
     };
   }
 
