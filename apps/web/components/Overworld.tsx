@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Preview } from "../app/design/Preview";
 import { KINDS, activePacks, defaultDraft, defaultPicks, type Picks } from "../app/design/draft";
 import { Castle } from "./Castle";
+import { DeviceFrame, DeviceSwitch, type Device } from "./DeviceFrame";
 import { PackPicker } from "./PackPicker";
 
 const name = (kind: (typeof KINDS)[number], id: string) => activePacks(kind).find((p) => p.id === id)?.name ?? id;
@@ -16,6 +17,11 @@ export function Overworld() {
   const [picks, setPicks] = useState<Picks>(defaultPicks);
   // Islands the visitor has picked on. Their stretch of path lights up and their node turns gold.
   const [visited, setVisited] = useState<ReadonlySet<string>>(new Set());
+  // The level window plays on a desktop screen, or a phone's on a phone: a small screen has no room for the monitor.
+  const [device, setDevice] = useState<Device>("desktop");
+  useEffect(() => {
+    if (matchMedia("(max-width: 560px)").matches) setDevice("phone");
+  }, []);
   const query = new URLSearchParams(Object.fromEntries(KINDS.map((kind) => [kind, picks[kind]])));
   const design = `/design?${query}`;
   const level = KINDS.map((kind) => name(kind, picks[kind])).join(" · ");
@@ -39,11 +45,14 @@ export function Overworld() {
         </div>
       </section>
 
-      <aside className="level-window" aria-label="Your card, playing">
+      <aside className="level-window" data-device={device} aria-label="Your card, playing">
         <p className="level-bar">
           <span>Level preview</span> <span className="level-name">{level}</span>
         </p>
-        <Preview spec={defaultDraft(picks)} mode="party" onMode={() => {}} bare />
+        <DeviceSwitch device={device} onChange={setDevice} />
+        <DeviceFrame device={device}>
+          <Preview spec={defaultDraft(picks)} mode="party" onMode={() => {}} bare />
+        </DeviceFrame>
       </aside>
 
       <section className="map" aria-labelledby="map-title">
