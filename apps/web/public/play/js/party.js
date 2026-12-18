@@ -260,7 +260,7 @@
     game: checkRuntime(`${g.kind === "game" ? "occasion" : "character"} game "${g.id}"`, g.def.create(env), HB.GAME_KEYS, "next"),
   }));
   // this combo's own moment, if it has one: it runs like a game, but it is never a goal and needs no next()
-  const moment = MOMENT ? checkRuntime(`moment "${MOMENT.id}"`, MOMENT.create(env), HB.GAME_KEYS) : null;
+  const moment = MOMENT ? checkRuntime(`moment "${MOMENT.id}"`, MOMENT.create(env), [...HB.GAME_KEYS, "drawOverlay"]) : null;
   // the character's reactions: optional, absent hooks leave today's behaviour alone
   const reactions = character.create
     ? checkRuntime(`character "${character.id}"`, character.create(env), HB.REACTION_KEYS)
@@ -294,12 +294,18 @@
   function layout() {
     L.table = { x: LW - 36 - 6, y: FEET - 12 };
     L.centerpiece = occasion.centerpiece.layout(L.table);
+    // The garden ends at x=70. A pair stands on either side of the
+    // interactive scene, leaving its central 48 pixels clear.
+    if (pn) {
+      L.heroSpot = Math.round(LW / 2) - HERO_W - 24;
+      L.partnerSpot = Math.round(LW / 2) + 24;
+    }
     L.heroMin = 2;
     L.heroMax = LW - (HERO_W + 2);
 
     const giftDefs = occasion.gifts.map((def) => ({ def, kind: def.kind, sw: def.swaps, x: def.x(L.table, LW) }));
     if (!gifts.length) {
-      gifts = giftDefs.map((g) => ({ ...g, y: FEET - 11, open: false, lid: null }));
+      gifts = giftDefs.map((g) => ({ ...g, y: FEET - 11 + (occasion.giftOffsetY || 0), open: false, lid: null }));
     } else {
       gifts.forEach((g, i) => { g.x = giftDefs[i].x; });
     }
@@ -307,7 +313,10 @@
     scenery.layout();
     if (moment && moment.layout) moment.layout();
     for (const { game } of games) if (game.layout) game.layout();
-    if (pn) pn.x = Math.min(pn.x, L.heroMax);
+    if (pn) {
+      if (pn.arriving) pn.target = L.partnerSpot;
+      else pn.x = Math.min(pn.x, L.heroMax);
+    }
 
     hero.x = clamp(hero.x, L.heroMin, L.heroMax);
     bakeBackground();
@@ -713,7 +722,7 @@
   function dropBall() {
     ball.state = "rest";
     ball.x = clamp(mouthX() - 2, 2, LW - 7);
-    ball.y = BALL_R;
+    ball.y = pn ? FEET + 5 : BALL_R;
     state.fetches++;
     hero.happyT = 2;
     hearts(headX(), heroY() + A.hearts.dy, 3);
@@ -756,7 +765,7 @@
           d.idleT = rand(3, 7);
           const r = Math.random();
           if (reactions.onIdle && reactions.onIdle() === true) { /* the pack took this idle moment */ }
-          else if (r < 0.55) walkTo(rand(L.heroMin, L.heroMax - 30));
+          else if (r < 0.55) walkTo(pn ? rand(72, L.heroSpot) : rand(L.heroMin, L.heroMax - 30));
           else if (r < 0.8) speak(pick(voice.idle));
           else d.facing *= -1;
         }
@@ -838,21 +847,16 @@
   }
 
   /* ---- the partner: wanders near the hero, faces it when idle, naps when the hero does ---- */
-  // a spot beside the hero, on the side the partner is already on (the other side when that runs off the screen)
   function partnerSpot() {
-    const d = pn;
-    let side = d.x + HERO_W / 2 <= hero.x + HERO_W / 2 ? -1 : 1;
-    const gap = HERO_W + pr(3, 26);
-    let x = hero.x + side * gap;
-    if (x < L.heroMin || x > L.heroMax) { side = -side; x = hero.x + side * gap; }
-    return clamp(x, L.heroMin, L.heroMax);
+    // Switch sides when the player walks over to the partner.
+    return hero.x > L.partnerSpot - HERO_W ? L.heroSpot : L.partnerSpot;
   }
   function partnerLine(list) { return list && list.length ? ppick(list) : null; }
   function updatePartner(dt) {
     const d = pn;
     if (!d.present) {
       if (!state.begun) return;
-      d.present = true; d.x = -HERO_W - 2; d.facing = 1; d.run = false; d.arriving = true;
+      d.present = true; d.x = L.table.x - HERO_W; d.facing = -1; d.run = false; d.arriving = true;
       d.target = partnerSpot(); d.state = "walk";
     }
     d.anim += dt;
@@ -871,8 +875,9 @@
         d.idleT -= dt;
         if (d.idleT <= 0) {
           d.idleT = pr(3.5, 7);
-          const r = prand(), far = Math.abs(hero.x - d.x) > 70;
-          if (far || r < 0.5) { d.target = partnerSpot(); d.state = "walk"; }
+          const r = prand(), spot = partnerSpot();
+          if (Math.abs(spot - d.x) > 2) { d.target = spot; d.state = "walk"; }
+          else if (r < 0.5) break;
           else if (r < 0.62) { d.state = "jump"; d.vy = -75; }
           else if (r < 0.72) { const t = partnerLine(partnerLines.idle) || partnerLine(voice.idle); if (t) partnerApi.say(t); }
         }
@@ -887,8 +892,7 @@
         }
         const dir = Math.sign(dx), x0 = d.x;
         d.facing = dir;
-        // while it walks in from the edge it may stand off screen; after that the same limits as the hero
-        d.x = clamp(d.x + dir * (d.run ? 46 : 24) * gaitPace(d) * dt, d.arriving ? -HERO_W - 6 : L.heroMin, L.heroMax);
+        d.x = clamp(d.x + dir * (d.run ? 46 : 24) * gaitPace(d) * dt, L.heroMin, L.heroMax);
         footfall(d, "partner", Math.abs(d.x - x0));
         break;
       }
@@ -1224,6 +1228,9 @@
       if (!(b.t > b.dur - 0.3 && Math.floor(b.t * 20) % 2)) font.text(ctx, b.text, LW / 2, y, { color: b.color, scale: s, align: "center" });
     }
 
+    // Keep an open letter above lanterns, speech bubbles and goal banners.
+    moment?.drawOverlay?.(ctx);
+
     // HUD pinned to the top of the canvas (not the world)
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     font.text(ctx, `*${state.goals.size}/${GOALS.length}`, LW - 2, 2, { color: "Y", align: "right" });
@@ -1289,9 +1296,11 @@
     // room for the pixel frame drawn with box-shadow + margin (thinner on phones)
     const pad = window.matchMedia("(max-width: 560px)").matches ? 22 : 52;
     const aw = Math.max(100, frame.width - pad), ah = Math.max(80, frame.height - pad);
-    LW = clamp(Math.round(LH * (aw / ah)), 160, 256);
+    LW = clamp(Math.round(LH * (aw / ah)), occasion.minWidth || 160, 256);
     let scale = Math.floor(Math.min((aw * dpr) / LW, (ah * dpr) / LH));
-    if (scale < 1) scale = 1;
+    // At narrow widths, fit the complete pair and both activity areas.
+    if (pn && scale < 2) scale = Math.min((aw * dpr) / LW, (ah * dpr) / LH);
+    else if (scale < 1) scale = 1;
     // Portrait / tall space: keep the integer scale set by the width and grow
     // the canvas upward with extra sky instead of leaving empty page.
     CH = clamp(Math.floor((ah * dpr) / scale), LH, 220);
@@ -1319,6 +1328,11 @@
     // The pet stands in front of the scenery. Keep its face tappable even
     // when a pot or a lantern's touch margin reaches across it.
     if (Math.abs(x - headX()) <= 4 && Math.abs(y - heroY() - character.face.eyes.y) <= 2) { pat(); return "hero"; }
+    // Gifts at the foot of the table share the ground with pet tricks.
+    if (occasion.giftOffsetY) {
+      const gift = gifts.find(g => !g.open && inBox(x, y, g.x, g.y, 11, 12));
+      if (gift) { openGift(gift); return "gift"; }
+    }
     if (moment && moment.click && moment.click(x, y)) return "moment";
     for (const { id, game } of games) if (game.click && game.click(x, y)) return id;
     for (let i = balloons.length - 1; i >= 0; i--) {
@@ -1414,8 +1428,9 @@
   else window.addEventListener("resize", resize);
   resize();
   for (let i = 0; i < Math.round(6 * INTENT.pace); i++) spawnBalloon({ y: REDUCED ? rand(18, 70) : rand(20, LH + 30) });
-  hero.x = Math.round(LW * 0.3);
-  ball.x = Math.round(hero.x + HERO_W + 10); // ready to throw right away
+  hero.x = pn ? L.heroSpot : Math.round(LW * 0.3);
+  ball.x = pn ? hero.x + 4 : Math.round(hero.x + HERO_W + 10);
+  if (pn) ball.y = FEET + 5;
   requestAnimationFrame(loop);
 
   /* ---- next(): the world point a player taps to progress a goal, or null when there is nothing

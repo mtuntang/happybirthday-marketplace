@@ -107,8 +107,20 @@ window.HB = window.HB || {};
     "ppppp",
     "..p..",
   ];
-  // cottage roof rows above the wall top: [dx from centre, width]
-  const ROOF = [[-3, 7], [-2, 5], [-1, 3]];
+  // The eaves, walls and foundation share a continuous outline against the snow.
+  const COTTAGE = [
+    "....KKK....",
+    "...KsssK...",
+    "..KsrrrsK..",
+    ".KsrrrrrsK.",
+    "KrrrrrrrrrK",
+    ".KKKKKKKKK.",
+    ".KwwwwwwwK.",
+    ".KllwKKwlK.",
+    ".KllwKDwlK.",
+    ".KwwwKDwwK.",
+    ".KKKKKKKKK.",
+  ];
 
   /* what a dig turns up (dug_up by the pup, shown by whoever dug) */
   const LOOT = {
@@ -175,7 +187,7 @@ window.HB = window.HB || {};
        far/near hill colours, nearEdge = the lit rim of the near hills
        ground / ground2 / groundEdge, shadow = the ground shadow under the hero
        cloud    { body, shade, heart }   sun { y }
-       roofs / wall / lit      the far village (lit = windows glow)
+       roofs / walls / lit      the far village (lit = windows glow)
        pines    count of tiny back-plane pines on the far hills
        deco     { kind: "bunting" | "lights" | "fairy", cord, ... }
        ambient  list of { kind, n, colors } (see AMBIENT)
@@ -189,7 +201,7 @@ window.HB = window.HB || {};
       ground: "mwGb", ground2: "mwG2b", groundEdge: "L", shadow: "mwSb",
       tuft: "L", flowers: ["p", "Y", "W"],
       cloud: { body: "W", shade: "g", heart: false }, sun: { y: 22 },
-      roofs: ["m", "S", "R"], wall: "W", lit: false, pines: 0,
+      roofs: ["m", "B", "R"], walls: ["Y", "p", "C"], lit: false, pines: 0,
       deco: { kind: "bunting", cord: "K", flags: [["p", "m"], ["Y", "O"], ["S", "B"], ["L", "G"], ["g", "D"]] },
       ambient: [{ kind: "butterfly", n: 4, colors: ["p", "Y", "S", "D"] }],
       stars: null, bloom: ["p", "W", "m", "S"],
@@ -209,7 +221,7 @@ window.HB = window.HB || {};
       ground: "mwGx", ground2: "mwG2x", groundEdge: "mwEx", shadow: "mwSx",
       tuft: "mwEx", flowers: [],
       cloud: { body: "mwCx", shade: "mwCxs", heart: false }, sun: { y: 24 },
-      roofs: ["mwRed", "mwRed", "mwRed"], wall: "W", lit: true, pines: 9, roofSnow: "mwSnow",
+      roofs: ["mwRed", "mwCordX", "mwPine"], walls: ["W", "g", "W"], lit: true, pines: 9, roofSnow: "mwSnow",
       deco: { kind: "lights", cord: "mwCordX", bulbs: ["mwRed", "mwGold", "mwGreen", "mwBlue"] },
       ambient: [{ kind: "snow", n: 14, colors: ["W"] }],
       stars: null, bloom: ["W", "mwBlue", "mwGold"],
@@ -228,7 +240,7 @@ window.HB = window.HB || {};
       ground: "mwGa", ground2: "mwG2a", groundEdge: "mwEa", shadow: "mwSa",
       tuft: "mwEa", flowers: ["p", "Y"],
       cloud: { body: "mwCa", shade: "mwCas", heart: true }, sun: { y: 44 },
-      roofs: ["m", "R", "p"], wall: "W", lit: true, pines: 0,
+      roofs: ["m", "R", "p"], walls: ["W", "mwCa", "g"], lit: true, pines: 0,
       deco: { kind: "fairy", cord: "K", bulbs: ["Y", "W", "O"] },
       ambient: [{ kind: "petal", n: 8, colors: ["p", "m"] }, { kind: "firefly", n: 7, colors: ["Y"] }],
       stars: { n: 9, hearts: 3 }, bloom: ["p", "m", "W", "Y"],
@@ -494,15 +506,6 @@ window.HB = window.HB || {};
           dot(b, x, y0, M.farCap);
           if (y0 < 71) dot(b, x, y0 + 1, M.farCap);
         }
-        for (let i = 0; i < Math.max(2, LW / 60); i++) {
-          const hx = Math.floor(10 + r() * (LW - 20)), hy = farY(hx);
-          b.fillStyle = P[M.wall];
-          b.fillRect(hx - 2, hy - 3, 5, 4);
-          const roof = P[M.roofs[Math.floor(r() * 3)]];
-          ROOF.forEach(([dx, w], k) => { b.fillStyle = M.roofSnow && k > 1 ? P[M.roofSnow] : roof; b.fillRect(hx + dx, hy - 4 - k, w, 1); });
-          dot(b, hx - 1, hy - 2, M.lit ? "Y" : "S");
-          dot(b, hx + 1, hy - 1, M.lit ? "Y" : "P");
-        }
         // tiny pines along the far hills (back plane only)
         if (M.pines) {
           const rp = seeded(77);
@@ -510,6 +513,20 @@ window.HB = window.HB || {};
             const px = Math.floor(4 + rp() * (LW - 8)), py = farY(px) - 5;
             draw(b, PINE, px - 2, py, { swaps: { p: "mwPine", s: "mwSnow" } });
           }
+        }
+        // Space the houses along the ridge. Paint them after the pines so
+        // branches cannot cut through a roof or cover a window.
+        // Leave the cake and the Christmas tree silhouetted against open sky.
+        const left = M.pines ? 48 : 12;
+        const span = LW - left - 50;
+        const count = Math.max(2, Math.ceil(span / 56));
+        for (let i = 0; i < count; i++) {
+          const x = Math.floor(left + (i + 0.2 + r() * 0.6) * span / count);
+          const roof = M.roofs[i % M.roofs.length];
+          const wall = M.walls[i % M.walls.length];
+          draw(b, COTTAGE, x - 5, farY(x) - 9, { swaps: {
+            r: roof, s: M.roofSnow || roof, w: wall, l: M.lit ? "Y" : "B", D: r() < 0.5 ? "P" : "O",
+          } });
         }
         // near hills
         const nearY = (x) => Math.round(84 + 3 * Math.sin(x * 0.06 + 2) + 1.5 * Math.sin(x * 0.17));

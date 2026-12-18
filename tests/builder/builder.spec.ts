@@ -6,6 +6,22 @@ const group = (page: import("@playwright/test").Page, kind: string) => page.getB
 const pick = (page: import("@playwright/test").Page, kind: (typeof KINDS)[number], name: string) =>
   group(page, kind.charAt(0).toUpperCase() + kind.slice(1)).locator("label.pack", { hasText: name }).click();
 
+test("the demo switches devices and opens the latest wish even when clicked immediately", async ({ page }) => {
+  await page.goto("/");
+  for (const [device, width] of [["Phone", 390], ["Desktop", 960]] as const) {
+    await page.getByRole("button", { name: device, exact: true }).click();
+    await expect.poll(() => preview(page).locator("body").evaluate(() => window.innerWidth)).toBe(width);
+  }
+  await page.getByLabel("Their name").fill("Mia");
+  await page.getByLabel("Your message").fill("Save me a slice!");
+  await page.getByRole("button", { name: "Open the wish card" }).click();
+  await expect(preview(page).locator("#card-msg")).toHaveText("Save me a slice!");
+  await expect(preview(page).locator("#card")).toBeVisible();
+  await page.getByRole("link", { name: "Continue with this card" }).click();
+  await expect(page.locator("#name")).toHaveValue("Mia");
+  await expect(page.locator("#body")).toHaveValue("Save me a slice!");
+});
+
 test("landing shows every active pack, and the picks carry into /design", async ({ page }) => {
   await page.goto("/");
   const wanted: Record<string, { id: string; name: string }> = {};

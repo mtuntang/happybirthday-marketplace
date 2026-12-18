@@ -232,9 +232,9 @@ The catalog today:
 | character | `pup`         | Pup         | A peach puppy with droopy ears. It fetches a ball, a snowball or a beach ball.                     |
 | character | `cat`         | Cat         | A lilac cat that stalks a butterfly, a jingle bell at Christmas in the meadow, a snowflake or a sea bubble. |
 | character | `bunny`       | Bunny       | A white bunny with a bent ear and gold bell. Plant carrots in grass or dig them out of snow or dry sand. Every third carrot earns a binky. |
-| occasion  | `birthday`    | Birthday    | A cake with candles, a party hat, the F-14 flyby, "Happy Birthday". |
-| occasion  | `christmas`   | Christmas   | Decorate a tree and build a snowman. At the beach, use shells and a starfish on the tree and build a sand pal. |
-| occasion  | `anniversary` | Anniversary | A two-tier cake with candles for the years together, a tiny top hat, a biplane towing "HAPPY ANNIVERSARY", Pachelbel's Canon in D. |
+| occasion  | `birthday`    | Birthday    | A strawberry shortcake with candles, a party hat, the F-14 flyby, "Happy Birthday". |
+| occasion  | `christmas`   | Christmas   | A snow-dusted Yule log. Decorate a tree and build a snowman. At the beach, use shells and a starfish on the tree and build a sand pal. |
+| occasion  | `anniversary` | Anniversary | A three-tier heart cake with candles for the years together, a gold heart tiara, five paper lanterns and a rose garden. |
 | scenery   | `meadow`      | Meadow      | A bright day with clouds, bunting, butterflies and a ticklish sun. |
 | scenery   | `snowy-night` | Snowy night | An indigo sky with stars, falling snow, mountain ridges and an ivory crescent moon. |
 | scenery   | `beach-sunset` | Beach sunset | A peach-to-violet sky, a shy sun on the horizon, a shimmering sea, palms, gulls and waves. Tap the sun three times: it sets and a dolphin leaps. |
@@ -255,8 +255,10 @@ rendering. Old links depend on that rule, so packs are never deleted.
 
 ## The builder
 
-`apps/web` is a Next.js App Router app around the engine. `/` shows the three pick-lists with a
-thumbnail per pack, and `/design` is the builder. The engine stays in `public/play/`, and Next
+`apps/web` is a Next.js App Router app around the engine. On `/`, visitors can pick packs,
+switch the live demo between desktop and phone, and preview a personal wish. The link to
+`/design` carries pack IDs in its query and the greeting in its fragment. The builder reads
+both once and removes them from the URL. The engine stays in `public/play/`, and Next
 serves it at `/play/` with the trailing slash, because the engine loads its scripts by relative
 path. `next.config.ts` turns off Next's trailing-slash redirect and rewrites `/play/` to
 `/play/index.html`, and `proxy.ts` redirects `/play` to `/play/`. `proxy.ts` also runs before Next decodes

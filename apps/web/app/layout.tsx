@@ -9,6 +9,7 @@ import { currentUser } from "../lib/session";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  icons: { icon: "/heart.svg" },
   title: { default: "Pixel Party", template: "%s · Pixel Party" },
   description: "Design a pixel-art party card, preview it live, and share a link.",
 };

@@ -370,9 +370,12 @@ window.HB = window.HB || {};
         // horizon, clear of the tree (left) and the table (right).
         const farY = (x) => Math.round(72 + 4 * Math.sin(x * 0.045 + 0.5) + 2 * Math.sin(x * 0.11));
         for (let x = 0; x < LW; x++) for (let y = farY(x); y < GROUND; y++) dot(b, x, y, y === farY(x) ? C("farRim") : C("far"));
+        // The taller cakes reach the ridge. Leave their candles a clear sky.
+        const tableEdge = env.table ? env.table.x - 4 : LW;
         const cottages = [0.4, 0.62, 0.87];
         cottages.forEach((f, i) => {
           const hx = Math.round(LW * f + (i - 1) * 3);
+          if (hx + 4 >= tableEdge) return;
           draw(b, COTTAGE, hx - 4, farY(hx + 4) - 7);
           if (M.glow) { // warm light spilling onto the snow below the door
             const cy = farY(hx + 4) - 7;
@@ -384,6 +387,7 @@ window.HB = window.HB || {};
         pines.forEach((f, i) => {
           if (LW < 150 && i % 2) return;
           const px = Math.round(LW * f);
+          if (px + 6 >= tableEdge) return;
           draw(b, PINE, px, farY(px + 3) - 7);
           if (M.pineStar && i % 2 === 0) dot(b, px + 3, farY(px + 3) - 8, "Y");
         });

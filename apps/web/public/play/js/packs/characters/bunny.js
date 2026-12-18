@@ -8,7 +8,7 @@
    corner.
 
    What makes the bunny the bunny (see the header of pup.js for the hooks):
-     look     a chibi: a bent ear and a bell collar, big highlighted eyes,
+     look     a bent ear and a bell collar, two-pixel eyes,
               blush, a tiny nose and smile, a round tail puff
      gait     tiny hops: crouch, spring, peak, fall, land, with the pace at 0
               while it is on the ground, so it never glides. pose() tells the frame of
@@ -41,35 +41,35 @@ window.HB = window.HB || {};
   // row keeps the standing pose inside the 25-pixel thumbnail frame.
   const SKULL = [
     "........................",
-    "..................KKK...",
-    ".....KKKK........KWWWK..",
-    "....KWWWWK.......KWppK..",
-    "...KWWppWWK......KWpmK..",
-    "...KWppppWK......KWpmK..",
-    "....KKKWppWK....KWppgK..",
-    ".......KWpWKKKKKKWpgK...",
-    ".......KWWWWWWWWWWggK...",
-    "......KWWWWWWWWWWWWggK..",
-    ".....KWWWWWWWWWWWWWWgK..",
-    ".....KWWWWWWWWWWWWWWWgK.",
-    "....KWWWWWWWWWWWWWWWWgK.",
-    "....KWWWWWWWWWWWWWWWWgK.",
-    "...KWWWWWWWWWWWWWWWWWWgK",
-    "...KWWWWWWWWWWWWWWWWWWgK",
-    "....KWWWWWWWWWWWWWWWWggK",
-    ".....KggWWWWWWWWWWWWggK.",
-    "......KKggggggggggggKK..",
-    ".......KKKKggggggKKK....",
-    "......KWWKmppYYpmKK.....",
-    ".....KWWWWKmmOOmgWK.....",
-    ".....KWWggWgWKKWgWgK....",
-    ".....KWgWWgKWWgWKWWK....",
-    "......KgWWKWWgWgWWK.....",
-    ".......KKKKKKKKKKKK.....",
+    ".................KKK....",
+    ".......KKK......KWWWK...",
+    "......KWWWK.....KWppK...",
+    ".....KWppWWK....KWpmK...",
+    ".....KWpppWK....KWpmK...",
+    "......KKKWpWK...KWpgK...",
+    "........KWpWK...KWpgK...",
+    "........KWWWKKKKWWgK....",
+    ".......KWWWWWWWWWWWgK...",
+    ".......KWWWWWWWWWWWWK...",
+    "......KWWWWWWWWWWWWWgK..",
+    "......KWWWWWWWWWWWWWgK..",
+    "......KWWWWWWWWWWWWWgK..",
+    "......KWWWWWWWWWWWWWgK..",
+    "......KWWWWWWWWWWWWWgK..",
+    ".......KWWWWWWWWWWWgK...",
+    "........KggWWWWWWggK....",
+    "......KKWKKKKKKKKKK.....",
+    ".....KWWWWKppYYpmK......",
+    "....KWWWWWWKmOOmKWK.....",
+    "....KWWWWWWWgKKgWWK.....",
+    "....KWWWgggWWWWWWgK.....",
+    "....KWgWWWWKWWWKgWK.....",
+    ".....KgWWWWKWWgKWWK.....",
+    "......KKKKKKKKKKKKK.....",
   ];
   const H = SKULL.length;
-  /* the ears hang beside the head, drooping outward: 6 wide, drawn at columns 0 and 21 of a 27-wide sprite, from row 10 down */
-  const LOP_L = ["...KKK", "..KWWW", ".KWppK", ".KWppK", "KWppgK", "KWppgK", "KWpgK.", "KWggK.", ".KKK.."];
+  // Folded ears hug the smaller cheeks.
+  const LOP_L = ["..KKK.", ".KWWWK", ".KWppK", "KWppgK", "KWppgK", "KWpgK.", "KWggK.", ".KKK.."];
   const LOP_R = LOP_L.map((r, y) => r.split("").reverse().join("").replace(/W/g, y > 1 ? "g" : "W"));
   /* the round cotton tail, drawn at (2, 18); the second frame sits a pixel higher */
   const PUFF = ["..KK..", ".KWWK.", "KWWWWK", "KWWWgK", ".KggK.", "..KK.."];
@@ -94,12 +94,11 @@ window.HB = window.HB || {};
       splay: [pad(dots(8) + "KWWWKWWKWWggK"), pad(dots(9) + "K".repeat(11))],
     };
   })();
-  /* drawn at (9, 12) relative to the body: covers both eyes */
+  /* drawn at (9, 13) relative to the body: covers both eyes */
   const SHADES = [
-    "KKKKKKKKKKKKK",
-    "KCKKK...KCKKK",
-    "KKKKK...KKKKK",
-    ".KKK.....KKK.",
+    "KKKKKKKKKKK",
+    "KCKKK.KCKKK",
+    ".KKK...KKK.",
   ];
   const CARROT = [
     "..KKKKK.KK",
@@ -127,22 +126,23 @@ window.HB = window.HB || {};
     return out;
   };
   const EYE = {
-    open: ["CKK", "KKK", "KKK"],
-    half: ["WWW", "KKK", "WKW"],
-    shut: ["WWW", "WWW", "KKK"],
-    happy: ["WWW", "WKW", "KWK"],
-    sleep: ["WWW", "KWK", "WKW"],
-    gt: ["KKW", "WKK", "KKW"],
-    lt: ["WKK", "KKW", "WKK"],
+    open: ["KK", "KK"],
+    half: ["WW", "KK"],
+    shut: ["WW", "KK"],
+    happy: ["KK", "WW"],
+    sleep: ["WW", "KK"],
+    gt: ["KW", "WK"],
+    lt: ["WK", "KW"],
   };
   const MOUTH = { smile: "WKKKW", open: "WKpKW", chew: "KKmKK" };
   const face = (o) => {
     const dx = o.dx || 0, [el, er] = Array.isArray(o.eyes) ? o.eyes : [o.eyes || "open", o.eyes || "open"];
-    const xl = 9 + dx, xr = 18 + dx, nx = 15 + dx, e = [];
-    EYE[el].forEach((r, j) => { for (let i = 0; i < 3; i++) e.push([xl + i, 12 + j, r[i]]); });
-    EYE[er].forEach((r, j) => { for (let i = 0; i < 3; i++) e.push([xr + i, 12 + j, r[i]]); });
-    const b = o.blush || "p";
-    for (let i = 0; i < 3; i++) e.push([xl - 1 + i, 15, b], [xr + 1 + i, 15, b]);
+    const xl = 11 + dx, xr = 17 + dx, nx = 15 + dx, e = [];
+    for (const [x, eye] of [[xl, el], [xr, er]]) {
+      EYE[eye].forEach((row, j) => [...row].forEach((ch, i) => e.push([x + i, 13 + j, ch])));
+    }
+    const blush = o.blush || "p";
+    e.push([xl - 1, 15, blush], [xl, 15, blush], [xr + 1, 15, blush], [xr + 2, 15, blush]);
     e.push([nx + (o.nose || 0), 15, "m"]);
     e.push([nx - 2, 15, "K"], [nx + 2, 15, "K"]);
     MOUTH[o.mouth || "smile"].split("").forEach((ch, i) => e.push([nx - 2 + i, 16, ch]));
@@ -158,8 +158,8 @@ window.HB = window.HB || {};
   const stretch = (g) => [...g.slice(0, 21), g[21], ...g.slice(21)];  // one row more: a stretch
   const flopped = (g) => {
     const out = g.map((r, y) => (y < 8 ? "" : y === 8 ? ".........KKKKKKKKKK" :
-      y === 9 ? ".......KKWWWWWWWWWWKK" : r).padEnd(27, "."));
-    return stamp(stamp(out, LOP_L, 0, 10), LOP_R, 21, 10);
+      y === 9 ? ".......KKWWWWWWWWWWKK" : r).padEnd(24, "."));
+    return stamp(stamp(out, LOP_L, 2, 10), LOP_R, 20, 10);
   };
 
   const variants = {};
@@ -369,9 +369,9 @@ window.HB = window.HB || {};
       head: 15,                              // x of the face centre (a pixel right of the head's centre: the three-quarter turn)
       mouth: { right: 15, left: 8 },         // x of the mouth from the body's left edge, by facing
       carry: { right: 14, left: 7, y: 19 },  // where a carried ball is drawn
-      hat: { x: 11, y: 1 },                  // between the ears
+      hat: { x: 11, y: 2 },                  // between the ears
       crown: { x: 10, y: 5 },                // in front of the ear roots, resting on the head
-      shades: { x: 9, y: 12 },
+      shades: { x: 9, y: 13 },
       tail: { x: 2, y: 18 },
       legs: { y: 24, sleepY: 24 },
       hit: { x: -2, y: 0, w: 28, h: 28 },    // tap box around the body
@@ -381,13 +381,13 @@ window.HB = window.HB || {};
       cheer: { dy: -12 },                    // "crowned" text above the ears
       snore: { dx: 6, dy: 10 },              // sleep Z, beside the head
       crumbs: { x: 17, y: 18 },              // bits that fly while eating
-      hatLanding: { dx: -4, dy: 1 },         // where a flying hat lands, from the head x and body top
+      hatLanding: { dx: -4, dy: 2 },         // where a flying hat lands, from the head x and body top
       treatStop: 17,                         // how far left of a treat it stops to eat
     },
 
     // The partner uses the engine blink instead of pose().
     face: {
-      eyes: { xs: [9, 10, 18, 19], y: 12, lid: "W" },
+      eyes: { xs: [11, 17], y: 13, lid: "W" },
       mouth: { xs: [15], y: 16, open: ["K", "K"] },
     },
 
