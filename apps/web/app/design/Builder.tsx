@@ -8,7 +8,7 @@ import { CollageEditor } from "./CollageEditor";
 import { LockFields } from "./LockFields";
 import { Preview } from "./Preview";
 import { Field } from "./fields";
-import { DRAFT_KEY, KINDS, MAX_PARAGRAPHS, applyPicks, defaultDraft, defaultLetter, draftReducer, emptyCollage, loadDraft, picksFromQuery, serializeDraft, validate, type CollageReward, type Draft, type LetterReward, type PreviewMode } from "./draft";
+import { DRAFT_KEY, KINDS, MAX_PARAGRAPHS, applyPicks, applyText, defaultDraft, defaultLetter, draftReducer, emptyCollage, loadDraft, picksFromQuery, serializeDraft, textFromQuery, validate, type CollageReward, type Draft, type LetterReward, type PreviewMode } from "./draft";
 import { useAssetCleanup } from "./useAssetCleanup";
 import { requestCheckout } from "./checkout";
 import { useCardSave, type SaveStatus } from "./useCardSave";
@@ -43,16 +43,17 @@ export function Builder({ signedIn, card }: { signedIn: boolean; card: BuilderCa
   const [loaded, setLoaded] = useState(false);
   const [mode, setMode] = useState<PreviewMode>("party");
 
-  // Load the saved draft after hydration (the server cannot see localStorage), then apply the landing page's picks.
+  // Load the saved draft after hydration (the server cannot see localStorage), then apply the landing page's picks and text.
   // A card from the server is already in the reducer. Either way the preview waits until here, so its
   // `hb:ready` listener exists before the iframe loads.
   useEffect(() => {
     if (card) return setLoaded(true);
-    dispatch({ type: "replace", draft: applyPicks(loadDraft(read()), picksFromQuery(new URLSearchParams(location.search))) });
+    const query = new URLSearchParams(location.search);
+    dispatch({ type: "replace", draft: applyText(applyPicks(loadDraft(read()), picksFromQuery(query)), textFromQuery(query)) });
     setLoaded(true);
   }, [card]);
 
-  // Drop the picks from the URL once they are in the draft, so a reload does not apply them again.
+  // Drop the picks and text from the URL once they are in the draft, so a reload does not apply them again.
   useEffect(() => {
     if (loaded && !card && location.search) history.replaceState(null, "", location.pathname);
   }, [loaded, card]);

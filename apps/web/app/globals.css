@@ -311,6 +311,13 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 @keyframes march { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
 @keyframes node-pop { 0% { transform: scale(1); } 50% { transform: scale(1.35); } 100% { transform: scale(1); } }
 .island .picker-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(8px, 1.6vw, 14px); }
+.theirs-fields { display: grid; gap: 14px; }
+/* The engine sets body in Press Start 2P and loads after this file, so the island names its own faces: labels in the display face, notes and counters in the reading face. */
+.make-theirs .field label { font: 10px/1.5 var(--font-display); }
+.make-theirs .note, .make-theirs .field-error { font: var(--t-small) / 1.4 var(--font-body); }
+.make-theirs .note { color: var(--ink); }
+.make-theirs .field-error { color: #a31f5a; }
+.theirs-wish { display: grid; gap: 10px; justify-items: start; margin-top: 16px; }
 .island .picker legend { float: none; padding: 6px 12px; margin-bottom: 16px; background: var(--cream); box-shadow: var(--frame); }
 
 /* the castle: a sunset field at the end of the trail */
@@ -350,6 +357,7 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
   .island .pack { padding: 5px; gap: 6px; }
   .island .pack-name { font: 600 14px/1.2 var(--font-body); }
   .overworld .btn-big { min-height: 48px; display: inline-flex; align-items: center; }
+  .overworld .device-switch .btn, .overworld .theirs-wish .btn { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
 }
 
 @media (prefers-reduced-motion: reduce) {

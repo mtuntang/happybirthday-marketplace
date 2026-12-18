@@ -60,6 +60,33 @@ export function applyPicks(draft: Draft, picks: Partial<Picks>): Draft {
   }, draft);
 }
 
+/** The recipient's name and the wish, as the landing page's inputs and its `/design` link carry them. */
+export type Words = { name: string; message: string };
+
+/** Apply text on top of a draft through the reducer's own actions. A field left out stays as it was. */
+export function applyText(draft: Draft, text: Partial<Words>): Draft {
+  const named = text.name === undefined ? draft : draftReducer(draft, { type: "name", name: text.name });
+  return text.message === undefined ? named : draftReducer(named, { type: "message", field: "body", text: text.message });
+}
+
+/**
+ * The landing page's card: the picks plus typed text, checked by `validate` like the builder's. A field that
+ * fails is left blank in `draft`, so the preview always gets a valid card, and its message is in `errors`.
+ */
+export function textDraft(picks: Picks, text: Words): { draft: Draft; errors: FieldErrors } {
+  const checked = validate(applyText(defaultDraft(picks), text));
+  if (checked.ok) return { draft: checked.draft, errors: {} };
+  const { errors } = checked;
+  return { draft: applyText(defaultDraft(picks), { name: errors["recipient.name"] ? "" : text.name, message: errors["message.body"] ? "" : text.message }), errors };
+}
+
+/** The text in a URL query (`?name=...&message=...`). It is untrusted like any typing: a field that fails validation is dropped. */
+export function textFromQuery(params: URLSearchParams): Partial<Words> {
+  const asked = { name: params.get("name") ?? "", message: params.get("message") ?? "" };
+  const { errors } = textDraft(defaultPicks(), asked);
+  return { ...(asked.name && !errors["recipient.name"] && { name: asked.name }), ...(asked.message && !errors["message.body"] && { message: asked.message }) };
+}
+
 export function defaultDraft(picks: Picks = defaultPicks()): Draft {
   return {
     v: 1,
