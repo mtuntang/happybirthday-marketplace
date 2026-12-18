@@ -1,6 +1,7 @@
 "use client";
 import type { CardSpec } from "@hbm/spec";
 import { useEffect, useRef, useState } from "react";
+import { DeviceFrame, DeviceSwitch, type Device } from "../../components/DeviceFrame";
 import { previewSpec, type PreviewMode } from "./draft";
 
 const DEBOUNCE_MS = 400;
@@ -15,7 +16,7 @@ function useDebounced<T>(value: T, ms: number): T {
   return settled;
 }
 
-type EngineWindow = Window & { HB?: { game?: unknown } };
+type EngineWindow = Window & { HB?: { game?: unknown; ui?: { openCard: () => void } } };
 const isBooted = (frame: HTMLIFrameElement | null | undefined) => Boolean((frame?.contentWindow as EngineWindow | null | undefined)?.HB?.game);
 
 // An ordered dither: the 4 x 4 Bayer matrix at 8 px a cell. Step k shows every cell ranked below k.
@@ -41,12 +42,18 @@ function dither(): string[] {
  * boots behind it, then the next one dithers in over it, so an edit never blanks the preview.
  */
 /** `bare` is the landing page's level window: no screen switch or note, and the engine skips its title screen (`?attract`). */
-export function Preview({ spec, mode, onMode, bare = false }: { spec: CardSpec; mode: PreviewMode; onMode: (mode: PreviewMode) => void; bare?: boolean }) {
+export function Preview({ spec, mode, onMode, bare = false, wishRequest = 0 }: { spec: CardSpec; mode: PreviewMode; onMode: (mode: PreviewMode) => void; bare?: boolean; wishRequest?: number }) {
+  const [device, setDevice] = useState<Device>("desktop");
+  useEffect(() => {
+    if (matchMedia("(max-width: 560px)").matches) setDevice("phone");
+  }, []);
+
   const src = bare ? "/play/?preview&attract" : "/play/?preview";
   const canLock = spec.lock.password !== null;
   const shown: PreviewMode = canLock ? mode : "party";
 
-  const settled = useDebounced(JSON.stringify(spec), DEBOUNCE_MS);
+  const latest = JSON.stringify(spec);
+  const settled = useDebounced(latest, DEBOUNCE_MS);
   const payload = JSON.stringify(previewSpec(JSON.parse(settled) as CardSpec, shown));
 
   const [onScreen, setOnScreen] = useState(payload);
@@ -69,6 +76,19 @@ export function Preview({ spec, mode, onMode, bare = false }: { spec: CardSpec; 
 
   const [bootedFor, setBootedFor] = useState<string | null>(null);
   const booting = bootedFor !== payload;
+
+  // An immediate click after typing must wait for the new wish, including the dissolve.
+  const opened = useRef(0);
+  useEffect(() => {
+    if (opened.current === wishRequest || booting || next || latest !== settled) return;
+    const frame = stage.current?.querySelector("iframe");
+    const ui = (frame?.contentWindow as EngineWindow | null)?.HB?.ui;
+    if (ui) {
+      opened.current = wishRequest;
+      ui.openCard();
+    }
+  }, [wishRequest, booting, next, latest, settled]);
+
   useEffect(() => {
     let raf = 0;
     let dissolve: Animation | null = null;
@@ -119,26 +139,31 @@ export function Preview({ spec, mode, onMode, bare = false }: { spec: CardSpec; 
   }, []);
 
   return (
-    <section className="preview" aria-label="Live preview">
-      {!bare && (
-      <div className="preview-bar" role="group" aria-label="Preview screen">
-        <button type="button" className="btn" aria-pressed={shown === "party"} onClick={() => onMode("party")}>
-          Party
-        </button>
-        <button type="button" className="btn" aria-pressed={shown === "lock"} disabled={!canLock} onClick={() => onMode("lock")}>
-          Lock screen
-        </button>
-      </div>
-      )}
-      <div className="preview-stage" ref={stage}>
-        {[onScreen, next].map((p) =>
-          p === null ? null : p === next ? (
-            <iframe key={p} ref={nextFrame} data-payload={p} className="preview-frame preview-next" title="Next card preview" aria-hidden tabIndex={-1} src={src} />
-          ) : (
-            <iframe key={p} data-payload={p} className="preview-frame" title="Live card preview" src={src} />
-          ),
+    <section className={bare ? "preview level-window" : "preview"} data-device={device} aria-label="Live preview">
+      <div className={bare ? "level-bar" : "preview-bar"}>
+        {bare ? <span>Live demo</span> : (
+          <div className="preview-modes" role="group" aria-label="Preview screen">
+            <button type="button" className="btn" aria-pressed={shown === "party"} onClick={() => onMode("party")}>
+              Party
+            </button>
+            <button type="button" className="btn" aria-pressed={shown === "lock"} disabled={!canLock} onClick={() => onMode("lock")}>
+              Lock screen
+            </button>
+          </div>
         )}
+        <DeviceSwitch device={device} onChange={setDevice} />
       </div>
+      <DeviceFrame device={device}>
+        <div className="preview-stage" ref={stage}>
+          {[onScreen, next].map((p) =>
+            p === null ? null : p === next ? (
+              <iframe key={p} ref={nextFrame} data-payload={p} className="preview-frame preview-next" title="Next card preview" aria-hidden tabIndex={-1} src={src} />
+            ) : (
+              <iframe key={p} data-payload={p} className="preview-frame" title="Live card preview" src={src} />
+            ),
+          )}
+        </div>
+      </DeviceFrame>
       {!bare && <p className="note">{canLock ? "Party skips the lock so you can see the card without typing the password." : "Set a password to preview the lock screen."}</p>}
     </section>
   );

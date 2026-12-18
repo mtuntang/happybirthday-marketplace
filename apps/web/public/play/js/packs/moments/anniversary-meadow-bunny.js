@@ -44,7 +44,7 @@ window.HB = window.HB || {};
       const timers = [];
       const after = (s, fn) => timers.push({ s, fn });
       const cx = () => Math.round(env.LW * 0.5);
-      const spread = () => Math.min(32, env.LW * 0.13);
+      const spread = () => 18;
       const tufts = [-1, -0.7, -0.35, -0.1, 0.2, 0.45, 0.75, 1, 0.05].map((f, i) => ({ f, dy: [3, 7, 2, 8, 4, 8, 3, 6, 11][i], state: "fresh" }));
       const tx = (u) => Math.round(cx() + u.f * spread());
       const ty = (u) => FEET + u.dy - 4;

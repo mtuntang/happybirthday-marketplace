@@ -20,7 +20,7 @@ const SIZE = { width: 384, height: 216 };
 /** The art's own pixel grid per kind, and the whole-number scale that brings it to SIZE. */
 const FRAME = {
   character: { w: 48, h: 27, scale: 8 },
-  occasion: { w: 64, h: 36, scale: 6 },
+  occasion: { w: 96, h: 54, scale: 4 },
   scenery: { w: 192, h: 108, scale: 2 },
 } as const;
 const DIRS = { character: "characters", occasion: "occasions", scenery: "sceneries" } as const;
@@ -99,9 +99,8 @@ function drawThumb({ kind, frame }: { kind: string; frame: { w: number; h: numbe
     run.drawFront(wc, 0);
     ctx.drawImage(world, 0, 0); // the top `frame.h` rows: sky down to the first grass
   } else {
-    // The occasion's table and centerpiece with its candles lit, and the hat it gives the character at 2x.
-    // The table's legs run off the bottom edge to leave room for the flames.
-    const table = { x: 8, y: 30 };
+    // Leave room above the new cakes for the flames and centre the hat beside them.
+    const table = { x: 12, y: frame.h - 9 };
     const cp = occasion.centerpiece.layout(table);
     fill("C");
     const bg = ctx.getImageData(0, 0, 1, 1).data;
@@ -112,8 +111,9 @@ function drawThumb({ kind, frame }: { kind: string; frame: { w: number; h: numbe
       HB.draw(ctx, occasion.sprites.flame[0], c.x + Math.floor(c.w / 2) - 2, c.y - 5);
     }
     const hat = HB.compileSprite(occasion.hat.sprite);
-    ctx.imageSmoothingEnabled = false; // doubling must keep square pixels
-    ctx.drawImage(hat, 0, 0, hat.width, hat.height, 48, table.y - 2 - hat.height * 2, hat.width * 2, hat.height * 2);
+    ctx.imageSmoothingEnabled = false;
+    const w = hat.width * 3, h = hat.height * 3;
+    ctx.drawImage(hat, Math.round(frame.w * 0.75 - w / 2), Math.round((frame.h - h) / 2), w, h);
     const top = ctx.getImageData(0, 0, frame.w, 1).data;
     for (let i = 0; i < top.length; i += 4)
       if (top[i] !== bg[0] || top[i + 1] !== bg[1] || top[i + 2] !== bg[2]) throw new Error(`occasion ${occasion.id} touches the top edge: its centerpiece does not fit`);

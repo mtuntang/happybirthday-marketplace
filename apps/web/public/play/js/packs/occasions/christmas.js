@@ -50,12 +50,12 @@ window.HB = window.HB || {};
   ];
 
   /* ==========================================================================
-     THE BUCHE DE NOEL, 30 x 17: a chocolate log lying on its plate, bark ridges down its
+     THE BUCHE DE NOEL, 36 x 23: a chocolate log lying on its plate, bark ridges down its
      length, a swirl of sponge and cream on the cut end at the right, powdered sugar along the
      top, a holly sprig on the end, two meringue mushrooms in front. Light from the top-left.
      The candles stand on the top edge (row LOG_TOP).
      ========================================================================== */
-  const LOG_W = 30, LOG_H = 17, LOG_TOP = 5;
+  const LOG_W = 36, LOG_H = 23, LOG_TOP = 5;
   const HOLLY = [
     "KKK.KKK.",
     "KLGKGGTK",
@@ -74,18 +74,18 @@ window.HB = window.HB || {};
   const MUSHROOM_SMALL = MUSHROOM.slice(0, 3).concat(MUSHROOM.slice(4));
   function buildLog() {
     const g = Array.from({ length: LOG_H }, () => Array(LOG_W).fill("."));
-    const CAPX = 25, CAPY = 10.5, CRX = 4.6, CRY = 6;
+    const CAPX = 29, CAPY = 13.5, CRX = 6.8, CRY = 9;
     const norm = (x, y) => [(x - CAPX) / CRX, (y - CAPY) / CRY];
     const inCap = (x, y) => { const [a, b] = norm(x, y); return a * a + b * b <= 1; };
     const inEnd = (x, y) => { const a = (x - 5) / 3, b = (y - CAPY) / CRY; return a * a + b * b <= 1; };
-    const inBody = (x, y) => y >= LOG_TOP && y <= LOG_TOP + 11 && ((x >= 5 && x <= CAPX) || (x < 5 && inEnd(x, y)));
+    const inBody = (x, y) => y >= LOG_TOP && y < LOG_H && ((x >= 5 && x <= CAPX) || (x < 5 && inEnd(x, y)));
     const inLog = (x, y) => x >= 0 && y >= 0 && x < LOG_W && y < LOG_H && (inBody(x, y) || inCap(x, y));
     const nb = [[1, 0], [-1, 0], [0, 1], [0, -1]];
     for (let y = 0; y < LOG_H; y++) for (let x = 0; x < LOG_W; x++) {
       if (!inLog(x, y)) continue;
       const r = y - LOG_TOP;
       let ch;
-      if (inCap(x, y) && x >= 21) {
+      if (inCap(x, y) && x >= 22) {
         // the cut end: a spiral of sponge and cream wound up in chocolate
         const [a, b] = norm(x, y), d = Math.hypot(a, b), ang = Math.atan2(b, a) / (Math.PI * 2);
         const s = (((d * 2.3 + ang) % 1) + 1) % 1;
@@ -93,7 +93,9 @@ window.HB = window.HB || {};
         if (d <= 0.8 && d >= 0.2 && s >= 0.52 && (x + y) % 3 === 0) ch = "j";
       } else {
         // the bark: light on top, dark underneath, ridges running along the log
-        ch = r <= 1 ? "q" : r >= 10 ? "x" : "j";
+        ch = r <= 1 ? "q" : r >= 15 ? "x" : "j";
+        if (r === 12 && (x + 2) % 10 < 7) ch = "x";
+        if (r === 13 && (x + 2) % 10 < 7) ch = "q";
         if (r === 4 && (x + 1) % 8 < 5) ch = "x";
         if (r === 5 && (x + 1) % 8 < 5 && x > 4) ch = "q";
         if (r === 8 && (x + 5) % 9 < 5) ch = "x";
@@ -108,24 +110,23 @@ window.HB = window.HB || {};
       else if (inCap(x, y) && x <= CAPX && nb.some(([dx, dy]) => !inCap(x + dx, y + dy))) g[y][x] = "x";
     }
     // powdered sugar: drifts along the top and a dusting on the sides
-    const drift = [0, 1, 2, 1, 0, 2, 1, 1, 2, 0, 1, 2, 1, 0, 1, 2, 2, 1];
-    for (let x = 5; x <= 21; x++) {
-      const d = drift[x - 5];
-      if (d === 2) g[LOG_TOP][x] = "W";
-      g[LOG_TOP + 1][x] = d >= 1 ? "W" : "g";
-      if (d === 2) { g[LOG_TOP + 2][x] = "W"; g[LOG_TOP + 3][x] = "g"; }
-    }
+    const drift = [0, 1, 2, 1, 0, 0, 1, 1, 3, 2, 1, 0, 0, 1, 2, 1, 0, 1, 2, 2, 1, 0, 0];
+    drift.forEach((depth, i) => {
+      const x = i + 4;
+      for (let y = 1; y <= depth + 2; y++) g[LOG_TOP + y][x] = y === depth + 2 ? "g" : "W";
+    });
     // a knot where a branch was sawn off
     [[17, 10, "x"], [18, 10, "x"], [19, 10, "x"], [16, 11, "x"], [17, 11, "q"], [18, 11, "q"], [19, 11, "x"], [20, 11, "x"], [17, 12, "x"], [18, 12, "x"], [19, 12, "x"]].forEach(([x, y, ch]) => { g[y][x] = ch; });
     const put = (sprite, ox, oy) => sprite.forEach((row, dy) => row.split("").forEach((ch, dx) => { if (ch !== ".") g[oy + dy][ox + dx] = ch; }));
-    put(HOLLY, 22, 1);
-    put(MUSHROOM, 3, 11);
-    put(MUSHROOM_SMALL, 8, 12);
+    put(HOLLY, 26, 2);
+    put(HOLLY, 12, 14);
+    put(MUSHROOM, 3, LOG_H - MUSHROOM.length);
+    put(MUSHROOM_SMALL, 8, LOG_H - MUSHROOM_SMALL.length);
     return g.map((r) => r.join(""));
   }
   const LOG = buildLog();
   // a wide plate, a little longer than the log
-  const PLATE = ["K" + "W".repeat(30) + "K", ".K" + "g".repeat(28) + "K."];
+  const PLATE = ["K" + "W".repeat(36) + "K", ".K" + "g".repeat(34) + "K."];
 
   /* Santa's sleigh and one reindeer, side view facing RIGHT (40x15). The rope ties
      on at the back (left edge); the runners leave a trail of star dust. */
@@ -678,26 +679,26 @@ window.HB = window.HB || {};
        digit, none given 5. They stand on the log's top edge (LOG_TOP). */
     centerpiece: {
       layout(table) {
-        const plate = { x: table.x + 2, y: table.y - 2 };
+        const plate = { x: table.x - 1, y: table.y - 2 };
         const log = { x: plate.x + 1, y: plate.y - (LOG_H - 1) };
         return { anchor: log, parts: [{ sprite: PLATE, ...plate }, { sprite: LOG, ...log }] };
       },
-      hit: { x: -1, y: 0, w: 32, h: 20 },
+      hit: { x: -1, y: 0, w: 38, h: LOG_H },
       candles(age, anchor) {
         const cx = anchor.x, cy = anchor.y, out = [];
         if (age && age >= 8) {
           // number candles, one per digit
           const digits = String(age).slice(0, 3).split("");
           const w = digits.length * 7 - 1;
-          const x0 = Math.round(cx + 13 - w / 2);
-          digits.forEach((d, i) => out.push({ kind: "digit", ch: d, x: x0 + i * 7, y: cy + LOG_TOP - 7, w: 6, color: i % 2 ? "G" : "R", lit: true }));
+          const x0 = Math.round(cx + 15 - w / 2);
+          digits.forEach((d, i) => out.push({ kind: "digit", ch: d, x: x0 + i * 7, y: cy + LOG_TOP - 10, w: 6, color: i % 2 ? "G" : "R", lit: true }));
         } else {
           const n = age || 5;
           const stripes = ["R", "G", "Y", "m", "L", "S", "O"];
-          const slot = 18 / n;
+          const slot = 22 / n;
           for (let i = 0; i < n; i++) {
             const x = cx + 4 + Math.floor(slot * (i + 0.5)) - 1;
-            out.push({ kind: "stick", x, y: cy + LOG_TOP - 3, w: 2, color: stripes[i % stripes.length], lit: true });
+            out.push({ kind: "stick", x, y: cy + LOG_TOP - 5, w: 2, color: stripes[i % stripes.length], lit: true });
           }
         }
         return out;

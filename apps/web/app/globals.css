@@ -62,7 +62,7 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .pack:has(input:checked) { background: var(--bubblegum); box-shadow: var(--frame), 0 0 0 6px var(--rose), inset 3px 3px 0 0 #fff; }
 .pack:has(input:focus-visible) { outline: 3px dashed var(--cornflower); outline-offset: 8px; }
 .pack-thumb { width: 100%; height: auto; aspect-ratio: 16 / 9; image-rendering: pixelated; background: var(--ice); }
-.pack-name { font: 10px/1.4 var(--font-display); }
+.pack-name { font: 600 16px/1.2 var(--font-body); }
 /* A pick lands with a three-frame hop, the way the engine's sprites move. */
 .pack:has(input:checked) .pack-thumb { animation: hop 300ms steps(3) both; }
 @keyframes hop { 0% { transform: translateY(0); } 40% { transform: translateY(-6px); } 100% { transform: translateY(0); } }
@@ -171,40 +171,34 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 
 /* ---- preview ---- */
 .preview { display: grid; gap: 10px; min-width: 0; }
-.preview-bar { display: flex; flex-wrap: wrap; gap: 12px; }
-/* The card on screen and the next one share a cell; the next one boots invisible, then dithers in (Preview.tsx). */
-.preview-stage { display: grid; min-width: 0; }
-.preview-stage > iframe { grid-area: 1 / 1; }
+.preview-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.preview-modes { display: flex; gap: 10px; }
+.preview-bar .btn { font-size: 9px; padding: 9px 10px; }
 .preview-next { opacity: 0; pointer-events: none; mask-size: 32px 32px; mask-repeat: repeat; }
-.preview-frame {
-  display: block;
-  width: 100%;
-  height: min(72dvh, 560px);
-  border: 0;
-  background: var(--bubblegum);
-  box-shadow: var(--frame), 0 0 0 6px var(--cream), 0 0 0 9px var(--ink);
-  margin: 6px 0;
-}
+.preview-frame { display: block; border: 0; background: var(--bubblegum); }
 
 /* Phones: the preview sits above the form (it comes first in the DOM). Desktop: beside it. */
 @media (min-width: 900px) {
-  .builder { grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 44px; }
+  .builder { width: min(100%, 1500px); grid-template-columns: minmax(380px, 2fr) minmax(0, 3fr); gap: 36px; }
   .builder .preview { grid-column: 2; grid-row: 1; position: sticky; top: 16px; }
   .builder .form { grid-column: 1; grid-row: 1; }
-  .preview-frame { height: min(78dvh, 640px); }
+  .builder .device-slot { height: min(70dvh, 660px, 38vw); }
+  .builder [data-device="phone"] .device-slot { height: min(78dvh, 872px); }
+  .builder .picker-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 /* Phones: a 560px preview would push the form below the fold. Keep a short one stuck to the top, so a buyer typing a name sees the card change. */
 @media (max-width: 899px) {
-  .builder .preview { position: sticky; top: 0; z-index: 5; gap: 4px; margin: 0 calc(-1 * var(--gutter)); padding: 6px var(--gutter) 4px; background: var(--bubblegum); }
-  .builder .preview-frame { height: min(30dvh, 230px); margin: 4px 0; }
-  .builder .preview-bar { gap: 8px; }
-  .builder .preview-bar .btn { font-size: 9px; padding: 7px 8px; }
+  .builder .preview { position: sticky; top: 0; z-index: 5; gap: 10px; margin: 0 calc(-1 * var(--gutter)); padding: 6px var(--gutter) 6px; background: var(--bubblegum); }
+  .builder .device-slot { height: min(32dvh, 266px); }
+  .builder .preview-bar { gap: 10px; }
+  .builder .preview-bar .btn { font-size: clamp(7px, 2vw, 9px); padding: 7px 6px; }
+  .builder .form :is(input, textarea, button, select) { scroll-margin-top: calc(min(32dvh, 266px) + 72px); }
   .builder .preview .note { display: none; }
 }
 
 @media (max-width: 560px) {
-  .picker-grid { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 12px; }
+  .picker-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
   .field textarea { min-height: calc(4 * 1.45em + 20px); } /* four lines of a letter, not two */
 }
 
@@ -219,10 +213,10 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 
 /* ==========================================================================
    Landing: the overworld map. A night-sky title screen, a level window with the
-   real card playing, a trail across one island per pack list, and the castle.
+   real card playing, a wish editor and pack choices, and the castle.
    ========================================================================== */
 
-.overworld { display: block; }
+.overworld { display: block; font-family: var(--font-body); }
 .world { display: grid; grid-template-columns: minmax(0, 1fr); }
 
 /* the title screen: plum sky with pixel stars, joined to the plum header above it */
@@ -249,17 +243,17 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .coin-face { width: 20px; height: 20px; background: var(--butter); box-shadow: var(--frame), inset -4px -4px 0 0 #e8c95c, inset 4px 4px 0 0 #fff8d6; }
 
 /* the level window: the real card, framed like a game screen */
-.level-window { background: var(--ink); padding: 0 var(--gutter) 12px; z-index: 5; position: sticky; top: 0; }
-.level-bar { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 12px; color: var(--cream); font: 9px/1.6 var(--font-display); padding: 8px 0 2px; }
-.level-name { font: var(--t-small) var(--font-body); color: var(--butter); }
-.level-window .preview-frame { background: var(--bubblegum); }
+.level-window { gap: 0; background: var(--ink); padding: 0 var(--gutter) 12px; z-index: 5; position: sticky; top: 0; }
+.level-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--cream); font: 10px/1.6 var(--font-display); padding: 12px 0 14px; }
+.try-demo { color: var(--cream); justify-self: start; font-weight: 600; }
+.try-demo:hover { color: var(--butter); }
 
 /* Phone or Desktop: the engine is laid out for that screen's real viewport (DeviceFrame sets --vw, --vh, --pad,
    --stand and --s), and the frame scales it to fit the slot. Only size and transform change, so the card keeps playing. */
-.device-switch { display: flex; gap: 8px; padding: 2px 0 10px; }
+.device-switch { display: flex; gap: 12px; }
 .device-switch .btn { font-size: 9px; padding: 8px 10px; }
-.device-slot { display: grid; place-items: center; height: min(30dvh, 250px); }
-.level-window[data-device="phone"] .device-slot { height: min(42dvh, 360px); }
+.device-slot { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); place-items: center; height: min(40dvh, 390px); }
+.level-window[data-device="phone"] .device-slot { height: min(46dvh, 400px); }
 .device { position: relative; padding: var(--pad); margin-bottom: var(--stand); }
 .device[data-device="phone"] { background: var(--cornflower); box-shadow: var(--frame), inset 4px 4px 0 0 var(--periwinkle), inset -4px -4px 0 0 #3d5ac0; animation: device-in-a 300ms steps(3) both; }
 .device[data-device="desktop"] { background: var(--cream); box-shadow: var(--frame), inset 4px 4px 0 0 #fff, inset -4px -4px 0 0 var(--lavender); animation: device-in-b 300ms steps(3) both; }
@@ -270,7 +264,6 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .device[data-device="desktop"]::before, .device[data-device="desktop"]::after { content: ""; position: absolute; left: 50%; background: var(--lavender); box-shadow: var(--frame); transform: translateX(-50%); }
 .device[data-device="desktop"]::before { top: 100%; width: 36px; height: 12px; }
 .device[data-device="desktop"]::after { top: calc(100% + 12px); width: 104px; height: 10px; background: var(--lilac); }
-.device .preview { display: block; }
 .device .preview-stage { position: relative; display: block; width: calc(var(--vw) * var(--s)); height: calc(var(--vh) * var(--s)); overflow: hidden; background: var(--ink); box-shadow: var(--frame); }
 .device .preview-frame { position: absolute; top: 0; left: 0; width: var(--vw); height: var(--vh); margin: 0; box-shadow: none; transform: scale(var(--s)); transform-origin: 0 0; }
 @keyframes device-in-a { from { transform: translateY(8px); } to { transform: none; } }
@@ -293,32 +286,30 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .map::before { --edge: var(--ink); }
 .map-title { font: var(--t-title) / 1.3 var(--font-display); color: var(--cream); text-shadow: var(--outline-3); margin-bottom: clamp(28px, 4vw, 44px); }
 
-.trail { --gap: clamp(40px, 6vw, 64px); --node: 26px; list-style: none; display: grid; gap: var(--gap); padding-left: calc(var(--node) + 30px); position: relative; }
-/* the unwalked trail: cream dashes */
-.trail::before { content: ""; position: absolute; left: calc(var(--node) / 2 - 3px); top: 0; bottom: 0; width: 6px; background: repeating-linear-gradient(to bottom, var(--cream) 0 12px, transparent 12px 24px); }
-.island {
-  position: relative;
-  padding: 18px 18px 22px;
-  background: var(--pistachio);
-  box-shadow: var(--frame), 0 0 0 9px var(--butter), 0 0 0 12px var(--ink), inset -6px -6px 0 0 var(--mint);
+.make-theirs { padding: 20px; background: var(--cream); box-shadow: var(--frame), inset -5px -5px var(--lavender); }
+.theirs-fields { display: grid; gap: 12px; }
+.make-theirs .field label { font: 11px/1.5 var(--font-display); }
+.make-theirs .note { color: var(--ink-soft); font-size: var(--t-small); line-height: 1.35; }
+.make-theirs .field-error:empty { display: none; }
+.make-theirs textarea { resize: vertical; }
+.theirs-wish { display: flex; align-items: center; flex-wrap: wrap; gap: 12px 20px; margin-top: 14px; }
+.theirs-wish .note { flex: 1 1 170px; }
+.demo-next { max-width: 50ch; margin-bottom: 16px; }
+.demo-picks { display: grid; gap: 22px; margin: 26px 0 34px; }
+.demo-picks .picker-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 1.6vw, 18px); }
+.demo-picks .pack-name { font: 600 17px/1.2 var(--font-body); }
+.demo-picks .picker legend { padding-bottom: 16px; }
+.map-title { scroll-margin-top: 24px; }
+@media (max-width: 999px) {
+  .map > * { max-width: 480px; margin-inline: auto; }
+  .map > .btn { display: block; width: fit-content; }
+  .map-title { scroll-margin-top: calc(min(46dvh, 400px) + 100px); }
+  .map :is(input, textarea, button, .pack) { scroll-margin-top: calc(min(46dvh, 400px) + 120px); }
+  .world:has(.make-theirs :focus) .level-window .device-slot { height: min(29dvh, 235px); }
 }
-/* its node on the trail */
-.island::before { content: ""; position: absolute; left: calc(-1 * (var(--node) + 30px)); top: 16px; width: var(--node); height: var(--node); background: var(--cream); box-shadow: var(--frame); z-index: 1; }
-/* the stretch of trail walked to reach it: rose dashes that march in, then hold */
-.island::after { content: ""; position: absolute; left: calc(-1 * (var(--node) / 2 + 33px)); top: calc(-1 * var(--gap) - 12px); height: calc(var(--gap) + 30px); width: 6px; background: repeating-linear-gradient(to bottom, var(--rose) 0 12px, transparent 12px 24px); clip-path: inset(0 0 100% 0); }
-.island[data-visited]::before { background: var(--butter); animation: node-pop 360ms steps(3) both; }
-.island[data-visited]::after { clip-path: inset(0); animation: march 480ms steps(4) both; }
-@keyframes march { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0); } }
-@keyframes node-pop { 0% { transform: scale(1); } 50% { transform: scale(1.35); } 100% { transform: scale(1); } }
-.island .picker-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(8px, 1.6vw, 14px); }
-.theirs-fields { display: grid; gap: 14px; }
-/* The engine sets body in Press Start 2P and loads after this file, so the island names its own faces: labels in the display face, notes and counters in the reading face. */
-.make-theirs .field label { font: 10px/1.5 var(--font-display); }
-.make-theirs .note, .make-theirs .field-error { font: var(--t-small) / 1.4 var(--font-body); }
-.make-theirs .note { color: var(--ink); }
-.make-theirs .field-error { color: #a31f5a; }
-.theirs-wish { display: grid; gap: 10px; justify-items: start; margin-top: 16px; }
-.island .picker legend { float: none; padding: 6px 12px; margin-bottom: 16px; background: var(--cream); box-shadow: var(--frame); }
+@media (min-width: 561px) and (max-width: 999px) {
+  .level-window[data-device="desktop"] .device-slot { height: min(48dvh, 480px); }
+}
 
 /* the castle: a sunset field at the end of the trail */
 .castle-gate {
@@ -340,26 +331,30 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 
 /* Desktop: the level window sits beside the title and the map, and follows the visitor down the trail. */
 @media (min-width: 1000px) {
-  .world { --aside: min(46vw, 640px); grid-template-columns: minmax(0, 1fr) var(--aside); }
+  .world { --aside: min(60vw, 1060px); grid-template-columns: minmax(0, 1fr) var(--aside); }
   .title-screen, .map { grid-column: 1 / -1; padding-right: calc(var(--aside) + 2 * var(--gutter)); }
   .title-screen { grid-row: 1; min-height: min(78dvh, 760px); align-content: center; }
   .map { grid-row: 2; }
+  .map > * { max-width: 510px; }
+  .map-title { font-size: clamp(18px, 2.1vw, 28px); }
+  .demo-picks .pack { padding: 5px; gap: 6px; }
+  .demo-picks .pack-name { font-size: clamp(13px, 1.2vw, 17px); }
   .level-window { grid-column: 2; grid-row: 1 / 3; align-self: start; top: 28px; margin: clamp(32px, 6vw, 80px) var(--gutter) 0 0; padding: 0 12px 12px; box-shadow: 0 0 0 4px var(--cream), 0 0 0 8px var(--ink); }
-  .level-window .device-slot { height: min(48dvh, 420px); }
-  .level-window[data-device="phone"] .device-slot { height: min(68dvh, 560px); }
-  .logo { font-size: clamp(56px, 6.8vw, 112px); }
+  .level-window .device-slot { height: min(72dvh, 660px, 37.5vw); }
+  .level-window[data-device="phone"] .device-slot { height: min(80dvh, 872px); }
+  .logo { font-size: clamp(52px, 5.6vw, 112px); }
   .castle-gate { grid-template-columns: minmax(0, 440px) minmax(0, 34rem); }
 }
 
-/* Phones: three tiles to an island leave no room for 10 px Press Start names, so the names drop to the reading face. */
+/* Keep all three choices side by side on small screens. */
 @media (max-width: 560px) {
-  .island { padding: 14px 12px 16px; }
-  .island .pack { padding: 5px; gap: 6px; }
-  .island .pack-name { font: 600 14px/1.2 var(--font-body); }
+  .make-theirs .field textarea { min-height: 0; }
+  .pack { padding: 5px; gap: 6px; }
+  .pack-name, .demo-picks .pack-name { font-size: clamp(12px, 3.6vw, 15px); }
   .overworld .btn-big { min-height: 48px; display: inline-flex; align-items: center; }
   .overworld .device-switch .btn, .overworld .theirs-wish .btn { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .start-btn, .device[data-device], .island[data-visited]::before, .island[data-visited]::after, .pack:has(input:checked) .pack-thumb { animation: none; }
+  .start-btn, .device[data-device], .pack:has(input:checked) .pack-thumb { animation: none; }
 }

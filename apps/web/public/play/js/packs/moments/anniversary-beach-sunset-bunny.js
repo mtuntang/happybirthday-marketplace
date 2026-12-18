@@ -46,7 +46,7 @@ window.HB = window.HB || {};
     id: "message-in-a-bottle",
     hint: "Psst... tap the bottle in the water",
     create(env) {
-      const { REDUCED, draw, dot, inBox, burst, sfx, hearts, banner, FEET, clamp } = env;
+      const { REDUCED, draw, dot, inBox, burst, sfx, hearts, FEET, clamp } = env;
       const hero = env.hero;
       const { anchors, face, height } = HB.pack.character;
       const pn = () => (env.partner && env.partner.present ? env.partner : null);
@@ -98,7 +98,6 @@ window.HB = window.HB || {};
         sfx.play([{ freq: 520, dur: 0.07, type: "square", vol: 0.06, slide: 700 }, { noise: true, freq: 1200, dur: 0.1, vol: 0.06, q: 0.8 }]);
         plink(sfx, BOX[3], 0.25); plink(sfx, BOX[5], 0.45, 0.08);
         burst(b.x + 2, b.y, 8, { colors: ["W", "Y", "p"], min: 8, max: 22, up: 18 });
-        banner("MESSAGE FOR YOU", "p", 2.6);
         env.momentFound();
         hero.say("!", 1.4); hero.jump();
         const p = pn(); if (p) { p.say("♥", 2.2); after(0.5, () => p.jump()); }
@@ -184,6 +183,8 @@ window.HB = window.HB || {};
         drawFront(ctx) {
           if (phase === "push") { const b = pos(); draw(ctx, BOTTLE, b.x, b.y); }
           if (cork) draw(ctx, ["KOK", "KOK"], Math.round(cork.x), Math.round(cork.y));
+        },
+        drawOverlay(ctx) {
           if (phase === "open" && openT >= 0) {
             const q = panel(), b = pos();
             const k = clamp((openT - 0.5) / (REDUCED ? 0.05 : 1.1), 0, 1);

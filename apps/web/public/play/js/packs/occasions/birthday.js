@@ -72,39 +72,39 @@ window.HB = window.HB || {};
     ["..Y.", ".YW.", "YWWY", "OYWO", ".OO."],
   ];
 
-  /* Cake: 24 x 13, built from rows so the right-edge shading stays exact. */
+  /* Strawberry shortcake. Each wedge has a berry in the cream layer.
+     The icing drips overlap the sponge. Light comes from the left. */
   function buildCake() {
-    const inner = 22;
-    const fill = (ch) => ch.repeat(inner);
-    const drips = [1, 7, 12, 17];
-    const withAt = (base, ch, cols) =>
-      base.split("").map((c, i) => (cols.includes(i) ? ch : c)).join("");
     const rows = [
-      fill("W"),                                   // top surface
-      "ppCppppYpppWppppCppYpp",                    // icing + sprinkles
-      withAt(fill("p"), "m", drips),               // icing, drip starts
-      withAt(fill("Y"), "p", drips),               // drips into sponge
-      withAt(fill("Y"), "p", [1, 12]),             // long drips
-      fill("Y"),
-      fill("W"),                                   // cream layer
-      fill("R"),                                   // jam
-      fill("Y"),
-      fill("Y"),
-      fill("O"),                                   // sponge underside
+      "W".repeat(32),
+      "WpWWSWWYWWpWWWGWWpWWYWWWSWWpWWWW",
+      "W".repeat(32),
+      "p".repeat(32),
+      "mpWppppmpWppppmpWppppmpWppppmpWp",
+      "YppmppmYppmppmYppmppmYppmppmYppm",
+      "YpmYpmYYpmYpmYYpmYpmYYpmYpmYYpmY",
+      "YYYYpYYYYYYpYYYYYYpYYYYYYpYYYYYY",
+      "Y".repeat(32),
+      "O".repeat(32),
+      "W".repeat(32),
+      "WWGGGLWW".repeat(4),
+      "WRRRRRmW".repeat(4),
+      "WRWRYRmW".repeat(4),
+      "WWRRRmWW".repeat(4),
+      "WWWmmWWW".repeat(4),
+      "m".repeat(32),
+      "Y".repeat(32),
+      "Y".repeat(32),
+      "O".repeat(32),
+      "pWWp".repeat(8),
     ];
-    const shade = { Y: "O", W: "g", R: "P", p: "m", O: "R", C: "S" };
-    const body = rows.map((r, y) => {
-      // right two columns are in shadow (light from top-left)
-      const chars = r.split("");
-      if (y > 0) {
-        for (const i of [inner - 2, inner - 1]) chars[i] = shade[chars[i]] || chars[i];
-      }
-      return "K" + chars.join("") + "K";
-    });
-    return ["." + "K".repeat(inner) + "."].concat(body, ["." + "K".repeat(inner) + "."]);
+    const shade = { Y: "O", W: "g", R: "m", p: "m", O: "R", m: "P" };
+    const body = rows.map((row) => "K" + row.slice(0, -3) + row.slice(-3).replace(/./g, ch => shade[ch] || ch) + "K");
+    const rim = "." + "K".repeat(32) + ".";
+    return [rim, ...body, rim];
   }
   const CAKE = buildCake();
-  const PLATE = ["K" + "W".repeat(26) + "K", ".K" + "g".repeat(24) + "K."];
+  const PLATE = ["K" + "W".repeat(34) + "K", ".K" + "g".repeat(32) + "K."];
   /* F-14 Tomcat, side view facing RIGHT (40x15): twin canted tails (the far
      one in lilac shadow), long radome nose, two-seat canopy, intake ramp,
      swept wing, twin nozzles at (0-2, 8-9). Pink tail flash for the party. */
@@ -343,23 +343,23 @@ window.HB = window.HB || {};
        1-7 stick candles, 8 or more one number candle per digit, none given 5. */
     centerpiece: {
       layout(table) {
-        const plate = { x: table.x + 4, y: table.y - 2 };
-        const cake = { x: table.x + 6, y: plate.y - 12 };
+        const plate = { x: table.x, y: table.y - 2 };
+        const cake = { x: table.x + 1, y: plate.y - (CAKE.length - 1) };
         return { anchor: cake, parts: [{ sprite: PLATE, ...plate }, { sprite: CAKE, ...cake }] };
       },
-      hit: { x: -2, y: -2, w: 28, h: 30 },
+      hit: { x: -1, y: 0, w: 36, h: CAKE.length },
       candles(age, anchor) {
         const cx = anchor.x, cy = anchor.y, out = [];
         if (age && age >= 8) {
           // number candles, one per digit
           const digits = String(age).slice(0, 3).split("");
           const w = digits.length * 8 - 2;
-          const x0 = Math.round(cx + 12 - w / 2);
+          const x0 = Math.round(cx + 17 - w / 2);
           digits.forEach((d, i) => out.push({ kind: "digit", ch: d, x: x0 + i * 8, y: cy - 10, w: 6, color: i % 2 ? "p" : "S", lit: true }));
         } else {
           const n = age || 5;
           const stripes = ["S", "p", "L", "Y", "C", "O", "m"];
-          const slot = 22 / n;
+          const slot = 32 / n;
           for (let i = 0; i < n; i++) {
             out.push({ kind: "stick", x: cx + 1 + Math.floor(slot * (i + 0.5)) - 1, y: cy - 6, w: 2, color: stripes[i % stripes.length], lit: true });
           }
@@ -443,7 +443,7 @@ window.HB = window.HB || {};
       startTitle: ["Happy", "Birthday!"],   // one entry per line of the title screen
       // `c` is the character pack, `s` the scenery pack
       stageLabel: (c, s) =>
-        `Pixel-art birthday party: ${c.look} in a party hat, a cake with candles, presents, balloons and ${s.label}. ` +
+        `Pixel-art birthday party: ${c.look} in a party hat, a strawberry shortcake with candles, presents, balloons and ${s.label}. ` +
         `An F-14 Tomcat flies by towing a birthday banner. Click things to interact; arrow keys walk the ${c.noun}, space jumps.`,
       flyerButton: "F-14 flyby",
       goalsIntro: "Finish <b>all</b> the party goals to unlock a special birthday reward!",

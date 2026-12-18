@@ -14,16 +14,14 @@ window.HB = window.HB || {};
 (function (HB) {
   "use strict";
 
-  /* tiny top hat, 6 wide and 8 tall like every hat, so it fits between a bunny's ears */
+  /* Gold tiara with a faceted heart. Shares the flower crown's eight-pixel band. */
   const HAT = [
-    ".KKKK.",
-    "KDDDPK",
-    "KDDDPK",
-    "KDDDPK",
-    "KpppmK",
-    "KDDDPK",
-    "KDDDPK",
-    "KKKKKK",
+    "..K..K..",
+    ".KpKKpK.",
+    "KKWppmKK",
+    "KYKmmKYK",
+    ".KOYYOK.",
+    "..KKKK..",
   ];
   /* flower crown: a pink and a white blossom on a leafy band */
   const CROWN = [
@@ -44,13 +42,9 @@ window.HB = window.HB || {};
     ["..Y.", ".YW.", ".WW.", "OYWO", ".OO."],
   ];
 
-  /* Wedding cake, 32 x 26: a tall stepped silhouette (the birthday cake is one wide drum). A wide
-     bottom tier with a pearl border and pink swags, a much narrower top tier with a ribbon, and a
-     sugar heart on top. The bottom tier's top surface is a two-row ledge (rows 18-19) on each side
-     of the top tier, 9 px wide: the candles stand there, flanking the tower, so the heart, both
-     tiers and every flame stay apart. Built from rows so the right-edge shading stays exact:
-     light from the top-left, the last two columns of every tier row but the top surface in shadow. */
-  const CAKE_W = 32, CAKE_H = 26, LEDGE = 18, TOP_X = 10, TOP_W = 12;
+  /* Three tiers of ivory fondant with a heart, gold trim and piped
+     garlands. The lower tier has two broad candle ledges. */
+  const CAKE_W = 36, CAKE_H = 34, LEDGE = 22;
   const SHADE = { W: "g", p: "m", Y: "O", R: "P", O: "R" };
   const HEART_TOPPER = [
     ".KKK..KKK.",
@@ -76,34 +70,41 @@ window.HB = window.HB || {};
         });
       });
     };
-    const rep = (unit, n) => unit.repeat(n);
-    tier(TOP_X, 7, TOP_W - 2, [
-      rep("W", 10),                              // top surface
-      rep("gW", 5),                              // pearl border
-      rep("W", 10),
-      rep("W", 10),
-      rep("W", 10),
-      rep("W", 10),
-      rep("W", 10),
-      rep("p", 10),                              // pink ribbon where the tier meets the ledge
-      rep("m", 10),
+    tier(12, 7, 10, [
+      "WWWWWWWWWW",
+      "gWgWgWgWgW",
+      "WWWWWWWWWW",
+      "pppppppppp",
+      "mmmmmmmmmm",
     ], 1);
-    tier(0, 17, 30, [
-      rep("W", 30),                              // the ledge the candles stand on (two rows deep)
-      rep("W", 30),
-      rep("gW", 15),                             // pearl border
-      "W" + rep("WpppppW", 4) + "W",             // pink swags, four of them
-      "W" + rep("WWpppWW", 4) + "W",
-      "W" + rep("WWWpWWW", 4) + "W",
-      rep("W", 30),
+    tier(10, 13, 14, [
+      "W".repeat(14),
+      "gW".repeat(7),
+      "WWWWppWWppWWWW",
+      "WWWWpmmmmpWWWW",
+      "WWWWppWWppWWWW",
+      "W".repeat(14),
+      "Y".repeat(14),
+    ], 1);
+    tier(0, LEDGE - 1, CAKE_W - 2, [
+      "W".repeat(34),
+      "W".repeat(34),
+      "gW".repeat(17),
+      "W" + "pWWWWWWp".repeat(4) + "W",
+      "W" + "mpWWWWpm".repeat(4) + "W",
+      "W" + "WmppppmW".repeat(4) + "W",
+      "W" + "WWmmmmWW".repeat(4) + "W",
+      "W".repeat(34),
+      "Y".repeat(34),
+      "O".repeat(34),
+      "Wg".repeat(17),
     ], 2);
-    // the heart on its pick, centred on the top tier and resting on its rim
-    HEART_TOPPER.forEach((row, r) => row.split("").forEach((ch, c) => { if (ch !== ".") grid[r][TOP_X + 1 + c] = ch; }));
+    HEART_TOPPER.forEach((row, r) => row.split("").forEach((ch, c) => { grid[r][13 + c] = ch; }));
     return grid.map((r) => r.join(""));
   }
   const CAKE = buildCake();
-  // a doily-edged plate, 34 wide, a little wider than the bottom tier
-  const PLATE = ["K" + "W".repeat(32) + "K", ".K" + "gW".repeat(15) + "K."];
+  // a doily-edged plate, 38 wide, a little wider than the bottom tier
+  const PLATE = ["K" + "W".repeat(36) + "K", ".K" + "gW".repeat(17) + "K."];
 
   /* Biplane, side view facing RIGHT (40x15): two cream wings with rose bands, a pilot
      with a streaming scarf, a heart on the fuselage and a spinning prop at the nose.
@@ -130,71 +131,81 @@ window.HB = window.HB || {};
      MINI GAMES only this occasion has (see the header of birthday.js for the Game shape)
      ========================================================================== */
 
-  /* Paper lantern, 7 x 9, with a painted heart and a tassel. Unlit it is lavender (see UNLIT). */
+  // Ribbed silk around a warm core, with a hanging loop, brass caps and tassel.
   const LANTERN = [
-    "..KKK..",
-    ".KYYYK.",
-    "KYWYYOK",
-    "KYmYmOK",
-    "KYYmYOK",
-    "KYYYYOK",
-    ".KOOOK.",
-    "..KKK..",
-    "...R...",
+    ".....KKK.....",
+    "....K...K....",
+    "...KKKKKKK...",
+    "...KYYYOOK...",
+    "..KRRRRRRRK..",
+    ".KROOYYYOORK.",
+    "KROYYWWWYYORK",
+    "KRRROOOOORRRK",
+    "KROYYWWWYYORK",
+    "KROYYWWWYYORK",
+    "KRRROOOOORRRK",
+    ".KROOYYYOORK.",
+    "..KRRRRRRRK..",
+    "...KYYYOOK...",
+    "...KKKKKKK...",
+    "......Y......",
+    ".....RmR.....",
+    ".....R.R.....",
   ];
-  const UNLIT = { Y: "g", O: "D", m: "D", R: "D" };
-  /* Wicker basket, 16 x 5, with a pink ribbon. Unlit lanterns peek out of it. */
   const BASKET = [
-    "KKKKKKKKKKKKKKKK",
-    "KYOYOYOpmYOYOYOK",
-    "KOYOYOYpmOYOYOYK",
-    "KYOYOYOpmYOYOYRK",
-    ".KKKKKKKKKKKKKK.",
+    "KKKKKKKKKKKKKKK",
+    "KYYYYYYYYYYYYOK",
+    ".KOOROOROORORK.",
+    ".KROOROOROORRK.",
+    "..KKKKKKKKKKK..",
   ];
-  /* Rose garden: a terracotta pot with dark soil, then a rose in three stages, all 9 wide on a stem with
-     leaves (a, b = petal colours). Each is drawn with its last row on the
-     pot's soil row. */
   const POT = [
     ".KKKKK.",
-    "KPPPPPK", // soil
-    "KYOOORK", // rim
+    "KPPPPPK",
+    "KYYOOOK",
     ".KOORK.",
     ".KORRK.",
     "..KKK..",
   ];
-  /* the sprout in an empty pot: two outlined leaves, so it shows against the grass */
+  // Closed buds tell the player what will grow before the first tap.
   const SPROUT = [
-    ".KK.KK.",
-    "KLGKGLK",
-    ".KKGKK.",
-    "..KGK..",
+    "..KKK..",
+    ".KpRmK.",
+    "..KmK..",
+    "K.KTK.K",
+    "KLKTKGK",
+    ".KGTGK.",
   ];
-  const STEM = ["...KTK...", "KTTKTKTTK", "...KTK..."]; // an outlined stem with a leaf pair (it must show against the grass), rooted in the soil row
+  const STEM = ["KLKKTKKGK", ".KGTGTGK.", "...KTK..."];
   const BUD = [
-    "....K....",
-    "...KaK...",
-    "...KbK...",
-    "....K....",
+    "...KKK...",
+    "..KaabK..",
+    "..KabbK..",
+    "...KKK...",
     ...STEM,
   ];
   const HALF = [
-    "...KKK...",
-    "..KaaaK..",
-    "..KabaK..",
-    "...KKK...",
-    ...STEM,
-  ];
-  const ROSE = [
     "..KKKKK..",
-    ".KaWaaaK.",
-    ".KaaabaK.",
+    ".KaabaKK.",
     ".KabaabK.",
-    ".KaaabaK.",
     "..KbbbK..",
     "...KKK...",
     ...STEM,
   ];
-  const ROSE_COLORS = [{ a: "p", b: "m" }, { a: "R", b: "m" }, { a: "W", b: "g" }, { a: "p", b: "m" }, { a: "Y", b: "O" }, { a: "W", b: "g" }, { a: "R", b: "m" }];
+  // Curl the inner petal around a dark centre, with a lighter outer lip.
+  const ROSE = [
+    "..KKKKK..",
+    ".KWaabbK.",
+    "KababKbaK",
+    "KabaKbaaK",
+    "KaabbbabK",
+    ".KbaabbK.",
+    "..KbbbK..",
+    "...KKK...",
+    ...STEM,
+  ];
+  const BLUSH = { a: "p", b: "m" }, RUBY = { a: "R", b: "P" }, PEACH = { a: "O", b: "m" };
+  const ROSE_COLORS = [BLUSH, BLUSH, RUBY, RUBY, PEACH, PEACH, RUBY];
 
   /* A music box plays every sound these games make: a sine note with a bright overtone and a fast
      decay, through the engine's own pack-sound player (env.sfx.play), so the mute switch and the
@@ -209,22 +220,22 @@ window.HB = window.HB || {};
 
   /* ---- LOVE LANTERNS: tap the basket and a lantern lights and floats up, swaying, to hang in the
      sky. Each one that arrives warms the sky a step; the fifth lights all of it. ---- */
-  const LANTERN_GOAL = 5;
-  const SLOTS = [[0.5, 14], [0.2, 28], [0.7, 25], [0.35, 40], [0.65, 40], [0.1, 14], [0.9, 14], [0.5, 34], [0.28, 8], [0.72, 8]];
-  const CAP = 10; // lanterns hanging at once; the oldest drifts away
+  // Five staggered lights leave the moon, sun and edges of the sky clear.
+  const SLOTS = [[0.46, 4], [0.32, 10], [0.60, 10], [0.18, 17], [0.74, 17]];
+  const LANTERN_GOAL = SLOTS.length;
   const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
 
   function loveLanterns(env) {
     const { REDUCED, draw, dot, clamp, inBox, burst, sfx, hearts, say, unlock, hero, state } = env;
     const list = [];
     let made = 0, arrived = 0, done = false, cheerT = -1;
-    const basket = () => ({ x: 6, y: env.FEET - 5 });
+    const basket = () => ({ x: 4, y: env.FEET - 5 });
     const washes = new Map();
 
     // a calm warm wash over the sky: four flat bands that thicken toward the horizon, each one a
     // fixed ordered-dither tint (the Bayer matrix the sky itself uses), one cached canvas per step.
     // The top of the sky stays clear. Strength is a count of the 16 Bayer cells that get tinted.
-    const BANDS = [0, 1, 2, 4];
+    const BANDS = [0, 0, 1, 2];
     function wash(level) {
       const W = env.LW, H = env.SKY + env.GROUND;
       const key = `${level}:${W}:${H}`;
@@ -248,24 +259,21 @@ window.HB = window.HB || {};
 
     function target(l) {
       const s = SLOTS[l.slot];
-      return { x: clamp(Math.round(s[0] * env.LW) - 3, 2, env.LW - 10), y: Math.max(4 - env.SKY, s[1] - Math.round(env.SKY * 0.4 * (l.slot % 3) / 2)) };
+      return { x: clamp(Math.round(s[0] * env.LW) - 6, 2, env.LW - 15), y: s[1] - Math.round(env.SKY * 0.4) };
     }
     function pos(l) {
       const g = target(l);
-      if (l.leaving) return { x: l.lx, y: l.ly - (l.t - l.tLeave) * 16 };
-      const u = Math.min(1, l.t / l.dur), k = 1 - Math.pow(1 - u, 3);
+      const u = REDUCED ? 1 : Math.min(1, l.t / l.dur), k = 1 - Math.pow(1 - u, 3);
       const sway = REDUCED ? 0 : Math.sin(l.t * 1.1 + l.ph) * (l.arrived ? 2.5 : 4 * (1 - k));
       const bob = REDUCED || !l.arrived ? 0 : Math.sin(l.t * 0.8 + l.ph) * 1.5;
       return { x: l.x0 + (g.x - l.x0) * k + sway, y: l.y0 + (g.y - l.y0) * k + bob };
     }
 
     function release() {
-      const b = basket(), mx = b.x + 8, my = b.y - 4;
-      const l = { slot: made % SLOTS.length, x0: mx - 3, y0: my - 6, t: 0, dur: REDUCED ? 0 : 4.2 + (made % 3) * 0.3, ph: made * 1.7, arrived: false, leaving: false };
+      const b = basket(), mx = b.x + 7, my = b.y - 4;
+      const l = { slot: made, x0: mx - 6, y0: my - 11, t: 0, dur: REDUCED ? 0 : 4.2 + (made % 3) * 0.3, ph: made * 1.7, arrived: false };
       made++;
       list.push(l);
-      const hanging = list.filter((o) => !o.leaving);
-      if (hanging.length > CAP) { const o = hanging[0], p = pos(o); o.leaving = true; o.lx = p.x; o.ly = p.y; o.tLeave = o.t; }
       burst(mx, my - 2, 8, { colors: ["Y", "O", "W"], min: 8, max: 28, up: 25 });
       sfx.fizz();
       plink(sfx, BOX[(made - 1) % BOX.length]);
@@ -274,20 +282,19 @@ window.HB = window.HB || {};
     return {
       click(x, y) {
         const b = basket();
-        if (!inBox(x, y, b.x - 2, b.y - 10, 20, 17)) return false;
+        if (made >= LANTERN_GOAL || !inBox(x, y, b.x - 1, b.y - 15, 17, 20)) return false;
         release();
         return true;
       },
       update(dt) {
         for (const l of list) {
           l.t += dt;
-          if (!l.arrived && !l.leaving && l.t >= l.dur) {
+          if (!l.arrived && l.t >= l.dur) {
             l.arrived = true;
             arrived++;
             plink(sfx, BOX[(arrived + 3) % BOX.length], 0, 0.09);
           }
         }
-        for (let i = list.length - 1; i >= 0; i--) if (list[i].leaving && pos(list[i]).y < -env.SKY - 12) list.splice(i, 1);
         if (!done && arrived >= LANTERN_GOAL) {
           done = true;
           cheerT = 0.5;
@@ -301,43 +308,37 @@ window.HB = window.HB || {};
       drawBack(ctx) {
         const level = Math.min(LANTERN_GOAL, arrived);
         if (level > 0) ctx.drawImage(wash(level), 0, -env.SKY);
+        // Released lanterns pass behind the biplane and its message.
+        for (const l of list) {
+          const p = pos(l);
+          draw(ctx, LANTERN, p.x, p.y);
+        }
       },
       drawMid(ctx) {
         const b = basket();
-        [[1, 6], [5, 8], [9, 6]].forEach(([dx, up]) => draw(ctx, LANTERN, b.x + dx, b.y - up, { swaps: UNLIT }));
-        draw(ctx, BASKET, b.x, b.y);
-        if (made === 0 && !REDUCED && Math.floor(state.t * 2) % 2) { dot(ctx, b.x + 4, b.y - 12, "Y"); dot(ctx, b.x + 11, b.y - 11, "W"); }
-        if (made === 0 && REDUCED) { dot(ctx, b.x + 4, b.y - 12, "Y"); dot(ctx, b.x + 11, b.y - 11, "W"); }
-      },
-      drawFront(ctx) {
-        const t = state.t;
-        for (const l of list) {
-          const p = pos(l), x = Math.round(p.x), y = Math.round(p.y);
-          // a dithered halo: a diamond of every other pixel, shimmering by swapping which pixels
-          const flip = REDUCED ? 0 : Math.floor(t * 2 + l.ph) & 1;
-          for (let dy = -4; dy <= 12; dy++) for (let dx = -5; dx <= 11; dx++) {
-            const r = Math.abs(dx - 3) * 0.9 + Math.abs(dy - 4) * 0.75;
-            if (r < 8 && ((dx + dy + flip) & 1) === 0) dot(ctx, x + dx, y + dy, r < 5 ? "Y" : "O");
+        if (made < LANTERN_GOAL) {
+          draw(ctx, LANTERN, b.x + 1, b.y - 15);
+          if (REDUCED || Math.floor(state.t * 2) % 2) {
+            dot(ctx, b.x, b.y - 13, "Y");
+            dot(ctx, b.x + 14, b.y - 11, "W");
           }
-          draw(ctx, LANTERN, x, y);
         }
+        draw(ctx, BASKET, b.x, b.y);
       },
       next() {
-        return arrived + list.filter((l) => !l.arrived && !l.leaving).length < LANTERN_GOAL
-          ? [basket().x + 8, basket().y - 1]
-          : null;
+        return made < LANTERN_GOAL ? [basket().x + 7, basket().y - 7] : null;
       },
     };
   }
 
   /* ---- ROSE GARDEN: seven pots stand in the shape of a heart. Tap one and a rose grows;
      bloom them all and a vine draws the heart round them. ---- */
-  const HEART_PLOTS = [[-9, 0], [9, 0], [-15, 6], [15, 6], [-8, 11], [8, 11], [0, 15]]; // the pots, from the garden's centre
+  const HEART_PLOTS = [[-10, 0], [10, 0], [-20, 6], [20, 6], [-10, 14], [10, 14], [0, 19]]; // the pots, from the garden's centre
   const VINE = [0, 2, 4, 6, 5, 3, 1]; // the order the outline visits them
 
   function roseGarden(env) {
     const { REDUCED, draw, dot, inBox, burst, sfx, hearts, say, unlock, hero, state } = env;
-    const CX = 44, TOP = env.FEET - 5; // garden centre, and the row of the top seeds
+    const CX = 46, TOP = env.FEET - 8; // garden centre, and the row of the top seeds
     // Glazed pots on the coast, ice-blue planters under the moon.
     const pots = {
       sand: { swaps: { Y: "C", O: "S", R: "T" } },
@@ -350,8 +351,8 @@ window.HB = window.HB || {};
     // the outline: straight runs between the blooms, with the dip between the lobes
     const path = [];
     {
-      const pts = VINE.map((i) => [plots[i].x, plots[i].y - 6]);
-      pts.push([CX, TOP - 4]);
+      const pts = VINE.map((i) => [plots[i].x, plots[i].y - 10]);
+      pts.push([CX, TOP - 5]);
       for (let i = 0; i < pts.length; i++) {
         const [x0, y0] = pts[i], [x1, y1] = pts[(i + 1) % pts.length];
         const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
@@ -362,13 +363,18 @@ window.HB = window.HB || {};
     function bloom(p) {
       p.t = REDUCED ? 1 : 0;
       blooms++;
+      // Let the player see the heart form even when both pets start among the pots.
+      if (blooms === 1) {
+        const edge = Math.round(env.LW / 2) - hero.width - 24;
+        if (hero.x < edge) hero.walkTo(edge);
+        if (env.partner?.present && env.partner.x < CX + 26) env.partner.walkTo(Math.round(env.LW / 2) + 24);
+      }
       plink(sfx, BOX[(blooms - 1) % BOX.length]);
       burst(p.x, p.y - 6, 6, { colors: ["p", "m", "W"], min: 8, max: 24, up: 18 });
       if (blooms === plots.length) {
         done = true;
         arpeggio(sfx, [BOX[0], BOX[2], BOX[4], BOX[5], BOX[6]], 0.1);
         hearts(CX, TOP - 8, 6);
-        hero.walkTo(CX + 14);
         unlock("roses");
       }
     }
@@ -405,9 +411,9 @@ window.HB = window.HB || {};
         plots.forEach((p, i) => {
           draw(ctx, POT, p.x - 3, p.y - 4, pot);
           if (p.t < 0) {
-            // a green sprout in the soil that bobs, and a twinkle over the pot that says "tap me"
+            // a rosebud that bobs, and a twinkle over the pot that says "tap me"
             const a = REDUCED ? 0 : Math.floor(state.t * 1.6 + i) & 1;
-            draw(ctx, SPROUT, p.x - 3, p.y - 7 - a);
+            draw(ctx, SPROUT, p.x - 3, p.y - 9 - a);
             const tw = REDUCED ? 0.1 : ((state.t + i * 0.37) % 2.4);
             if (tw < 0.5) {
               const sx = p.x + 4, sy = p.y - 9;
@@ -435,6 +441,8 @@ window.HB = window.HB || {};
     page: { bg: "#e9dbf0", check: "rgba(255, 250, 242, 0.30)" },
     // a second animal of the character's species walks in after the title screen (see birthday.js, "COMBO DATA")
     partner: true,
+    minWidth: 240, // 72px garden, two 24px pets, 48px scene, room for the table
+    giftOffsetY: 10, // put presents in a row at the foot of the cake table
     /* hushed: the party slows to half pace (fewer balloons, sparse sparkles) and the moments are about
        the two animals together. Read as env.intent by the packs. */
     intent: { tone: "hushed", pace: 0.5 },
@@ -457,37 +465,36 @@ window.HB = window.HB || {};
     sprites: { hat: HAT, crown: CROWN, candle: CANDLE, flame: FLAME, cake: CAKE, plate: PLATE, flyer: BIPLANE, table: HB.buildTable("D"), lantern: LANTERN, basket: BASKET, pot: POT, sprout: SPROUT, bud: BUD, half: HALF, rose: ROSE },
 
     // what the character wears from the start; `anchor` names a point in the character pack
-    hat: { sprite: HAT, anchor: "hat" },
+    hat: { sprite: HAT, anchor: "crown" },
 
     /* The centerpiece stands on the table. `layout` places its parts from the
        table's top-left; `anchor` is where candles, the wind and the poke box
        are measured from (the cake's top-left). `candles` returns the slots for
        the years together: 1-7 stick candles, 8 or more one number candle per
        digit, none given 5. They stand on the two ledges of the bottom tier,
-       one on each side of the top tier, so the heart topper, both tiers and
-       the flames never overlap. */
+       either side of the tower. A third digit stands in front. */
     centerpiece: {
       layout(table) {
-        const plate = { x: table.x + 1, y: table.y - 2 };
+        const plate = { x: table.x - 1, y: table.y - 2 };
         const cake = { x: plate.x + 1, y: plate.y - (CAKE_H - 1) };
         return { anchor: cake, parts: [{ sprite: PLATE, ...plate }, { sprite: CAKE, ...cake }] };
       },
-      hit: { x: -1, y: 0, w: 34, h: 27 },
+      hit: { x: -1, y: 0, w: 38, h: CAKE_H },
       candles(years, anchor) {
         const cx = anchor.x, cy = anchor.y, out = [];
         const FRONT = cy + LEDGE + 1 - 5, BACK = FRONT - 1; // candle tops; a back-row candle stands on the ledge's far row
         if (years && years >= 8) {
           // number candles, one per digit, one on each ledge (a third, for 100+ years, stands in front)
           const digits = String(years).slice(0, 3).split("");
-          const xs = digits.length === 1 ? [0] : digits.length === 2 ? [0, 24] : [0, 12, 24];
-          digits.forEach((d, i) => out.push({ kind: "digit", ch: d, x: cx + xs[i], y: cy + 8, w: 6, color: i % 2 ? "D" : "m", lit: true }));
+          const xs = digits.length === 1 ? [2] : digits.length === 2 ? [2, 28] : [2, 15, 28];
+          digits.forEach((d, i) => out.push({ kind: "digit", ch: d, x: cx + xs[i], y: cy + LEDGE - 10, w: 6, color: i % 2 ? "D" : "m", lit: true }));
         } else {
           const n = years || 5;
           const stripes = ["m", "Y", "p", "D", "R", "L", "S"];
           // flanking the top tier: half the candles on each ledge, one row at pitch 3, or a zig-zag of two rows when four share a side
           const ROW = { 0: [], 1: [[4, FRONT]], 2: [[3, FRONT], [6, FRONT]], 3: [[1, FRONT], [4, FRONT], [7, FRONT]], 4: [[1, FRONT], [3, BACK], [5, FRONT], [7, BACK]] };
           const left = ROW[Math.ceil(n / 2)];
-          const right = ROW[Math.floor(n / 2)].map(([x, y]) => [30 - x, y]).reverse(); // mirrored: a 2-wide candle at x sits at 30 - x
+          const right = ROW[Math.floor(n / 2)].map(([x, y]) => [CAKE_W - 2 - x, y]).reverse();
           [...left, ...right].forEach(([x, y], i) => out.push({ kind: "stick", x: cx + x, y, w: 2, color: stripes[i % stripes.length], lit: true }));
         }
         return out;
@@ -498,12 +505,12 @@ window.HB = window.HB || {};
        treat (the character's treat drops), hat (a hat flies to the character
        and stays), balloons (a bunch floats up). `x` is the present's left edge. */
     gifts: [
-      { kind: "treat", swaps: { a: "P", b: "D", c: "g", r: "p", s: "m" }, x: (table) => table.x - 13,
+      { kind: "treat", swaps: { a: "P", b: "D", c: "g", r: "p", s: "m" }, x: (table) => table.x + 13,
         text: (c) => `A ${c.treatName}!`, color: "W" },
-      { kind: "hat", swaps: { a: "O", b: "Y", c: "W", r: "m", s: "R" }, x: (table) => table.x - 26,
+      { kind: "hat", swaps: { a: "O", b: "Y", c: "W", r: "m", s: "R" }, x: (table) => table.x - 1,
         hat: { sprite: CROWN, anchor: "crown" },
         text: () => "A FLOWER CROWN?", color: "p", worn: (c) => `PRETTY ${up(c.noun)}!` },
-      { kind: "balloons", swaps: { a: "m", b: "p", c: "W", r: "Y", s: "R" }, x: (table, width) => width - 14,
+      { kind: "balloons", swaps: { a: "m", b: "p", c: "W", r: "Y", s: "R" }, x: (table) => table.x + 27,
         text: () => "SURPRISE!", color: "p" },
     ],
 
@@ -570,7 +577,7 @@ window.HB = window.HB || {};
       startTitle: ["Happy", "Anniversary!"],   // one entry per line of the title screen
       // `c` is the character pack, `s` the scenery pack
       stageLabel: (c, s) =>
-        `Pixel-art anniversary party: ${c.look} in a tiny top hat, a tall wedding cake with a heart on top, a basket of paper lanterns, a rose garden, presents, balloons and ${s.label}. ` +
+        `Pixel-art anniversary party: ${c.look} wearing a gold heart tiara, a tall wedding cake with a heart on top, a basket of paper lanterns, a rose garden, presents, balloons and ${s.label}. ` +
         `A biplane flies by towing an anniversary banner. Click things to interact; arrow keys walk the ${c.noun}, space jumps.`,
       flyerButton: "Biplane flyby",
       goalsIntro: "Finish <b>all</b> the party goals to unlock a special anniversary reward!",

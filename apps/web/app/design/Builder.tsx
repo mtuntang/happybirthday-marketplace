@@ -49,7 +49,9 @@ export function Builder({ signedIn, card }: { signedIn: boolean; card: BuilderCa
   useEffect(() => {
     if (card) return setLoaded(true);
     const query = new URLSearchParams(location.search);
-    dispatch({ type: "replace", draft: applyText(applyPicks(loadDraft(read()), picksFromQuery(query)), textFromQuery(query)) });
+    // Keep accepting older links that included the greeting in the query.
+    const words = location.hash && location.search ? new URLSearchParams(location.hash.slice(1)) : query;
+    dispatch({ type: "replace", draft: applyText(applyPicks(loadDraft(read()), picksFromQuery(query)), textFromQuery(words)) });
     setLoaded(true);
   }, [card]);
 
