@@ -508,7 +508,6 @@ window.HB = window.HB || {};
     page: { bg: "#e9dbf0", check: "rgba(255, 250, 242, 0.30)" },
     // a second animal of the character's species walks in after the title screen (see birthday.js, "COMBO DATA")
     partner: true,
-    minWidth: 240, // 72px garden, two 24px pets, 48px scene, room for the table
     giftOffsetY: 10, // put presents in a row at the foot of the cake table
     /* hushed: the party slows to half pace (fewer balloons, sparse sparkles) and the moments are about
        the two animals together. Read as env.intent by the packs. */
