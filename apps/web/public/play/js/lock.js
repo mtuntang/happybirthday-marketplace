@@ -65,6 +65,7 @@ window.HB = window.HB || {};
   if (!isLocked()) { root.remove(); return; }
 
   const P = HB.PALETTE, font = HB.font;
+  const [sky, halo, light, floor] = HB.pack.scenery.lockColors;
   const TOUCHY = window.matchMedia("(pointer: coarse)").matches;
   const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const canvas = document.getElementById("lock-canvas");
@@ -117,7 +118,7 @@ window.HB = window.HB || {};
     const l = { x: LID.x + ox, y: LID.y + oy - (breaking ? Math.min(30, breakT * 60) : 0), w: LID.w, h: LID.h };
 
     // ground shadow
-    rect(BOX.x - 2, BOX.y + BOX.h + 2, BOX.w + 4, 2, "D");
+    rect(BOX.x - 2, BOX.y + BOX.h + 2, BOX.w + 4, 2, halo);
 
     // box: pink with left highlight / right shade, plum outline
     rect(b.x - 1, b.y, b.w + 2, b.h + 1, "K");
@@ -319,14 +320,14 @@ window.HB = window.HB || {};
     bubbleT = Math.max(0, bubbleT - dt);
     kbShake = Math.max(0, kbShake - dt);
 
-    // background: soft lavender with a dithered spotlight glow behind the gift
-    rect(0, 0, LW, LH, "F");
+    // Echo the selected landscape behind the gift.
+    rect(0, 0, LW, LH, sky);
     for (let y = 0; y < LH; y++)
       for (let x = (y % 2); x < LW; x += 2) {
         const d = Math.hypot((x - 60) / 1.2, y - 62);
-        if (d < 46) dot(x, y, d < 32 ? "C" : "g");
+        if (d < 46) dot(x, y, d < 32 ? light : halo);
       }
-    rect(0, 92, LW, LH - 92, "D");
+    rect(0, 92, LW, LH - 92, floor);
 
     // idle "it wants out" hop every ~3s, big rattle when clicked
     let ox = 0, oy = 0;

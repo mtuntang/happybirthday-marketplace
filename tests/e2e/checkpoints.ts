@@ -1,7 +1,6 @@
 // The parity checkpoints, shared by the recorder (scripts/record-goldens.ts,
 // which points it at the original repos) and parity.spec.ts (which points it at
 // the new engine). One code path means both sides get identical inputs.
-import { PNG } from "pngjs";
 import type { Browser } from "@playwright/test";
 import { advance, openDeterministic, readCanvas, type CanvasShot } from "./determinism";
 import { engineReady } from "./card";
@@ -103,15 +102,4 @@ export async function capture(
   } finally {
     await context.close();
   }
-}
-
-/** Number of RGBA pixels that differ; a size mismatch counts as every pixel. */
-export function diffPixels(a: Buffer, b: Buffer): number {
-  const x = PNG.sync.read(a), y = PNG.sync.read(b);
-  if (x.width !== y.width || x.height !== y.height) return Math.max(x.width * x.height, y.width * y.height);
-  let n = 0;
-  for (let i = 0; i < x.data.length; i += 4) {
-    if (x.data[i] !== y.data[i] || x.data[i + 1] !== y.data[i + 1] || x.data[i + 2] !== y.data[i + 2] || x.data[i + 3] !== y.data[i + 3]) n++;
-  }
-  return n;
 }

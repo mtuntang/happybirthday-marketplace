@@ -61,7 +61,7 @@ window.HB = window.HB || {};
         click(x, y) {
           const p = pn();
           if (!p || phase === "wipe" || phase === "done") return false;
-          if (!inBox(x, y, gx() - 3, gy() - 3, GW + 6, GH + 12)) return false;
+          if (!inBox(x, y, gx(), gy(), GW, GH)) return false;
           env.momentFound();
           if (phase === "idle") { phase = "go"; hero.busy(40); p.busy(40); hero.walkTo(heroSpot(), false); p.walkTo(partSpot(), false); }
           if (level < 3) { level++; plink(sfx, BOX[level], 0, 0.07); if (phase !== "go") huff(); }
@@ -74,7 +74,7 @@ window.HB = window.HB || {};
           fog += clamp(target - fog, -dt * 0.25, dt * 0.25);
           if (phase === "done") glow = Math.min(1, glow + dt * 0.5);
           const p = pn();
-          if (!p || phase === "idle") return;
+          if (!p || phase === "idle" || phase === "done") return;
           hero.busy(2); p.busy(2);
           const there = near(hero, heroSpot()) && near(p, partSpot());
           if (!there && hero.state !== "jump" && (resend -= dt) <= 0) { resend = 0.3; hero.walkTo(heroSpot(), false); p.walkTo(partSpot(), false); }

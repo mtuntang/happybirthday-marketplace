@@ -5,7 +5,8 @@
    and every line of text. The mechanics (presents, candles, the flyby) live
    in the engine; this pack dresses them and owns two mini games of its own:
    DECK THE TREE (a tree on the left to hang ornaments on and crown with its
-   star) and BUILD A SNOWMAN (three snowballs, then a hat and scarf). The
+   star) and BUILD A SNOWMAN (three snowballs, then a hat and scarf). On sand
+   the tree gets shells and a starfish, and the player builds a sand pal. The
    centerpiece is a buche de Noel, a yule log cake, with the candles standing
    on it. See birthday.js for the Game shape.
    Copy that names the character takes it as `c` (see the character pack).
@@ -234,6 +235,22 @@ window.HB = window.HB || {};
     "KabbK",
     ".KKK.",
   ];
+  const SHELL = [
+    ".K.K.",
+    "KaKaK",
+    "KWbaK",
+    ".KbK.",
+    "..K..",
+  ];
+  const STARFISH = [
+    "...K...",
+    "..KOK..",
+    "KKOYOKK",
+    "KOYROYK",
+    ".KOYOK.",
+    ".KRKRK.",
+    "..K.K..",
+  ];
   const ORN_COLORS = [{ a: "R", b: "m" }, { a: "S", b: "B" }, { a: "Y", b: "O" }, { a: "p", b: "m" }, { a: "C", b: "S" }, { a: "O", b: "R" }];
   const ORNAMENTS = 6;           // hung before the star goes on
   const LIGHT_COLORS = ["R", "Y", "S", "p", "G"];
@@ -272,6 +289,55 @@ window.HB = window.HB || {};
     "..KRRRK..",
     "KKKKKKKKK",
   ];
+  const SANTA_HAT = [
+    "...KKKK..",
+    "..KRRRmK.",
+    ".KRRRRmWK",
+    "KWWWWWWgK",
+    "KKKKKKKKK",
+  ];
+  const SHADES = ["KKKKKKKKK", ".KCK.KCK.", ".KKK.KKK."];
+  const BUCKET = [
+    "........KKK",
+    "........KRK",
+    "....YYY..K.",
+    "..KKKKKKKK.",
+    "..KRWRRmK..",
+    ".KKRWRRmK..",
+    "KSKYYYYYK..",
+    ".KKKRRmK...",
+    "...KKKKK...",
+  ];
+  const LEI = [
+    "Rm.......Rm",
+    "pYRG...GRYp",
+    ".mTpR.RpTm.",
+    "...mRYRm...",
+    "....pmR....",
+  ];
+  const DRIFT = [
+    ".....WWW...WWWW......",
+    "..WCWWWWWWWWWWCW.WW..",
+    ".WWWWWWCWWWWWWWWWWWC.",
+    "CWWWWWWWWWWWWWWWWCCCg",
+    ".ggCCCCCggggCCCCgggg.",
+  ];
+  const WINTER = {
+    name: "snowman", hat: TOP_HAT, colors: ["W", "C", "g"],
+    ornament: ORNAMENT, decorations: "ornaments", topper: STAR, star: "star",
+    replies: ["HI!", "BRRR!", "HEE HEE", "SNOW FUN!"],
+  };
+  const TROPICAL = {
+    name: "sand pal", hat: SANTA_HAT, colors: ["Y", "W", "q"], swaps: { W: "Y", C: "W", g: "q" },
+    ornament: SHELL, decorations: "shells", topper: STARFISH, star: "starfish",
+    replies: ["HI!", "SURF'S UP!", "HEE HEE", "SANDY TOES!"],
+  };
+  const festival = (ground) => ground === "sand" ? TROPICAL : WINTER;
+  const buildHint = (ground) => `Tap the ${ground === "grass" ? "snow patch" : ground} by the presents three times`;
+  const treeHint = (ground) => {
+    const { decorations, star } = festival(ground);
+    return `Hang ${ORNAMENTS} ${decorations} on the tree, then tap once more for the ${star}`;
+  };
   const WAVE_NEAR = 34;     // how close the character passes before the snowman waves
 
   /* The sounds: jingle bells for ornaments, a soft whump for snowballs. Every note is data
@@ -294,6 +360,7 @@ window.HB = window.HB || {};
      lights chase round the tree and the character cheers. ---- */
   function deckTheTree(env) {
     const { REDUCED, draw, dot, inBox, burst, sfx, hearts, say, unlock, hero, state } = env;
+    const { ornament, topper } = festival(env.ground.material.id);
     const hung = [];                       // { slot, col, t }
     let starT = -1, doneT = 0, cheerAt = -1, cheered = false;
     const tree = () => ({ x: Math.max(4, Math.round(env.LW * 0.06)), y: env.FEET - TREE_H });
@@ -386,31 +453,29 @@ window.HB = window.HB || {};
           const [px, py] = at(o.slot);
           const u = Math.min(1, o.t / 0.35);
           const off = REDUCED || u >= 1 ? 0 : -Math.round(Math.abs(Math.cos(u * Math.PI * 1.5)) * 8 * (1 - u));
-          draw(ctx, ORNAMENT, px - 2, py - 2 + off, { swaps: o.col });
+          draw(ctx, ornament, px - 2, py - 2 + off, { swaps: o.col });
         }
         // the star: a ghost once every bauble is hung, then the real one dropping on
         if (done && hook.holdStar) { /* a cat has the top spot */ }
         else if (done) {
           const u = REDUCED ? 1 : Math.min(1, starT / 0.4);
-          draw(ctx, STAR, t.x + TCX - 3, t.y - Math.round((1 - u) * 10));
+          draw(ctx, topper, t.x + TCX - 3, t.y - Math.round((1 - u) * 10));
           if (!REDUCED && u >= 1) {
             const f = Math.floor(env.state.t * 3) & 1;
             dot(ctx, t.x + TCX, t.y - 2 - f, "W"); dot(ctx, t.x + TCX - 5 - f, t.y + 3, "Y"); dot(ctx, t.x + TCX + 5 + f, t.y + 3, "Y");
           }
         } else if (hung.length >= ORNAMENTS) {
           const blink = REDUCED || Math.floor(env.state.t * 2) & 1;
-          draw(ctx, STAR, t.x + TCX - 3, t.y, { swaps: blink ? { Y: "Y", W: "W" } : STAR_GHOST });
+          draw(ctx, topper, t.x + TCX - 3, t.y, { swaps: blink ? undefined : STAR_GHOST });
         }
       },
       next() {
         const t = tree();
         if (starT >= 0) return null;
-        if (hung.length >= ORNAMENTS) return [t.x + TCX, t.y + 14];
-        // a free bough the character is not standing in front of
-        const open = free().map(at);
-        const clear = open.filter(([px, py]) => !onHero(px, py));
-        const [px, py] = (clear[0] || open[0]);
-        return [px, py];
+        // When the pet blocks every free bough, the treetop still takes a tap.
+        const top = [t.x + TCX, t.y + 6];
+        if (hung.length >= ORNAMENTS) return top;
+        return free().map(at).find(([x, y]) => !onHero(x, y)) || top;
       },
     };
   }
@@ -419,6 +484,9 @@ window.HB = window.HB || {};
      snowball in; they stack, then a hat and a scarf pop on. Walk past and it waves. ---- */
   function buildSnowman(env) {
     const { REDUCED, draw, dot, clamp, inBox, burst, sfx, say, unlock, hero, floatText, state } = env;
+    const ground = env.ground.material.id;
+    const figure = festival(ground);
+    const paint = { swaps: figure.swaps };
     const rolling = [];                    // { k, sx, t, landed }
     let landed = 0, dress = -1, hatSaid = false, scarfSaid = false, doneT = -1, waveT = 0, waveCool = 0, lastX = null, jiggle = 0, pokes = 0;
     const GIFT_X = () => env.LW - 68;      // the left edge of the leftmost present
@@ -447,7 +515,7 @@ window.HB = window.HB || {};
     function land(r) {
       r.landed = true; landed++;
       sfx.play(WHUMP);
-      burst(cx(), centreY(r.k) + BALLS[r.k] / 2, 7, { colors: ["W", "C", "g"], min: 8, max: 26, up: 14 });
+      burst(cx(), centreY(r.k) + BALLS[r.k] / 2, 7, { colors: figure.colors, min: 8, max: 26, up: 14 });
       if (landed === 3) {
         dress = REDUCED ? 9 : 0;        // a beat, then the hat pops on, then the scarf
         hatSaid = scarfSaid = REDUCED;
@@ -457,7 +525,7 @@ window.HB = window.HB || {};
     function finish() {
       doneT = 0;
       unlock("snowman");
-      say("SNOWMAN!", 1.6);
+      say(up(figure.name) + "!", 1.6);
       hero.jump();
     }
 
@@ -468,7 +536,7 @@ window.HB = window.HB || {};
           if (!inBox(x, y, cx() - 9, headTop() - 6, 18, base() - headTop() + 6) || onHero(x, y)) return false;
           jiggle = REDUCED ? 0 : 0.3;
           waveT = Math.max(waveT, 1.2);
-          floatText(["HI!", "BRRR!", "HEE HEE", "SNOW FUN!"][pokes++ % 4], cx(), headTop() - 8, "m");
+          floatText(figure.replies[pokes++ % figure.replies.length], cx(), headTop() - 8, "m");
           sfx.play(POP);
           return true;
         }
@@ -506,11 +574,13 @@ window.HB = window.HB || {};
       },
       drawMid(ctx) {
         const X = cx(), bx = (d) => X - Math.floor(d / 2);
+        if (ground === "grass") draw(ctx, DRIFT, X - 10, base() - 3);
+        if (ground === "sand" && !rolling.length) draw(ctx, BUCKET, X - 5, base() - BUCKET.length);
         const jig = jiggle > 0 ? (Math.floor(jiggle * 20) & 1 ? 1 : -1) : 0;
         // what has landed stays put; what is rolling is drawn at its place along the way
         for (const r of rolling) {
           const d = BALLS[r.k];
-          if (r.landed) { draw(ctx, ball(d), bx(d) + (r.k ? jig : 0), Math.round(centreY(r.k) - d / 2)); continue; }
+          if (r.landed) { draw(ctx, ball(d), bx(d) + (r.k ? jig : 0), Math.round(centreY(r.k) - d / 2), paint); continue; }
           const roll = 0.5, u1 = Math.min(1, r.t / roll), size = Math.max(3, Math.round(3 + (d - 3) * ease(u1)));
           const gx = r.sx + (X - r.sx) * ease(u1), gy = base() - size / 2;
           let px = gx, py = gy;
@@ -519,14 +589,15 @@ window.HB = window.HB || {};
             px = X; py = gy + (tgt - gy) * ease(u2) - Math.sin(u2 * Math.PI) * 6;
           }
           const dd = r.k > 0 && r.t > roll ? d : size;
-          draw(ctx, ball(dd), Math.round(px - dd / 2), Math.round(py - dd / 2));
-          if (r.t <= roll && !REDUCED) { dot(ctx, gx - size / 2 - 2, base() - 1, "g"); dot(ctx, gx - size / 2 - 5, base() - 1, "C"); }
+          draw(ctx, ball(dd), Math.round(px - dd / 2), Math.round(py - dd / 2), paint);
+          if (r.t <= roll && !REDUCED) { dot(ctx, gx - size / 2 - 2, base() - 1, figure.colors[2]); dot(ctx, gx - size / 2 - 5, base() - 1, figure.colors[1]); }
         }
         if (landed >= 3) {
           const hy = headTop(), my = midTop();
           // face and buttons on the balls: coal eyes and smile, a carrot nose, rosy cheeks
           dot(ctx, X - 2, hy + 3, "K"); dot(ctx, X + 2, hy + 3, "K");
-          if (sm.nose !== "none") {
+          if (ground === "sand") draw(ctx, SHADES, X - 4, hy + 2);
+          else if (sm.nose !== "none") {
             dot(ctx, X, hy + 4, "O"); dot(ctx, X + 1, hy + 4, "O"); dot(ctx, X + 2, hy + 5, "R");
             if (sm.nose === "big") { dot(ctx, X + 2, hy + 4, "O"); dot(ctx, X + 3, hy + 5, "O"); dot(ctx, X + 4, hy + 6, "R"); dot(ctx, X, hy + 5, "R"); }
           }
@@ -536,17 +607,19 @@ window.HB = window.HB || {};
           // stick arms: the left one rests, the right one waves while the character is near
           const arm = (sx, sy, dir, up) => {
             const pts = up === 2 ? [[1, -1], [2, -2], [3, -3], [4, -4], [5, -5]] : up === 1 ? [[1, 0], [2, -1], [3, -1], [4, -2], [5, -2]] : [[1, 1], [2, 1], [3, 2], [4, 2], [5, 3]];
-            pts.forEach(([ax, ay]) => dot(ctx, sx + dir * ax, sy + ay, "x"));
+            pts.forEach(([ax, ay]) => dot(ctx, sx + dir * ax, sy + ay, "K"));
             const [fx, fy] = pts[3];               // a twig fork near the hand
-            dot(ctx, sx + dir * (fx + 1), fy < 0 ? sy + fy - 2 : sy + fy + 1, "x");
+            dot(ctx, sx + dir * (fx + 1), fy < 0 ? sy + fy - 2 : sy + fy + 1, "K");
           };
           const ay = my + 4;
-          arm(X - 6, ay, -1, 0);
+          arm(X - 5, ay, -1, 0);
           const waving = waveT > 0 && built();
-          arm(X + 5, ay, 1, waving ? (REDUCED ? 2 : (Math.floor(state.t * 5) & 1 ? 2 : 1)) : 0);
+          arm(X + 4, ay, 1, waving ? (REDUCED ? 2 : (Math.floor(state.t * 5) & 1 ? 2 : 1)) : 0);
         }
         // the scarf, then the hat: each pops in from above
-        if (scarfT() >= 0) {
+        if (scarfT() >= 0 && ground === "sand") {
+          draw(ctx, LEI, X - 5, midTop() - Math.round((1 - Math.min(1, scarfT() / 0.18)) * 6));
+        } else if (scarfT() >= 0) {
           const u = Math.min(1, scarfT() / 0.18), y = midTop() + 1 - Math.round((1 - u) * 6);
           "KRWRRWRRWRK".split("").forEach((ch, i) => dot(ctx, X - 5 + i, y, ch));
           "KmRmmRmmRmK".split("").forEach((ch, i) => dot(ctx, X - 5 + i, y + 1, ch));
@@ -555,14 +628,14 @@ window.HB = window.HB || {};
         }
         if (hatT() >= 0) {
           const u = Math.min(1, hatT() / 0.25), drop = REDUCED ? 0 : Math.round((1 - ease(u)) * 12);
-          draw(ctx, TOP_HAT, X - 4, headTop() - 4 - drop + (hatT() > 0.25 && hatT() < 0.4 && !REDUCED ? 1 : 0));
+          draw(ctx, figure.hat, X - 4, headTop() - 4 - drop + (hatT() > 0.25 && hatT() < 0.4 && !REDUCED ? 1 : 0));
         }
       },
       next() {
         const z = zone();
         if (landed >= 3 || rolling.length >= 3 || rolling.some((r) => !r.landed)) return null;
-        // a spot in the snow the character is not standing on
-        const y = env.FEET - 2;
+        // On narrow screens the fetch ball can rest in this zone. Tap below it.
+        const y = HB.pack.character.trick === "fetch" ? base() : env.FEET - 2;
         for (let x = Math.round((z.x0 + z.x1) / 2); x >= z.x0; x -= 2) if (!onHero(x, y)) return [x, y];
         for (let x = Math.round((z.x0 + z.x1) / 2); x <= z.x1; x += 2) if (!onHero(x, y)) return [x, y];
         return [Math.round((z.x0 + z.x1) / 2), y];
@@ -584,15 +657,16 @@ window.HB = window.HB || {};
     goals: ["wish", "deck", "snowman", "pet", "gifts", "trick", "topgun"],
     games: {
       deck: {
-        goal: () => ({ name: "DECK THE TREE", desc: `Hang ${ORNAMENTS} ornaments on the tree, then tap once more to crown it with its star` }),
+        goal: (c, n, ground) => ({ name: "DECK THE TREE", desc: treeHint(ground) }),
         create: deckTheTree,
       },
       snowman: {
-        goal: () => ({ name: "BUILD A SNOWMAN", desc: "Tap the snow by the presents three times to roll up a snowman, then watch it get dressed" }),
+        goal: (c, n, ground) => ({ name: `BUILD A ${up(festival(ground).name)}`, desc: buildHint(ground) }),
         create: buildSnowman,
       },
     },
-    sprites: { hat: HAT, crown: CROWN, candle: CANDLE, flame: FLAME, log: LOG, plate: PLATE, flyer: SLEIGH, table: HB.buildTable("R"), tree: TREE, star: STAR, ornament: ORNAMENT, holly: HOLLY, mushroom: MUSHROOM, topHat: TOP_HAT },
+    sprites: { hat: HAT, crown: CROWN, candle: CANDLE, flame: FLAME, log: LOG, plate: PLATE, flyer: SLEIGH, table: HB.buildTable("R"), tree: TREE, star: STAR, ornament: ORNAMENT, holly: HOLLY, mushroom: MUSHROOM, topHat: TOP_HAT,
+      shell: SHELL, starfish: STARFISH, santaHat: SANTA_HAT, lei: LEI, drift: DRIFT, shades: SHADES, bucket: BUCKET },
 
     // what the character wears from the start; `anchor` names a point in the character pack
     hat: { sprite: HAT, anchor: "hat" },
@@ -687,18 +761,18 @@ window.HB = window.HB || {};
       flyerText: (name) => (name ? `MERRY CHRISTMAS ${name}!` : "MERRY CHRISTMAS!"),
       snapshotFile: "merry-christmas",
       // `name` is null when the recipient has none (or the font cannot draw it)
-      wishes: (c, name) =>
+      wishes: (c, name, ground) =>
         [
-          "HO HO HO!", "MORE COCOA?", "SO COZY", "WARM HUGS", c.voice.cheer,
-          "PEACE & JOY", "STAY AWHILE", "GLOW GLOW", "WISH BIG", "SOFT SNOW",
+          "HO HO HO!", ground === "sand" ? "COCONUTS!" : "MORE COCOA?", "SO COZY", "WARM HUGS", c.voice.cheer,
+          "PEACE & JOY", "STAY AWHILE", "GLOW GLOW", "WISH BIG", ground === "sand" ? "SEA BREEZE" : "SOFT SNOW",
           "JINGLE BELLS", "♥ ♥ ♥", "NICE LIST!",
         ].concat(name ? [`HI ${name}!`, `MERRY ${name}!`] : []),
       // `n` holds the thresholds the engine counts to, so copy and rule cannot drift
-      goals: (c, n) => ({
+      goals: (c, n, ballName) => ({
         wish:   { name: "MAKE A WISH", desc: "Blow out every candle on the yule log" },
         pet:    { name: `GOOD ${up(c.noun)}`, desc: `Pet the ${c.noun} ${n.pet} times` },
         gifts:  { name: "UNWRAPPED",   desc: "Open every present" },
-        fetch:  { name: "FETCH!",      desc: `Throw the ball for the ${c.noun} ${n.fetch} times` },
+        fetch:  { name: "FETCH!",      desc: `Throw the ${ballName} for the ${c.noun} ${n.fetch} times` },
         topgun: { name: "SLEIGH RIDE", desc: "Make Santa's sleigh do a loop-de-loop" },
       }),
 
@@ -706,7 +780,7 @@ window.HB = window.HB || {};
       startTitle: ["Merry", "Christmas!"],   // one entry per line of the title screen
       // `c` is the character pack, `s` the scenery pack
       stageLabel: (c, s) =>
-        `Pixel-art Christmas party: ${c.look} in a Santa hat, a yule log cake with candles, a Christmas tree to decorate, a snowman to build, presents, balloons and ${s.label}. ` +
+        `Pixel-art Christmas party: ${c.look} in a Santa hat, a yule log cake with candles, a Christmas tree to decorate with ${festival(s.ground).decorations}, a ${festival(s.ground).name} to build, presents, balloons and ${s.label}. ` +
         `Santa's sleigh and a reindeer fly by towing a Christmas banner. Click things to interact; arrow keys walk the ${c.noun}, space jumps.`,
       flyerButton: "Sleigh flyby",
       goalsIntro: "Finish <b>all</b> the party goals to unlock a special Christmas reward!",
@@ -714,17 +788,17 @@ window.HB = window.HB || {};
       subtitle: (age) => (age ? `${age} years of Christmas magic!` : "a cozy pixel Christmas, just for you"),
       collageTitle: (name) => (name ? `Merry Christmas, ${name} ♥` : "Merry Christmas ♥"),
       cardMessage: (c) =>
-        "Wishing you a season full of cocoa, cozy naps, twinkly lights " +
+        "Wishing you a season full of treats, cozy naps, twinkly lights " +
         `and people (and ${c.plural}) who think you're the very best.`,
       cardFrom: (c) => `with love & ${c.sendoff}`,
       // `ground` is what the scenery's floor is made of; `sceneryHint` is its own tip, or undefined
       hints: (c, { coarse, ground, sceneryHint }) => [
         "Tap the balloons to pop them",
-        "Tap the tree to hang ornaments, then crown it with its star",
-        `Tap the ${ground} by the presents to roll a snowman`,
+        treeHint(ground),
+        buildHint(ground),
         `Tap the ${c.noun} for pets`,
         `Tap the ${ground} and the ${c.noun} ${c.moveVerb}`,
-        c.trickHint,
+        c.trickHint(ground),
         "Open the presents!",
         "Blow out the yule log candles!",
         "Tap the sky for sparkle bursts",
@@ -732,7 +806,7 @@ window.HB = window.HB || {};
         ...(coarse
           ? ["Tap high in the sky for sparkles"]
           : [`Arrow keys walk the ${c.noun}, space jumps, J calls the sleigh`]),
-        "Walk past the snowman and it waves",
+        `Walk past the ${festival(ground).name} and it waves`,
         `The ${c.noun} naps if you go quiet...`,
         ...(sceneryHint ? [sceneryHint] : []),
         "Finish every party goal for a special reward",

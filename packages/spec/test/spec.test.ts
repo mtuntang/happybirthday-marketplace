@@ -8,13 +8,14 @@ const FIXTURES = join(PLAY, "fixtures");
 const fixture = (name: string) => JSON.parse(readFileSync(join(FIXTURES, `${name}.json`), "utf8"));
 
 describe("fixtures", () => {
-  for (const file of readdirSync(FIXTURES).filter((f) => f.endsWith(".json"))) {
+  const files = readdirSync(FIXTURES).filter((f) => f.endsWith(".json") && !f.startsWith("_tmp-")).sort();
+  for (const file of files) {
     test(`${file} parses`, () => {
       expect(CardSpec.safeParse(fixture(file.replace(/\.json$/, ""))).success).toBe(true);
     });
   }
   test("the five fixtures exist", () => {
-    expect(readdirSync(FIXTURES).filter((f) => f.endsWith(".json")).sort()).toEqual(["anniversary-bunny-beach.json", "christmas-cat-snowy.json", "demo.json", "shim.json", "site.json"]);
+    expect(files).toEqual(["anniversary-bunny-beach.json", "christmas-cat-snowy.json", "demo.json", "shim.json", "site.json"]);
   });
 });
 

@@ -81,7 +81,7 @@ function drawThumb({ kind, frame }: { kind: string; frame: { w: number; h: numbe
     };
     const r = seeded(1);
     const env = {
-      LW, SKY: 0, LH, GROUND, REDUCED: true, state: { partyT: 0 }, P, draw: HB.draw, dot, seeded,
+      LW, SKY: 0, LH, GROUND, occasion: occasion.id, REDUCED: true, state: { partyT: 0 }, P, draw: HB.draw, dot, seeded,
       rand: (a: number, b: number) => a + r() * (b - a),
       pick: (a: any[]) => a[(r() * a.length) | 0],
       clamp: (v: number, a: number, b: number) => Math.max(a, Math.min(b, v)),
@@ -146,7 +146,7 @@ try {
         page.on("console", (m) => ["error", "warning"].includes(m.type()) && problems.push(m.text()));
         await page.goto("/thumb.html");
         await page.evaluate((spec) => {
-          (window as any).HB = { spec, packs: { characters: {}, occasions: {}, sceneries: {} } };
+          (window as any).HB = { spec, packs: { characters: {}, occasions: {}, sceneries: {}, moments: {} } };
         }, spec);
         const scripts = ["sprites", "font", ...KINDS.map((k) => `packs/${DIRS[k]}/${spec[k]}`), "packs"];
         for (const name of scripts) await page.addScriptTag({ url: `/play/js/${name}.js` });

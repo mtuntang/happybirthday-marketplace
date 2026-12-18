@@ -14,7 +14,7 @@ interface HB { packs: Record<string, Record<string, Pack>>; pack: Record<string,
 
 /** Boot the packs as the page does. `tweak` edits the registered packs before packs.js resolves them. */
 function boot(spec: { character: string; occasion: string; scenery: string }, tweak: (hb: HB) => void = () => {}): HB {
-  const window: { HB: Partial<HB> } = { HB: { spec, packs: { characters: {}, occasions: {}, sceneries: {} } } as any };
+  const window: { HB: Partial<HB> } = { HB: { spec, packs: { characters: {}, occasions: {}, sceneries: {}, moments: {} } } as any };
   const run = (rel: string) => new Function("window", "document", source(rel))(window, undefined);
   run("sprites.js");
   run("font.js");
@@ -26,7 +26,7 @@ function boot(spec: { character: string; occasion: string; scenery: string }, tw
 
 const spec = { character: "pup", occasion: "birthday", scenery: "meadow" };
 const CURRENT = ["wish", "pop", "pet", "gifts", "fw", "fetch", "topgun"];
-/** The goal each character's `trick` stands for: the pup fetches, the cat chases a laser dot, the bunny plants carrots. */
+/** The goal each character's `trick` stands for: the pup fetches, the cat pounces, the bunny hunts for carrots. */
 const TRICK: Record<string, string> = { pup: "fetch", cat: "pounce", bunny: "patch" };
 /** An occasion that brings a game of its own swaps it in for one engine goal. */
 const OWN: Record<string, string[]> = {

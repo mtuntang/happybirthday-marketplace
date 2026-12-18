@@ -8,14 +8,14 @@
    corner.
 
    What makes the bunny the bunny (see the header of pup.js for the hooks):
-     look     a chibi: a big round head on a small bean of a body, big highlighted eyes,
-              blush, a tiny nose and 'w' mouth, a round tail puff (see BUNNY below)
+     look     a chibi: a bent ear and a bell collar, big highlighted eyes,
+              blush, a tiny nose and smile, a round tail puff
      gait     tiny hops: crouch, spring, peak, fall, land, with the pace at 0
               while it is on the ground, so it never glides. pose() tells the frame of
               the hop from how the bunny moves and squashes it on landing (the ear tips
               lag a frame), stretches it at take-off, and blinks slowly at rest;
               all of it stops under env.REDUCED
-     trick    CARROT PATCH: tap the grass to plant a carrot; it sprouts, the
+     trick    CARROT PATCH: plant a carrot in grass or uncover one in snow or sand. The
               bunny hops over, pulls it up and munches it. Every third carrot
               ends in a BINKY (a leap with a twist in the air and a sparkle)
      onPet    nose wiggle, ears flop, a contented tooth-purr, and a hind-foot
@@ -30,70 +30,55 @@
      flyby    it freezes, ears up, then thumps
      pet      snow: flops and leaves a bunny-shaped print; sand: hops in place shaking sand off;
               grass: flops into the clover
-     partner  a lilac-grey bunny with the same pink ears and its own lines (partnerCoat, voice.partner)
+     partner  a bubblegum-pink bunny with cream inner ears and its own lines (partnerCoat, voice.partner)
    ========================================================================== */
 window.HB = window.HB || {};
 
 (function (HB) {
   "use strict";
 
-  /* --------------------------------------------------------------- BUNNY --
-     A chibi: the head is the biggest mass (17 x 10) on a small soft bean of a
-     body (13 x 7, no neck, no visible legs: only a pair of 2 px paw nubs), and
-     every corner is cut on a diagonal. 24 x 26, facing RIGHT. Two ears (9 px,
-     the tallest thing on it) are a little thicker at the root and lean a touch
-     apart, tips rounded, pink inside. The eyes are big solid 3x4 dark blocks
-     set low and wide with a 1 px highlight at the top-left, a 2x1 soft pink
-     blush under each, a 1 px rose nose and a tiny 'w' mouth right under it.
-     The face sits a pixel right of the head's centre (the three-quarter turn).
-     Cream fur lit from the top-left, lavender shade on the right and under
-     the chin; the only colours are cream, lavender, pink and the plum ink.
-     SKULL is the bunny with a blank face; face() draws the eyes, nose, mouth
-     and blush on it, which is how every expression and every turn of the head
-     (the binky's twist) is made. A flop (petting, munching) lets the ears hang
-     down beside the head (28 wide). The tail is a round puff with one shade
-     pixel. */
-  const H = 26; // body rows: ears 0-8, head 9-18, body 19-25
+  // One bent ear leaves a clear silhouette around the hat. The empty top
+  // row keeps the standing pose inside the 25-pixel thumbnail frame.
   const SKULL = [
-    ".......KKK.........KKK..",
-    "......KWWWK.......KWWWK.",
-    "......KWppK.......KppgK.",
-    "......KWppK.......KppgK.",
-    "......KWppK.......KppgK.",
-    ".......KWppK.....KppgK..",
-    ".......KWppK.....KppgK..",
-    ".......KWppK.....KppgK..",
-    ".......KWpppK...KpppgK..",
-    ".......KWWWWWKKKWWWWWK..",
-    "......KWWWWWWWWWWWWWWgK.",
-    "......KWWWWWWWWWWWWWWgK.",
-    "......KWWWWWWWWWWWWWWgK.",
-    "......KWWWWWWWWWWWWWWgK.",
-    "......KWWWWWWWWWWWWWWgK.",
-    "......KWWWWWWWWWWWWWWgK.",
-    "......KWWWWWWWWWWWWWWgK.",
-    ".......KWWWWWWWWWWWggK..",
-    "........KKKKKKKKKKKKK...",
-    ".........KgggggggggK....",
-    "........KWWWWWWWWgggK...",
-    "........KWWWWWWWWgggK...",
-    "........KWWWWWWWWgggK...",
-    "........KWWWWWWWWgggK...",
-    ".........KWWWWWWWggK....",
-    "..........KKKKKKKKK.....",
+    "........................",
+    "..................KKK...",
+    ".....KKKK........KWWWK..",
+    "....KWWWWK.......KWppK..",
+    "...KWWppWWK......KWpmK..",
+    "...KWppppWK......KWpmK..",
+    "....KKKWppWK....KWppgK..",
+    ".......KWpWKKKKKKWpgK...",
+    ".......KWWWWWWWWWWggK...",
+    "......KWWWWWWWWWWWWggK..",
+    ".....KWWWWWWWWWWWWWWgK..",
+    ".....KWWWWWWWWWWWWWWWgK.",
+    "....KWWWWWWWWWWWWWWWWgK.",
+    "....KWWWWWWWWWWWWWWWWgK.",
+    "...KWWWWWWWWWWWWWWWWWWgK",
+    "...KWWWWWWWWWWWWWWWWWWgK",
+    "....KWWWWWWWWWWWWWWWWggK",
+    ".....KggWWWWWWWWWWWWggK.",
+    "......KKggggggggggggKK..",
+    ".......KKKKggggggKKK....",
+    "......KWWKmppYYpmKK.....",
+    ".....KWWWWKmmOOmgWK.....",
+    ".....KWWggWgWKKWgWgK....",
+    ".....KWgWWgKWWgWKWWK....",
+    "......KgWWKWWgWgWWK.....",
+    ".......KKKKKKKKKKKK.....",
   ];
-  /* the ears hang beside the head, drooping outward: 6 wide, drawn at column 1 (left) and 22 (right, mirrored) of a 28-wide sprite, from row 11 down */
-  const LOP_L = ["..KKK.", ".KWWWK", ".KWppK", ".KWppK", ".KWppK", ".KWppK", ".KWppK", "KWppK.", "KWppK.", ".KKK.."];
+  const H = SKULL.length;
+  /* the ears hang beside the head, drooping outward: 6 wide, drawn at columns 0 and 21 of a 27-wide sprite, from row 10 down */
+  const LOP_L = ["...KKK", "..KWWW", ".KWppK", ".KWppK", "KWppgK", "KWppgK", "KWpgK.", "KWggK.", ".KKK.."];
   const LOP_R = LOP_L.map((r, y) => r.split("").reverse().join("").replace(/W/g, y > 1 ? "g" : "W"));
-  /* the fluffy round tail puff with its one shade pixel, drawn at (3, 20); the second frame sits a pixel higher */
-  const PUFF = [".KKK.", "KWWWK", "KWWWK", "KWWgK", ".KKK."];
-  const TAIL = [[".....", ...PUFF], [...PUFF, "....."]]; // it bobs up a pixel
+  /* the round cotton tail, drawn at (2, 18); the second frame sits a pixel higher */
+  const PUFF = ["..KK..", ".KWWK.", "KWWWWK", "KWWWgK", ".KggK.", "..KK.."];
+  const TAIL = [["......", ...PUFF], [...PUFF, "......"]]; // it bobs up a pixel
   const LEGS = (() => {
     const pad = (s) => s.padEnd(30, ".");
     const dots = (n) => ".".repeat(n);
     return {
-      // two 2 px paw nubs under the chin, nothing else
-      stand: [pad(dots(11) + "KWWKWWK"), pad("")],
+      stand: [pad(dots(8) + "KWWKWWgKgWWK"), pad(dots(9) + "KKKKKKKKKK")],
       // the squash: the body spreads a pixel and the paws with it
       crouch: [pad(dots(8) + "KWWWKWWKWWggK"), pad(dots(9) + "K".repeat(11))],
       // mid-hop: the paws are tucked into the fur, nothing hangs below
@@ -141,46 +126,40 @@ window.HB = window.HB || {};
     });
     return out;
   };
-  // the eyes, 3 x 3: a solid block with the highlight top-left; a lid; arches for a happy one; '>' '<' for a binky
   const EYE = {
-    open: ["KKK", "KCK", "KKK", "KKK"], // the highlight is ice, which a partner coat leaves alone
-    half: ["WWW", "WWW", "KKK", "KKK"],
-    shut: ["WWW", "WWW", "KKK", "WWW"],
-    happy: ["WWW", "WWW", "WKW", "KWK"],
-    sleep: ["WWW", "WWW", "KWK", "WKW"],
-    gt: ["KKW", "WKK", "WKK", "KKW"],
-    lt: ["WKK", "KKW", "KKW", "WKK"],
+    open: ["CKK", "KKK", "KKK"],
+    half: ["WWW", "KKK", "WKW"],
+    shut: ["WWW", "WWW", "KKK"],
+    happy: ["WWW", "WKW", "KWK"],
+    sleep: ["WWW", "KWK", "WKW"],
+    gt: ["KKW", "WKK", "KKW"],
+    lt: ["WKK", "KKW", "WKK"],
   };
-  const MOUTH = { // row 17, centred under the nose
-    w: ["K", "W", "K"],
-    open: ["K", "m", "K"],
-    chew: ["K", "m", "K", "m", "K"],
-  };
-  /* the face drawn on a blank head: o = { dx (turn of the head), eyes (a name, or [left, right]), nose (-1/0/1 wiggle), mouth, blush ("p" soft, "m" rosy) } */
+  const MOUTH = { smile: "WKKKW", open: "WKpKW", chew: "KKmKK" };
   const face = (o) => {
     const dx = o.dx || 0, [el, er] = Array.isArray(o.eyes) ? o.eyes : [o.eyes || "open", o.eyes || "open"];
-    const xl = 10 + dx, xr = 18 + dx, nx = 15 + dx, e = [];
-    for (let y = 12; y <= 17; y++) for (let x = y === 17 ? 8 : 7; x <= 20; x++) e.push([x, y, y === 17 && x >= 19 ? "g" : "W"]); // wipe the old face
+    const xl = 9 + dx, xr = 18 + dx, nx = 15 + dx, e = [];
     EYE[el].forEach((r, j) => { for (let i = 0; i < 3; i++) e.push([xl + i, 12 + j, r[i]]); });
     EYE[er].forEach((r, j) => { for (let i = 0; i < 3; i++) e.push([xr + i, 12 + j, r[i]]); });
-    const b = o.blush || "p"; // a 2x1 cheek under each eye, always on
-    e.push([xl, 16, b], [xl + 1, 16, b], [xr + 1, 16, b], [xr + 2, 16, b]);
-    e.push([nx + (o.nose || 0), 16, "m"]);
-    const m = MOUTH[o.mouth || "w"], mx = nx - Math.floor(m.length / 2);
-    m.forEach((ch, i) => e.push([mx + i, 17, ch]));
+    const b = o.blush || "p";
+    for (let i = 0; i < 3; i++) e.push([xl - 1 + i, 15, b], [xr + 1 + i, 15, b]);
+    e.push([nx + (o.nose || 0), 15, "m"]);
+    e.push([nx - 2, 15, "K"], [nx + 2, 15, "K"]);
+    MOUTH[o.mouth || "smile"].split("").forEach((ch, i) => e.push([nx - 2 + i, 16, ch]));
     return e;
   };
   // ear tips that lag behind a landing: they flick outward a pixel or two (the root stays put)
   const lean = (g, n) => g.map((row, y) => {
-    const s = n === 2 ? (y < 2 ? 2 : y < 3 ? 1 : 0) : (y < 3 ? 1 : 0);
+    const s = n === 2 ? (y < 2 ? 2 : y < 5 ? 1 : 0) : (y < 4 ? 1 : 0);
     if (!s || !n) return row;
     return row.slice(0, 12).slice(s) + ".".repeat(2 * s) + row.slice(12, row.length - s);
   });
   const squash = (g) => g.filter((_, y) => y !== 21);                 // one row less body: a squash
   const stretch = (g) => [...g.slice(0, 21), g[21], ...g.slice(21)];  // one row more: a stretch
   const flopped = (g) => {
-    const out = g.map((r, y) => (y < 9 ? "" : y === 9 ? ".......KKKKKKKKKKKKKKK" : r).padEnd(28, ".")); // no ears to dip between: the head is a round top
-    return stamp(stamp(out, LOP_L, 1, 11), LOP_R, 22, 11);
+    const out = g.map((r, y) => (y < 8 ? "" : y === 8 ? ".........KKKKKKKKKK" :
+      y === 9 ? ".......KKWWWWWWWWWWKK" : r).padEnd(27, "."));
+    return stamp(stamp(out, LOP_L, 0, 10), LOP_R, 21, 10);
   };
 
   const variants = {};
@@ -200,13 +179,12 @@ window.HB = window.HB || {};
   /* the binky's twist, frame by frame: a three-quarter turn, face on, the other
      three-quarter (the tail swings round to the right), the back with the cotton
      tail toward us, and round again. The tail is baked into the grid. */
-  const VIEW_THREEQ = stamp(body({ eyes: ["gt", "lt"] }), PUFF, 3, 21);
+  const VIEW_THREEQ = stamp(body({ eyes: ["gt", "lt"] }), PUFF, 2, 18);
   const VIEW_FRONT = body({ dx: -1, eyes: ["gt", "lt"] });
-  const VIEW_THREEQ_L = stamp(body({ dx: -2, eyes: ["gt", "lt"] }), PUFF, 21, 21);
+  const VIEW_THREEQ_L = stamp(body({ dx: -2, eyes: ["gt", "lt"] }), PUFF, 19, 19);
   const VIEW_BACK = (() => {
-    let g = SKULL.map((r) => r.replace(/p/g, "W"));
-    g = stamp(g, PUFF, 12, 20);
-    return g;
+    const back = SKULL.map((r, y) => y < 8 ? r.replace(/[pm]/g, "W") : r.replace(/[YO]/g, "m"));
+    return stamp(back, PUFF, 10, 20);
   })();
   const TWIST = [
     { body: VIEW_THREEQ, legs: LEGS.stand, dy: 0 },
@@ -281,7 +259,7 @@ window.HB = window.HB || {};
     sand:  { bits: ["Y", "O", "W"], mound: { a: "Y", b: "O", c: "R" }, fx: [{ noise: true, freq: 3200, dur: 0.07, vol: 0.05, q: 0.6 }], line: ["SHAKE SHAKE", "PTOO!"] },
     grass: { bits: ["L", "G", "T"], mound: { a: "D", b: "P", c: "P" }, fx: [{ noise: true, freq: 2200, dur: 0.06, vol: 0.04, q: 0.8 }], line: ["FLOP!", "CLOVER!"] },
   };
-  // the ground's name from the scenery's material (a scenery with none, today's meadow, is grass)
+  // Treat a scenery without a material as grass.
   const groundKind = (env) => {
     const id = String((env.ground && env.ground.material && env.ground.material.id) || "");
     return /snow/i.test(id) ? "snow" : /sand|beach/i.test(id) ? "sand" : "grass";
@@ -323,7 +301,15 @@ window.HB = window.HB || {};
     "KPDOORDPK",
     ".KKKKKKK.",
   ];
-  const STAGES = [SPROUT, LEAVES, RIPE];
+  // A carrot in snow or sand is already there. Its orange tip shows
+  // before the leaves come free. D and P are the earth in the patch.
+  const BURIED = ["...KKK...", "..KYOOK..", ".KPOORDK.", "KDDDDDDPK", ".KKKKKKK."];
+  const PATCH = {
+    grass: { name: "CARROT PATCH", hint: "Tap the grass to plant a carrot", stages: [SPROUT, LEAVES, RIPE] },
+    sand: { name: "BEACH DIG", hint: "Tap the dry sand at the bottom to uncover a carrot", stages: [MOUND, BURIED, RIPE], swaps: { D: "Y", P: "O" } },
+    snow: { name: "FROSTY FINDS", hint: "Tap the snow to uncover a carrot", stages: [MOUND, BURIED, RIPE], swaps: { D: "W", P: "S" } },
+  };
+  const patchFor = (ground) => PATCH[ground] || PATCH.grass;
   const GROW = [0, 0.5, 1.1]; // seconds of age at which each stage begins
   const TARGET_CARROTS = 3;
 
@@ -341,12 +327,13 @@ window.HB = window.HB || {};
     id: "bunny",
     noun: "bunny",       // what occasion copy calls this character
     plural: "bunnies",
-    look: "a white bunny with long pink-lined ears", // how the stage's screen-reader label describes it
+    look: "a white bunny with a bent pink ear and a gold bell", // how the stage's screen-reader label describes it
     sendoff: "nose wiggles", // "with love & ..." on the wish card
     moveVerb: "hops over",  // how it comes when the ground is tapped: for the occasion's hint ("... and the bunny hops over")
-    trickHint: "Tap the grass to plant a carrot!", // the hint for its trick, standing in for "Tap the ball to play fetch!"
-    // the partner bunny: a lilac-grey coat (lilac fur, mauve shade) with the same pink ears and nose, so it never reads as a second white bunny
-    partnerCoat: { W: "D", g: "P" },
+    trickHint: (ground) => `${patchFor(ground).hint}!`,
+    // the partner bunny: bubblegum fur with a rose shade and cream inner ears, so it never reads as a second white bunny.
+    // Every default swap is pinned, so the collar and face keep the hero's colours.
+    partnerCoat: { W: "p", g: "m", p: "W", O: "O", R: "R", Y: "Y", D: "D", P: "P" },
     treatName: "CARROT",
     // for tests and close-ups: the pose frames without running the card
     peek: () => ({
@@ -360,7 +347,7 @@ window.HB = window.HB || {};
         earsIn: (n) => POSE.sit({ lean: n }),
         flop: () => POSE.flop({}),
         thump: (up) => (up ? POSE.thumpUp() : POSE.flop({}, true)),
-        munch: (open) => POSE.flop({ nose: 1, mouth: open ? "chew" : "w", blush: open ? "m" : "p" }, true),
+        munch: (open) => POSE.flop({ nose: 1, mouth: open ? "chew" : "smile", blush: open ? "m" : "p" }, true),
         sleep: () => POSE.nap(),
         wiggle: (nose) => POSE.sit({ nose: nose === "left" ? -1 : nose === "right" ? 1 : 0, mouth: "open" }),
         freeze: () => POSE.stretched(),
@@ -373,7 +360,7 @@ window.HB = window.HB || {};
     sprites: { body: BUNNY_TOP, legs: LEGS, tail: TAIL, shades: SHADES, treat: CARROT },
 
     width: 24,         // body sprite width
-    height: 26,        // body top to the ground line when standing: ears, head, the bean of a body
+    height: H,         // body top to the ground line when standing: ears, head, the bean of a body
     // offscreen buffer the character is composited in: margin around the body
     // (room for the tail and a hop) and total height
     buffer: { ox: 5, oy: 4, h: 34 },
@@ -382,10 +369,10 @@ window.HB = window.HB || {};
       head: 15,                              // x of the face centre (a pixel right of the head's centre: the three-quarter turn)
       mouth: { right: 15, left: 8 },         // x of the mouth from the body's left edge, by facing
       carry: { right: 14, left: 7, y: 19 },  // where a carried ball is drawn
-      hat: { x: 11, y: 2 },                  // between the ears (3 px apart), its base on the dip between them
+      hat: { x: 11, y: 1 },                  // between the ears
       crown: { x: 10, y: 5 },                // in front of the ear roots, resting on the head
       shades: { x: 9, y: 12 },
-      tail: { x: 3, y: 20 },
+      tail: { x: 2, y: 18 },
       legs: { y: 24, sleepY: 24 },
       hit: { x: -2, y: 0, w: 28, h: 28 },    // tap box around the body
       shadowW: 18,                           // ground shadow width when standing
@@ -394,14 +381,14 @@ window.HB = window.HB || {};
       cheer: { dy: -12 },                    // "crowned" text above the ears
       snore: { dx: 6, dy: 10 },              // sleep Z, beside the head
       crumbs: { x: 17, y: 18 },              // bits that fly while eating
-      hatLanding: { dx: -4, dy: 2 },         // where a flying hat lands, from the head x and body top
+      hatLanding: { dx: -4, dy: 1 },         // where a flying hat lands, from the head x and body top
       treatStop: 17,                         // how far left of a treat it stops to eat
     },
 
-    // solid 3x4 eyes with a top-left highlight; the lid is drawn across the eye's top row. The mouth opens a dash under the nose.
+    // The partner uses the engine blink instead of pose().
     face: {
-      eyes: { xs: [10, 11, 18, 19], y: 12, lid: "W" },
-      mouth: { xs: [15], y: 17, open: ["K", "K"] },
+      eyes: { xs: [9, 10, 18, 19], y: 12, lid: "W" },
+      mouth: { xs: [15], y: 16, open: ["K", "K"] },
     },
 
     // tiny hops: crouch, spring, peak, fall, land. The pace is 0 on the ground, so it rests between hops.
@@ -445,14 +432,16 @@ window.HB = window.HB || {};
 
     trick: {
       id: "patch",
-      goal: () => ({
-        name: "CARROT PATCH",
-        desc: `Tap the grass to plant carrots and the bunny hops over to munch them. Eat ${TARGET_CARROTS} and it BINKYs`,
-      }),
+      goal(_, ground) {
+        const { name, hint } = patchFor(ground);
+        return { name, desc: `${hint}. Feed the bunny ${TARGET_CARROTS} carrots to see a binky jump!` };
+      },
       create(env) {
         reset();
         const { FEET, REDUCED, hero } = env;
-        const ground = (y) => y >= FEET + 3 && y <= env.LH - 1; // the grass in front of the bunny's feet
+        const kind = groundKind(env), { stages, swaps } = patchFor(kind);
+        const bits = TERRAIN[kind].bits;
+        const ground = (y) => y >= FEET + 3 && y <= env.LH - 1; // the strip in front of the bunny's feet
         const age = (p) => (REDUCED ? 9 : p.age);
         const stage = (p) => (age(p) >= GROW[2] ? 2 : age(p) >= GROW[1] ? 1 : 0);
         const mouthX = () => hero.x + (hero.facing > 0 ? 15 : 8);
@@ -462,7 +451,7 @@ window.HB = window.HB || {};
           const p = { x: Math.round(env.clamp(x, 18, env.LW - 18)), y: Math.round(env.clamp(y, FEET + 5, FEET + 11)), age: 0, state: "grow", fade: 0 };
           B.patches.push(p);
           env.sfx.click();
-          env.burst(p.x, p.y - 2, 7, { colors: ["P", "D", "g"], angle: -Math.PI / 2, spread: 1, min: 12, max: 30, up: 12 });
+          env.burst(p.x, p.y - 2, 7, { colors: bits, angle: -Math.PI / 2, spread: 1, min: 12, max: 30, up: 12 });
         }
 
         // the bunny goes for the nearest ripe carrot
@@ -485,7 +474,7 @@ window.HB = window.HB || {};
           p.state = "pulled";
           p.fade = 1.2;
           env.sfx.pop();
-          env.burst(p.x, p.y - 3, 10, { colors: ["G", "L", "P", "D"], angle: -Math.PI / 2, spread: 1.1, min: 15, max: 40, up: 25 });
+          env.burst(p.x, p.y - 3, 10, { colors: bits, angle: -Math.PI / 2, spread: 1.1, min: 15, max: 40, up: 25 });
           B.munch = { patch: p, t: 0, bites: 0, from: [p.x - 5, p.y - 8] };
         }
 
@@ -544,6 +533,7 @@ window.HB = window.HB || {};
             }
 
             const j = B.job;
+            if (j) hero.busy(0.5);
             if (B.munch) {
               if (hero.state !== "idle") return; // a hop or a nap waits for the bunny to settle
               const m = B.munch;
@@ -568,10 +558,10 @@ window.HB = window.HB || {};
           drawMid(ctx) {
             for (const p of B.patches) {
               if (p.state === "gone") continue;
-              const grid = p.state === "pulled" ? MOUND : STAGES[stage(p)];
+              const grid = p.state === "pulled" ? MOUND : stages[stage(p)];
               if (p.state === "pulled" && p.fade < 0.35 && Math.floor(p.fade * 20) % 2) continue; // blink out
-              const sway = !REDUCED && stage(p) > 0 && p.state !== "pulled" && Math.floor(env.state.t * 2 + p.x) % 2 === 0; // the leaves flutter
-              env.draw(ctx, grid, p.x - 4, p.y - grid.length, { flip: sway });
+              const sway = !REDUCED && stage(p) === 2 && p.state !== "pulled" && Math.floor(env.state.t * 2 + p.x) % 2 === 0; // the leaves flutter
+              env.draw(ctx, grid, p.x - 4, p.y - grid.length, { flip: sway, swaps });
             }
           },
 
@@ -905,15 +895,15 @@ window.HB = window.HB || {};
           if (B.freeze) return POSE.stretched({}); // stretched tall, ears up, not a hair moving
           if (B.wig && B.wig.start) {
             const step = REDUCED ? 0 : Math.floor(tick / 0.07) % 2;
-            return { ...POSE.sit({ nose: step ? -1 : 1, mouth: step ? "open" : "w" }), dy: !REDUCED && Math.floor(tick / 0.14) % 2 ? 0 : 1 };
+            return { ...POSE.sit({ nose: step ? -1 : 1, mouth: step ? "open" : "smile" }), dy: !REDUCED && Math.floor(tick / 0.14) % 2 ? 0 : 1 };
           }
           if (B.nib && B.nib.t > 0) {
             const open = !REDUCED && Math.floor(B.nib.t / 0.12) % 2 === 0 && B.nib.t < 1.5;
-            return POSE.flop({ nose: flip ? -1 : 1, mouth: open ? "open" : "w", blush: open ? "m" : "p" }, true);
+            return POSE.flop({ nose: flip ? -1 : 1, mouth: open ? "open" : "smile", blush: open ? "m" : "p" }, true);
           }
           if (B.munch && B.munch.t > 0.2) {
             const m = B.munch, open = !REDUCED && Math.floor(m.t / 0.13) % 2 === 0 && m.bites < 4;
-            return POSE.flop({ nose: flip ? -1 : 1, mouth: open ? "chew" : "w", blush: open ? "m" : "p" }, true);
+            return POSE.flop({ nose: flip ? -1 : 1, mouth: open ? "chew" : "smile", blush: open ? "m" : "p" }, true);
           }
           if (B.thumpT > 0) {
             const up = B.thumpT > 0.39 || (B.thumpT <= 0.26 && B.thumpT > 0.13); // up, down (thump), up, down (thump)

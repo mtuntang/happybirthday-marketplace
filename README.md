@@ -3,7 +3,7 @@
 Pick an occasion, a scenery, and a character, preview your pixel-art card
 live, pay once, and share a permanent link.
 
-The engine is the pastel pixel party from
+The 8-bit card engine started with the pastel artwork from
 [happy-birthday-site](https://github.com/mtuntang/happy-birthday-site),
 imported at commit `f374664` into `apps/web/public/play/`.
 
@@ -227,9 +227,9 @@ file recorded on Windows is compared unchanged on Linux CI.
 ### Packs
 
 `tests/e2e/packs.spec.ts` covers every occasion x scenery x character in the
-catalog. Each combination plays one scripted session through real clicks (sun or
-moon, sparkles, pets, presents, fetch, balloons, the flyer and its roll, every
-candle) and must reach the reward with no console errors. It also checks the
+catalog. Each session checks the goal text, clicks through every
+mini-game, blows out the candles and reaches the reward. Three portrait sessions
+cover overlapping targets on narrow screens. The suite also checks the
 candle age rule per occasion, that every scenery's sky moves and then stops under
 `prefers-reduced-motion`, the moon's and the beach sun's gags, and the lock, party and
 flyby of the 26 combinations that parity does not pin, against
@@ -237,7 +237,7 @@ flyby of the 26 combinations that parity does not pin, against
 `CELESTIAL` in that file, and the test says so when it is missing.
 Those goldens freeze the art. Re-record them after a deliberate art change:
 
-    bunx playwright test packs.spec.ts --update-snapshots
+    bunx playwright test --project chromium packs.spec.ts parity.spec.ts --update-snapshots
 
 To judge the art by eye, write one labelled PNG of every combination at the lock,
 the party and the flyby, upscaled 3x:
@@ -245,25 +245,17 @@ the party and the flyby, upscaled 3x:
     bun scripts/contact-sheet.ts         # test-results/contact-sheet.png
     PACK=bunny bun scripts/contact-sheet.ts docs/screens/contact-sheet-bunny.png   # the nine with one pack
 
-### Pixel parity and re-recording goldens
+### Visual regression tests for the two original cards
 
-`tests/e2e/parity.spec.ts` loads the new engine with `?spec=fixtures/site.json`
-and `shim.json`, and requires the canvas to match a golden PNG in
-`tests/e2e/__screenshots__/parity.spec.ts/` with 0 differing pixels. The
-checkpoints are the lock before the date, the lock after it, the party 4 s after
-unlocking, and the welcome F-14 flyby, each at 1280x800 and 390x844. The
-goldens come from the original repos, not from this engine, so the test shows
-the engine still draws what they drew.
+`tests/e2e/parity.spec.ts` loads `fixtures/site.json` and `fixtures/shim.json`
+and checks the current artwork against
+`tests/e2e/__screenshots__/parity.spec.ts/retro/` with zero pixel tolerance.
+It captures the lock before and after the date, the party four seconds after
+unlocking and the welcome flyby at 1280×800 and 390×844.
 
-Re-record after a deliberate change to the originals, or to the checkpoints in
-`tests/e2e/checkpoints.ts`:
-
-    bun run record-goldens
-
-The script shallow-fetches `happy-birthday-site` and `happy-birthday-shim` at the
-SHAs pinned in `scripts/record-goldens.ts`, serves each on its own port, and
-replays the checkpoints against them. It needs network and git. CI replays only
-the new engine against the committed goldens.
+The parent folder preserves historical captures of the original sites.
+`bun run record-goldens` refreshes only those historical files. It needs Git
+and network access to fetch both revisions pinned in `scripts/record-goldens.ts`.
 
 Goldens recorded on Windows pass on Linux because the harness removes the two
 host differences that reached the canvas. It pins the audio sample rate to

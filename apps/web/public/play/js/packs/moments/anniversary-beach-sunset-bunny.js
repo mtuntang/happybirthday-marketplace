@@ -22,7 +22,6 @@ window.HB = window.HB || {};
     "..KKKKKKKKK.",
   ];
   const NOTE = [".KKKKK.", "KWYWWWK", "KWWWYWK", ".KKKKK."]; // the scroll as it leaves the neck
-  const MOUTH_R = 14, MOUTH_L = 9, MOUTH_Y = 20; // the bunny's mouth, from its left edge and top
 
   /* what the scroll says: the card's message, cleaned to the font's glyphs, cut to a short read */
   function wrap(text, width, maxLines) {
@@ -49,6 +48,7 @@ window.HB = window.HB || {};
     create(env) {
       const { REDUCED, draw, dot, inBox, burst, sfx, hearts, banner, FEET, clamp } = env;
       const hero = env.hero;
+      const { anchors, face, height } = HB.pack.character;
       const pn = () => (env.partner && env.partner.present ? env.partner : null);
       const timers = [];
       const after = (s, fn) => timers.push({ s, fn });
@@ -61,7 +61,7 @@ window.HB = window.HB || {};
       const heroEnd = () => cx() - 9;
       const partSpot = () => cx() + 30;
       const near = (a, x) => Math.abs(a.x - x) < 2.5;
-      const mouth = (a) => ({ x: a.x + (a.facing > 0 ? MOUTH_R : MOUTH_L), y: a.y + MOUTH_Y });
+      const mouth = (a) => ({ x: a.x + (a.facing > 0 ? anchors.mouth.right : anchors.mouth.left), y: a.y + face.mouth.y });
 
       // the message, once: params.msg, else the occasion's own card copy
       const msg = (HB.params && HB.params.msg) || HB.pack.occasion.copy.cardMessage(HB.pack.character);
@@ -87,7 +87,7 @@ window.HB = window.HB || {};
         if (phase === "wash") { const k = clamp(washT / 2.2, 0, 1), e = k * k * (3 - 2 * k); return { x: bx0() + 2 - Math.round(6 * e), y: Math.round(WATER_Y - 2 + (SHORE_Y - WATER_Y) * e) }; }
         if (phase === "wait" || phase === "go") return { x: bx0() - 4, y: SHORE_Y };
         if (phase === "push") { const m = mouth(hero); return { x: m.x + 1, y: Math.round(SHORE_Y + (m.y - 2 - SHORE_Y) * clamp(push, 0, 1)) }; }
-        const m = { x: heroEnd() + MOUTH_R, y: mouth({ x: heroEnd(), y: FEET - 23 }).y };
+        const m = mouth({ x: heroEnd(), y: FEET - height, facing: 1 });
         return { x: m.x + 1, y: m.y - 2 };
       }
 

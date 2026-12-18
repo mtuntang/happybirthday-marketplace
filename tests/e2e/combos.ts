@@ -19,7 +19,7 @@ export const COMBOS: Combo[] = CATALOG.occasion.flatMap((o) =>
   ),
 );
 
-/** The combination parity.spec.ts already pins with the original repos' goldens. */
+/** The combination parity.spec.ts already pins for both legacy cards. */
 export const ORIGINAL = "birthday-meadow-pup";
 
 export const PASSWORD = "SNOWBALL";

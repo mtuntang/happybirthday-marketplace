@@ -12,7 +12,7 @@ const demo = () => JSON.parse(readFileSync(join(PLAY, "fixtures/demo.json"), "ut
 function loadEngine(files: string[], spec: Record<string, string>) {
   const win: any = { HB: {} };
   win.HB.spec = spec;
-  win.HB.packs = { characters: {}, occasions: {}, sceneries: {} };
+  win.HB.packs = { characters: {}, occasions: {}, sceneries: {}, moments: {} };
   for (const f of files) new Function("window", readFileSync(join(PLAY, "js", f), "utf8"))(win);
   return win.HB;
 }
@@ -36,7 +36,7 @@ describe("catalog", () => {
       const files = readdirSync(join(PACKS, PACK_DIRS[kind])).filter((f) => f.endsWith(".js"));
       expect(files.map((f) => f.replace(/\.js$/, "")).sort(), kind).toEqual(CATALOG[kind].map((p) => p.id).sort());
     }
-    expect(readdirSync(PACKS).sort()).toEqual(Object.values(PACK_DIRS).sort());
+    expect(readdirSync(PACKS).sort()).toEqual([...Object.values(PACK_DIRS), "moments"].sort());
   });
 
   test("each pack file registers itself under its catalog id", () => {
@@ -79,15 +79,15 @@ describe("packs.js resolves the spec's packs", () => {
   });
 
   test("a scenery may add palette keys", () => {
-    const win: any = { HB: { spec, packs: { characters: {}, occasions: {}, sceneries: {} } } };
+    const win: any = { HB: { spec, packs: { characters: {}, occasions: {}, sceneries: {}, moments: {} } } };
     for (const f of files.slice(0, -1)) new Function("window", readFileSync(join(PLAY, "js", f), "utf8"))(win);
-    win.HB.packs.sceneries.meadow.palette = { z: "#123456" };
+    win.HB.packs.sceneries.meadow.palette.z = "#123456";
     new Function("window", readFileSync(join(PLAY, "js/packs.js"), "utf8"))(win);
     expect(win.HB.PALETTE.z).toBe("#123456");
   });
 
   test("a scenery that redefines a base palette key throws at load", () => {
-    const win: any = { HB: { spec, packs: { characters: {}, occasions: {}, sceneries: {} } } };
+    const win: any = { HB: { spec, packs: { characters: {}, occasions: {}, sceneries: {}, moments: {} } } };
     for (const f of files.slice(0, -1)) new Function("window", readFileSync(join(PLAY, "js", f), "utf8"))(win);
     win.HB.packs.sceneries.meadow.palette = { K: "#000000" };
     expect(() => new Function("window", readFileSync(join(PLAY, "js/packs.js"), "utf8"))(win)).toThrow(/redefines palette key "K"/);

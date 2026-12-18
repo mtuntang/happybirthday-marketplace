@@ -1,25 +1,25 @@
 /* ==========================================================================
-   Card engine styles: pastel pixel look
-   Plain CSS, no frameworks. Palette mirrors PALETTE in js/sprites.js.
+   Card engine styles: pixel art
+   Plain CSS, no frameworks. Text accents use darker shades of the sprite colours.
    ========================================================================== */
 
 :root {
-  --ink:      #4b3b57; /* soft plum outlines (never black) */
-  --mauve:    #a27fae;
-  --salmon:   #f4978e;
-  --peach:    #ffc09a;
-  --butter:   #ffeaa0;
-  --pistachio:#d2f7b8;
-  --mint:     #a5e3a9;
-  --periwinkle:#b9c6ff;
-  --cornflower:#8fa8f5;
-  --baby:     #ade0ff;
-  --ice:      #dcfbff;
-  --cream:    #fffaf2;
-  --lavender: #cdbdf0;
-  --lilac:    #c0a9d6;
-  --bubblegum:#ffc4dd;
-  --rose:     #f290b8;
+  --ink:      #241c3a; /* midnight outline */
+  --mauve:    #654573;
+  --salmon:   #bb383a;
+  --peach:    #ff9952;
+  --butter:   #ffda52;
+  --pistachio:#c2f66b;
+  --mint:     #53d886;
+  --periwinkle:#9ca1ff;
+  --cornflower:#5072dd;
+  --baby:     #55c8ff;
+  --ice:      #cffaff;
+  --cream:    #fff9eb;
+  --lavender: #8071cd;
+  --lilac:    #ae8cdb;
+  --bubblegum:#ff94bb;
+  --rose:     #b3235e;
 
   --font-pixel: "Press Start 2P", ui-monospace, monospace;
 }
@@ -91,7 +91,7 @@ body {
     0 0 0 4px var(--ink),
     0 0 0 8px var(--cream),
     0 0 0 12px var(--ink),
-    10px 10px 0 12px rgba(75, 59, 87, 0.25);
+    10px 10px 0 12px rgba(36, 28, 58, 0.25);
   margin: 14px;
 }
 #stage:focus-visible { outline: 3px dashed var(--cornflower); outline-offset: 16px; }
@@ -172,7 +172,7 @@ body {
   display: grid;
   place-items: center;
   padding: 16px;
-  background: rgba(75, 59, 87, 0.45);
+  background: rgba(36, 28, 58, 0.45);
 }
 .keybox-card {
   width: min(92vw, 420px);
@@ -182,7 +182,7 @@ body {
   background: var(--cream);
   font-size: 10px;
   line-height: 1.8;
-  box-shadow: 0 0 0 4px var(--ink), 0 0 0 8px var(--peach), 0 0 0 12px var(--ink), 10px 10px 0 12px rgba(75, 59, 87, 0.3);
+  box-shadow: 0 0 0 4px var(--ink), 0 0 0 8px var(--peach), 0 0 0 12px var(--ink), 10px 10px 0 12px rgba(36, 28, 58, 0.3);
 }
 .keybox-card h3 { font-size: 14px; color: var(--salmon); }
 .keybox-hint { color: var(--mauve); }
@@ -248,7 +248,7 @@ body {
   max-width: 460px;
   box-shadow:
     0 0 0 4px var(--ink), 0 0 0 8px var(--bubblegum), 0 0 0 12px var(--ink),
-    12px 12px 0 12px rgba(75, 59, 87, 0.25);
+    12px 12px 0 12px rgba(36, 28, 58, 0.25);
   display: grid;
   gap: 18px;
   justify-items: center;
@@ -355,7 +355,7 @@ body.relocking .scene { opacity: 0; transition: opacity 400ms steps(4); }
     inset -4px -4px 0 0 var(--peach),
     inset 0 0 0 12px var(--butter),
     inset 0 0 0 16px var(--salmon),
-    12px 12px 0 4px rgba(75, 59, 87, 0.3);
+    12px 12px 0 4px rgba(36, 28, 58, 0.3);
   margin: 12px;
 }
 .frame-mat {
@@ -420,7 +420,7 @@ body.relocking .scene { opacity: 0; transition: opacity 400ms steps(4); }
 .polaroid {
   background: #fff;
   padding: 6px 6px 20px;
-  box-shadow: 0 0 0 3px var(--ink), 5px 5px 0 3px rgba(75, 59, 87, 0.2);
+  box-shadow: 0 0 0 3px var(--ink), 5px 5px 0 3px rgba(36, 28, 58, 0.2);
   transform: rotate(var(--tilt));
   animation: pop-in 400ms steps(4) var(--delay) both;
   transition: transform 120ms steps(2);
@@ -444,7 +444,7 @@ body.relocking .scene { opacity: 0; transition: opacity 400ms steps(4); }
   width: 44px; height: 12px;
   transform: translateX(-50%) rotate(-3deg);
   background: rgba(255, 196, 221, 0.85);
-  box-shadow: 0 0 0 2px rgba(75, 59, 87, 0.25);
+  box-shadow: 0 0 0 2px rgba(36, 28, 58, 0.25);
 }
 .polaroid:nth-child(3n+2)::before { background: rgba(173, 224, 255, 0.85); }
 .polaroid:nth-child(3n)::before { background: rgba(255, 234, 160, 0.9); }
@@ -466,7 +466,7 @@ body.relocking .scene { opacity: 0; transition: opacity 400ms steps(4); }
   background:
     repeating-linear-gradient(to bottom, transparent 0 27px, rgba(255, 143, 177, 0.35) 27px 28px),
     #fff;
-  box-shadow: 0 0 0 3px var(--ink), 6px 6px 0 3px rgba(75, 59, 87, 0.2);
+  box-shadow: 0 0 0 3px var(--ink), 6px 6px 0 3px rgba(36, 28, 58, 0.2);
   font-size: clamp(9px, 1.6vw, 11px);
   line-height: 28px;
   color: var(--ink);
@@ -508,7 +508,7 @@ button, .btn, a, canvas { touch-action: manipulation; -webkit-tap-highlight-colo
   .subtitle { margin-top: 4px; font-size: 8px; }
   #stage {
     margin: 9px;
-    box-shadow: 0 0 0 3px var(--ink), 0 0 0 6px var(--cream), 0 0 0 9px var(--ink), 6px 6px 0 9px rgba(75, 59, 87, 0.25);
+    box-shadow: 0 0 0 3px var(--ink), 0 0 0 6px var(--cream), 0 0 0 9px var(--ink), 6px 6px 0 9px rgba(36, 28, 58, 0.25);
   }
   /* toolbar becomes a tidy 3-column grid of equal buttons */
   .toolbar {
