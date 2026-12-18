@@ -602,6 +602,8 @@ window.HB = window.HB || {};
         onIdle() {
           if (act) return true;                         // a trick is on: let it finish
           if (REDUCED || !played()) return false;       // untouched party: the engine's idle, byte for byte
+          // Right after a fetch or a pet a spin reads as the pup glitching on the ball, not as a trick.
+          if (state.t - state.lastInput < 6) return false;
           // Vary the delay, but show both tricks before repeating one.
           if (Math.random() >= 0.36) return false;
           if (nextTrick === "sniff") {
