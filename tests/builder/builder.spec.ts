@@ -161,9 +161,10 @@ test("the preview loads exactly the picked pack files", async ({ page }) => {
     if (m) loaded.push(`${m[1]}/${m[2]}`);
   });
   await openDesign(page);
-  const picks = defaultPicks();
-  const files = (p: typeof picks) => KINDS.map((kind) => `${PACK_DIRS[kind]}/${p[kind]}`).sort();
-  await expect.poll(() => [...new Set(loaded)].sort()).toEqual(files(picks));
+  const p = defaultPicks();
+  // the three picked packs, plus the combo's own moment (every combo has one)
+  const files = [...KINDS.map((kind) => `${PACK_DIRS[kind]}/${p[kind]}`), `moments/${p.occasion}-${p.scenery}-${p.character}`].sort();
+  await expect.poll(() => [...new Set(loaded)].sort()).toEqual(files);
 });
 
 for (const kind of KINDS) {
@@ -177,7 +178,7 @@ for (const kind of KINDS) {
       if (m) loaded.push(`${m[1]}/${m[2]}`);
     });
     await openDesign(page);
-    await expect.poll(() => loaded.length).toBe(KINDS.length);
+    await expect.poll(() => loaded.length).toBe(KINDS.length + 1); // the three packs and the combo's moment
     loaded.length = 0;
 
     await pick(page, kind, alt!.name);

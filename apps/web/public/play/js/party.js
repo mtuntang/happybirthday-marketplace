@@ -294,11 +294,11 @@
   function layout() {
     L.table = { x: LW - 36 - 6, y: FEET - 12 };
     L.centerpiece = occasion.centerpiece.layout(L.table);
-    // The garden ends at x=70. A pair stands on either side of the
-    // interactive scene, leaving its central 48 pixels clear.
+    // A pair stands on either side of the middle, leaving its central 48 pixels clear. The partner
+    // stops short of the table, so on a narrow phone card it does not stand on the presents.
     if (pn) {
       L.heroSpot = Math.round(LW / 2) - HERO_W - 24;
-      L.partnerSpot = Math.round(LW / 2) + 24;
+      L.partnerSpot = Math.min(Math.round(LW / 2) + 24, L.table.x - HERO_W - 2);
     }
     L.heroMin = 2;
     L.heroMax = LW - (HERO_W + 2);

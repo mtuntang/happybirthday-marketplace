@@ -4,8 +4,8 @@
    the hat the character wears, what the presents hold, the flyer, the song,
    and every line of text. The mechanics (presents, candles, the flyby) live
    in the engine; this pack dresses them and owns two mini games of its own:
-   LOVE LANTERNS (a basket of paper lanterns that warm the sky) and ROSE
-   GARDEN (seven flower pots that bloom into a heart). See birthday.js for the Game shape.
+   LOVE LANTERNS (a basket of paper lanterns that warm the sky) and TWO STRAWS
+   (a milkshake for the pair to share). See birthday.js for the Game shape.
    Copy that names the character takes it as `c` (see the character pack).
    Here the age is the number of years together.
    ========================================================================== */
@@ -159,54 +159,6 @@ window.HB = window.HB || {};
     ".KROOROOROORRK.",
     "..KKKKKKKKKKK..",
   ];
-  const POT = [
-    ".KKKKK.",
-    "KPPPPPK",
-    "KYYOOOK",
-    ".KOORK.",
-    ".KORRK.",
-    "..KKK..",
-  ];
-  // Closed buds tell the player what will grow before the first tap.
-  const SPROUT = [
-    "..KKK..",
-    ".KpRmK.",
-    "..KmK..",
-    "K.KTK.K",
-    "KLKTKGK",
-    ".KGTGK.",
-  ];
-  const STEM = ["KLKKTKKGK", ".KGTGTGK.", "...KTK..."];
-  const BUD = [
-    "...KKK...",
-    "..KaabK..",
-    "..KabbK..",
-    "...KKK...",
-    ...STEM,
-  ];
-  const HALF = [
-    "..KKKKK..",
-    ".KaabaKK.",
-    ".KabaabK.",
-    "..KbbbK..",
-    "...KKK...",
-    ...STEM,
-  ];
-  // Curl the inner petal around a dark centre, with a lighter outer lip.
-  const ROSE = [
-    "..KKKKK..",
-    ".KWaabbK.",
-    "KababKbaK",
-    "KabaKbaaK",
-    "KaabbbabK",
-    ".KbaabbK.",
-    "..KbbbK..",
-    "...KKK...",
-    ...STEM,
-  ];
-  const BLUSH = { a: "p", b: "m" }, RUBY = { a: "R", b: "P" }, PEACH = { a: "O", b: "m" };
-  const ROSE_COLORS = [BLUSH, BLUSH, RUBY, RUBY, PEACH, PEACH, RUBY];
-
   /* A music box plays every sound these games make: a sine note with a bright overtone and a fast
      decay, through the engine's own pack-sound player (env.sfx.play), so the mute switch and the
      master volume apply. */
@@ -231,6 +183,7 @@ window.HB = window.HB || {};
     let made = 0, arrived = 0, done = false, cheerT = -1;
     const basket = () => ({ x: 4, y: env.FEET - 5 });
     const washes = new Map();
+    const sky = env.ground.material.id === "sand" ? beachSky(env) : null; // the beach's own sky life (below)
 
     // a calm warm wash over the sky: four flat bands that thicken toward the horizon, each one a
     // fixed ordered-dither tint (the Bayer matrix the sky itself uses), one cached canvas per step.
@@ -287,6 +240,7 @@ window.HB = window.HB || {};
         return true;
       },
       update(dt) {
+        if (sky) sky.update(dt);
         for (const l of list) {
           l.t += dt;
           if (!l.arrived && l.t >= l.dur) {
@@ -306,6 +260,7 @@ window.HB = window.HB || {};
         if (cheerT >= 0 && (cheerT -= dt) < 0) { hero.jump(); say("♥ ♥ ♥", 1.6); hearts(hero.headX, hero.y - 4, 5); }
       },
       drawBack(ctx) {
+        if (sky) sky.drawBack(ctx);
         const level = Math.min(LANTERN_GOAL, arrived);
         if (level > 0) ctx.drawImage(wash(level), 0, -env.SKY);
         // Released lanterns pass behind the biplane and its message.
@@ -331,104 +286,282 @@ window.HB = window.HB || {};
     };
   }
 
-  /* ---- ROSE GARDEN: seven pots stand in the shape of a heart. Tap one and a rose grows;
-     bloom them all and a vine draws the heart round them. ---- */
-  const HEART_PLOTS = [[-10, 0], [10, 0], [-20, 6], [20, 6], [-10, 14], [10, 14], [0, 19]]; // the pots, from the garden's centre
-  const VINE = [0, 2, 4, 6, 5, 3, 1]; // the order the outline visits them
-
-  function roseGarden(env) {
-    const { REDUCED, draw, dot, inBox, burst, sfx, hearts, say, unlock, hero, state } = env;
-    const CX = 46, TOP = env.FEET - 8; // garden centre, and the row of the top seeds
-    // Glazed pots on the coast, ice-blue planters under the moon.
-    const pots = {
-      sand: { swaps: { Y: "C", O: "S", R: "T" } },
-      snow: { swaps: { Y: "W", O: "C", R: "B" } },
-    };
-    const pot = pots[env.ground.material.id];
-    const plots = HEART_PLOTS.map(([dx, dy], i) => ({ x: CX + dx, y: TOP + dy, sw: ROSE_COLORS[i], t: -1 }));
-    let blooms = 0, done = false, doneT = 0, cheered = false;
-
-    // the outline: straight runs between the blooms, with the dip between the lobes
-    const path = [];
-    {
-      const pts = VINE.map((i) => [plots[i].x, plots[i].y - 10]);
-      pts.push([CX, TOP - 5]);
-      for (let i = 0; i < pts.length; i++) {
-        const [x0, y0] = pts[i], [x1, y1] = pts[(i + 1) % pts.length];
-        const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0));
-        for (let k = 0; k < n; k++) path.push([Math.round(x0 + ((x1 - x0) * k) / n), Math.round(y0 + ((y1 - y0) * k) / n)]);
+  /* ---- TWO STRAWS: a tall soda-fountain glass of pink shake, a bendy straw leaning out to each side.
+     Tap it and the pair walk up to their straws; each tap is one sip and they lean in a little closer.
+     The fifth empties the glass: the two noses meet over it, a heart pops and the pair go back to
+     wandering. ---- */
+  const SIPS = 5;
+  const HEART = [
+    ".KKK.KKK.",
+    "KpWpKpppK",
+    "KpWppppmK",
+    "KpppppmmK",
+    ".KpppmmK.",
+    "..KpmmK..",
+    "...KmK...",
+    "....K....",
+  ];
+  const HEART_SMALL = [".K.K.", "KpWpK", ".KpK.", "..K.."];
+  const CHERRY = ["..KK.", ".KRRK", "KRWRK"];
+  // The glass, 15 wide and 18 tall: whipped cream, the rim, an eight-row tulip bowl, a stem and a foot.
+  // BOWL is [first inside column, inside width] for each bowl row; FILLED the bowl rows holding shake after 0..5 sips.
+  const BOWL = [[1, 13], [1, 13], [2, 11], [2, 11], [3, 9], [3, 9], [4, 7], [5, 5]];
+  const FILLED = [8, 6, 5, 3, 1, 0];
+  const GLASS_W = 15, GLASS_H = 18, GLASS_C = 7; // size, and the middle column
+  function buildGlass(sips) {
+    const g = Array.from({ length: GLASS_H }, () => Array(GLASS_W).fill("."));
+    const put = (y, x, s) => [...s].forEach((c, i) => { if (c !== ".") g[y][x + i] = c; });
+    put(0, 5, "KKKKK");
+    put(1, 3, "KWWWWWWWK");
+    put(2, 2, "KWgWWWWWgWK");
+    put(3, 1, "KWWWWWWWWWWWK");
+    put(4, 0, "KCCCCCCCCCCCCCK");
+    const top = BOWL.length - FILLED[sips]; // the first bowl row that holds shake
+    BOWL.forEach(([x0, w], i) => {
+      g[5 + i][x0 - 1] = "K";
+      g[5 + i][x0 + w] = "K";
+      for (let k = 0; k < w; k++) {
+        let c = ".";
+        if (i === top) c = k % 3 === 0 ? "W" : "p";
+        else if (i > top) c = i >= BOWL.length - 3 || k === w - 1 || (k * 5 + i * 3) % 11 === 0 ? "m" : "p";
+        if (k === 0 && i <= 4) c = "W"; // the shine down the glass's left side
+        g[5 + i][x0 + k] = c;
       }
+    });
+    put(13, 5, "KKKKK");
+    put(14, 6, "KCK");
+    put(15, 6, "KCK");
+    put(16, 3, "KCCCCCCCK");
+    put(17, 3, "KKKKKKKKK");
+    return g.map((r) => r.join(""));
+  }
+  const GLASSES = Array.from({ length: SIPS + 1 }, (_, n) => buildGlass(n));
+
+  /* A bendy straw: a stub up out of the shake beside the cherry, then an arm from the elbow out and down to
+     wherever the mouth is (at rest, 45 degrees to a tip level with the faces). A straight run of pixels in
+     red and cream stripes with a dark edge. */
+  const STUB = 4, ARM = 7, ELBOW = -1;  // the stub's distance from the glass's middle, the resting arm's length, the elbow's row
+  const line = (x0, y0, x1, y1) => {
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)), out = [];
+    for (let i = 0; i <= n; i++) out.push([Math.round(x0 + ((x1 - x0) * i) / (n || 1)), Math.round(y0 + ((y1 - y0) * i) / (n || 1))]);
+    return out;
+  };
+
+  function twoStraws(env) {
+    const { REDUCED, draw, dot, inBox, sfx, hearts, unlock, state, FEET, hero } = env;
+    const character = HB.pack.character, W = hero.width;
+    const A = character.anchors;
+    const NOSE = 21;                                    // a right-facing character's nose: its last pixel from the left edge (the same in all three packs)
+    const mouthY = FEET - character.height + character.face.mouth.y;
+    const REACH = 10, LEAN = 0.8;                       // nose to the glass's middle at the first sip, and how far each sip leans in
+    // The glass's middle: in the clear middle of the card, a little left of centre. The hero rests just to its
+    // left, and every combo's moment plays around the centre (the meadow pups' daisy patch starts 16 px left
+    // of it), so the glass's tap box ends where that one begins.
+    const cx = () => Math.round(env.LW / 2) - 20;
+    const gx = () => cx() - GLASS_C, gy = () => FEET - GLASS_H;
+    const partner = () => (env.partner && env.partner.present ? env.partner : null);
+    // Where each stands for sip k; k = SIPS is the kiss, noses touching over the glass.
+    const seats = (k) => {
+      const off = REACH - LEAN * k, kiss = k >= SIPS;
+      const list = [{ a: hero, face: 1, x: cx() - (kiss ? 1 : off) - NOSE }];
+      const p = partner();
+      if (p) list.push({ a: p, face: -1, x: cx() + (kiss ? 1 : off) - (W - 1 - NOSE) });
+      return list;
+    };
+    let sips = 0, want = 0, phase = "idle", t = 0, slurped = false, sipped = false, begun = false, hopT = -1, popT = -1;
+
+    const slurp = () => sfx.play([
+      { noise: true, freq: 2600, dur: 0.1, vol: 0.09, q: 1.6 },
+      { noise: true, freq: 1500, dur: 0.12, vol: 0.08, q: 2, at: 0.09 },
+      { noise: true, freq: 900, dur: 0.14, vol: 0.07, q: 2.4, at: 0.19 },
+      { freq: 420, dur: 0.12, type: "sine", vol: 0.05, slide: 260, at: 0.3 },
+    ]);
+    // Walk everyone to their seat for sip k and turn them in; true once all are there.
+    // Walking stops 1.5 px short of its target, so the target leads the seat by 1.3.
+    function gather(k) {
+      let there = true;
+      for (const { a, face, x } of seats(k)) {
+        a.busy(3);
+        const dx = x - a.x;
+        if (a.state !== "idle" || Math.abs(dx) > 2.2) {
+          there = false;
+          if (Math.abs(dx) > 2.2) a.walkTo(x + Math.sign(dx) * 1.3, Math.abs(dx) > 14);
+        }
+        a.face(face);
+      }
+      return there;
+    }
+    function release() {
+      hero.busy(0);
+      const p = partner();
+      if (p) p.busy(0);
     }
 
-    function bloom(p) {
-      p.t = REDUCED ? 1 : 0;
-      blooms++;
-      // Let the player see the heart form even when both pets start among the pots.
-      if (blooms === 1) {
-        const edge = Math.round(env.LW / 2) - hero.width - 24;
-        if (hero.x < edge) hero.walkTo(edge);
-        if (env.partner?.present && env.partner.x < CX + 26) env.partner.walkTo(Math.round(env.LW / 2) + 24);
+    // One straw as pixels, side -1 (left) or 1: up from the shake, then the arm from the elbow to the mouth of whoever
+    // is drinking from it, or at rest to a tip beside the glass.
+    function strawPixels(side) {
+      const x0 = cx() + side * STUB, y0 = gy() + ELBOW, a = side < 0 ? hero : partner();
+      let tx = x0 + side * ARM, ty = y0 + ARM;
+      if (a && phase !== "kiss" && phase !== "pop" && sips < SIPS) {
+        const mx = Math.round(a.x + (side < 0 ? A.mouth.right + 1 : A.mouth.left - 1));
+        if (Math.abs(mx - cx()) <= 24 && Math.abs(mx - cx()) > STUB + 1) { tx = mx; ty = mouthY; }
       }
-      plink(sfx, BOX[(blooms - 1) % BOX.length]);
-      burst(p.x, p.y - 6, 6, { colors: ["p", "m", "W"], min: 8, max: 24, up: 18 });
-      if (blooms === plots.length) {
-        done = true;
-        arpeggio(sfx, [BOX[0], BOX[2], BOX[4], BOX[5], BOX[6]], 0.1);
-        hearts(CX, TOP - 8, 6);
-        unlock("roses");
+      const out = [];
+      for (let y = gy() + 10; y > y0; y--) out.push({ x: x0, y, arm: false });
+      for (const [x, y] of line(x0, y0, tx, ty)) out.push({ x, y, arm: true });
+      return out;
+    }
+    function drawStraw(ctx, side, tipOnly) {
+      const all = strawPixels(side), last = all.length - 1, px = tipOnly ? all.slice(-7) : all;
+      const steep = (p, i) => (i === 0 || i === all.length - 1 ? true : Math.abs(all[i + 1].x - all[i - 1].x) <= Math.abs(all[i + 1].y - all[i - 1].y));
+      for (const p of px) {
+        if (!p.arm && p.y >= gy()) continue; // inside the glass: no edge
+        if (steep(p, all.indexOf(p))) { dot(ctx, p.x - 1, p.y, "K"); dot(ctx, p.x + 1, p.y, "K"); }
+        else { dot(ctx, p.x, p.y - 1, "K"); dot(ctx, p.x, p.y + 1, "K"); }
       }
+      const e = all[last];
+      dot(ctx, e.x, e.y + 1, "K"); dot(ctx, e.x + side, e.y, "K");
+      for (const p of px) dot(ctx, p.x, p.y, ((last - all.indexOf(p)) >> 1) & 1 ? "W" : "R");
+    }
+    // the shake rising up a straw: a short slug of pink from the glass to the mouth
+    function drawSlug(ctx, side, u) {
+      const px = strawPixels(side), head = Math.round(u * (px.length + 3));
+      for (let d = 0; d < 4; d++) { const p = px[head - d]; if (p) dot(ctx, p.x, p.y, d === 3 ? "m" : "p"); }
     }
 
     return {
       click(x, y) {
-        // After the heart blooms the ground belongs to the pet game again.
-        if (done) return false;
-        // the nearest pot under the tap; an empty pot wins over a bloom beside it
-        const hit = plots.filter((q) => inBox(x, y, q.x - 5, q.y - 11, 11, 14));
-        const dist = (q) => Math.hypot(x - q.x, y - (q.y - 3)) + (q.t < 0 ? 0 : 6);
-        const p = hit.sort((a, b) => dist(a) - dist(b))[0];
-        if (!p) return false;
-        if (p.t < 0) bloom(p);
-        else { plink(sfx, BOX[(p.x + p.y) % BOX.length], 0, 0.09); hearts(p.x, p.y - 8, 1); }
+        if (phase === "done" || sips + want >= SIPS || !inBox(x, y, gx(), gy() + 5, GLASS_W - 3, 6)) return false; // the bowl: the one band of rows and columns no combo's moment taps use
+        const p = partner();
+        if (hero.state === "sleep" || (p && p.state === "sleep")) return false; // a tap wakes nobody here: let the engine pet them awake
+        begun = true;
+        want++;
         return true;
       },
       update(dt) {
-        for (const p of plots) if (p.t >= 0) p.t += dt;
-        if (done) {
-          doneT += dt;
-          if (!cheered && doneT > 1.4) { cheered = true; hero.jump(); say("♥", 1.6); hearts(CX, TOP - 12, 4); }
-          if (!REDUCED && Math.floor(doneT / 2.2) !== Math.floor((doneT - dt) / 2.2)) hearts(CX, TOP - 10, 1);
+        if (popT >= 0) {
+          popT += dt;
+          hero.busy(3);
+          const p = partner();
+          if (p) p.busy(3);
+          if (popT > 2.2) { popT = -1; phase = "done"; release(); }
+        }
+        if (phase === "idle" && want > 0 && gather(sips)) { phase = "sip"; t = 0; slurped = false; want--; }
+        else if (phase === "sip") {
+          t += dt;
+          gather(sips + 1); // the lean: one step closer to the straw
+          if (!slurped && t > 0.15) { slurped = true; slurp(); }
+          if (t > 0.7 && !sipped) { sipped = true; sips++; }
+          if (t > 0.95) {
+            sipped = false;
+            if (sips >= SIPS) { phase = "kiss"; t = 0; }
+            else { phase = "idle"; hero.busy(2.5); if (partner()) partner().busy(2.5); }
+          }
+        } else if (phase === "kiss") {
+          if (hopT < 0) {
+            if (gather(SIPS)) { t += dt; if (t > 0.3) { hopT = 0; hero.jump(); if (partner()) partner().jump(); } }
+          } else {
+            hopT += dt;
+            hero.busy(3);
+            if (partner()) partner().busy(3);
+            if (hopT > 0.27) {
+              phase = "pop"; popT = 0;
+              hearts(cx(), mouthY - 6, 5);
+              arpeggio(sfx, [BOX[2], BOX[4], BOX[5], BOX[6]], 0.1);
+              unlock("shake");
+            }
+          }
         }
       },
       drawMid(ctx) {
-        if (done) {
-          const head = REDUCED ? -1 : Math.floor(doneT * 24) % path.length;
-          path.forEach(([x, y], i) => {
-            const d = head < 0 ? 99 : (head - i + path.length) % path.length;
-            dot(ctx, x, y, d === 0 ? "W" : d < 3 ? "Y" : i % 2 ? "m" : "p");
-          });
+        const x = gx(), y = gy();
+        draw(ctx, GLASSES[sips], x, y);
+        draw(ctx, CHERRY, x + 5, y - 2 - (REDUCED || begun ? 0 : Math.floor(state.t * 1.6) & 1)); // the cherry bobs: tap me
+        drawStraw(ctx, -1, false);
+        drawStraw(ctx, 1, false);
+        const tw = REDUCED ? 0.1 : state.t % 2.4;
+        if (!begun && tw < 0.5) {
+          const sx = x + GLASS_W + 4, sy = y - 4;
+          dot(ctx, sx, sy, tw < 0.25 ? "Y" : "W");
+          if (tw >= 0.12 && tw < 0.38) { dot(ctx, sx - 1, sy, "Y"); dot(ctx, sx + 1, sy, "Y"); dot(ctx, sx, sy - 1, "Y"); dot(ctx, sx, sy + 1, "Y"); }
         }
-        plots.forEach((p, i) => {
-          draw(ctx, POT, p.x - 3, p.y - 4, pot);
-          if (p.t < 0) {
-            // a rosebud that bobs, and a twinkle over the pot that says "tap me"
-            const a = REDUCED ? 0 : Math.floor(state.t * 1.6 + i) & 1;
-            draw(ctx, SPROUT, p.x - 3, p.y - 9 - a);
-            const tw = REDUCED ? 0.1 : ((state.t + i * 0.37) % 2.4);
-            if (tw < 0.5) {
-              const sx = p.x + 4, sy = p.y - 9;
-              dot(ctx, sx, sy, tw < 0.25 ? "Y" : "W");
-              if (tw >= 0.12 && tw < 0.38) { dot(ctx, sx - 1, sy, "Y"); dot(ctx, sx + 1, sy, "Y"); dot(ctx, sx, sy - 1, "Y"); dot(ctx, sx, sy + 1, "Y"); }
-            }
-            return;
-          }
-          const f = p.t < 0.14 ? BUD : p.t < 0.28 ? HALF : ROSE;
-          draw(ctx, f, p.x - 4, p.y - 2 - f.length, { swaps: p.sw });
-        });
       },
-      next() {
-        const p = plots.find((q) => q.t < 0);
-        return p ? [p.x, p.y - 3] : null;
+      drawFront(ctx) {
+        // the straw ends stay in front of the faces, so the straws go into the mouths
+        if (phase === "idle" || phase === "sip") {
+          for (const side of [-1, 1]) {
+            drawStraw(ctx, side, true);
+            if (phase === "sip" && t > 0.15 && t < 0.7) drawSlug(ctx, side, (t - 0.15) / 0.55);
+          }
+        }
+        if (popT >= 0) {
+          const g = popT > 0.12 ? HEART : HEART_SMALL;
+          draw(ctx, g, cx() - (g[0].length >> 1), FEET - character.height - 3 - g.length - (REDUCED ? 0 : Math.min(4, popT * 12)));
+        }
+      },
+      // One tap per sip, and only once the last one is drunk: the pair walk over the glass on their way
+      // to it, and a tap that lands on a face pats it (a hop) instead of ordering the next sip.
+      next() { return phase === "idle" && want === 0 ? [cx(), gy() + 8] : null; },
+    };
+  }
+
+  /* ---- THE BEACH SKY: the sunset sky above the beach is a wide dark band with a few stars. Anniversary
+     fills it in with a calm, loved-up mood of its own: twinkling stars near the top, drifting pink and
+     gold cloud bands, two gulls flying as a pair and a gold heart kite tied to the right palm. It draws
+     behind everything, well clear of the sun and over the strip the biplane and the lanterns use, and
+     it is keyed on the scenery's sand: the meadow and the snow have their own skies. ---- */
+  const GULL_PAIR = [["W...W", ".W.W.", "..W.."], ["..W..", ".WWW.", "W...W"]];
+  const KITE_TAIL = ["p", "W", "Y", "p", "W", "Y"];
+
+  function beachSky(env) {
+    const { REDUCED, draw, dot } = env;
+    const rnd = env.seeded(1407);
+    // a fixed pool of stars, shown by how much sky there is: [across 0-1, down 0-1, twinkle phase]
+    const stars = Array.from({ length: 64 }, () => [rnd(), rnd(), rnd() * 6]);
+    // pink and gold cloud bands: [start across, row 0-1 of the sky above the sunset, length, drift per second]
+    const bands = [[0.12, 0.2, 30, 1.6], [0.62, 0.45, 38, 1.1], [0.38, 0.72, 26, 1.9], [0.86, 0.1, 22, 1.3], [0.05, 0.9, 34, 0.9]];
+    let clock = 0;
+    const top = () => -env.SKY + 2, span = () => env.SKY + 18; // the dark upper band: from the first row to the sunset
+
+    return {
+      update(dt) { if (!REDUCED) clock += dt; },
+      drawBack(ctx) {
+        const LW = env.LW, SKY = env.SKY;
+        // stars: a few on a desktop card, a field on a phone's tall sky
+        const n = Math.min(stars.length, Math.round((LW * span()) / 420));
+        for (let i = 0; i < n; i++) {
+          const [u, v, ph] = stars[i], x = Math.round(u * (LW - 2)) + 1, y = Math.round(top() + v * span());
+          const beat = REDUCED ? 0 : (clock * 0.8 + ph) % 6;
+          dot(ctx, x, y, i % 5 === 0 ? "Y" : i % 3 === 0 ? "C" : "W");
+          if (beat < 0.5 && i % 2 === 0) { dot(ctx, x - 1, y, "W"); dot(ctx, x + 1, y, "W"); dot(ctx, x, y - 1, "W"); dot(ctx, x, y + 1, "W"); }
+        }
+        // cloud bands: a dusky top, a pink body and a gold underside lit from the sunset
+        const count = Math.min(bands.length, 2 + Math.round(SKY / 28));
+        for (let i = 0; i < count; i++) {
+          const [u, v, len, speed] = bands[i], y = Math.round(top() + 6 + v * (span() - 14));
+          const x = Math.round((((u * LW + clock * speed) % (LW + len * 2)) + (LW + len * 2)) % (LW + len * 2)) - len;
+          for (let k = 3; k < len - 3; k++) dot(ctx, x + k, y - 1, "m");
+          for (let k = 0; k < len; k++) dot(ctx, x + k, y, "p");
+          for (let k = 2; k < len - 5; k++) dot(ctx, x + k, y + 1, k % 7 === 0 ? "W" : "Y");
+        }
+        // two gulls, flying as a pair, one a little behind and below the other
+        const pairX = (((clock * 7) % (LW + 60)) + (LW + 60)) % (LW + 60) - 30, bob = REDUCED ? 0 : Math.round(Math.sin(clock * 0.9) * 2);
+        const gy = Math.round(top() + 12 + span() * 0.28) + bob;
+        const flap = (k) => (REDUCED ? 0 : Math.floor(clock * 2.6 + k * 0.5) % 2);
+        draw(ctx, GULL_PAIR[flap(0)], Math.round(pairX), gy);
+        draw(ctx, GULL_PAIR[flap(1)], Math.round(pairX) - 7, gy + 3);
+        // the heart kite, tied to the right palm, swaying on its string
+        const sway = REDUCED ? 0 : Math.round(Math.sin(clock * 0.7) * 2);
+        const kx = Math.round(LW * 0.78) + sway, ky = Math.round(top() + 4 + span() * 0.1);
+        const px = LW - 13, py = 22, kbx = kx + 4, kby = ky + 8;
+        const steps = Math.max(Math.abs(px - kbx), Math.abs(py - kby));
+        for (let i = 2; i <= steps; i++) if (i % 2 === 0) dot(ctx, kbx + ((px - kbx) * i) / steps, kby + ((py - kby) * i) / steps, "W");
+        draw(ctx, HEART, kx, ky, { swaps: { p: "Y", m: "O" } });
+        for (let i = 0; i < KITE_TAIL.length; i++) {
+          const wob = REDUCED ? 0 : Math.round(Math.sin(clock * 3 - i * 0.9) * 1.3);
+          dot(ctx, kbx - 1 - Math.floor(i / 2) + wob, ky + 8 + i * 2, "K");
+          dot(ctx, kbx - 1 - Math.floor(i / 2) + wob, ky + 9 + i * 2, KITE_TAIL[i]);
+        }
       },
     };
   }
@@ -441,28 +574,27 @@ window.HB = window.HB || {};
     page: { bg: "#e9dbf0", check: "rgba(255, 250, 242, 0.30)" },
     // a second animal of the character's species walks in after the title screen (see birthday.js, "COMBO DATA")
     partner: true,
-    minWidth: 240, // 72px garden, two 24px pets, 48px scene, room for the table
     giftOffsetY: 10, // put presents in a row at the foot of the cake table
     /* hushed: the party slows to half pace (fewer balloons, sparse sparkles) and the moments are about
        the two animals together. Read as env.intent by the packs. */
     intent: { tone: "hushed", pace: 0.5 },
     /* The goals, in the order of the goals sheet. "trick" is the character's signature goal.
-       lanterns and roses are this occasion's own games (below). The engine unlocks pop, fw and the
+       lanterns and shake are this occasion's own games (below). The engine unlocks pop, fw and the
        rest by id; a built-in this list leaves out still plays its trigger and unlocks nothing. Seven goals.
        Games get a tap in this order, and the cat's and the bunny's tricks take any tap on the grass, so
-       "roses" (whose lower pots stand on the grass) must come before "trick". */
-    goals: ["wish", "pet", "gifts", "lanterns", "roses", "trick", "topgun"],
+       "shake" (a glass standing on the grass) must come before "trick". */
+    goals: ["wish", "pet", "gifts", "lanterns", "shake", "trick", "topgun"],
     games: {
       lanterns: {
         goal: () => ({ name: "LOVE LANTERNS", desc: `Light ${LANTERN_GOAL} paper lanterns from the basket and send them up` }),
         create: loveLanterns,
       },
-      roses: {
-        goal: () => ({ name: "ROSE GARDEN", desc: `Bloom all ${HEART_PLOTS.length} roses to draw a heart` }),
-        create: roseGarden,
+      shake: {
+        goal: () => ({ name: "TWO STRAWS", desc: "Share a shake, two straws, one heart" }),
+        create: twoStraws,
       },
     },
-    sprites: { hat: HAT, crown: CROWN, candle: CANDLE, flame: FLAME, cake: CAKE, plate: PLATE, flyer: BIPLANE, table: HB.buildTable("D"), lantern: LANTERN, basket: BASKET, pot: POT, sprout: SPROUT, bud: BUD, half: HALF, rose: ROSE },
+    sprites: { hat: HAT, crown: CROWN, candle: CANDLE, flame: FLAME, cake: CAKE, plate: PLATE, flyer: BIPLANE, table: HB.buildTable("D"), lantern: LANTERN, basket: BASKET },
 
     // what the character wears from the start; `anchor` names a point in the character pack
     hat: { sprite: HAT, anchor: "crown" },
@@ -577,7 +709,7 @@ window.HB = window.HB || {};
       startTitle: ["Happy", "Anniversary!"],   // one entry per line of the title screen
       // `c` is the character pack, `s` the scenery pack
       stageLabel: (c, s) =>
-        `Pixel-art anniversary party: ${c.look} wearing a gold heart tiara, a tall wedding cake with a heart on top, a basket of paper lanterns, a rose garden, presents, balloons and ${s.label}. ` +
+        `Pixel-art anniversary party: ${c.look} wearing a gold heart tiara, a tall wedding cake with a heart on top, a basket of paper lanterns, a milkshake with two straws, presents, balloons and ${s.label}. ` +
         `A biplane flies by towing an anniversary banner. Click things to interact; arrow keys walk the ${c.noun}, space jumps.`,
       flyerButton: "Biplane flyby",
       goalsIntro: "Finish <b>all</b> the party goals to unlock a special anniversary reward!",
@@ -593,8 +725,8 @@ window.HB = window.HB || {};
         "Tap the balloons to pop them",
         "Tap the lantern basket to light a lantern and warm the sky",
         "Light five lanterns and the whole sky glows",
-        "Tap the flower pots to grow roses",
-        "Bloom all seven roses to draw a heart",
+        "Tap the milkshake to share a sip",
+        "Five sips and the glass is empty",
         `Tap the ${c.noun} for pets`,
         `Tap the ${ground} and the ${c.noun} ${c.moveVerb}`,
         c.trickHint(ground),
