@@ -6,25 +6,39 @@
 
 const UUID_V4 = "[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}";
 
-/** Upload content types we accept, and the one extension each maps to. SVG is absent on purpose: it can carry script. */
-const EXT_BY_TYPE = {
-  "image/jpeg": "jpg",
-  "image/png": "png",
-  "image/gif": "gif",
-  "image/webp": "webp",
+const MB = 1024 * 1024;
+
+export type MediaKind = "image" | "video";
+
+/**
+ * Upload content types we accept, and for each the one extension it maps to and the kind of media it is. SVG is
+ * absent on purpose: it can carry script. A clip's kind is read back from its key's extension, so no spec field names it.
+ */
+const TYPES = {
+  "image/jpeg": { ext: "jpg", kind: "image" },
+  "image/png": { ext: "png", kind: "image" },
+  "image/gif": { ext: "gif", kind: "image" },
+  "image/webp": { ext: "webp", kind: "image" },
+  "video/mp4": { ext: "mp4", kind: "video" },
+  "video/webm": { ext: "webm", kind: "video" },
+  "video/quicktime": { ext: "mov", kind: "video" },
 } as const;
 
-export type AssetContentType = keyof typeof EXT_BY_TYPE;
-export type AssetExt = (typeof EXT_BY_TYPE)[AssetContentType];
+export type AssetContentType = keyof typeof TYPES;
+export type AssetExt = (typeof TYPES)[AssetContentType]["ext"];
 
 export const assetPolicy = {
-  contentTypes: Object.keys(EXT_BY_TYPE) as readonly AssetContentType[],
-  maxBytes: 5 * 1024 * 1024,
+  contentTypes: Object.keys(TYPES) as readonly AssetContentType[],
+  /** Per kind. The server only sees bytes. The builder checks a clip's length in the browser, because nothing here can probe it. */
+  limits: {
+    image: { maxBytes: 5 * MB },
+    video: { maxBytes: 25 * MB, maxSeconds: 15 },
+  },
   maxItemsPerCard: 24,
 } as const;
 
 export type UploadCheck =
-  | { ok: true; ext: AssetExt }
+  | { ok: true; ext: AssetExt; kind: MediaKind }
   | { ok: false; reason: "type" | "size" | "empty" | "too-large" | "too-many" };
 
 /**
@@ -33,19 +47,25 @@ export type UploadCheck =
  */
 export function checkUpload(input: { contentType: string; bytes: number; currentCount: number }): UploadCheck {
   const { contentType, bytes, currentCount } = input;
-  if (!Object.hasOwn(EXT_BY_TYPE, contentType)) return { ok: false, reason: "type" };
+  if (!Object.hasOwn(TYPES, contentType)) return { ok: false, reason: "type" };
+  const { ext, kind } = TYPES[contentType as AssetContentType];
   if (!Number.isSafeInteger(bytes) || bytes < 0) return { ok: false, reason: "size" };
   if (bytes === 0) return { ok: false, reason: "empty" };
-  if (bytes > assetPolicy.maxBytes) return { ok: false, reason: "too-large" };
+  if (bytes > assetPolicy.limits[kind].maxBytes) return { ok: false, reason: "too-large" };
   if (currentCount >= assetPolicy.maxItemsPerCard) return { ok: false, reason: "too-many" };
-  return { ok: true, ext: EXT_BY_TYPE[contentType as AssetContentType] };
+  return { ok: true, ext, kind };
 }
 
+const VIDEO_EXTS: ReadonlySet<string> = new Set(Object.values(TYPES).filter((t) => t.kind === "video").map((t) => t.ext));
+
+/** Whether a path or key is a clip or a photo, from its extension alone. Anything else counts as a photo. */
+export const mediaKindOf = (pathOrKey: string): MediaKind => (VIDEO_EXTS.has(pathOrKey.slice(pathOrKey.lastIndexOf(".") + 1)) ? "video" : "image");
+
 declare const assetKeyBrand: unique symbol;
-/** `cards/<card uuid>/<uuid v4>.<jpg|png|gif|webp>`, lower case. Only `parseAssetKey` and `newAssetKey` make one. */
+/** `cards/<card uuid>/<uuid v4>.<jpg|png|gif|webp|mp4|webm|mov>`, lower case. Only `parseAssetKey` and `newAssetKey` make one. */
 export type AssetKey = string & { readonly [assetKeyBrand]: true };
 
-const KEY = new RegExp(`^cards/(${UUID_V4})/(${UUID_V4})\\.(jpg|png|gif|webp)$`);
+const KEY = new RegExp(`^cards/(${UUID_V4})/(${UUID_V4})\\.(jpg|png|gif|webp|mp4|webm|mov)$`);
 const CARD_ID = new RegExp(`^${UUID_V4}$`);
 const CARD_PREFIX = new RegExp(`^cards/${UUID_V4}/$`);
 const PATH_PREFIX = "/assets/";
@@ -58,9 +78,12 @@ export function parseAssetKey(input: unknown): AssetKey | null {
 /** A fresh key for a card. Throws on a card id that is not a v4 uuid or a content type outside the policy. */
 export function newAssetKey(cardId: string, contentType: string): AssetKey {
   if (!CARD_ID.test(cardId)) throw new Error("cardId must be a lower-case uuid v4");
-  if (!Object.hasOwn(EXT_BY_TYPE, contentType)) throw new Error(`content type not allowed: ${contentType}`);
-  return `cards/${cardId}/${crypto.randomUUID()}.${EXT_BY_TYPE[contentType as AssetContentType]}` as AssetKey;
+  if (!Object.hasOwn(TYPES, contentType)) throw new Error(`content type not allowed: ${contentType}`);
+  return `cards/${cardId}/${crypto.randomUUID()}.${TYPES[contentType as AssetContentType].ext}` as AssetKey;
 }
+
+/** Whether `id` is a lower-case uuid v4, the shape of every card id. */
+export const isCardId = (id: string): boolean => CARD_ID.test(id);
 
 /** The bucket prefix that holds every asset of one card, for cleanup. */
 export function cardPrefix(cardId: string): string {

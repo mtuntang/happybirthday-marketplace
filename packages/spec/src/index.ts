@@ -16,13 +16,16 @@ export {
   assetPolicy,
   cardPrefix,
   checkUpload,
+  isCardId,
   isCardPrefix,
+  mediaKindOf,
   newAssetKey,
   parseAssetKey,
   parseAssetPath,
   type AssetContentType,
   type AssetExt,
   type AssetKey,
+  type MediaKind,
   type UploadCheck,
 } from "./assets";
 export { CardSpec, parseCardSpec } from "./schema";

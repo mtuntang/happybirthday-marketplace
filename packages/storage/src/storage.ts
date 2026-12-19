@@ -20,8 +20,12 @@ export type Storage = {
    * are signed headers, so the bucket refuses anything else with 403. `expiresIn` is seconds (default 10 minutes).
    */
   presignUpload(key: AssetKey, opts: { contentType: string; contentLength: number; expiresIn?: number }): Promise<string>;
-  /** A GET URL for `key`, valid for 5 minutes by default. The bucket stays private. */
-  presignRead(key: AssetKey, opts?: { expiresIn?: number }): Promise<string>;
+  /**
+   * A GET URL for `key`, valid for 5 minutes by default. The bucket stays private. With `downloadAs` the bucket
+   * answers with `Content-Disposition: attachment`, which makes the browser save the file under that name.
+   * (`<a download>` is ignored on a cross-origin URL, so the header is the only way.) `downloadAs` must be plain ASCII.
+   */
+  presignRead(key: AssetKey, opts?: { expiresIn?: number; downloadAs?: string }): Promise<string>;
   /** Size and type of the stored object, or null when there is none. */
   headAsset(key: AssetKey): Promise<AssetHead | null>;
   /** Deletes one object. Deleting a key that is not there is not an error. Refuses anything that is not an exact `AssetKey`. */
@@ -55,8 +59,9 @@ export function createStorage(config: StorageConfig): Storage {
       );
     },
 
-    presignRead(key, { expiresIn = READ_URL_SECONDS } = {}) {
-      return getSignedUrl(client, new GetObjectCommand({ Bucket, Key: key }), { expiresIn });
+    presignRead(key, { expiresIn = READ_URL_SECONDS, downloadAs } = {}) {
+      const ResponseContentDisposition = downloadAs === undefined ? undefined : `attachment; filename="${downloadAs.replace(/[^A-Za-z0-9._ -]/g, "_")}"`;
+      return getSignedUrl(client, new GetObjectCommand({ Bucket, Key: key, ResponseContentDisposition }), { expiresIn });
     },
 
     async headAsset(key) {

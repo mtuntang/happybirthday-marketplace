@@ -448,6 +448,28 @@ body.relocking .scene { opacity: 0; transition: opacity 400ms steps(4); }
 }
 .polaroid:nth-child(3n+2)::before { background: rgba(173, 224, 255, 0.85); }
 .polaroid:nth-child(3n)::before { background: rgba(255, 234, 160, 0.9); }
+.polaroid video {
+  display: block;
+  width: 100%;
+  aspect-ratio: 3 / 4;
+  object-fit: cover;
+  background: var(--ink);
+}
+.polaroid.wide video { aspect-ratio: 3 / 2; }
+/* Save: a small plum-edged tab on the polaroid's white strip, big enough to tap. */
+.polaroid-save {
+  position: absolute;
+  left: 6px; bottom: 3px;
+  font: 8px/1 var(--font-pixel);
+  color: var(--ink);
+  background: var(--butter);
+  padding: 7px 8px;
+  text-decoration: none;
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.polaroid:has(.polaroid-save) { padding-bottom: 34px; }
+.polaroid-save:hover { background: var(--bubblegum); }
+.polaroid-save:focus-visible { outline: 3px dashed var(--cornflower); outline-offset: 4px; }
 .polaroid.is-gif::after {
   content: "\25B6  GIF";
   position: absolute;

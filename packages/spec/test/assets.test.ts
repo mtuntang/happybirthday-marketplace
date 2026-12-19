@@ -7,6 +7,7 @@ import {
   cardPrefix,
   checkUpload,
   isCardPrefix,
+  mediaKindOf,
   newAssetKey,
   parseAssetKey,
   parseAssetPath,
@@ -20,7 +21,7 @@ const MB = 1024 * 1024;
 
 describe("AssetKey", () => {
   test("parses a well-formed key for every extension", () => {
-    for (const ext of ["jpg", "png", "gif", "webp"]) {
+    for (const ext of ["jpg", "png", "gif", "webp", "mp4", "webm", "mov"]) {
       const key = `cards/${CARD}/${FILE}.${ext}`;
       expect(parseAssetKey(key) as string | null).toBe(key);
     }
@@ -40,6 +41,8 @@ describe("AssetKey", () => {
       `cards//x.png`,
       `cards/x/${FILE}.png`, // card id is not a uuid
       `cards/${CARD}/${FILE}.svg`,
+      `cards/${CARD}/${FILE}.MP4`,
+      `cards/${CARD}/${FILE}.avi`,
       `cards/${CARD}/${FILE}.png.exe`,
       `cards/${CARD}/${FILE}.png\n`,
       `cards/${CARD}/${FILE}.png?x=1`,
@@ -56,7 +59,7 @@ describe("AssetKey", () => {
   });
 
   test("newAssetKey makes a parseable key for the card, with the ext for the type", () => {
-    const types = { "image/jpeg": "jpg", "image/png": "png", "image/gif": "gif", "image/webp": "webp" } as const;
+    const types = { "image/jpeg": "jpg", "image/png": "png", "image/gif": "gif", "image/webp": "webp", "video/mp4": "mp4", "video/webm": "webm", "video/quicktime": "mov" } as const;
     for (const [type, ext] of Object.entries(types)) {
       const key = newAssetKey(CARD, type);
       expect(parseAssetKey(key)).toBe(key);
@@ -97,17 +100,28 @@ describe("checkUpload", () => {
   const ok = (over: Partial<Parameters<typeof checkUpload>[0]> = {}) =>
     checkUpload({ contentType: "image/png", bytes: 1000, currentCount: 0, ...over });
 
-  test("allows the four image types and returns the ext", () => {
-    expect(ok({ contentType: "image/jpeg" })).toEqual({ ok: true, ext: "jpg" });
-    expect(ok({ contentType: "image/png" })).toEqual({ ok: true, ext: "png" });
-    expect(ok({ contentType: "image/gif" })).toEqual({ ok: true, ext: "gif" });
-    expect(ok({ contentType: "image/webp" })).toEqual({ ok: true, ext: "webp" });
+  test("allows the four image types and the three clip types, and returns the ext and kind", () => {
+    expect(ok({ contentType: "image/jpeg" })).toEqual({ ok: true, ext: "jpg", kind: "image" });
+    expect(ok({ contentType: "image/png" })).toEqual({ ok: true, ext: "png", kind: "image" });
+    expect(ok({ contentType: "image/gif" })).toEqual({ ok: true, ext: "gif", kind: "image" });
+    expect(ok({ contentType: "image/webp" })).toEqual({ ok: true, ext: "webp", kind: "image" });
+    expect(ok({ contentType: "video/mp4" })).toEqual({ ok: true, ext: "mp4", kind: "video" });
+    expect(ok({ contentType: "video/webm" })).toEqual({ ok: true, ext: "webm", kind: "video" });
+    expect(ok({ contentType: "video/quicktime" })).toEqual({ ok: true, ext: "mov", kind: "video" });
   });
 
-  test("exactly 5 MB passes and 5 MB + 1 fails", () => {
-    expect(assetPolicy.maxBytes).toBe(5 * MB);
-    expect(ok({ bytes: 5 * MB })).toEqual({ ok: true, ext: "png" });
+  test("a photo may be 5 MB and not a byte more", () => {
+    expect(assetPolicy.limits.image.maxBytes).toBe(5 * MB);
+    expect(ok({ bytes: 5 * MB })).toEqual({ ok: true, ext: "png", kind: "image" });
     expect(ok({ bytes: 5 * MB + 1 })).toEqual({ ok: false, reason: "too-large" });
+  });
+
+  test("a clip may be 25 MB and not a byte more, and is limited to 15 seconds in the policy", () => {
+    expect(assetPolicy.limits.video.maxBytes).toBe(25 * MB);
+    expect(assetPolicy.limits.video.maxSeconds).toBe(15);
+    expect(ok({ contentType: "video/mp4", bytes: 6 * MB })).toEqual({ ok: true, ext: "mp4", kind: "video" }); // over a photo's limit
+    expect(ok({ contentType: "video/mp4", bytes: 25 * MB })).toEqual({ ok: true, ext: "mp4", kind: "video" });
+    for (const contentType of ["video/mp4", "video/webm", "video/quicktime"]) expect(ok({ contentType, bytes: 25 * MB + 1 })).toEqual({ ok: false, reason: "too-large" });
   });
 
   test("an empty or nonsense size fails", () => {
@@ -116,13 +130,23 @@ describe("checkUpload", () => {
   });
 
   test("the 24th item passes and the 25th fails", () => {
-    expect(ok({ currentCount: 23 })).toEqual({ ok: true, ext: "png" });
+    expect(ok({ currentCount: 23 })).toEqual({ ok: true, ext: "png", kind: "image" });
+    expect(ok({ contentType: "video/mp4", currentCount: 24 })).toEqual({ ok: false, reason: "too-many" }); // a clip counts as one item too
     expect(ok({ currentCount: 24 })).toEqual({ ok: false, reason: "too-many" });
   });
 
   test("SVG and every other type fail", () => {
-    for (const contentType of ["image/svg+xml", "text/html", "application/octet-stream", "image/avif", "image/PNG", "image/png; charset=binary", " image/png", "", "toString", "__proto__"])
+    for (const contentType of ["image/svg+xml", "text/html", "application/octet-stream", "image/avif", "video/x-msvideo", "video/ogg", "video/MP4", "video/mp4; codecs=avc1", "image/PNG", "image/png; charset=binary", " image/png", "", "toString", "__proto__"])
       expect(ok({ contentType })).toEqual({ ok: false, reason: "type" });
+  });
+});
+
+describe("mediaKindOf", () => {
+  test("reads a clip from its extension and treats everything else as a photo", () => {
+    for (const ext of ["mp4", "webm", "mov"]) expect(mediaKindOf(`/assets/cards/${CARD}/${FILE}.${ext}`)).toBe("video");
+    for (const ext of ["jpg", "png", "gif", "webp"]) expect(mediaKindOf(`/assets/cards/${CARD}/${FILE}.${ext}`)).toBe("image");
+    expect(mediaKindOf(`cards/${CARD}/${FILE}.mp4`)).toBe("video");
+    expect(mediaKindOf("nothing")).toBe("image");
   });
 });
 
@@ -130,8 +154,9 @@ describe("collage src in the schema", () => {
   const base = JSON.parse(readFileSync(join(import.meta.dir, "../../../apps/web/public/play/fixtures/site.json"), "utf8"));
   const withSrc = (src: string) => ({ ...base, reward: { kind: "collage", items: [{ src, alt: "x" }] } });
 
-  test("accepts our own asset path", () => {
+  test("accepts our own asset path, for a photo or a clip", () => {
     expect(parseCardSpec(withSrc(`/assets/${KEY}`)).reward.kind).toBe("collage");
+    for (const ext of ["mp4", "webm", "mov"]) expect(parseCardSpec(withSrc(`/assets/cards/${CARD}/${FILE}.${ext}`)).reward.kind).toBe("collage");
   });
 
   test("rejects everything else", () => {

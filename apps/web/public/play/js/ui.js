@@ -213,22 +213,55 @@ window.HB = window.HB || {};
   let rewardOpen = false, rewardBuilt = false;
   const rewardBtn = $("btn-reward");
 
-  // "wide" items span 2 columns; GIFs get a little badge.
+  // "wide" items span 2 columns; GIFs get a little badge. A clip (by its extension, like the GIF) plays muted on a loop
+  // inside its polaroid; with reduced motion it waits for the player's own controls instead. Every item the card keeps
+  // in its own storage gets a Save link, and the dialog a "Download all" for the whole set.
+  const OWN_ASSET = /^\/assets\/cards\/([0-9a-f-]{36})\//;
   function buildCollage() {
     const grid = $("collage-grid");
     grid.hidden = false;
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     reward.items.forEach((item, i) => {
+      const clip = /\.(mp4|webm|mov)$/.test(item.src);
       const fig = document.createElement("figure");
-      fig.className = "polaroid" + (item.wide ? " wide" : "") + (/\.gif$/.test(item.src) ? " is-gif" : "");
+      fig.className = "polaroid" + (item.wide ? " wide" : "") + (/\.gif$/.test(item.src) ? " is-gif" : "") + (clip ? " is-clip" : "");
       fig.style.setProperty("--tilt", `${[-2, 1.5, -1, 2, -1.5, 1][i % 6]}deg`);
       fig.style.setProperty("--delay", `${i * 70}ms`);
-      const img = document.createElement("img");
-      img.src = item.src;
-      img.alt = item.alt;
-      img.decoding = "async";
-      fig.appendChild(img);
+      if (clip) {
+        const video = document.createElement("video");
+        video.src = item.src;
+        video.setAttribute("aria-label", item.alt);
+        video.muted = true;
+        video.loop = true;
+        video.playsInline = true;
+        video.preload = "metadata";
+        if (reduced) video.controls = true; else video.autoplay = true;
+        fig.appendChild(video);
+      } else {
+        const img = document.createElement("img");
+        img.src = item.src;
+        img.alt = item.alt;
+        img.decoding = "async";
+        fig.appendChild(img);
+      }
+      if (OWN_ASSET.test(item.src)) {
+        const save = document.createElement("a");
+        save.className = "polaroid-save";
+        save.href = `${item.src}?download=1`;
+        save.download = "";
+        save.textContent = "Save";
+        save.setAttribute("aria-label", `Save ${clip ? "clip" : "photo"} ${i + 1}`);
+        fig.appendChild(save);
+      }
       grid.appendChild(fig);
     });
+    const own = OWN_ASSET.exec(reward.items[0] ? reward.items[0].src : "");
+    if (own) {
+      const all = $("collage-download");
+      all.href = `/assets/cards/${own[1]}/all.zip`;
+      all.hidden = false;
+      $("collage-keep").hidden = false;
+    }
   }
   // One paragraph per string; `from` (when given) replaces the sign-off.
   function buildLetter() {

@@ -6,7 +6,7 @@ export const MAX_LONG_SIDE = 1600;
 export const JPEG_QUALITY = 0.85;
 
 const MB = 1024 * 1024;
-export const MAX_MB = assetPolicy.maxBytes / MB;
+export const MAX_MB = assetPolicy.limits.image.maxBytes / MB;
 
 export type ImagePlan =
   /** A GIF keeps its bytes: any re-encode through a canvas would flatten it to one frame. */
@@ -21,10 +21,10 @@ const isHeic = (f: { type: string; name: string }) => /^image\/hei[cf]$/.test(f.
 export function planImage(file: { type: string; name: string; size: number }): ImagePlan {
   if (isHeic(file)) return { kind: "refuse", message: "This is a HEIC photo, which browsers cannot open here. Convert it to JPEG first, or add it from an iPhone or iPad, which converts it for you." };
   if (file.type === "image/gif") {
-    return file.size <= assetPolicy.maxBytes ? { kind: "keep", contentType: "image/gif" } : { kind: "refuse", message: `This GIF is over ${MAX_MB} MB. A GIF cannot be shrunk without losing its animation, so pick a shorter one.` };
+    return file.size <= assetPolicy.limits.image.maxBytes ? { kind: "keep", contentType: "image/gif" } : { kind: "refuse", message: `This GIF is over ${MAX_MB} MB. A GIF cannot be shrunk without losing its animation, so pick a shorter one.` };
   }
   if (file.type === "image/jpeg" || file.type === "image/png" || file.type === "image/webp") return { kind: "redraw", contentType: file.type };
-  return { kind: "refuse", message: "Only JPEG, PNG, GIF and WebP photos can be added." };
+  return { kind: "refuse", message: "Only JPEG, PNG, GIF and WebP photos, and MP4, WebM and MOV clips, can be added." };
 }
 
 /** `width` x `height` scaled down, never up, so the longer side is at most `max`. */
@@ -75,7 +75,7 @@ export async function prepareImage(file: File): Promise<Prepared> {
       draw(flatten);
       const blob = await encode(canvas, type, quality);
       // A browser that cannot write `type` hands back a PNG. Trust what it wrote, not what was asked.
-      if (blob && blob.size <= assetPolicy.maxBytes && (assetPolicy.contentTypes as readonly string[]).includes(blob.type)) {
+      if (blob && blob.size <= assetPolicy.limits.image.maxBytes && (assetPolicy.contentTypes as readonly string[]).includes(blob.type)) {
         return { ok: true, blob, contentType: blob.type as AssetContentType };
       }
     }

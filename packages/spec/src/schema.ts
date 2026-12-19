@@ -27,7 +27,7 @@ const password = z.discriminatedUnion("match", [
 const assetSrc = z
   .string()
   .max(500)
-  .refine((s) => parseAssetPath(s) !== null, "must be /assets/cards/<card uuid>/<uuid>.<jpg|png|gif|webp>");
+  .refine((s) => parseAssetPath(s) !== null, "must be /assets/cards/<card uuid>/<uuid>.<jpg|png|gif|webp|mp4|webm|mov>");
 
 const reward = z.discriminatedUnion("kind", [
   z.strictObject({
