@@ -310,7 +310,7 @@ describe("saving and downloading a collage", () => {
     const s = await setup();
     const clip = await s.upload("video/mp4", 10);
     if (!clip.ok) throw new Error("clip refused");
-    const keys: string[] = [await s.stored(), clip.upload.key, await s.stored()];
+    const keys: AssetKey[] = [await s.stored(), clip.upload.key, await s.stored()];
     s.objects.add(clip.upload.key);
     await saveSpec(ctx.db, { cardId: s.id, ownerId: s.owner.id, spec: collage(...keys.map(srcOf)), now: NOW });
     return { ...s, keys };
@@ -345,7 +345,7 @@ describe("saving and downloading a collage", () => {
     const download = await cardDownload(s.deps, s.owner.id, s.id);
     expect(download?.fileName).toBe("maya-pixel-party.zip");
     expect(download?.files.map((f) => f.name)).toEqual(["01.png", "02.mp4", "03.png"]);
-    expect(download?.files.map((f) => f.url)).toEqual(s.keys.map((k) => `http://bucket.test/get/${k}?ttl=60`));
+    expect(download?.files.map((f) => f.key)).toEqual(s.keys);
   });
 
   test("a card showing a letter, or no card at all, has nothing to zip", async () => {

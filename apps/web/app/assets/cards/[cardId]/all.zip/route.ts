@@ -1,7 +1,7 @@
 import { db } from "../../../../../lib/db";
 import { userFromHeaders } from "../../../../../lib/session";
 import { getStorage } from "../../../../../lib/storage";
-import { cardDownload } from "../../../../../lib/uploads";
+import { READ_REDIRECT_SECONDS, cardDownload } from "../../../../../lib/uploads";
 import { zipStream } from "../../../../../lib/zip";
 import { isCardId } from "@hbm/spec";
 
@@ -13,14 +13,15 @@ const HEADERS = { "cache-control": "private, no-store", "referrer-policy": "no-r
 export async function GET(request: Request, { params }: { params: Promise<{ cardId: string }> }) {
   const { cardId } = await params;
   const user = await userFromHeaders(request.headers);
-  const download = isCardId(cardId) ? await cardDownload({ db, storage: getStorage() }, user?.id ?? null, cardId) : null;
+  const storage = getStorage();
+  const download = isCardId(cardId) ? await cardDownload({ db }, user?.id ?? null, cardId) : null;
   if (download === null) return new Response("Not found", { status: 404, headers: HEADERS });
 
   const body = zipStream(
-    download.files.map(({ name, url }) => ({
+    download.files.map(({ name, key }) => ({
       name,
       open: async () => {
-        const res = await fetch(url, { signal: request.signal });
+        const res = await fetch(await storage.presignRead(key, { expiresIn: READ_REDIRECT_SECONDS }), { signal: request.signal }); // signed as it opens, so a slow client never meets an expired URL
         return res.ok ? res.body : null;
       },
     })),

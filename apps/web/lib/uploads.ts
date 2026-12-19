@@ -103,16 +103,17 @@ export async function assetReadUrl({ db, storage }: Pick<Deps, "db" | "storage">
   return spec && storage.presignRead(key, { expiresIn: READ_REDIRECT_SECONDS, downloadAs: saveName(spec, key) });
 }
 
-export type CardDownload = { fileName: string; files: { name: string; url: string }[] };
+export type CardDownload = { fileName: string; files: { name: string; key: AssetKey }[] };
 
 /**
- * Every file of card `cardId`'s collage, each with a short-lived URL to read it from, under the same access rule as one
- * image: anyone for a live card, the owner otherwise. Null (a 404) for a card that is not readable or holds no files.
+ * Every file of card `cardId`'s collage, under the same access rule as one image: anyone for a live card, the owner
+ * otherwise. Null (a 404) for a card that is not readable or holds no files. It names the files and does not sign them:
+ * the zip reads them one after another, at the pace of the client, and a URL signed for the 24th file now would be
+ * stale by the time a slow client got there. The caller signs each one (`READ_REDIRECT_SECONDS`) as it opens it.
  */
-export async function cardDownload({ db, storage }: Pick<Deps, "db" | "storage">, userId: string | null, cardId: string): Promise<CardDownload | null> {
+export async function cardDownload({ db }: Pick<Deps, "db">, userId: string | null, cardId: string): Promise<CardDownload | null> {
   const spec = await readableCardSpec(db, { cardId, userId });
   const items = spec ? downloadItems(spec) : [];
   if (!spec || items.length === 0) return null;
-  const files = await Promise.all(items.map(async ({ key, entry }) => ({ name: entry, url: await storage.presignRead(key, { expiresIn: READ_REDIRECT_SECONDS }) })));
-  return { fileName: zipName(spec), files };
+  return { fileName: zipName(spec), files: items.map(({ key, entry }) => ({ name: entry, key })) };
 }
