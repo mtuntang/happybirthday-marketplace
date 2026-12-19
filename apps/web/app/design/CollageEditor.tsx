@@ -88,7 +88,7 @@ export function CollageEditor({
   return (
     <div className="collage-editor">
       {items.length === 0 && <MediaBeats />}
-      <label className={`btn btn-pink file-pick${busy || full ? " is-disabled" : ""}`}>
+      <label className={`btn btn-pink file-pick${items.length === 0 ? " btn-big" : ""}${busy || full ? " is-disabled" : ""}`}>
         Add photos &amp; clips
         <input
           type="file"
