@@ -28,7 +28,7 @@ export function Overworld() {
         <h1 id="logo" className="logo">
           <span>Pixel</span> <span>Party</span>
         </h1>
-        <p className="tagline">A greeting card they get to play. Blow out the candles to read a wish. Finish the games to unlock a letter or photo collage.</p>
+        <p className="tagline">A greeting card they get to play. Blow out the candles to read a wish. Finish the games to unlock a letter, or photos and short clips they can keep.</p>
         <div className="start-row">
           <Link href={design} className="btn btn-big btn-gold start-btn">
             Design your card
@@ -63,7 +63,7 @@ export function Overworld() {
             />
           ))}
         </div>
-        <p className="demo-next">In the builder, add a letter or a collage of photos and animated GIFs for them to unlock.</p>
+        <p className="demo-next">In the builder, add a letter, or hide photos, GIFs and short clips for them to unlock and keep.</p>
         <Link href={design} className="btn btn-gold">Continue with this card</Link>
       </section>
       </div>

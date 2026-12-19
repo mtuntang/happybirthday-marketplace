@@ -1,11 +1,12 @@
 // The collage image rules the routes apply, with the database and the bucket passed in. The route
 // files only read the request and turn the result into a response, so `bun test` runs this with a
 // fake bucket.
-import { canReadCardAssets, getOwnedCard, type Db } from "@hbm/db";
+import { canReadCardAssets, getOwnedCard, readableCardSpec, type Db } from "@hbm/db";
 import { assetPath, checkUpload, newAssetKey, parseAssetKey, parseAssetPath, type AssetKey, type CardSpec } from "@hbm/spec";
 import type { Storage } from "@hbm/storage";
 import type { ApiFailure } from "./api";
 import { collageKeys, collageKeyProblems, type AssetProblem } from "./collage";
+import { downloadItems, saveName, zipName } from "./download";
 
 export type AssetStorage = Pick<Storage, "presignUpload" | "presignRead" | "headAsset" | "deleteAsset">;
 export type Deps = { db: Db; storage: AssetStorage; now: Date };
@@ -91,12 +92,27 @@ export async function discardAsset(deps: Deps, userId: string, cardId: string, f
 /**
  * Where `/assets/...` sends this request, or null for a 404. `pathname` is the raw path, so nothing was decoded
  * on the way: only an exact `AssetKey` gets through. A missing card, an unpaid card of someone else and a
- * refunded card are all the same null.
+ * refunded card are all the same null. With `download`, the URL makes the browser save the file as `maya-02.mp4`.
  */
-export async function assetReadUrl({ db, storage }: Pick<Deps, "db" | "storage">, userId: string | null, pathname: string): Promise<string | null> {
+export async function assetReadUrl({ db, storage }: Pick<Deps, "db" | "storage">, userId: string | null, pathname: string, download = false): Promise<string | null> {
   const key = parseAssetPath(pathname);
   if (key === null) return null;
   const cardId = key.split("/")[1] as string; // `cards/<card uuid>/<file>`
-  if (!(await canReadCardAssets(db, { cardId, userId }))) return null;
-  return storage.presignRead(key, { expiresIn: READ_REDIRECT_SECONDS });
+  if (!download) return (await canReadCardAssets(db, { cardId, userId })) ? storage.presignRead(key, { expiresIn: READ_REDIRECT_SECONDS }) : null;
+  const spec = await readableCardSpec(db, { cardId, userId });
+  return spec && storage.presignRead(key, { expiresIn: READ_REDIRECT_SECONDS, downloadAs: saveName(spec, key) });
+}
+
+export type CardDownload = { fileName: string; files: { name: string; url: string }[] };
+
+/**
+ * Every file of card `cardId`'s collage, each with a short-lived URL to read it from, under the same access rule as one
+ * image: anyone for a live card, the owner otherwise. Null (a 404) for a card that is not readable or holds no files.
+ */
+export async function cardDownload({ db, storage }: Pick<Deps, "db" | "storage">, userId: string | null, cardId: string): Promise<CardDownload | null> {
+  const spec = await readableCardSpec(db, { cardId, userId });
+  const items = spec ? downloadItems(spec) : [];
+  if (!spec || items.length === 0) return null;
+  const files = await Promise.all(items.map(async ({ key, entry }) => ({ name: entry, url: await storage.presignRead(key, { expiresIn: READ_REDIRECT_SECONDS }) })));
+  return { fileName: zipName(spec), files };
 }

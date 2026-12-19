@@ -109,6 +109,9 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .choice { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 .choice label { display: inline-flex; align-items: center; gap: 8px; cursor: pointer; font-size: 16px; }
 .choice label.disabled { opacity: 0.6; cursor: not-allowed; }
+.choice { gap: 14px 28px; align-items: start; }
+.choice-option { display: grid; gap: 4px; flex: 1 1 220px; max-width: 34ch; }
+.choice-hint { color: var(--ink-soft); font-size: var(--t-small); text-wrap: pretty; padding-left: 26px; }
 .choice input { accent-color: var(--rose); width: 18px; height: 18px; }
 .choice input:focus-visible { outline: 3px dashed var(--cornflower); outline-offset: 3px; }
 
@@ -118,6 +121,23 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .form .btn { justify-self: start; }
 
 /* ---- collage editor ---- */
+/* The loop in three beats, shown while the collage is empty: numbered pixel tiles, one line each. */
+.media-intro { display: grid; gap: 12px; }
+.media-intro-title { font: var(--t-legend) / 1.6 var(--font-display); text-wrap: balance; }
+.beats { list-style: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.beats li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 10px; align-items: start; font-size: var(--t-small); line-height: 1.35; padding: 10px; background: var(--cream); box-shadow: var(--frame); }
+.beat-n { display: grid; place-items: center; width: 28px; height: 28px; background: var(--butter); box-shadow: var(--frame), inset -3px -3px 0 0 var(--peach), inset 3px 3px 0 0 #fff6cf; font: 11px var(--font-display); }
+.media-gate { display: grid; gap: 14px; }
+.media-gate-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.media-gate-actions .btn { text-decoration: none; }
+@media (max-width: 560px) {
+  .beats { grid-template-columns: 1fr; }
+}
+.clip-thumb { position: relative; display: block; overflow: hidden; }
+.clip-thumb video { display: block; width: 100%; height: 100%; object-fit: cover; }
+/* A play badge: a plum tile with a butter triangle, hard-edged like the rest. */
+.play-badge { position: absolute; right: 4px; bottom: 4px; width: 22px; height: 22px; background: var(--ink); }
+.play-badge::after { content: ""; position: absolute; inset: 5px 5px 5px 7px; background: var(--butter); clip-path: polygon(0 0, 100% 50%, 0 100%); }
 .collage-editor { display: grid; gap: 12px; min-width: 0; }
 .file-pick { position: relative; justify-self: start; cursor: pointer; }
 .file-pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }

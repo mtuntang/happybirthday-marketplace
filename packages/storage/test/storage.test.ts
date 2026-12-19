@@ -44,6 +44,23 @@ afterAll(async () => {
   for (const id of cards) await storage.deleteAssets(cardPrefix(id));
 });
 
+describe("presigned read", () => {
+  test("serves the object, and with downloadAs asks the browser to save it under that name", async () => {
+    const key = newAssetKey(newCard(), "video/mp4");
+    expect((await put(await storage.presignUpload(key, { contentType: "video/mp4", contentLength: 64 }), bytes(64), "video/mp4")).status).toBe(200);
+
+    const plain = await fetch(await storage.presignRead(key));
+    expect(plain.status).toBe(200);
+    expect(plain.headers.get("content-type")).toBe("video/mp4");
+    expect(plain.headers.get("content-disposition")).toBeNull();
+
+    const saved = await fetch(await storage.presignRead(key, { downloadAs: 'maya-02".mp4' }));
+    expect(saved.status).toBe(200);
+    expect(saved.headers.get("content-disposition")).toBe('attachment; filename="maya-02_.mp4"');
+    expect((await saved.arrayBuffer()).byteLength).toBe(64);
+  });
+});
+
 describe("presigned upload", () => {
   test("the right type and length succeeds, and headAsset sees it", async () => {
     const key = newAssetKey(newCard(), "image/png");

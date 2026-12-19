@@ -1,10 +1,10 @@
 "use client";
-import { CardSpec, ageLabelFor, EDIT_WINDOW_DAYS, priceFor } from "@hbm/spec";
+import { CardSpec, ageLabelFor, assetPolicy, EDIT_WINDOW_DAYS, priceFor } from "@hbm/spec";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { EditStateDTO } from "../../lib/api";
 import { PackPicker } from "../../components/PackPicker";
-import { CollageEditor } from "./CollageEditor";
+import { CollageEditor, MediaBeats } from "./CollageEditor";
 import { LockFields } from "./LockFields";
 import { Preview } from "./Preview";
 import { Field } from "./fields";
@@ -101,6 +101,7 @@ export function Builder({ signedIn, card }: { signedIn: boolean; card: BuilderCa
     setCheckout(outcome);
   }
 
+  const { recipient, message, reward } = draft;
   const discard = useAssetCleanup(save.cardId, save.savedBody);
 
   // Switching the reward must not throw away what the buyer typed or uploaded, so the one switched out is kept for the way back.
@@ -113,16 +114,30 @@ export function Builder({ signedIn, card }: { signedIn: boolean; card: BuilderCa
     dispatch({ type: "reward", reward: kind === "letter" ? (stash.current.letter ?? defaultLetter()) : (stash.current.collage ?? emptyCollage()) });
   };
   const onBusy = useCallback(setUploading, []);
-  // Photos are uploaded to a saved card, so a draft that lives only in this browser cannot hold a collage yet.
-  const photosNote = !signedIn ? (
-    <p className="note">
-      <Link href="/sign-in?next=/design">Sign in</Link> to add photos
-    </p>
-  ) : !save.cardId ? (
-    <p className="note">Save this draft to your account to add photos</p>
-  ) : null;
-
-  const { recipient, message, reward } = draft;
+  // Photos and clips are uploaded to a saved card, so a draft that lives only in this browser cannot hold a collage yet.
+  // Picking the option as a signed-in buyer saves the draft for them. A signed-out buyer can pick it too, to read what
+  // it is and to sign in, and the draft itself stays a letter until they come back with an account.
+  const [mediaPicked, setMediaPicked] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [pickProblem, setPickProblem] = useState<string | null>(null);
+  const mediaSelected = reward.kind === "collage" || (!signedIn && mediaPicked);
+  async function chooseMedia() {
+    setPickProblem(null);
+    if (!signedIn) return setMediaPicked(true);
+    if (!save.cardId) {
+      const valid = result.ok;
+      setSaving(true);
+      const id = await save.flush();
+      setSaving(false);
+      if (!id) return setPickProblem(valid ? "The draft could not be saved, so photos and clips cannot be added yet. Try again." : "Fix the fields marked above first. Your draft is saved to your account when you pick this.");
+    }
+    chooseReward("collage");
+  }
+  const chooseLetter = () => {
+    setMediaPicked(false);
+    setPickProblem(null);
+    chooseReward("letter");
+  };
 
   return (
     <main className="page builder">
@@ -172,16 +187,50 @@ export function Builder({ signedIn, card }: { signedIn: boolean; card: BuilderCa
           <fieldset className="group">
             <legend>Reward</legend>
             <div className="choice" role="radiogroup" aria-label="Reward type">
-              <label className={uploading ? "disabled" : undefined}>
-                <input type="radio" name="reward" checked={reward.kind === "letter"} disabled={uploading} onChange={() => chooseReward("letter")} /> Letter
-              </label>
-              <label className={save.cardId ? undefined : "disabled"}>
-                <input type="radio" name="reward" checked={reward.kind === "collage"} disabled={!save.cardId} onChange={() => chooseReward("collage")} /> Photo collage
-              </label>
+              <div className="choice-option">
+                <label className={uploading ? "disabled" : undefined}>
+                  <input type="radio" name="reward" checked={!mediaSelected} disabled={uploading} aria-describedby="reward-letter-hint" onChange={chooseLetter} /> Letter
+                </label>
+                <p id="reward-letter-hint" className="choice-hint">
+                  A few paragraphs they read when the party ends.
+                </p>
+              </div>
+              <div className="choice-option">
+                <label className={saving ? "disabled" : undefined}>
+                  <input type="radio" name="reward" checked={mediaSelected} disabled={saving} aria-describedby="reward-media-hint" onChange={() => void chooseMedia()} /> Photos &amp; clips
+                </label>
+                <p id="reward-media-hint" className="choice-hint">
+                  Hide up to {assetPolicy.maxItemsPerCard} photos and short clips. They unlock at the end, and the recipient can save them.
+                </p>
+              </div>
             </div>
-            {photosNote}
-            {reward.kind === "collage" && save.cardId ? (
-              <CollageEditor cardId={save.cardId} reward={reward} dispatch={dispatch} onRemove={discard} onBusy={onBusy} />
+            {saving && (
+              <p className="note" role="status">
+                Saving your draft to your account…
+              </p>
+            )}
+            {pickProblem && (
+              <p className="field-error" role="alert">
+                {pickProblem}
+              </p>
+            )}
+            {mediaSelected ? (
+              reward.kind === "collage" && save.cardId ? (
+                <CollageEditor cardId={save.cardId} reward={reward} dispatch={dispatch} onRemove={discard} onBusy={onBusy} />
+              ) : !signedIn ? (
+                <div className="media-gate">
+                  <MediaBeats />
+                  <p className="note">Photos and clips are kept in your account, so sign in first. Your draft stays right here.</p>
+                  <div className="media-gate-actions">
+                    <Link className="btn btn-pink" href="/sign-in?next=/design">
+                      Sign in
+                    </Link>
+                    <Link className="btn" href="/sign-up?next=/design">
+                      Sign up
+                    </Link>
+                  </div>
+                </div>
+              ) : null
             ) : reward.kind === "letter" ? (
               <>
                 {reward.paragraphs.map((text, i) => (
