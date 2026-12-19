@@ -24,7 +24,7 @@ export function planImage(file: { type: string; name: string; size: number }): I
     return file.size <= assetPolicy.limits.image.maxBytes ? { kind: "keep", contentType: "image/gif" } : { kind: "refuse", message: `This GIF is over ${MAX_MB} MB. A GIF cannot be shrunk without losing its animation, so pick a shorter one.` };
   }
   if (file.type === "image/jpeg" || file.type === "image/png" || file.type === "image/webp") return { kind: "redraw", contentType: file.type };
-  return { kind: "refuse", message: "Only JPEG, PNG, GIF and WebP photos can be added." };
+  return { kind: "refuse", message: "Only JPEG, PNG, GIF and WebP photos, and MP4, WebM and MOV clips, can be added." };
 }
 
 /** `width` x `height` scaled down, never up, so the longer side is at most `max`. */

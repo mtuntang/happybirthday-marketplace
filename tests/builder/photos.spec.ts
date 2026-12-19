@@ -1,12 +1,14 @@
 // Photo collage uploads: the builder's editor, the upload API, and the /assets route, against Postgres and a real bucket (MinIO).
-import { mkdirSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
+import { crc32 } from "node:zlib";
 import type { Page } from "@playwright/test";
 import { assetPolicy, cardPrefix } from "../../packages/spec/src";
 import { DRAFT_KEY, openDesign, readEngine } from "./helpers";
 import { api, bodyOf, createCard as createAccountCard, expect, freshContext, seed, signUpViaApi, specFor, test } from "./accounts";
 import { completedEvent, fakePay, sendWebhook, sessionIdFromUrl } from "./stripe";
-import { bucket, collageSpec, deleteAsset, gifFrames, headOf, keyOf, makeGif, makeJpeg, makePng, readAsset, requestUpload, uploadFile } from "./photos";
+import { bucket, collageSpec, deleteAsset, gifFrames, headOf, keyOf, makeGif, makeJpeg, makePng, readAsset, requestUpload, uploadFile, clipFile, zipEntries } from "./photos";
 
 const SHOTS = resolve("test-results/screenshots");
 
@@ -27,7 +29,7 @@ async function startCollage(page: Page, baseURL: string | undefined) {
   await signUpViaApi(page.request, baseURL);
   const card = await createCard(page.request, baseURL, specFor("Maya"));
   await openDesign(page, `/design?card=${card.id}`);
-  await page.getByRole("radio", { name: "Photo collage" }).check();
+  await page.getByRole("radio", { name: "Photos & clips" }).check();
   return card;
 }
 
@@ -48,13 +50,14 @@ const loadedInPreview = (page: Page) =>
 
 test("pick a PNG, a JPEG and an animated GIF: they are shrunk, previewed, saved and still there after a reload", async ({ page, baseURL }) => {
   const card = await startCollage(page, baseURL);
-  await expect(page.getByText("Add at least one photo")).toBeVisible();
+  await expect(page.getByText("Hide photos and short clips behind the party")).toBeVisible();
+  await expect(page.locator(".beats li")).toHaveText([/^1Add photos and clips up to 15 seconds long\.$/, /^2They play the party\.$/, /^3It all unlocks at the end, and they can keep it\.$/]);
 
   const png = makePng();
   const jpeg = await makeJpeg(page, 2400, 1200);
   const gif = makeGif();
   expect(gifFrames(gif)).toBe(2);
-  await page.getByLabel("Add photos").setInputFiles([
+  await page.getByLabel("Add photos & clips").setInputFiles([
     { name: "pink.png", mimeType: "image/png", buffer: png },
     { name: "sky.jpg", mimeType: "image/jpeg", buffer: jpeg },
     { name: "dance.gif", mimeType: "image/gif", buffer: gif },
@@ -126,7 +129,7 @@ test("pick a PNG, a JPEG and an animated GIF: they are shrunk, previewed, saved 
 
 test("a 6 MB file, an SVG and a HEIC photo are refused with a message, and nothing is uploaded", async ({ page, baseURL }) => {
   const card = await startCollage(page, baseURL);
-  const input = page.getByLabel("Add photos");
+  const input = page.getByLabel("Add photos & clips");
   const alerts = page.locator(".transfers").getByRole("alert");
 
   await input.setInputFiles({ name: "big.gif", mimeType: "image/gif", buffer: Buffer.alloc(6 * MB, 7) });
@@ -147,30 +150,257 @@ test("a 6 MB file, an SVG and a HEIC photo are refused with a message, and nothi
   await expect(alerts).toHaveCount(3);
 
   // The server says the same, to a client that skips the checks.
-  for (const [type, bytes, reason] of [["image/svg+xml", 100, "type"], ["image/png", assetPolicy.maxBytes + 1, "too-large"], ["image/png", 0, "empty"]] as const) {
+  for (const [type, bytes, reason] of [["image/svg+xml", 100, "type"], ["image/png", assetPolicy.limits.image.maxBytes + 1, "too-large"], ["image/png", 0, "empty"]] as const) {
     const res = await requestUpload(page.request, baseURL, card.id, { contentType: type, bytes });
     expect(await bodyOf(res)).toEqual({ status: 422, body: { error: "upload_refused", reason } });
   }
   expect(await bucket.deleteAssets(cardPrefix(card.id))).toBe(0); // nothing was ever stored
 });
 
-test("the photo section tells a signed-out or unsaved buyer what to do first", async ({ page, baseURL }) => {
+test("Photos & clips is pickable signed out, explains the loop, and sends the buyer to sign in", async ({ page }) => {
   await openDesign(page);
-  await expect(page.getByRole("radio", { name: "Photo collage" })).toBeDisabled();
-  await expect(page.getByText("Sign in to add photos")).toBeVisible();
+  const option = page.getByRole("radio", { name: "Photos & clips" });
+  await expect(option).toBeEnabled();
+  await expect(page.getByText("Hide up to 24 photos and short clips.")).toBeVisible(); // said before the buyer picks it
 
+  await option.check();
+  await expect(page.locator(".beats li")).toHaveCount(3);
+  await expect(page.getByRole("link", { name: "Sign in", exact: true }).last()).toHaveAttribute("href", "/sign-in?next=/design");
+  await expect(page.getByRole("link", { name: "Sign up" }).last()).toHaveAttribute("href", "/sign-up?next=/design");
+  await expect(page.getByLabel("Add photos & clips")).toHaveCount(0); // nothing can be uploaded to a draft with no account
+
+  await page.getByLabel("Name", { exact: true }).fill("Maya R"); // the form and the preview keep working
+  await page.getByRole("radio", { name: "Letter" }).check();
+  await expect(page.getByLabel("Paragraph 1")).toBeVisible();
+});
+
+test("picking Photos & clips with an unsaved draft saves the draft and opens the editor", async ({ page, baseURL }) => {
   await signUpViaApi(page.request, baseURL);
   await page.goto("/design");
-  await expect(page.getByRole("radio", { name: "Photo collage" })).toBeDisabled();
-  await expect(page.getByText("Save this draft to your account to add photos")).toBeVisible();
-  await page.getByRole("button", { name: "Save to my account" }).click();
-  await expect(page.getByRole("radio", { name: "Photo collage" })).toBeEnabled();
-  await expect(page.getByText("Save this draft")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Save to my account" })).toBeVisible();
+  await page.getByLabel("Name", { exact: true }).fill("Maya R");
+
+  await page.getByRole("radio", { name: "Photos & clips" }).check();
+  await expect(page).toHaveURL(/\/design\?card=[0-9a-f-]{36}/);
+  const id = new URL(page.url()).searchParams.get("card")!;
+  made.push(id);
+  await expect(page.getByLabel("Add photos & clips")).toBeEnabled();
+  await expect(page.getByRole("radio", { name: "Photos & clips" })).toBeChecked();
+  await expect(page.getByRole("button", { name: "Save to my account" })).toHaveCount(0);
+  const saved = await (await page.request.get(`/api/cards/${id}`)).json();
+  expect(saved.spec.recipient.name).toBe("Maya R"); // the draft they had is what was saved
+  expect(saved.spec.reward.kind).toBe("letter"); // the collage joins it with the first file
+
+  await page.reload();
+  await expect(page.getByRole("radio", { name: "Letter" })).toBeChecked();
+});
+
+test("picking it with a draft that has errors says why and saves nothing", async ({ page, baseURL }) => {
+  await signUpViaApi(page.request, baseURL);
+  await page.goto("/design");
+  await page.getByLabel("Name", { exact: true }).fill("Maya \u{1F600}"); // the pixel font cannot draw it, so the draft is invalid
+  await page.getByRole("radio", { name: "Photos & clips" }).click(); // not .check(): the pick is refused, so the radio goes back
+  await expect(page.getByRole("alert").filter({ hasText: "Fix the fields marked above first" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Letter" })).toBeChecked();
+  await expect(page.getByRole("button", { name: "Save to my account" })).toBeVisible();
+});
+
+test("a clip is played by the browser, uploaded as it is, shown with a play badge and saved", async ({ page, baseURL }) => {
+  const card = await startCollage(page, baseURL);
+  const clip = clipFile("clip-3s.webm");
+  await page.getByLabel("Add photos & clips").setInputFiles([
+    { name: "pink.png", mimeType: "image/png", buffer: makePng() },
+    { name: "dance.webm", mimeType: "video/webm", buffer: clip },
+  ]);
+  await expect(photos(page)).toHaveCount(2);
+  await savedStatus(page);
+
+  const [pngSrc, clipSrc] = (await photos(page).locator("img, video").evaluateAll((els) => els.map((e) => e.getAttribute("src")!))) as [string, string];
+  expect(clipSrc).toMatch(new RegExp(`^/assets/cards/${card.id}/[0-9a-f-]{36}\\.webm#t=0\\.1$`));
+  expect(await headOf(clipSrc.replace(/#.*/, ""))).toEqual({ bytes: clip.length, contentType: "video/webm" }); // byte for byte, no transcoding
+  await expect(page.getByLabel("Description of clip 2")).toBeVisible();
+  await expect(photos(page).nth(1).locator(".play-badge")).toBeVisible();
+  await expect(photos(page).nth(0).locator(".play-badge")).toHaveCount(0);
+  await expect.poll(() => photos(page).nth(1).locator("video").evaluate((v) => (v as HTMLVideoElement).videoWidth)).toBe(160); // the thumbnail decoded a frame
+  await page.getByRole("button", { name: "Move clip 2 up" }).click();
+  await expect.poll(async () => (await (await page.request.get(`/api/cards/${card.id}`)).json()).spec.reward.items[0].src).toBe(clipSrc.replace(/#.*/, ""));
+  await page.reload();
+  await expect(page.getByLabel("Description of clip 1")).toBeVisible();
+  expect(pngSrc).toContain(".png");
+});
+
+test("a clip over 15 s, over 25 MB, or that the browser cannot play is refused with the way out", async ({ page, baseURL }) => {
+  const card = await startCollage(page, baseURL);
+  const input = page.getByLabel("Add photos & clips");
+  const alerts = page.locator(".transfers").getByRole("alert");
+
+  await input.setInputFiles({ name: "long.webm", mimeType: "video/webm", buffer: clipFile("clip-20s.webm") });
+  await expect(alerts.filter({ hasText: "Trim it to 15 seconds first" })).toBeVisible();
+
+  await input.setInputFiles({ name: "huge.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(26 * MB, 7) });
+  await expect(alerts.filter({ hasText: "over 25 MB" })).toBeVisible();
+
+  await input.setInputFiles({ name: "broken.mp4", mimeType: "video/mp4", buffer: Buffer.from("not a video at all") });
+  await expect(alerts.filter({ hasText: "This video can't be played in this browser" })).toBeVisible();
+
+  await input.setInputFiles({ name: "movie.avi", mimeType: "video/x-msvideo", buffer: Buffer.from("avi") });
+  await expect(alerts.filter({ hasText: "Only MP4, WebM and MOV clips" })).toBeVisible();
+
+  await expect(alerts).toHaveCount(4);
+  await expect(photos(page)).toHaveCount(0);
+
+  // The server still holds the byte limit for a client that skips the browser's checks. It cannot measure seconds.
+  const over = await requestUpload(page.request, baseURL, card.id, { contentType: "video/mp4", bytes: assetPolicy.limits.video.maxBytes + 1 });
+  expect(await bodyOf(over)).toEqual({ status: 422, body: { error: "upload_refused", reason: "too-large" } });
+  expect((await requestUpload(page.request, baseURL, card.id, { contentType: "video/mp4", bytes: 6 * MB })).status()).toBe(200); // past a photo's 5 MB
+  expect((await requestUpload(page.request, baseURL, card.id, { contentType: "image/png", bytes: 6 * MB })).status()).toBe(422);
+  expect(await bucket.deleteAssets(cardPrefix(card.id))).toBe(0);
+});
+
+/** A paid card of Maya's whose collage is a PNG, a clip and a GIF, in that order. */
+async function paidCollage(page: Page, baseURL: string | undefined) {
+  await signUpViaApi(page.request, baseURL);
+  const card = await createCard(page.request, baseURL, specFor("Maya"));
+  const png = makePng();
+  const clip = clipFile("clip-3s.webm");
+  const gif = makeGif();
+  const srcs = [await uploadFile(page.request, baseURL, card.id, png, "image/png"), await uploadFile(page.request, baseURL, card.id, clip, "video/webm"), await uploadFile(page.request, baseURL, card.id, gif, "image/gif")];
+  expect((await api(page.request, baseURL).put(card.id, collageSpec("Maya", srcs))).status()).toBe(200);
+  return { card, srcs, files: [png, clip, gif] };
+}
+
+test("the reward plays a clip in its polaroid, with a Save on each item and a Download all", async ({ page, browser, baseURL }) => {
+  const { card, srcs, files } = await paidCollage(page, baseURL);
+  seed("pay", card.id);
+  const visitor = await freshContext(browser, baseURL);
+  const view = await visitor.newPage();
+  await view.goto(`/c/${card.slug}`);
+  await view.waitForFunction(() => Boolean((window as any).HB?.game));
+  await view.evaluate(() => (window as any).HB.ui.unlockReward());
+
+  const video = view.locator("#collage-grid video");
+  await expect(video).toHaveCount(1);
+  await expect(view.locator("#collage-grid img")).toHaveCount(2);
+  await expect(view.locator("#collage-grid .polaroid").nth(1)).toHaveClass(/is-clip/);
+  expect(await video.evaluate((v: HTMLVideoElement) => [v.muted, v.loop, v.autoplay, v.controls, v.playsInline, v.getAttribute("aria-label")])).toEqual([true, true, true, false, true, "Photo 2"]);
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => (v.videoWidth > 0 && !v.paused && v.currentTime > 0 ? "playing" : `waiting ${v.readyState}`)), { timeout: 20_000 }).toBe("playing");
+
+  // Each item saves under its own name, and one link takes the lot.
+  const saves = view.locator("#collage-grid .polaroid-save");
+  await expect(saves).toHaveCount(3);
+  await expect(saves.nth(1)).toHaveAttribute("href", `${srcs[1]}?download=1`);
+  const saved = view.waitForEvent("download");
+  await saves.nth(1).click();
+  const clipDownload = await saved;
+  expect(clipDownload.suggestedFilename()).toBe("maya-02.webm");
+  expect(readFileSync((await clipDownload.path())!).equals(files[1]!)).toBe(true);
+
+  await expect(view.locator("#collage-keep")).toBeVisible();
+  const all = view.waitForEvent("download");
+  await view.getByRole("link", { name: "Download all" }).click();
+  const zipDownload = await all;
+  expect(zipDownload.suggestedFilename()).toBe("maya-pixel-party.zip");
+  const entries = zipEntries(readFileSync((await zipDownload.path())!));
+  expect(entries.map((e) => e.name)).toEqual(["01.png", "02.webm", "03.gif"]);
+  entries.forEach((e, i) => {
+    expect(e.data.equals(files[i]!)).toBe(true);
+    expect(e.crc).toBe(crc32(e.data));
+  });
+
+  mkdirSync(SHOTS, { recursive: true });
+  await view.setViewportSize({ width: 1280, height: 900 });
+  await view.waitForTimeout(1500);
+  await view.screenshot({ path: `${SHOTS}/reward-media-desktop.png` });
+  await visitor.close();
+});
+
+test("with reduced motion a clip waits for its controls, and a card of photos only still saves", async ({ page, browser, baseURL }) => {
+  const { card } = await paidCollage(page, baseURL);
+  seed("pay", card.id);
+  const visitor = await freshContext(browser, baseURL);
+  const view = await visitor.newPage();
+  await view.emulateMedia({ reducedMotion: "reduce" });
+  await view.goto(`/c/${card.slug}`);
+  await view.waitForFunction(() => Boolean((window as any).HB?.game));
+  await view.evaluate(() => (window as any).HB.ui.unlockReward());
+  const video = view.locator("#collage-grid video");
+  await expect(video).toHaveCount(1);
+  expect(await video.evaluate((v: HTMLVideoElement) => [v.controls, v.autoplay, v.muted])).toEqual([true, false, true]);
+  await view.waitForTimeout(1000);
+  expect(await video.evaluate((v: HTMLVideoElement) => v.paused)).toBe(true);
+  await visitor.close();
+});
+
+test("?download=1 answers with Content-Disposition: attachment, under the same access rule as a view", async ({ page, browser, baseURL }) => {
+  const { card, srcs, files } = await paidCollage(page, baseURL);
+  const stranger = await freshContext(browser, baseURL);
+  await signUpViaApi(stranger.request, baseURL, "Stranger");
+  const visitor = await freshContext(browser, baseURL);
+
+  // Unpaid: the owner's request is redirected to a URL that asks the bucket for an attachment. Nobody else gets one.
+  const mine = await readAsset(page.request, `${srcs[1]}?download=1`);
+  expect(mine.status()).toBe(302);
+  expect(mine.headers()["cache-control"]).toBe("private, no-store");
+  const target = new URL(mine.headers()["location"]!);
+  expect(target.searchParams.get("response-content-disposition")).toBe('attachment; filename="maya-02.webm"');
+  const served = await fetch(target);
+  expect(served.status).toBe(200);
+  expect(served.headers.get("content-disposition")).toBe('attachment; filename="maya-02.webm"');
+  expect(Buffer.from(await served.arrayBuffer()).equals(files[1]!)).toBe(true);
+  expect((await readAsset(page.request, srcs[1]!)).headers()["location"]).not.toContain("response-content-disposition"); // a plain view stays inline
+  expect((await readAsset(visitor.request, `${srcs[1]}?download=1`)).status()).toBe(404);
+  expect((await readAsset(stranger.request, `${srcs[1]}?download=1`)).status()).toBe(404);
+  expect((await readAsset(page.request, `${srcs[1]}?download=2`)).headers()["location"]).not.toContain("response-content-disposition"); // only 1 asks for a download
+
+  seed("pay", card.id);
+  expect((await readAsset(visitor.request, `${srcs[1]}?download=1`)).status()).toBe(302);
+  seed("refund", card.id);
+  expect((await readAsset(visitor.request, `${srcs[1]}?download=1`)).status()).toBe(404);
+  expect((await readAsset(page.request, `${srcs[0]}?download=1`)).status()).toBe(302);
+});
+
+test("Download all is a valid zip with one entry per item, and follows the same access rule", async ({ page, browser, baseURL }) => {
+  const { card, files } = await paidCollage(page, baseURL);
+  const zipPath = `/assets/cards/${card.id}/all.zip`;
+  const stranger = await freshContext(browser, baseURL);
+  await signUpViaApi(stranger.request, baseURL, "Stranger");
+  const visitor = await freshContext(browser, baseURL);
+
+  const mine = await page.request.get(zipPath);
+  expect(mine.status()).toBe(200);
+  expect(mine.headers()["content-type"]).toBe("application/zip");
+  expect(mine.headers()["content-disposition"]).toBe('attachment; filename="maya-pixel-party.zip"');
+  expect(mine.headers()["cache-control"]).toBe("private, no-store");
+  const body = Buffer.from(await mine.body());
+  const entries = zipEntries(body);
+  expect(entries.map((e) => e.name)).toEqual(["01.png", "02.webm", "03.gif"]);
+  entries.forEach((e, i) => expect(e.data.equals(files[i]!)).toBe(true));
+
+  // The bytes are a zip other tools read, not only ours.
+  const out = resolve("test-results", `zip-${card.id}.zip`);
+  mkdirSync(resolve("test-results"), { recursive: true });
+  writeFileSync(out, body);
+  const python = ["python3", "python"].map((exe) => spawnSync(exe, ["-m", "zipfile", "-t", out], { encoding: "utf8" })).find((run) => !run.error && run.status !== null);
+  if (python) expect(python.status, python.stderr).toBe(0); // skipped on a machine with no python
+
+  expect((await visitor.request.get(zipPath)).status()).toBe(404);
+  expect((await stranger.request.get(zipPath)).status()).toBe(404);
+  seed("pay", card.id);
+  expect((await visitor.request.get(zipPath)).status()).toBe(200);
+  seed("refund", card.id);
+  expect((await visitor.request.get(zipPath)).status()).toBe(404);
+  expect((await page.request.get(zipPath)).status()).toBe(200);
+
+  // Anything that is not a card with files is the same 404.
+  expect((await page.request.get(`/assets/cards/${crypto.randomUUID()}/all.zip`)).status()).toBe(404);
+  expect((await page.request.get("/assets/cards/not-a-card/all.zip")).status()).toBe(404);
+  const letter = await createCard(page.request, baseURL, specFor("Maya"));
+  expect((await page.request.get(`/assets/cards/${letter.id}/all.zip`)).status()).toBe(404);
 });
 
 test("switching the reward keeps what was typed and what was uploaded", async ({ page, baseURL }) => {
   const card = await startCollage(page, baseURL);
-  await page.getByLabel("Add photos").setInputFiles({ name: "pink.png", mimeType: "image/png", buffer: makePng() });
+  await page.getByLabel("Add photos & clips").setInputFiles({ name: "pink.png", mimeType: "image/png", buffer: makePng() });
   await expect(photos(page)).toHaveCount(1);
   await savedStatus(page);
 
@@ -179,7 +409,7 @@ test("switching the reward keeps what was typed and what was uploaded", async ({
   await savedStatus(page);
   expect((await (await page.request.get(`/api/cards/${card.id}`)).json()).spec.reward.kind).toBe("letter");
 
-  await page.getByRole("radio", { name: "Photo collage" }).check();
+  await page.getByRole("radio", { name: "Photos & clips" }).check();
   await expect(photos(page)).toHaveCount(1); // the photo is still in the bucket, and comes back
   await savedStatus(page);
   expect((await (await page.request.get(`/api/cards/${card.id}`)).json()).spec.reward.kind).toBe("collage");
@@ -189,7 +419,7 @@ test("switching the reward keeps what was typed and what was uploaded", async ({
 
 test("removing a photo deletes its object, but only once the saved card no longer shows it", async ({ page, baseURL }) => {
   const card = await startCollage(page, baseURL);
-  await page.getByLabel("Add photos").setInputFiles([
+  await page.getByLabel("Add photos & clips").setInputFiles([
     { name: "a.png", mimeType: "image/png", buffer: makePng(40, 30, [255, 0, 0]) },
     { name: "b.png", mimeType: "image/png", buffer: makePng(40, 30, [0, 0, 255]) },
   ]);
@@ -367,7 +597,7 @@ test("after the window closes: uploads and deletes get 409, saves of new photos 
 
   await openDesign(page, `/design?card=${card.id}`);
   await expect(page.locator(".save-status")).toContainText("final");
-  await expect(page.getByLabel("Add photos")).toBeDisabled();
+  await expect(page.getByLabel("Add photos & clips")).toBeDisabled();
   await expect(photos(page)).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Remove photo 1" })).toBeDisabled();
 });

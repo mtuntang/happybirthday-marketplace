@@ -120,7 +120,7 @@ export function Builder({ signedIn, card }: { signedIn: boolean; card: BuilderCa
   const [mediaPicked, setMediaPicked] = useState(false);
   const [saving, setSaving] = useState(false);
   const [pickProblem, setPickProblem] = useState<string | null>(null);
-  const mediaSelected = reward.kind === "collage" || (!signedIn && mediaPicked);
+  const mediaSelected = reward.kind === "collage" || (!signedIn && mediaPicked) || saving; // while the draft saves, the pick already shows
   async function chooseMedia() {
     setPickProblem(null);
     if (!signedIn) return setMediaPicked(true);
