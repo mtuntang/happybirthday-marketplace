@@ -183,7 +183,6 @@ window.HB = window.HB || {};
     let made = 0, arrived = 0, done = false, cheerT = -1;
     const basket = () => ({ x: 4, y: env.FEET - 5 });
     const washes = new Map();
-    const sky = env.ground.material.id === "sand" ? beachSky(env) : null; // the beach's own sky life (below)
 
     // a calm warm wash over the sky: four flat bands that thicken toward the horizon, each one a
     // fixed ordered-dither tint (the Bayer matrix the sky itself uses), one cached canvas per step.
@@ -240,7 +239,6 @@ window.HB = window.HB || {};
         return true;
       },
       update(dt) {
-        if (sky) sky.update(dt);
         for (const l of list) {
           l.t += dt;
           if (!l.arrived && l.t >= l.dur) {
@@ -260,7 +258,6 @@ window.HB = window.HB || {};
         if (cheerT >= 0 && (cheerT -= dt) < 0) { hero.jump(); say("♥ ♥ ♥", 1.6); hearts(hero.headX, hero.y - 4, 5); }
       },
       drawBack(ctx) {
-        if (sky) sky.drawBack(ctx);
         const level = Math.min(LANTERN_GOAL, arrived);
         if (level > 0) ctx.drawImage(wash(level), 0, -env.SKY);
         // Released lanterns pass behind the biplane and its message.
@@ -502,67 +499,6 @@ window.HB = window.HB || {};
       // One tap per sip, and only once the last one is drunk: the pair walk over the glass on their way
       // to it, and a tap that lands on a face pats it (a hop) instead of ordering the next sip.
       next() { return phase === "idle" && want === 0 ? [cx(), gy() + 8] : null; },
-    };
-  }
-
-  /* ---- THE BEACH SKY: the sunset sky above the beach is a wide dark band with a few stars. Anniversary
-     fills it in with a calm, loved-up mood of its own: twinkling stars near the top, drifting pink and
-     gold cloud bands, two gulls flying as a pair and a gold heart kite tied to the right palm. It draws
-     behind everything, well clear of the sun and over the strip the biplane and the lanterns use, and
-     it is keyed on the scenery's sand: the meadow and the snow have their own skies. ---- */
-  const GULL_PAIR = [["W...W", ".W.W.", "..W.."], ["..W..", ".WWW.", "W...W"]];
-  const KITE_TAIL = ["p", "W", "Y", "p", "W", "Y"];
-
-  function beachSky(env) {
-    const { REDUCED, draw, dot } = env;
-    const rnd = env.seeded(1407);
-    // a fixed pool of stars, shown by how much sky there is: [across 0-1, down 0-1, twinkle phase]
-    const stars = Array.from({ length: 64 }, () => [rnd(), rnd(), rnd() * 6]);
-    // pink and gold cloud bands: [start across, row 0-1 of the sky above the sunset, length, drift per second]
-    const bands = [[0.12, 0.2, 30, 1.6], [0.62, 0.45, 38, 1.1], [0.38, 0.72, 26, 1.9], [0.86, 0.1, 22, 1.3], [0.05, 0.9, 34, 0.9]];
-    let clock = 0;
-    const top = () => -env.SKY + 2, span = () => env.SKY + 18; // the dark upper band: from the first row to the sunset
-
-    return {
-      update(dt) { if (!REDUCED) clock += dt; },
-      drawBack(ctx) {
-        const LW = env.LW, SKY = env.SKY;
-        // stars: a few on a desktop card, a field on a phone's tall sky
-        const n = Math.min(stars.length, Math.round((LW * span()) / 420));
-        for (let i = 0; i < n; i++) {
-          const [u, v, ph] = stars[i], x = Math.round(u * (LW - 2)) + 1, y = Math.round(top() + v * span());
-          const beat = REDUCED ? 0 : (clock * 0.8 + ph) % 6;
-          dot(ctx, x, y, i % 5 === 0 ? "Y" : i % 3 === 0 ? "C" : "W");
-          if (beat < 0.5 && i % 2 === 0) { dot(ctx, x - 1, y, "W"); dot(ctx, x + 1, y, "W"); dot(ctx, x, y - 1, "W"); dot(ctx, x, y + 1, "W"); }
-        }
-        // cloud bands: a dusky top, a pink body and a gold underside lit from the sunset
-        const count = Math.min(bands.length, 2 + Math.round(SKY / 28));
-        for (let i = 0; i < count; i++) {
-          const [u, v, len, speed] = bands[i], y = Math.round(top() + 6 + v * (span() - 14));
-          const x = Math.round((((u * LW + clock * speed) % (LW + len * 2)) + (LW + len * 2)) % (LW + len * 2)) - len;
-          for (let k = 3; k < len - 3; k++) dot(ctx, x + k, y - 1, "m");
-          for (let k = 0; k < len; k++) dot(ctx, x + k, y, "p");
-          for (let k = 2; k < len - 5; k++) dot(ctx, x + k, y + 1, k % 7 === 0 ? "W" : "Y");
-        }
-        // two gulls, flying as a pair, one a little behind and below the other
-        const pairX = (((clock * 7) % (LW + 60)) + (LW + 60)) % (LW + 60) - 30, bob = REDUCED ? 0 : Math.round(Math.sin(clock * 0.9) * 2);
-        const gy = Math.round(top() + 12 + span() * 0.28) + bob;
-        const flap = (k) => (REDUCED ? 0 : Math.floor(clock * 2.6 + k * 0.5) % 2);
-        draw(ctx, GULL_PAIR[flap(0)], Math.round(pairX), gy);
-        draw(ctx, GULL_PAIR[flap(1)], Math.round(pairX) - 7, gy + 3);
-        // the heart kite, tied to the right palm, swaying on its string
-        const sway = REDUCED ? 0 : Math.round(Math.sin(clock * 0.7) * 2);
-        const kx = Math.round(LW * 0.78) + sway, ky = Math.round(top() + 4 + span() * 0.1);
-        const px = LW - 13, py = 22, kbx = kx + 4, kby = ky + 8;
-        const steps = Math.max(Math.abs(px - kbx), Math.abs(py - kby));
-        for (let i = 2; i <= steps; i++) if (i % 2 === 0) dot(ctx, kbx + ((px - kbx) * i) / steps, kby + ((py - kby) * i) / steps, "W");
-        draw(ctx, HEART, kx, ky, { swaps: { p: "Y", m: "O" } });
-        for (let i = 0; i < KITE_TAIL.length; i++) {
-          const wob = REDUCED ? 0 : Math.round(Math.sin(clock * 3 - i * 0.9) * 1.3);
-          dot(ctx, kbx - 1 - Math.floor(i / 2) + wob, ky + 8 + i * 2, "K");
-          dot(ctx, kbx - 1 - Math.floor(i / 2) + wob, ky + 9 + i * 2, KITE_TAIL[i]);
-        }
-      },
     };
   }
 

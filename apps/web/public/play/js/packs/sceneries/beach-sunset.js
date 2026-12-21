@@ -9,6 +9,8 @@
    The `moods` table dresses the beach for each occasion (birthday bunting
    and confetti, a tropical Christmas with string lights and a decorated sailboat,
    an anniversary of heart clouds, petals and fireflies); the code reads it.
+   Above the party the sky is never empty: twinkling stars, drifting cloud bands, a pair of
+   white gulls and a kite tied to the right palm, with cloud colours and a kite per occasion.
    A scenery may ADD palette keys, never redefine a base one (see packs.js).
    `create(env)` returns this scenery's runtime for one card; `env` is the
    engine's view of the world (sizes, helpers, and the effects it can fire).
@@ -41,6 +43,47 @@ window.HB = window.HB || {};
     ["K...K", ".K.K.", "..K.."],
     ["..K..", ".KKK.", "K...K"],
   ];
+  /* the sky pair, 5x3: two white gulls that fly together (the lone K gulls above stay silhouettes) */
+  const GULL_PAIR = [["W...W", ".W.W.", "..W.."], ["..W..", ".WWW.", "W...W"]];
+  /* kites, tied to the right palm. Each is drawn from its top-left; the string leaves the bottom
+     point and the tail hangs from it. */
+  const KITES = {
+    heart: [ // gold, for the anniversary
+      ".KKK.KKK.",
+      "KYWYKYYYK",
+      "KYWYYYYOK",
+      "KYYYYYOOK",
+      ".KYYYOOK.",
+      "..KYOOK..",
+      "...KOK...",
+      "....K....",
+    ],
+    diamond: [ // a party kite in four party colours, crossed by white spars
+      "....K....",
+      "...KWK...",
+      "..KRWYK..",
+      ".KRRWYYK.",
+      "KRRRWYYYK",
+      "KWWWWWWWK",
+      "KSSSWGGGK",
+      ".KSSWGGK.",
+      "..KSWGK..",
+      "...KWK...",
+      "....K....",
+    ],
+    star: [ // a gold star for Christmas
+      ".....K.....",
+      "....KYK....",
+      "....KYK....",
+      "KKKKKWYKKKK",
+      ".KYYYYYYOK.",
+      "..KYYYYOK..",
+      "...KYYOK...",
+      "..KYYOOYK..",
+      "..KYOK.OK..",
+      "..KK...KK..",
+    ],
+  };
   const BOAT = [
     "...K.....",
     "..KWK....",
@@ -212,7 +255,10 @@ window.HB = window.HB || {};
        far   haze colour of the far-off islet palms
        decor "bunting" | "lights" | "fairy" strung between the palms (colours in `bulbs`)
        ambient [kind, colours, motes per 200 px]
-       gulls, stars, hearts: counts; hat: Christmas sailboat */
+       gulls, stars, hearts: counts; hat: Christmas sailboat
+       life  the sky above the party, drawn live for every occasion (see skyLife): `stars` scales the
+             twinkling field, `clouds` is [dusky top, body, lit underside, glint] and `kite` the sprite
+             and tail colours of the kite tied to the right palm. Colours are palette keys. */
   const MOODS = {
     birthday: {
       sky: ["#4958c8", "#ad65ce", "#ff776f", "#ffad55"], sea: ["#4259aa", "#286fba", "#22acc1"], horizon: "#ffdc72",
@@ -220,7 +266,8 @@ window.HB = window.HB || {};
       halo: ["#ffeaa0", "#ffc09a"], path: ["#fff0b8", "#ffcfa8"], far: "#473571",
       decor: "bunting", bulbs: ["#ff5259", "#ffeaa0", "#52f493", "#47d2ff", "#ff9cc9"],
       ambient: [["confetti", ["#ff5259", "#ffeaa0", "#52f493", "#47d2ff", "#ff9cc9"], 9]],
-      gulls: 3, stars: 0, hearts: 0, hat: false,
+      gulls: 1, stars: 0, hearts: 0, hat: false,
+      life: { stars: 1, clouds: ["R", "Y", "O", "W"], kite: { sprite: KITES.diamond, tail: ["R", "Y", "S", "G", "p", "Y"] } },
     },
     christmas: {
       sky: ["#263779", "#7346a8", "#ed586c", "#ff9655"], sea: ["#4a4197", "#2468a0", "#1a9d9e"], horizon: "#ffe2c2",
@@ -228,7 +275,8 @@ window.HB = window.HB || {};
       halo: ["#ffe2a8", "#f0a48a"], path: ["#ffe2a8", "#f5b293"], far: "#402d67",
       decor: "lights", bulbs: ["#ff6b6b", "#7ae08f", "#ffe27a", "#8fd0ff"],
       ambient: [["twinkle", ["#fffaf2", "#fff0c4"], 8]],
-      gulls: 0, stars: 8, hearts: 0, hat: true,
+      gulls: 0, stars: 0, hearts: 0, hat: true,
+      life: { stars: 1, clouds: ["g", "W", "Y", "C"], kite: { sprite: KITES.star, tail: ["R", "W", "G", "R", "W", "G"] } },
     },
     anniversary: {
       sky: ["#472775", "#a14395", "#f76988", "#ffa06f"], sea: ["#74449b", "#5350a2", "#4c87bf"], horizon: "#ffe6c6",
@@ -237,9 +285,71 @@ window.HB = window.HB || {};
       decor: "fairy", bulbs: ["#fff2c0", "#ffd6e2"],
       ambient: [["petals", ["#f6b4ca", "#f29ab8", "#ffd6e2"], 7], ["fireflies", ["#fff0a0"], 5]],
       gulls: 2, stars: 12, hearts: 3, hat: false,
+      life: { stars: 1, clouds: ["m", "p", "Y", "W"], kite: { sprite: KITES.heart, tail: ["p", "W", "Y", "p", "W", "Y"] } },
     },
   };
   MOODS.default = { ...MOODS.birthday, decor: null, ambient: [] };
+
+  /* ---- THE SKY ABOVE THE PARTY: the dark upper band is never left empty. A field of twinkling stars,
+     drifting cloud bands, a pair of white gulls and a kite tied to the right palm, all drawn live,
+     well clear of the sun and over the strip the biplane and the lanterns use. What changes per
+     occasion is data (mood.life); the counts scale with how much sky there is, so a phone's tall sky
+     gets a field and a desktop's short one a few. Decoration only: it never takes a tap. ---- */
+  function skyLife(env, life) {
+    const { REDUCED, draw, dot } = env;
+    const rnd = env.seeded(1407);
+    // a fixed pool of stars, shown by how much sky there is: [across 0-1, down 0-1, twinkle phase]
+    const stars = Array.from({ length: 64 }, () => [rnd(), rnd(), rnd() * 6]);
+    // cloud bands: [start across, row 0-1 of the sky above the sunset, length, drift per second]
+    const bands = [[0.12, 0.2, 30, 1.6], [0.62, 0.45, 38, 1.1], [0.38, 0.72, 26, 1.9], [0.86, 0.1, 22, 1.3], [0.05, 0.9, 34, 0.9]];
+    const [cTop, cBody, cUnder, cGlint] = life.clouds;
+    const { sprite: kite, tail } = life.kite;
+    const kiteW = kite[0].length, kiteH = kite.length;
+    const top = () => -env.SKY + 2, span = () => env.SKY + 18; // the dark upper band: from the first row to the sunset
+
+    // `dimmed` once the sun has set: the clouds have no light left to catch
+    return function draw_(ctx, t, dimmed) {
+      const LW = env.LW, SKY = env.SKY, clock = REDUCED ? 0 : t;
+      // stars: a few on a desktop card, a field on a phone's tall sky
+      const n = Math.min(stars.length, Math.round(((LW * span()) / 420) * life.stars));
+      for (let i = 0; i < n; i++) {
+        const [u, v, ph] = stars[i], x = Math.round(u * (LW - 2)) + 1, y = Math.round(top() + v * span());
+        const beat = REDUCED ? 0 : (clock * 0.8 + ph) % 6;
+        dot(ctx, x, y, i % 5 === 0 ? "Y" : i % 3 === 0 ? "C" : "W");
+        if (beat < 0.5 && i % 2 === 0) { dot(ctx, x - 1, y, "W"); dot(ctx, x + 1, y, "W"); dot(ctx, x, y - 1, "W"); dot(ctx, x, y + 1, "W"); }
+      }
+      // cloud bands: a dusky top, a body and an underside lit from the sunset
+      const count = Math.min(bands.length, 2 + Math.round(SKY / 28));
+      ctx.save();
+      if (dimmed) ctx.globalAlpha = 0.4;
+      for (let i = 0; i < count; i++) {
+        const [u, v, len, speed] = bands[i], y = Math.round(top() + 6 + v * (span() - 14));
+        const x = Math.round((((u * LW + clock * speed) % (LW + len * 2)) + (LW + len * 2)) % (LW + len * 2)) - len;
+        for (let k = 3; k < len - 3; k++) dot(ctx, x + k, y - 1, cTop);
+        for (let k = 0; k < len; k++) dot(ctx, x + k, y, cBody);
+        for (let k = 2; k < len - 5; k++) dot(ctx, x + k, y + 1, k % 7 === 0 ? cGlint : cUnder);
+      }
+      ctx.restore();
+      // two gulls, flying as a pair, one a little behind and below the other
+      const pairX = (((clock * 7) % (LW + 60)) + (LW + 60)) % (LW + 60) - 30, bob = REDUCED ? 0 : Math.round(Math.sin(clock * 0.9) * 2);
+      const gy = Math.round(top() + 12 + span() * 0.28) + bob;
+      const flap = (k) => (REDUCED ? 0 : Math.floor(clock * 2.6 + k * 0.5) % 2);
+      draw(ctx, GULL_PAIR[flap(0)], Math.round(pairX), gy);
+      draw(ctx, GULL_PAIR[flap(1)], Math.round(pairX) - 7, gy + 3);
+      // the kite, tied to the right palm and swaying on its string
+      const sway = REDUCED ? 0 : Math.round(Math.sin(clock * 0.7) * 2);
+      const kx = Math.round(LW * 0.78) + sway, ky = Math.round(top() + 4 + span() * 0.1);
+      const px = LW - 13, py = 22, kbx = kx + (kiteW >> 1), kby = ky + kiteH;
+      const steps = Math.max(Math.abs(px - kbx), Math.abs(py - kby));
+      for (let i = 2; i <= steps; i++) if (i % 2 === 0) dot(ctx, kbx + ((px - kbx) * i) / steps, kby + ((py - kby) * i) / steps, "W");
+      draw(ctx, kite, kx, ky);
+      for (let i = 0; i < tail.length; i++) {
+        const wob = REDUCED ? 0 : Math.round(Math.sin(clock * 3 - i * 0.9) * 1.3);
+        dot(ctx, kbx - 1 - Math.floor(i / 2) + wob, kby + i * 2, "K");
+        dot(ctx, kbx - 1 - Math.floor(i / 2) + wob, kby + 1 + i * 2, tail[i]);
+      }
+    };
+  }
 
   HB.packs.sceneries["beach-sunset"] = {
     id: "beach-sunset",
@@ -283,6 +393,7 @@ window.HB = window.HB || {};
       const { draw, dot, rand, pick, seeded, REDUCED } = env;
       const mood = MOODS[env.occasion] || MOODS.default;
       let gulls = [], motes = [];
+      const drawSky = skyLife(env, mood.life);
       const sun = { x: 0, y: HORIZON - 9 };
       let sunClicks = 0, sunSet = false, leapT0 = -Infinity, landed = true;
 
@@ -547,6 +658,8 @@ window.HB = window.HB || {};
           const frame = REDUCED ? 0 : Math.floor(g.ph * 2.5) % 2;
           draw(ctx, GULL[frame], g.x, g.y + (REDUCED ? 0 : Math.round(Math.sin(g.ph * 1.1) * 2)), { flip: g.vx < 0 });
         }
+
+        drawSky(ctx, t, sunSet); // stars, clouds, the gull pair and the kite
 
         // the dolphin: an arc out of the sea and back in, hidden below the water line
         const u = (t - leapT0) / LEAP_T;
