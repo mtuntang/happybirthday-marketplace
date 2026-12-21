@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { canReadCardAssets, createDraft, createPendingOrder, markOrderPaid, markOrderRefunded } from "../src";
+import { canReadCardAssets, createDraft, createPendingOrder, markOrderPaid, markOrderRefunded, readableCardSpec } from "../src";
 import { demoSpec, makeUser, useTestDb } from "./helpers";
 
 const ctx = useTestDb();
@@ -11,6 +11,22 @@ async function card() {
   await createPendingOrder(ctx.db, { cardId: id, userId: owner.id, stripeSessionId, amountCents: 500, currency: "cad" });
   return { owner, id, stripeSessionId };
 }
+
+describe("readableCardSpec", () => {
+  test("gives the spec under the same rule as canReadCardAssets", async () => {
+    const { owner, id, stripeSessionId } = await card();
+    const stranger = await makeUser(ctx.db);
+    expect((await readableCardSpec(ctx.db, { cardId: id, userId: owner.id }))?.recipient.name).toBe(demoSpec().recipient.name);
+    expect(await readableCardSpec(ctx.db, { cardId: id, userId: stranger.id })).toBeNull();
+    expect(await readableCardSpec(ctx.db, { cardId: id, userId: null })).toBeNull();
+
+    await markOrderPaid(ctx.db, { stripeSessionId, paidAt: new Date(), receiptUrl: null });
+    expect(await readableCardSpec(ctx.db, { cardId: id, userId: null })).not.toBeNull();
+    await markOrderRefunded(ctx.db, stripeSessionId);
+    expect(await readableCardSpec(ctx.db, { cardId: id, userId: null })).toBeNull();
+    expect(await readableCardSpec(ctx.db, { cardId: crypto.randomUUID(), userId: owner.id })).toBeNull();
+  });
+});
 
 describe("canReadCardAssets", () => {
   test("an unpaid card is readable by its owner and nobody else", async () => {

@@ -1,4 +1,4 @@
-export { canReadCardAssets } from "./assets";
+export { canReadCardAssets, readableCardSpec } from "./assets";
 export { createDb, type Db } from "./client";
 export { createDraft, getLiveCard, getOwnedCard, listCards, saveSpec, type CardListing, type SaveSpecResult } from "./cards";
 export {

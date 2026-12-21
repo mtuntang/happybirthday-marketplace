@@ -3,7 +3,7 @@ import { createDraft, createPendingOrder, markOrderPaid, markOrderRefunded, save
 import { CardSpec, assetPolicy, parseAssetKey, type AssetKey } from "@hbm/spec";
 import { makeUser, useTestDb } from "../../../packages/db/test/helpers";
 import { failureResponse } from "../lib/api";
-import { checkNewSpecAssets, checkSpecAssets, discardAsset, issueUpload, assetReadUrl, type AssetStorage } from "../lib/uploads";
+import { checkNewSpecAssets, checkSpecAssets, discardAsset, issueUpload, assetReadUrl, cardDownload, type AssetStorage } from "../lib/uploads";
 
 const ctx = useTestDb();
 
@@ -13,7 +13,7 @@ function fakeStorage() {
   const deleted: string[] = [];
   const storage: AssetStorage = {
     presignUpload: async (key, { contentType, contentLength }) => `http://bucket.test/put/${key}?type=${contentType}&len=${contentLength}`,
-    presignRead: async (key, { expiresIn } = {}) => `http://bucket.test/get/${key}?ttl=${expiresIn}`,
+    presignRead: async (key, { expiresIn, downloadAs } = {}) => `http://bucket.test/get/${key}?ttl=${expiresIn}${downloadAs === undefined ? "" : `&as=${downloadAs}`}`,
     headAsset: async (key) => (objects.has(key) ? { bytes: 1, contentType: "image/png" } : null),
     deleteAsset: async (key) => {
       deleted.push(key);
@@ -99,7 +99,7 @@ describe("issueUpload", () => {
       ["image/svg+xml", 100, "type"],
       ["text/html", 100, "type"],
       ["image/png", 0, "empty"],
-      ["image/png", assetPolicy.maxBytes + 1, "too-large"],
+      ["image/png", assetPolicy.limits.image.maxBytes + 1, "too-large"],
       ["image/png", -5, "size"],
       ["image/png", 1.5, "size"],
     ];
@@ -301,6 +301,57 @@ describe("assetReadUrl", () => {
   test("a well-formed key for a card that does not exist is null", async () => {
     const s = await setup();
     expect(await read(s, s.owner.id, `cards/${crypto.randomUUID()}/${crypto.randomUUID()}.png`)).toBeNull();
+  });
+});
+
+describe("saving and downloading a collage", () => {
+  /** A card whose saved collage shows a photo, then a clip, then a photo. */
+  async function withCollage() {
+    const s = await setup();
+    const clip = await s.upload("video/mp4", 10);
+    if (!clip.ok) throw new Error("clip refused");
+    const keys: AssetKey[] = [await s.stored(), clip.upload.key, await s.stored()];
+    s.objects.add(clip.upload.key);
+    await saveSpec(ctx.db, { cardId: s.id, ownerId: s.owner.id, spec: collage(...keys.map(srcOf)), now: NOW });
+    return { ...s, keys };
+  }
+
+  test("one file is read with a name that says whose it is and where it sits", async () => {
+    const s = await withCollage();
+    expect(await assetReadUrl(s.deps, s.owner.id, srcOf(s.keys[1]!), true)).toBe(`http://bucket.test/get/${s.keys[1]}?ttl=60&as=maya-02.mp4`);
+    expect(await assetReadUrl(s.deps, s.owner.id, srcOf(s.keys[0]!), false)).toBe(`http://bucket.test/get/${s.keys[0]}?ttl=60`);
+  });
+
+  test("a download follows the same access rule as a view: owner while unpaid, anyone once paid, the owner alone after a refund", async () => {
+    const s = await withCollage();
+    const stranger = await makeUser(ctx.db);
+    const url = (userId: string | null) => assetReadUrl(s.deps, userId, srcOf(s.keys[0]!), true);
+    const zip = (userId: string | null) => cardDownload(s.deps, userId, s.id);
+    expect(await url(null)).toBeNull();
+    expect(await url(stranger.id)).toBeNull();
+    expect(await zip(null)).toBeNull();
+    expect(await zip(s.owner.id)).not.toBeNull();
+    const session = await s.pay();
+    expect(await url(null)).not.toBeNull();
+    expect(await zip(null)).not.toBeNull();
+    await markOrderRefunded(ctx.db, session);
+    expect(await url(null)).toBeNull();
+    expect(await zip(null)).toBeNull();
+    expect(await zip(s.owner.id)).not.toBeNull();
+  });
+
+  test("the zip lists every file in collage order, named 01, 02, 03 with its own extension", async () => {
+    const s = await withCollage();
+    const download = await cardDownload(s.deps, s.owner.id, s.id);
+    expect(download?.fileName).toBe("maya-pixel-party.zip");
+    expect(download?.files.map((f) => f.name)).toEqual(["01.png", "02.mp4", "03.png"]);
+    expect(download?.files.map((f) => f.key)).toEqual(s.keys);
+  });
+
+  test("a card showing a letter, or no card at all, has nothing to zip", async () => {
+    const s = await setup();
+    expect(await cardDownload(s.deps, s.owner.id, s.id)).toBeNull();
+    expect(await cardDownload(s.deps, s.owner.id, crypto.randomUUID())).toBeNull();
   });
 });
 

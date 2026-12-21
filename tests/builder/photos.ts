@@ -1,4 +1,6 @@
 // Helpers for the photo specs: image files made on the spot, the bucket, and uploads over the API.
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { PNG } from "pngjs";
 import { parseAssetPath, type AssetKey } from "../../packages/spec/src";
 import { createStorage, storageConfigFromEnv } from "../../packages/storage/src";
@@ -74,6 +76,30 @@ export function makeGif(): Buffer {
 
 /** How many frames a GIF made by `makeGif` has: one graphic control extension each. An animated one has more than one. */
 export const gifFrames = (gif: Buffer): number => gif.toString("latin1").split("\x21\xf9\x04").length - 1;
+
+/**
+ * A real clip, small enough to commit. Playwright's Chromium has no H.264, so the fixtures are VP8 in WebM.
+ * `clip-3s.webm` and `clip-20s.webm` came from ffmpeg's `testsrc` (160x120 at 10 fps, and 64x48 at 5 fps).
+ */
+export const clipFile = (name: "clip-3s.webm" | "clip-20s.webm"): Buffer => readFileSync(resolve("tests/builder/fixtures", name));
+
+/** The entries of a zip, read from its central directory the way `unzip` does, with the bytes of each. */
+export function zipEntries(zip: Buffer): { name: string; data: Buffer; crc: number }[] {
+  const end = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
+  expect(end).toBeGreaterThanOrEqual(0);
+  const count = zip.readUInt16LE(end + 10);
+  let at = zip.readUInt32LE(end + 16);
+  const out: { name: string; data: Buffer; crc: number }[] = [];
+  for (let i = 0; i < count; i++) {
+    const nameLength = zip.readUInt16LE(at + 28);
+    const size = zip.readUInt32LE(at + 24);
+    const offset = zip.readUInt32LE(at + 42);
+    const start = offset + 30 + zip.readUInt16LE(offset + 26) + zip.readUInt16LE(offset + 28);
+    out.push({ name: zip.subarray(at + 46, at + 46 + nameLength).toString(), data: zip.subarray(start, start + size), crc: zip.readUInt32LE(at + 16) });
+    at += 46 + nameLength;
+  }
+  return out;
+}
 
 // ---------------------------------------------------------------- the bucket
 

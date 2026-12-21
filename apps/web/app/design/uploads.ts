@@ -1,26 +1,27 @@
-// The builder's side of photo uploads: ask the server for a key, PUT the bytes to the bucket, delete one.
+// The builder's side of photo and clip uploads: ask the server for a key, PUT the bytes to the bucket, delete one.
 // `describeFailure` and `refusalMessage` are pure, and `bun test` covers them.
 import { assetPolicy, parseAssetPath, type AssetContentType } from "@hbm/spec";
 import type { UploadRefusal } from "../../lib/api";
 import { MAX_MB } from "./images";
+import { MAX_CLIP_MB } from "./clips";
 
 /** One sentence per reason `checkUpload` can refuse. The numbers come from `assetPolicy`, so they cannot drift. */
 export const refusalMessage: Record<UploadRefusal, string> = {
-  type: "Only JPEG, PNG, GIF and WebP photos can be added.",
+  type: "Only JPEG, PNG, GIF and WebP photos, and MP4, WebM and MOV clips, can be added.",
   size: "This file's size is not valid.",
   empty: "This file is empty.",
-  "too-large": `This file is over ${MAX_MB} MB.`,
-  "too-many": `A collage holds at most ${assetPolicy.maxItemsPerCard} photos.`,
+  "too-large": `This file is over its limit: ${MAX_MB} MB for a photo, ${MAX_CLIP_MB} MB for a clip.`,
+  "too-many": `A card holds at most ${assetPolicy.maxItemsPerCard} photos and clips.`,
 };
 
-const NETWORK = "The photo did not upload. Check your connection and try again.";
+const NETWORK = "The file did not upload. Check your connection and try again.";
 
 /** What the buyer is told when the upload request is answered with `status` and `body`. */
 export function describeFailure(status: number, body: unknown): string {
   const { error, reason } = (typeof body === "object" && body !== null ? body : {}) as { error?: unknown; reason?: unknown };
-  if (status === 401) return "You are signed out. Sign in again to add photos.";
+  if (status === 401) return "You are signed out. Sign in again to add photos and clips.";
   if (status === 404) return "This card is no longer in your account.";
-  if (status === 409) return "This card is final: its edit window has ended, so photos can't be added.";
+  if (status === 409) return "This card is final: its edit window has ended, so photos and clips can't be added.";
   if (status === 422 && error === "upload_refused" && typeof reason === "string" && Object.hasOwn(refusalMessage, reason)) return refusalMessage[reason as UploadRefusal];
   return NETWORK;
 }
@@ -42,8 +43,8 @@ function putWithProgress(url: string, blob: Blob, contentType: string, onProgres
 
 const JSON_HEADERS = { "content-type": "application/json" };
 
-/** Upload one prepared photo to `cardId`. On success the photo is in the bucket and `src` is ready for the spec. */
-export async function uploadPhoto(cardId: string, blob: Blob, contentType: AssetContentType, onProgress: (done: number) => void): Promise<UploadOutcome> {
+/** Upload one prepared photo or clip to `cardId`. On success it is in the bucket and `src` is ready for the spec. */
+export async function uploadMedia(cardId: string, blob: Blob, contentType: AssetContentType, onProgress: (done: number) => void): Promise<UploadOutcome> {
   try {
     const res = await fetch(`/api/cards/${encodeURIComponent(cardId)}/assets`, { method: "POST", headers: JSON_HEADERS, body: JSON.stringify({ contentType, bytes: blob.size }) });
     if (!res.ok) return { ok: false, message: describeFailure(res.status, await res.json().catch(() => null)) };

@@ -11,12 +11,12 @@ describe("planImage", () => {
   });
 
   test("a photo over the byte limit is still redrawn: shrinking it is what brings it under", () => {
-    expect(planImage(file("image/jpeg", assetPolicy.maxBytes * 3)).kind).toBe("redraw");
+    expect(planImage(file("image/jpeg", assetPolicy.limits.image.maxBytes * 3)).kind).toBe("redraw");
   });
 
   test("a GIF keeps its bytes up to the limit, and over it is refused with a reason", () => {
-    expect(planImage(file("image/gif", assetPolicy.maxBytes))).toEqual({ kind: "keep", contentType: "image/gif" });
-    const over = planImage(file("image/gif", assetPolicy.maxBytes + 1));
+    expect(planImage(file("image/gif", assetPolicy.limits.image.maxBytes))).toEqual({ kind: "keep", contentType: "image/gif" });
+    const over = planImage(file("image/gif", assetPolicy.limits.image.maxBytes + 1));
     expect(over.kind).toBe("refuse");
     expect(over.kind === "refuse" && over.message).toMatch(/GIF is over 5 MB/);
   });
@@ -56,7 +56,8 @@ describe("fitWithin", () => {
 describe("what the buyer is told", () => {
   test("every reason checkUpload gives has a sentence, and the numbers come from the policy", () => {
     expect(Object.keys(refusalMessage).sort()).toEqual(["empty", "size", "too-large", "too-many", "type"]);
-    expect(refusalMessage["too-large"]).toContain(String(assetPolicy.maxBytes / (1024 * 1024)));
+    expect(refusalMessage["too-large"]).toContain(`${assetPolicy.limits.image.maxBytes / (1024 * 1024)} MB for a photo`);
+    expect(refusalMessage["too-large"]).toContain(`${assetPolicy.limits.video.maxBytes / (1024 * 1024)} MB for a clip`);
     expect(refusalMessage["too-many"]).toContain(String(assetPolicy.maxItemsPerCard));
   });
 
