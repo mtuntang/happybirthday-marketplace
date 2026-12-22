@@ -41,4 +41,4 @@ export {
   type OrderFacts,
   type OrderStatus,
 } from "./edit-state";
-export { priceFor, type Price } from "./price";
+export { priceFor, type Currency, type Price } from "./price";

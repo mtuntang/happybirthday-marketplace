@@ -1,13 +1,17 @@
 "use client";
 import Link from "next/link";
 import { useState } from "react";
+import type { Price } from "@hbm/spec";
 import { Preview } from "../app/design/Preview";
 import { KINDS, defaultPicks, textDraft, type Picks, type Words } from "../app/design/draft";
 import { Castle } from "./Castle";
 import { MakeItTheirs } from "./MakeItTheirs";
+import { formatMoney } from "../lib/dashboard";
 import { PackPicker } from "./PackPicker";
 
-export function Overworld() {
+/** `price` is worked out on the server from the visitor's country. */
+export function Overworld({ price }: { price: Price }) {
+  const cost = formatMoney(price.amountCents, price.currency);
   const [picks, setPicks] = useState<Picks>(defaultPicks);
   const [text, setText] = useState<Words>({ name: "", message: "" });
   // The card is always valid: a field that fails validation is blank in it and explained under its input.
@@ -34,7 +38,7 @@ export function Overworld() {
             Design your card
           </Link>
           <p className="coin">
-            <span className="coin-face" aria-hidden />1 credit = $5 CAD
+            <span className="coin-face" aria-hidden />1 credit = {cost}
           </p>
         </div>
         <a href="#map-title" className="try-demo">Try your own message ↓</a>
@@ -75,7 +79,7 @@ export function Overworld() {
             Your card awaits
           </h2>
           <ul className="gate-terms">
-            <li>Pay once: $5 CAD.</li>
+            <li>Pay once: {cost}.</li>
             <li>One link that never expires.</li>
             <li>Edit for 7 days after you pay.</li>
           </ul>
