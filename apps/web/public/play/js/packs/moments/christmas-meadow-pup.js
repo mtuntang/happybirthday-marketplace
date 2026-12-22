@@ -28,7 +28,7 @@ window.HB = window.HB || {};
     hint: "Psst... something shiny in the grass",
     create(env) {
       const { REDUCED, draw, dot, hero, sfx, burst, banner, say, floatText, hearts, FEET } = env;
-      let phase = "idle", wraps = 0, goal = null, t = 0, leg = 0, pull = 0;
+      let phase = "idle", wraps = 0, goal = null, leg = 0;
       const tree = () => (HB.christmasTree ? HB.christmasTree.tree() : { x: 12, y: FEET - 43 });
       const endX = () => tree().x + 33 + 14;
       const mouth = () => [hero.headX + hero.facing * 6, FEET - 4];
@@ -68,18 +68,17 @@ window.HB = window.HB || {};
           sfx.play([note(1568, 0.1), note(2093, 0.14, 0.07)]);
           floatText("TUG!", endX() + 4, FEET - 12, "Y");
           if (REDUCED) { wraps = BANDS; finish(); return true; }
-          phase = "grab"; t = 0;
+          phase = "grab";
           hero.walkTo(endX() - 14, true);
           return true;
         },
-        update(dt) {
+        update() {
           if (phase === "idle" || phase === "done") return;
-          t += dt;
           hero.busy(1);
           // something else (a balloon, a pet) may have turned the pup: send it on its way again
           if ((phase === "run" || phase === "grab") && hero.state === "idle") hero.walkTo(phase === "run" ? goal : endX() - 14, true);
           if (phase === "grab" && Math.abs(hero.x - (endX() - 14)) < 3) {
-            phase = "run"; pull = 0; floatText("GRAB!", hero.headX, hero.y - 6, "W"); sfx.play([note(988, 0.08), note(1319, 0.1, 0.06)]);
+            phase = "run"; floatText("GRAB!", hero.headX, hero.y - 6, "W"); sfx.play([note(988, 0.08), note(1319, 0.1, 0.06)]);
             nextGoal();
           } else if (phase === "run" && Math.abs(hero.x - goal) < 3) {
             if (leg % 2 === 0) wrapOne(); // came back round the tree's right side: one lap

@@ -9,10 +9,6 @@ window.HB = window.HB || {};
 (function (HB) {
   "use strict";
 
-  const BOX = [587, 659, 740, 880, 988, 1175];
-  const plink = (sfx, f, at = 0, vol = 0.1) =>
-    sfx.play([{ freq: f, dur: 0.5, type: "sine", vol, at }, { freq: f * 2.01, dur: 0.2, type: "triangle", vol: vol * 0.3, at }]);
-
   // a corked bottle lying on its side, a rolled note inside: cork on the left, 12 x 5
   const BOTTLE = [
     "..KKKKKKKKK.",
@@ -47,12 +43,8 @@ window.HB = window.HB || {};
     hint: "Psst... tap the bottle in the water",
     create(env) {
       const { REDUCED, draw, dot, inBox, burst, sfx, hearts, FEET, clamp } = env;
-      const hero = env.hero;
+      const { BOX, plink, hero, pn, cx, after, tick } = HB.anniversaryKit(env);
       const { anchors, face, height } = HB.pack.character;
-      const pn = () => (env.partner && env.partner.present ? env.partner : null);
-      const timers = [];
-      const after = (s, fn) => timers.push({ s, fn });
-      const cx = () => Math.round(env.LW * 0.5);
       let t = 0, phase = "idle", resend = 0, washT = 0, push = 0, openT = -1, cork = null, shown = false;
 
       const bx0 = () => cx() - 24;           // where the bottle bobs, and washes up
@@ -72,9 +64,8 @@ window.HB = window.HB || {};
         lines = wrap(msg, n, 4);
         const f = wrap(sender, n, 1);
         fromLine = f[0] || "";
-        return n;
       };
-      let N = layout();
+      layout();
       const panel = () => {
         const w = Math.max(...lines.concat([fromLine]).map((l) => l.length)) * 4 + 8;
         const h = 6 + lines.length * 8 + 9 + 4;
@@ -104,7 +95,7 @@ window.HB = window.HB || {};
       }
 
       return {
-        layout() { N = layout(); },
+        layout,
         click(x, y) {
           const p = pn();
           if (!p) return false;
@@ -131,7 +122,7 @@ window.HB = window.HB || {};
         },
         update(dt) {
           t += dt;
-          for (let i = timers.length - 1; i >= 0; i--) { timers[i].s -= dt; if (timers[i].s <= 0) { const f = timers[i].fn; timers.splice(i, 1); f(); } }
+          tick(dt);
           if (openT >= 0) openT += dt;
           if (cork) { cork.t += dt; cork.vy += 200 * dt; cork.x += cork.vx * dt; cork.y += cork.vy * dt; if (cork.t > 1.2) cork = null; }
           const p = pn();

@@ -20,7 +20,6 @@ window.HB = window.HB || {};
     "..gKg..",
   ];
   const BARE = ["..D.D..", "...K...", "...K..."];
-  const STEM = ["K", "T", "T", "K", "T"];
   const TWINKLE = [1568, 1760, 2093, 2349, 2637].map((freq, i) => ({ freq, dur: 0.09, type: "triangle", vol: 0.09, at: i * 0.06 }));
   const FLUFF = [{ noise: true, freq: 2600, dur: 0.18, vol: 0.12, q: 0.5 }];
   const N = 6;
@@ -29,11 +28,11 @@ window.HB = window.HB || {};
     id: "dandelion-wish",
     hint: "Psst... hop through the dandelions",
     create(env) {
-      const { hero, GROUND, FEET, sfx, burst, floatText, banner, draw, dot, REDUCED } = env;
+      const { hero, GROUND, FEET, sfx, burst, banner, draw, dot, REDUCED } = env;
       const topY = () => 3 - env.SKY;                 // the top of the visible sky: the digits sit above the bunting
       let dand = [];                                  // { x, blown, born }
       const seeds = [];                               // { x, y, tx, ty, t, delay, home }
-      let cells = [], blownN = 0, found = false, t = 0, hold = 0, wishT = 0;
+      let blownN = 0, found = false, t = 0, hold = 0;
 
       // the age as dotted stars: sample the engine font once (3 x 5 cells per glyph)
       function textCells() {
@@ -70,7 +69,7 @@ window.HB = window.HB || {};
         for (let i = 0; i < 9; i++) seeds.push({ x: d.x + (Math.random() - 0.5) * 5, y: top, vx: (Math.random() - 0.3) * 12, t: 0, delay: Math.random() * 0.3, loose: true, life: 2 + Math.random() });
         burst(d.x, top, 6, { min: 8, max: 25, up: 12, colors: ["W", "g"] });
         if (blownN === N) {
-          hold = 8; wishT = 2.4;
+          hold = 8;
           setTimeout(() => { banner("MAKE A WISH!", "Y", 2.6, true); hero.say("WISH!", 1.6); sfx.play(TWINKLE); }, REDUCED ? 100 : 1600);
         }
       }
@@ -79,8 +78,6 @@ window.HB = window.HB || {};
         if (e.who !== "hero" || !e.hop) return;
         dand.forEach((d, k) => { if (!d.blown && Math.abs(d.x - e.x) < 11) blow(d, k); });
       });
-
-      HB.packs.moments["birthday/meadow/bunny"].peek = () => ({ blown: blownN, seeds: seeds.length, hold: +hold.toFixed(1) });
 
       return {
         layout,

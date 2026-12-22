@@ -9,10 +9,6 @@ window.HB = window.HB || {};
 (function (HB) {
   "use strict";
 
-  const BOX = [587, 659, 740, 880, 988, 1175];
-  const plink = (sfx, f, at = 0, vol = 0.1) =>
-    sfx.play([{ freq: f, dur: 0.5, type: "sine", vol, at }, { freq: f * 2.01, dur: 0.2, type: "triangle", vol: vol * 0.3, at }]);
-
   const MOUTH_R = 15, MOUTH_L = 8, MOUTH_Y = 9;
   const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
   const PAW = [".W.W.", "WWWWW", ".WWW.", ".WWW."]; // 5 x 4, the pad the paw leaves on the glass
@@ -25,12 +21,8 @@ window.HB = window.HB || {};
     id: "fogged-window",
     hint: "Psst... tap the glowing window",
     create(env) {
-      const { REDUCED, draw, dot, inBox, sfx, hearts, banner, FEET, clamp } = env;
-      const hero = env.hero;
-      const pn = () => (env.partner && env.partner.present ? env.partner : null);
-      const timers = [];
-      const after = (s, fn) => timers.push({ s, fn });
-      const cx = () => Math.round(env.LW * 0.5);
+      const { REDUCED, draw, dot, inBox, sfx, hearts, banner, clamp } = env;
+      const { BOX, plink, hero, pn, cx, after, tick } = HB.anniversaryKit(env);
       const wx = () => cx() - WALL_W / 2;
       const gx = () => wx() + GX, gy = () => WALL_Y + GY;
       let t = 0, level = 0, fog = 0, phase = "idle", resend = 0, wipeT = -1, glow = 0;
@@ -48,7 +40,7 @@ window.HB = window.HB || {};
 
       function huff() {
         const p = pn();
-        [hero, p].forEach((a, i) => {
+        [hero, p].forEach((a) => {
           const m = mouth(a);
           for (let k = 0; k < 9; k++) {
             env.particles.push({ kind: "pix", x: m.x + env.rand(-1, 1), y: m.y + env.rand(-2, 1), vx: (cx() - m.x) * env.rand(0.08, 0.3) + env.rand(-4, 4), vy: env.rand(-34, -14), g: -4, drag: 1.1, life: 1.0, max: 1.0, color: k % 3 ? "W" : "g" });
@@ -69,7 +61,7 @@ window.HB = window.HB || {};
         },
         update(dt) {
           t += dt;
-          for (let i = timers.length - 1; i >= 0; i--) { timers[i].s -= dt; if (timers[i].s <= 0) { const f = timers[i].fn; timers.splice(i, 1); f(); } }
+          tick(dt);
           const target = level / 3;
           fog += clamp(target - fog, -dt * 0.25, dt * 0.25);
           if (phase === "done") glow = Math.min(1, glow + dt * 0.5);

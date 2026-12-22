@@ -29,9 +29,9 @@ window.HB = window.HB || {};
     id: "frost-stars",
     hint: "Psst... hop around: the frost likes bunnies",
     create(env) {
-      const { REDUCED, draw, dot, hero, sfx, burst, banner, say, floatText, FEET, clamp } = env;
+      const { REDUCED, draw, dot, hero, sfx, burst, banner, say, FEET, clamp } = env;
       const stars = [];                    // { x, y, sx, sy, tx, ty, t }
-      let phase = "grow", t = 0, lastX = -99, lit = 0;
+      let phase = "grow", t = 0, lastX = -99;
       const top = () => { const T = HB.christmasTree; const r = T ? T.tree() : { x: 12, y: FEET - 43 }; return [r.x + 16, r.y - 6]; };
 
       env.on("step", (e) => {
@@ -60,7 +60,6 @@ window.HB = window.HB || {};
               burst(cx, cy - 8, 18, { colors: ["W", "C", "S", "Y"], min: 10, max: 38, up: 10 });
             }
           }
-          if (phase === "done") lit += dt;
         },
         drawMid(ctx, t2) {
           const rise = phase === "rise" || phase === "done";

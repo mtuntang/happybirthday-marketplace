@@ -9,10 +9,6 @@ window.HB = window.HB || {};
 (function (HB) {
   "use strict";
 
-  const BOX = [587, 659, 740, 880, 988, 1175];
-  const plink = (sfx, f, at = 0, vol = 0.1) =>
-    sfx.play([{ freq: f, dur: 0.5, type: "sine", vol, at }, { freq: f * 2.01, dur: 0.2, type: "triangle", vol: vol * 0.3, at }]);
-
   // a clover tuft, 7 x 5
   const TUFT = [
     "..LLL..",
@@ -32,18 +28,13 @@ window.HB = window.HB || {};
   })();
   const LADYBUG = [".KKK.", "KRKRK", "KRRRK", ".K.K."];
   const BUTTERFLY = ["pK.Kp", "pppKp", "KmKmK"];
-  const HEART = [".KK.KK.", "KWpKpmK", "KpppmmK", ".KpmmK.", "..KmK..", "...K..."];
 
   HB.packs.moments["anniversary/meadow/bunny"] = {
     id: "four-leaf-clover",
     hint: "Psst... search the clover",
     create(env) {
       const { REDUCED, draw, dot, inBox, burst, sfx, hearts, banner, FEET, clamp } = env;
-      const hero = env.hero;
-      const pn = () => (env.partner && env.partner.present ? env.partner : null);
-      const timers = [];
-      const after = (s, fn) => timers.push({ s, fn });
-      const cx = () => Math.round(env.LW * 0.5);
+      const { BOX, plink, hero, pn, cx, after, tick } = HB.anniversaryKit(env);
       const spread = () => 18;
       const tufts = [-1, -0.7, -0.35, -0.1, 0.2, 0.45, 0.75, 1, 0.05].map((f, i) => ({ f, dy: [3, 7, 2, 8, 4, 8, 3, 6, 11][i], state: "fresh" }));
       const tx = (u) => Math.round(cx() + u.f * spread());
@@ -78,7 +69,7 @@ window.HB = window.HB || {};
         },
         update(dt) {
           t += dt;
-          for (let i = timers.length - 1; i >= 0; i--) { timers[i].s -= dt; if (timers[i].s <= 0) { const f = timers[i].fn; timers.splice(i, 1); f(); } }
+          tick(dt);
           bugs = bugs.filter((b) => (b.t += dt) < b.life);
           if (worn) wornT += dt;
           const p = pn();

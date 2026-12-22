@@ -28,13 +28,12 @@ window.HB = window.HB || {};
     id: "box-cat",
     hint: "Psst... the cat likes that big box",
     create(env) {
-      const { REDUCED, draw, dot, hero, sfx, burst, banner, say, floatText, hearts, FEET, clamp, state } = env;
+      const { REDUCED, draw, dot, hero, sfx, burst, banner, say, floatText, hearts, FEET } = env;
       let phase = "empty", t = 0, wrap = 0, morning = 0, bowOn = 0, zz = 0;
       const homeX = () => { const T = HB.christmasTree; return (T ? T.tree().x + 33 : 46) + 8; };
       const boxX = () => (phase === "empty" || phase === "walk" ? homeX() : Math.round(hero.x + 12 - BW / 2));
-      const H = () => (phase === "wrapped" || phase === "wake" ? 22 : 11);
 
-      function box(ctx, x, h, stage, t2) {
+      function box(ctx, x, h, stage) {
         const y = FEET + 1 - h;
         // body: red paper with a lighter left edge, plum outline
         ctx.fillStyle = env.P.K; ctx.fillRect(x, y, BW, h);
@@ -107,23 +106,23 @@ window.HB = window.HB || {};
             if (t > 6) { phase = "done"; bowOn = 0; }
           }
         },
-        drawMid(ctx, t2) {
+        drawMid(ctx) {
           if (phase === "empty" || phase === "walk") {
-            box(ctx, homeX(), 11, 0, t2);
+            box(ctx, homeX(), 11, 0);
             // the lid leans against the box
             draw(ctx, ["KKKKKKKKKKKK", "KRRRRRRRRRRK", "KWWWGGWWWWWK", "KKKKKKKKKKKK"], homeX() + BW + 2, FEET - 3);
           }
         },
-        drawFront(ctx, t2) {
+        drawFront(ctx) {
           if (phase === "in" || phase === "wrapping" || phase === "wrapped" || phase === "wake") {
             const wob = phase === "wake" && !REDUCED ? (Math.floor(t * 18) & 1 ? 1 : -1) : 0;
             const bx = boxX() + wob;
             if (phase === "wrapped" || phase === "wake") {
-              box(ctx, bx, 22, 3, t2);
+              box(ctx, bx, 22, 3);
               draw(ctx, EARS, bx + BW / 2 - 4, FEET - 25);          // a cat-shaped present: two ears on the lid
               dot(ctx, bx + BW / 2 - 3, FEET - 15, "K"); dot(ctx, bx + BW / 2 + 3, FEET - 15, "K");
             } else {
-              box(ctx, bx, 11, wrap, t2);
+              box(ctx, bx, 11, wrap);
             }
           }
           if (bowOn) draw(ctx, BOW, Math.round(hero.headX) - 5, Math.round(hero.y) - 7);

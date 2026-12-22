@@ -21,7 +21,7 @@ window.HB = window.HB || {};
     id: "balloon-ride",
     hint: "Psst... a low balloon is begging to be pounced",
     create(env) {
-      const { hero, GROUND, FEET, sfx, burst, floatText, banner, draw, dot, REDUCED } = env;
+      const { hero, GROUND, FEET, sfx, burst, banner, draw, dot, REDUCED } = env;
       const SW = { a: "m", b: "p", c: "W" };
       const beds = [];                  // { x, flowers: [{ dx, dy, color, born }] }
       let phase = "wait", spawnT = -1, bal = null, rideT = 0, found = false, t = 0;
@@ -62,8 +62,6 @@ window.HB = window.HB || {};
         hero.busy(1.5);
         setTimeout(() => { phase = "wait"; spawnT = 12; }, 1500); // another balloon later
       }
-
-      HB.packs.moments["birthday/meadow/cat"].peek = () => ({ phase, beds: beds.length, rideT: +rideT.toFixed(2) });
 
       return {
         update(dt) {

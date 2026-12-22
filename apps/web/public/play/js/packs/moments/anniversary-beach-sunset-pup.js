@@ -9,10 +9,6 @@ window.HB = window.HB || {};
 (function (HB) {
   "use strict";
 
-  const BOX = [587, 659, 740, 880, 988, 1175];
-  const plink = (sfx, f, at = 0, vol = 0.1) =>
-    sfx.play([{ freq: f, dur: 0.5, type: "sine", vol, at }, { freq: f * 2.01, dur: 0.2, type: "triangle", vol: vol * 0.3, at }]);
-
   const STICK = [".KKKKKKKK.", "KOOROOOROK", ".KKKKKKKK."];
   const SHELL = [
     ".KK.KK.",
@@ -30,11 +26,7 @@ window.HB = window.HB || {};
     hint: "Psst... tap the driftwood",
     create(env) {
       const { REDUCED, draw, dot, inBox, burst, sfx, hearts, banner, FEET, clamp } = env;
-      const hero = env.hero;
-      const pn = () => (env.partner && env.partner.present ? env.partner : null);
-      const timers = [];
-      const after = (s, fn) => timers.push({ s, fn });
-      const cx = () => Math.round(env.LW * 0.5);
+      const { BOX, plink, hero, pn, cx, after, tick } = HB.anniversaryKit(env);
       const raw = HB.params && HB.params.name && HB.font.supports(HB.params.name) ? String(HB.params.name).toUpperCase() : "US";
       const NAME = [...raw].slice(0, 8).filter((c) => HB.font.glyphs[c]);
       const left = () => cx() - Math.round((NAME.length * CELL - 2) / 2);
@@ -68,7 +60,7 @@ window.HB = window.HB || {};
         },
         update(dt) {
           t += dt;
-          for (let i = timers.length - 1; i >= 0; i--) { timers[i].s -= dt; if (timers[i].s <= 0) { const f = timers[i].fn; timers.splice(i, 1); f(); } }
+          tick(dt);
           if (shellT >= 0) shellT += dt;
           const p = pn();
           if (!p || phase === "idle") return;

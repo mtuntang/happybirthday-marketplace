@@ -64,8 +64,6 @@ window.HB = window.HB || {};
         }, REDUCED ? 150 : 900);
       }
 
-      HB.packs.moments["birthday/beach-sunset/cat"].peek = () => ({ phase, crab: crab && [Math.round(crab.x), crab.dir], hero: Math.round(center()) });
-
       return {
         update(dt) {
           t += dt;

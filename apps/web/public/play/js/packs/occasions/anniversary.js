@@ -168,6 +168,23 @@ window.HB = window.HB || {};
       { freq, dur: 0.55, type: "sine", vol, at },
       { freq: freq * 2.01, dur: 0.22, type: "triangle", vol: vol * 0.3, at },
     ]);
+  /* What the nine anniversary moments share (js/packs/moments/anniversary-*): a softer music box, the partner
+     once it has walked in, and `after`, a delayed call on game time that runs from the moment's own `tick(dt)`. */
+  HB.anniversaryKit = (env) => {
+    const timers = [];
+    return {
+      BOX: BOX.slice(0, 6),
+      plink: (sfx, f, at = 0, vol = 0.1) =>
+        sfx.play([{ freq: f, dur: 0.5, type: "sine", vol, at }, { freq: f * 2.01, dur: 0.2, type: "triangle", vol: vol * 0.3, at }]),
+      hero: env.hero,
+      pn: () => (env.partner && env.partner.present ? env.partner : null),
+      cx: () => Math.round(env.LW * 0.5),
+      after: (s, fn) => timers.push({ s, fn }),
+      tick(dt) {
+        for (let i = timers.length - 1; i >= 0; i--) { timers[i].s -= dt; if (timers[i].s <= 0) { const f = timers[i].fn; timers.splice(i, 1); f(); } }
+      },
+    };
+  };
   const arpeggio = (sfx, notes, gap = 0.09) => notes.forEach((f, i) => plink(sfx, f, i * gap));
 
   /* ---- LOVE LANTERNS: tap the basket and a lantern lights and floats up, swaying, to hang in the

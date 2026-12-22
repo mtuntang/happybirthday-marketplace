@@ -9,10 +9,6 @@ window.HB = window.HB || {};
 (function (HB) {
   "use strict";
 
-  const BOX = [587, 659, 740, 880, 988, 1175];
-  const plink = (sfx, f, at = 0, vol = 0.1) =>
-    sfx.play([{ freq: f, dur: 0.5, type: "sine", vol, at }, { freq: f * 2.01, dur: 0.2, type: "triangle", vol: vol * 0.3, at }]);
-
   const CLOUD = [
     "...gggg...",
     ".ggWWWWgg.",
@@ -29,7 +25,6 @@ window.HB = window.HB || {};
     "...KDK...",
     "...KPK...",
   ];
-  const HEART = [".KK.KK.", "KWpKpmK", "KpppmmK", ".KpmmK.", "..KmK..", "...K..."];
 
   /* a heart of cloud, 19 x 16: the heart curve filled with cream, mist on its rim and lower right */
   function heartCloud() {
@@ -55,15 +50,11 @@ window.HB = window.HB || {};
     hint: "Psst... tap a little cloud",
     create(env) {
       const { REDUCED, draw, dot, inBox, burst, sfx, hearts, banner, FEET, clamp } = env;
-      const hero = env.hero;
-      const pn = () => (env.partner && env.partner.present ? env.partner : null);
-      const timers = [];
-      const after = (s, fn) => timers.push({ s, fn });
-      const cx = () => Math.round(env.LW * 0.5);
+      const { BOX, plink, hero, pn, cx, after, tick } = HB.anniversaryKit(env);
       const BIG = heartCloud();
       const hx = () => cx(), hy = () => 26 - Math.round(env.SKY * 0.3);
       const base = [[0.3, 22], [0.52, 38], [0.74, 28]];
-      const clouds = base.map(([f, y], i) => ({ f, y, ph: i * 2.1, state: "drift", t: 0, x0: 0, y0: 0, x: 0, y: y }));
+      const clouds = base.map(([f, y], i) => ({ f, y, ph: i * 2.1, state: "drift", t: 0, x0: 0, y0: 0, x: 0 }));
       let t = 0, phase = "idle", placed = 0, done = false, doneT = 0, resend = 0, curl = -1;
 
       const slot = (i) => [[-8, 3], [8, 3], [0, 10]][i];
@@ -94,7 +85,7 @@ window.HB = window.HB || {};
         },
         update(dt) {
           t += dt;
-          for (let i = timers.length - 1; i >= 0; i--) { timers[i].s -= dt; if (timers[i].s <= 0) { const f = timers[i].fn; timers.splice(i, 1); f(); } }
+          tick(dt);
           for (const c of clouds) {
             if (c.state !== "fly") continue;
             c.t += dt;

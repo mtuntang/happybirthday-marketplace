@@ -186,12 +186,11 @@ window.HB = window.HB || {};
       }
     });
     // the pot: a gold rim, a red body with a cream ribbon
-    const row = (w, ch) => ch.padEnd(w, ch[ch.length - 1]);
     const POT = [
       "K".repeat(19),
       "KW" + "Y".repeat(15) + "OK",
       "K" + "O".repeat(17) + "K",
-      "KpRRRRRRRRRRRRmmK".slice(0, 0) + "K" + "pR" + "R".repeat(9) + "mm" + "K",
+      "K" + "pR" + "R".repeat(9) + "mm" + "K",
       "K" + "pR" + "R".repeat(9) + "mm" + "K",
       "K" + "W" + "Y".repeat(10) + "OO" + "K",
       "K" + "pR" + "R".repeat(9) + "mm" + "K",
@@ -363,7 +362,7 @@ window.HB = window.HB || {};
     const { REDUCED, draw, dot, inBox, burst, sfx, hearts, say, unlock, hero, state } = env;
     const { ornament, topper } = festival(env.ground.material.id);
     const hung = [];                       // { slot, col, t }
-    let starT = -1, doneT = 0, cheerAt = -1, cheered = false;
+    let starT = -1, doneT = 0, cheerAt = -1;
     const tree = () => ({ x: Math.max(4, Math.round(env.LW * 0.06)), y: env.FEET - TREE_H });
     const free = () => SLOTS.map((s, i) => i).filter((i) => !hung.some((o) => o.slot === i));
     const onHero = (x, y) => inBox(x, y, hero.x - 2, hero.y - 5, hero.width + 4, 26);
@@ -378,7 +377,6 @@ window.HB = window.HB || {};
       hangs: 0, holdStar: false, glow: 0, afterHang: null, afterCrown: null,
       tree, halfAt, TREE_W, TREE_H, TCX,
       hung: () => hung.length,
-      crowned: () => starT >= 0,
       knock() {
         const o = hung.pop();
         if (!o) return null;
@@ -429,7 +427,7 @@ window.HB = window.HB || {};
         if (starT >= 0) { starT += dt; doneT += dt; }
         if (hook.glow > 0) hook.glow += dt;
         if (cheerAt >= 0 && (cheerAt -= dt) < 0) {
-          cheered = true; cheerAt = -1;
+          cheerAt = -1;
           hero.jump(); say("SO PRETTY!", 1.8);
           const t = tree();
           hearts(t.x + TREE_W, hero.y - 4, 4);

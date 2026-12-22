@@ -9,10 +9,6 @@ window.HB = window.HB || {};
 (function (HB) {
   "use strict";
 
-  const BOX = [587, 659, 740, 880, 988, 1175];
-  const plink = (sfx, f, at = 0, vol = 0.1) =>
-    sfx.play([{ freq: f, dur: 0.5, type: "sine", vol, at }, { freq: f * 2.01, dur: 0.2, type: "triangle", vol: vol * 0.3, at }]);
-
   // a fish facing left (head on the left, eye, tail fin on the right), 9 x 5
   const FISH = [
     "..KKKK.K.",
@@ -30,13 +26,9 @@ window.HB = window.HB || {};
     hint: "Psst... tap the ripples in the water",
     create(env) {
       const { REDUCED, draw, dot, inBox, burst, sfx, hearts, banner, FEET, clamp } = env;
-      const hero = env.hero;
-      const pn = () => (env.partner && env.partner.present ? env.partner : null);
-      const timers = [];
-      const after = (s, fn) => timers.push({ s, fn });
-      const cx = () => Math.round(env.LW * 0.5);
+      const { BOX, plink, hero, pn, cx, after, tick } = HB.anniversaryKit(env);
       const rx = () => cx() + 8;
-      let t = 0, phase = "idle", resend = 0, flightT = -1, carry = false, laid = null, glow = 0, jumped = false, ph = 0;
+      let t = 0, phase = "idle", resend = 0, flightT = -1, carry = false, laid = null, glow = 0, jumped = false;
 
       const heroSpot = () => rx() - 12, partSpot = () => rx() - 46;
       const near = (a, x) => Math.abs(a.x - x) < 2.5;
@@ -57,7 +49,7 @@ window.HB = window.HB || {};
         },
         update(dt) {
           t += dt;
-          for (let i = timers.length - 1; i >= 0; i--) { timers[i].s -= dt; if (timers[i].s <= 0) { const f = timers[i].fn; timers.splice(i, 1); f(); } }
+          tick(dt);
           if (phase === "watch" || phase === "give") glow = Math.min(1, glow + dt / 7);
           const p = pn();
           if (!p || phase === "idle") return;
@@ -65,11 +57,10 @@ window.HB = window.HB || {};
           if (phase === "go") {
             if (hero.state !== "jump" && (resend -= dt) <= 0) { resend = 0.3; hero.walkTo(heroSpot(), false); p.walkTo(partSpot(), false); }
             if (near(hero, heroSpot()) && near(p, partSpot())) {
-              phase = "wait"; ph = 0; hero.face(-1); p.face(1);
+              phase = "wait"; hero.face(-1); p.face(1);
               after(REDUCED ? 0.2 : 2.4, () => { phase = "leap"; flightT = 0; jumped = false; plink(sfx, BOX[3], 0, 0.08); sfx.play([{ noise: true, freq: 900, dur: 0.25, vol: 0.07, q: 0.5 }]); });
             }
           } else if (phase === "wait") {
-            ph += dt;
             hero.face(-1); p.face(1);
           } else if (phase === "leap") {
             flightT += dt;
