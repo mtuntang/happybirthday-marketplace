@@ -77,6 +77,16 @@ model Verification {
   @@map("verification")
 }
 
+/// Better Auth's rate-limit counters. In the database, so every server process shares them.
+model RateLimit {
+  id          String @id
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+
+  @@map("rateLimit")
+}
+
 /// There is no status column. A card is live when it has a paid Order.
 model Card {
   id          String   @id @default(uuid())

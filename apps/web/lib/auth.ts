@@ -10,6 +10,7 @@ import { db } from "./db";
 export const auth = betterAuth({
   database: prismaAdapter(db, { provider: "postgresql" }),
   emailAndPassword: { enabled: true },
+  rateLimit: { storage: "database" }, // the default counts in one process's memory, so each server would allow its own share of guesses
   // The rate limiter keys on client IP. Trust only the header `TRUSTED_IP_HEADER` names (see client-ip.ts).
   advanced: { ipAddress: ipAddressOptions(process.env) },
   plugins: [nextCookies()], // must be the last plugin
