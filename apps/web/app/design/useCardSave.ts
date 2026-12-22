@@ -49,7 +49,7 @@ export function useCardSave({ initialId, baseline, readOnly, spec, onCreated }: 
   }, [cardId, body]);
 
   /** Create the card from the current spec and move the URL to it. Gives its id, or null after showing why it could not. */
-  const create = useCallback(async (): Promise<string | null> => {
+  const createNow = useCallback(async (): Promise<string | null> => {
     if (!spec || !body) return null;
     setStatus({ kind: "saving" });
     const outcome = await createCard(spec);
@@ -66,6 +66,10 @@ export function useCardSave({ initialId, baseline, readOnly, spec, onCreated }: 
     return outcome.id;
   }, [spec, body, onCreated]);
 
+  // "Save" and then "Continue to checkout" before the first answer is back must share one card, not make two.
+  const creating = useRef<Promise<string | null> | null>(null);
+  const create = useCallback(() => (creating.current ??= createNow().finally(() => void (creating.current = null))), [createNow]);
+
   const saveNew = useCallback(async () => void (await create()), [create]);
 
   /**
@@ -75,11 +79,12 @@ export function useCardSave({ initialId, baseline, readOnly, spec, onCreated }: 
    */
   const flush = useCallback(async (): Promise<string | null> => {
     if (!spec || !body) return null;
-    if (!cardId) return create();
+    const id = cardId ?? (await create());
+    if (!id) return null;
     let ok = true;
     queue.current = queue.current.then(async () => {
       if (saved.current === body) return;
-      const outcome = await updateCard(cardId, spec);
+      const outcome = await updateCard(id, spec);
       if (outcome.kind === "saved") {
         saved.current = body;
         setSavedBody(body); // the asset cleanup follows the saved card
@@ -87,7 +92,7 @@ export function useCardSave({ initialId, baseline, readOnly, spec, onCreated }: 
       setStatus(statusOf(outcome));
     });
     await queue.current;
-    return ok ? cardId : null;
+    return ok ? id : null;
   }, [spec, body, cardId, create]);
 
   return { cardId, status, saveNew, flush, savedBody, closed: status.kind === "closed" };
