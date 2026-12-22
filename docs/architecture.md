@@ -440,14 +440,15 @@ Collage images are bytes, so they live in a private S3-compatible bucket (Cloudf
 production, MinIO locally) and never in Postgres. `@hbm/spec` holds the pure rules and
 `@hbm/storage` wraps the bucket.
 
-	AssetKey   cards/<card uuid v4>/<uuid v4>.<jpg|png|gif|webp>     lower case, exactly this shape
+	AssetKey   cards/<card uuid v4>/<uuid v4>.<jpg|png|gif|webp|mp4|webm|mov>   lower case, exactly this shape
 	src        /assets/<AssetKey>                                     the only `src` the schema accepts
 
 - `parseAssetKey` returns the branded `AssetKey` or null and never normalises, so `%2F`, `..`,
   `A.PNG` and `cards//x.png` all fail. `newAssetKey(cardId, contentType)` makes a fresh key.
 - `assetPolicy` and `checkUpload({contentType, bytes, currentCount})` decide whether an upload is
   allowed: `image/jpeg`, `png`, `gif` or `webp` (never SVG, which can carry script), at most 5 MB
-  per file, at most 24 items per card.
+  per file, or `video/mp4`, `webm` or `quicktime` at most 25 MB, and at most 24 items per card. The
+  server cannot measure seconds, so a clip's 15 s is checked in the browser.
 - `createStorage(config)` from `@hbm/storage` reads `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`,
   `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` (`storageConfigFromEnv`). `presignUpload(key,
   {contentType, contentLength})` returns a PUT URL valid for 10 minutes. `Content-Type` and
@@ -484,6 +485,21 @@ The rules live in `apps/web/lib/uploads.ts`, which takes the database and the bu
 - **In the browser.** `app/design/images.ts` redraws JPEG, PNG and WebP on a canvas at 1600 px at most (JPEG
   at quality 0.85), which drops EXIF, and keeps a GIF of 5 MB or less byte for byte. Larger GIFs, SVG and
   HEIC are refused with a message. Every number comes from `assetPolicy`.
+- **Cutting a clip.** A buyer picks a video of up to 1 minute and 500 MB (`assetPolicy.limits.video.source*`)
+  and only the part they choose is uploaded, so the bucket holds small files. The trim panel
+  (`TrimPanel.tsx`) is inline in the collage editor: a looping muted preview, length buttons (5, 10 or 15 s,
+  10 s recommended), a strip of frames with a draggable window that is also a keyboard slider, and two
+  half-second nudge buttons. The rules (clamping, nudging, times, output size, copy or convert, the
+  fallback) are pure and live in `clipTrim.ts`. `clipConvert.ts` reads the `File` in slices with Mediabunny
+  (WebCodecs), cuts the part and writes H.264 (short side at most 720 px, at most 30 fps, about 2 Mbps) with
+  AAC stereo at 96 kbps, as an MP4 with `moov` first, the picture turned upright in its pixels, and no tags
+  and no creation time, so the location an iPhone records never reaches the bucket. A whole clip that is
+  already small H.264 and AAC (4 MB or less, upright, at most 720 px) is copied with its tags removed. HDR
+  frames are drawn through a 2D canvas so they come out as SDR. Mediabunny loads only when a clip is picked,
+  and the WASM AAC encoder (`@mediabunny/aac-encoder`) only in a browser with no AAC encoder of its own.
+  Where the browser cannot do this (no WebCodecs, which needs a secure origin, no H.264 encoder, a codec it
+  cannot decode, or a conversion that fails), a clip of 15 s and 25 MB or less goes up whole, rewritten
+  without its tags when it can be copied, and anything else is told what to do.
 - **CORS.** The browser PUTs to the bucket's origin, so the bucket must allow the site's origin to `PUT`
   with a `Content-Type` header. MinIO allows every origin by default. On R2 add a CORS rule for the site.
 

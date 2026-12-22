@@ -16,8 +16,9 @@ imported at commit `f374664` into `apps/web/public/play/`.
 builder: pick an occasion, a scenery and a character, fill in the name, message, lock and reward,
 and watch the real engine render the card in a live preview. Signed out, a draft stays in this
 browser's `localStorage`. Signed in, "Save to my account" stores it on the server, and later edits
-autosave, and the reward can be a letter or a collage of your own photos and GIFs (a saved card only, since
-photos live in the bucket). `/dashboard` lists your cards and their orders. "Continue to checkout" pays for a
+autosave, and the reward can be a letter or a collage of your own photos, GIFs and short clips (a saved card only, since
+they live in the bucket). Pick a video of up to a minute, choose up to 15 seconds of it, and the browser cuts
+and shrinks it to a small MP4 before it uploads. `/dashboard` lists your cards and their orders. "Continue to checkout" pays for a
 card with Stripe (see Payment).
 
 For a production build, run `bun run build` and then `bun run start` (port 3000). `bun run
