@@ -125,13 +125,13 @@ window.HB = window.HB || {};
   })();
   /* birds in a far-off flock (K), two wing frames */
   const BIRD = [
-    ["K...K", ".K.K.", "..K.."],
-    ["..K..", ".K.K.", "K...K"],
+    ["KK.....KK", ".KKK.KKK.", "...KKK...", "....K...."],
+    ["...KKK...", ".KKKKKKK.", "KK.....KK", "........."],
   ];
   /* a goose far off, seen as a wing stroke: wings up, wings down */
   const GOOSE = [
-    ["K.....K", ".K...K.", "..K.K..", "...K..."],
-    ["...K...", "..K.K..", ".K...K.", "K.....K"],
+    ["KK.......KK", ".KKK...KKK.", "...KK.KK...", "....KKK....", ".....K....."],
+    ["....KKK....", "...KKKKK...", ".KKK...KKK.", "KK.......KK", "..........."],
   ];
   /* a lovebird, facing right: b = body, w = wing, h = head */
   const LOVEBIRD = [
@@ -525,9 +525,9 @@ window.HB = window.HB || {};
         };
       } },
       flock: { pass: "cross", make(cfg) {
-        const me = {}, off = [[0, 0], [-7, 2], [-13, -1], [-19, 3], [-25, 0]];
+        const me = {}, off = [[0, 0], [-12, 3], [-23, -1], [-34, 3], [-45, 0]];
         return (ctx, clock) => {
-          const f = crossing(me, clock, { speed: 14, margin: 30, gap: 18, warm: cfg.warm ?? 0.35, lane: cfg.lane, h: 8, salt: 11 });
+          const f = crossing(me, clock, { speed: 14, margin: 52, gap: 18, warm: cfg.warm ?? 0.35, lane: cfg.lane, h: 9, salt: 11 });
           if (!f) return;
           const n = Math.min(off.length, cfg.n + Math.round(env.SKY / 70));
           for (let i = 0; i < n; i++) {
@@ -546,12 +546,12 @@ window.HB = window.HB || {};
       geese: { pass: "cross", make(cfg) {
         const me = {};
         return (ctx, clock) => {
-          const f = crossing(me, clock, { speed: 13, margin: 30, gap: 24, warm: 0.15, lane: "low", h: 16, salt: 37 });
+          const f = crossing(me, clock, { speed: 13, margin: 46, gap: 24, warm: 0.15, lane: "low", h: 17, salt: 37 });
           if (!f) return;
           const n = cfg.n + (env.SKY > 60 ? 2 : 0);
           for (let i = 0; i < n; i++) { // a V: the leader in front, the rest alternate left and right behind it
             const rank = Math.ceil(i / 2), side = i % 2 ? 1 : -1;
-            draw(ctx, GOOSE[Math.floor(clock * 1.8) % 2], Math.round(f.x - f.dir * rank * 8), f.y + 6 + side * rank * 3, { swaps: { K: cfg.color } });
+            draw(ctx, GOOSE[Math.floor(clock * 1.8) % 2], Math.round(f.x - f.dir * rank * 11), f.y + 6 + side * rank * 3, { swaps: { K: cfg.color } });
           }
         };
       } },
