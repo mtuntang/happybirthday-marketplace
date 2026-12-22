@@ -119,6 +119,8 @@ describe("checkUpload", () => {
   test("a clip may be 25 MB and not a byte more, and is limited to 15 seconds in the policy", () => {
     expect(assetPolicy.limits.video.maxBytes).toBe(25 * MB);
     expect(assetPolicy.limits.video.maxSeconds).toBe(15);
+    expect(assetPolicy.limits.video.sourceMaxSeconds).toBe(60); // a picked video, before the builder cuts it down
+    expect(assetPolicy.limits.video.sourceMaxBytes).toBe(500 * MB);
     expect(ok({ contentType: "video/mp4", bytes: 6 * MB })).toEqual({ ok: true, ext: "mp4", kind: "video" }); // over a photo's limit
     expect(ok({ contentType: "video/mp4", bytes: 25 * MB })).toEqual({ ok: true, ext: "mp4", kind: "video" });
     for (const contentType of ["video/mp4", "video/webm", "video/quicktime"]) expect(ok({ contentType, bytes: 25 * MB + 1 })).toEqual({ ok: false, reason: "too-large" });
