@@ -230,9 +230,7 @@ window.HB = window.HB || {};
     reward.items.forEach((item, i) => {
       const clip = /\.(mp4|webm|mov)$/.test(item.src);
       const fig = document.createElement("figure");
-      fig.className = "polaroid" + (item.wide ? " wide" : "") + (/\.gif$/.test(item.src) ? " is-gif" : "") + (clip ? " is-clip" : "");
-      fig.style.setProperty("--tilt", `${[-2, 1.5, -1, 2, -1.5, 1][i % 6]}deg`);
-      fig.style.setProperty("--delay", `${i * 70}ms`);
+      fig.className = "polaroid print-item" + (item.wide ? " wide" : "") + (/\.gif$/.test(item.src) ? " is-gif" : "") + (clip ? " is-clip" : "");
       if (clip) {
         const video = document.createElement("video");
         video.src = item.src;
@@ -273,7 +271,6 @@ window.HB = window.HB || {};
   function buildLetter() {
     const box = $("reward-letter");
     box.hidden = false;
-    $("collage").classList.add("is-letter");
     reward.paragraphs.forEach((text, i) => {
       const p = document.createElement("p");
       p.textContent = text;
@@ -294,6 +291,35 @@ window.HB = window.HB || {};
     $("collage-title").textContent = copy.collageTitle(params.name);
     openDialog($("collage"));
   }
+
+  // The print is drawn while its dialog is open: the dialog may wait its turn in the queue, so watch `open` itself.
+  let print = null;
+  const saveBtn = $("print-save"), printStatus = $("print-status");
+  new MutationObserver(() => {
+    if (!$("collage").open) { if (print) print.stop(); return; }
+    print ??= HB.createPrint({
+      root: $("print"), stage: $("stage"), name: params.name, from: params.from,
+      title: copy.collageTitle(params.name).replace(/ ♥$/, params.name ? " ♥" : "!"), lines: copy.startTitle,
+    });
+    printStatus.hidden = true;
+    print.start();
+  }).observe($("collage"), { attributes: true, attributeFilter: ["open"] });
+  window.addEventListener("resize", () => { if (print && $("collage").open) print.layout(); });
+  saveBtn.addEventListener("click", async () => {
+    saveBtn.disabled = true;
+    try {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(await print.picture());
+      a.download = `${copy.snapshotFile}${params.name ? "-" + params.name.replace(/[^\w-]+/g, "") : ""}-print.png`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      printStatus.textContent = "saved! look in your downloads.";
+    } catch {
+      printStatus.textContent = $("collage-download").hidden ? "that did not work. try a screenshot instead." : "that did not work. try download all instead.";
+    }
+    printStatus.hidden = false;
+    saveBtn.disabled = false;
+  });
   function unlockReward() {
     rewardOpen = true;
     rewardBtn.textContent = "♥ Open reward";
@@ -342,7 +368,7 @@ window.HB = window.HB || {};
   function announce(msg) { live.textContent = msg; }
 
   /* ---------------- preview only: look at a screen without earning it -----
-     The landing page's demo shows the reward on request. This only opens the dialog: no goal, count, sound or
+     The landing page's demo shows the reward on request, `still` (no entrance) when it only repaints. This only opens the dialog: no goal, count, sound or
      celebration changes (unlockReward does those). boot.js sets HB.preview only when the spec came from the parent
      window, so a card served at /c/<slug> (window.CARD_SPEC) or a fixture has neither call. */
   function closeDialogs() {
@@ -350,7 +376,7 @@ window.HB = window.HB || {};
     document.querySelectorAll("dialog[open]").forEach((d) => d.close());
   }
   const previewOnly = HB.preview
-    ? { closeDialogs, previewReward() { closeDialogs(); openCollage(); } }
+    ? { closeDialogs, previewReward(still = false) { closeDialogs(); $("print").classList.toggle("is-still", still); openCollage(); } }
     : {};
 
   HB.ui = {

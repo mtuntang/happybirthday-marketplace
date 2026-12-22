@@ -11,7 +11,7 @@ import { join } from "node:path";
 
 const PLAY = join(import.meta.dir, "../../../apps/web/public/play");
 // relative to PLAY: the engine scripts, the page they run in and its stylesheet
-const CORE = ["index.html", "style.css", ...["party", "lock", "ui", "audio", "boot", "packs"].map((n) => `js/${n}.js`)];
+const CORE = ["index.html", "style.css", ...["party", "lock", "print", "ui", "audio", "boot", "packs"].map((n) => `js/${n}.js`)];
 
 /**
  * Case-insensitive, so "Birthday" and "BIRTHDAY" both count. `pup`, `cat`, `bunny`,

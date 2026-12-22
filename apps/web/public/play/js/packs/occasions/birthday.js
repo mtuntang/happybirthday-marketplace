@@ -45,6 +45,20 @@ window.HB = window.HB || {};
 (function (HB) {
   "use strict";
 
+  // a slice for the reward print
+  const SLICE = [
+    "....KKKK...",
+    "..KKRRmKK..",
+    ".KWWKKKWWK.",
+    "KpppWWWWWWK",
+    "KKpppppppKK",
+    "KYKKKKKKKYK",
+    "KYYYYYYYYOK",
+    "KpppppppppK",
+    "KYYYYYYYYOK",
+    ".KKKKKKKKK.",
+  ];
+
   const HAT = [
     "..WY..",
     "..YY..",
@@ -332,6 +346,9 @@ window.HB = window.HB || {};
     goals: ["wish", "pop", "pet", "gifts", "pinata", "trick", "topgun"],
     games: { pinata: pinataGame },
     sprites: { hat: HAT, crown: CROWN, candle: CANDLE, flame: FLAME, cake: CAKE, plate: PLATE, flyer: F14, pinata: PINATA, candy: CANDY, lolly: LOLLY },
+
+    // stickers on the corners of the reward print (js/print.js)
+    print: { stickers: [{ sprite: HB.SPRITES.BALLOON, swaps: { a: "m", b: "p", c: "W" } }, { sprite: SLICE }, { sprite: HB.SPRITES.BALLOON, swaps: { a: "B", b: "S", c: "C" } }] },
 
     // what the character wears from the start; `anchor` names a point in the character pack
     hat: { sprite: HAT, anchor: "hat" },

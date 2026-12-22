@@ -16,6 +16,20 @@ window.HB = window.HB || {};
 (function (HB) {
   "use strict";
 
+  // a bauble for the reward print, larger than the tree's
+  const ORNAMENT_BIG = [
+    "....KK....",
+    "...KYYK...",
+    "...KKKK...",
+    ".KKaaaaKK.",
+    "KaaWWaaabK",
+    "KaWaaaaabK",
+    "KYYYYYYYYK",
+    "KaaaaaaabK",
+    ".KKaabbKK.",
+    "...KKKK...",
+  ];
+
   /* Three extra colours, for chocolate: the base palette has no brown. The keys are unused
      by every scenery (packs.js refuses a scenery that redefines one), and are never touched
      if a key is already taken. */
@@ -666,6 +680,9 @@ window.HB = window.HB || {};
     },
     sprites: { hat: HAT, crown: CROWN, candle: CANDLE, flame: FLAME, log: LOG, plate: PLATE, flyer: SLEIGH, table: HB.buildTable("R"), tree: TREE, star: STAR, ornament: ORNAMENT, holly: HOLLY, mushroom: MUSHROOM, topHat: TOP_HAT,
       shell: SHELL, starfish: STARFISH, santaHat: SANTA_HAT, lei: LEI, drift: DRIFT, shades: SHADES, bucket: BUCKET },
+
+    // stickers on the corners of the reward print (js/print.js)
+    print: { stickers: [{ sprite: STAR }, { sprite: HOLLY }, { sprite: ORNAMENT_BIG, swaps: { a: "R", b: "m" } }] },
 
     // what the character wears from the start; `anchor` names a point in the character pack
     hat: { sprite: HAT, anchor: "hat" },

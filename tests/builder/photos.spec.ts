@@ -301,6 +301,16 @@ test("the reward plays a clip in its polaroid, with a Save on each item and a Do
   expect(clipDownload.suggestedFilename()).toBe("maya-02.webm");
   expect(readFileSync((await clipDownload.path())!).equals(files[1]!)).toBe(true);
 
+  // The print is one picture of the lot. The photos are read back from the bucket, another origin, so this proves its CORS rule too.
+  const print = view.waitForEvent("download");
+  await view.getByRole("button", { name: "Save print" }).click();
+  const printDownload = await print;
+  expect(printDownload.suggestedFilename()).toBe("happy-birthday-Maya-print.png");
+  const picture = readFileSync((await printDownload.path())!);
+  expect(picture.subarray(1, 4).toString()).toBe("PNG");
+  expect(picture.readUInt32BE(16)).toBeGreaterThan(1900); // px wide, enough to print
+  await expect(view.locator("#print-status")).toHaveText("saved! look in your downloads.");
+
   await expect(view.locator("#collage-keep")).toBeVisible();
   const all = view.waitForEvent("download");
   await view.getByRole("link", { name: "Download all" }).click();

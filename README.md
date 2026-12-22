@@ -65,7 +65,7 @@ production. Start MinIO, which also creates the `hbm-assets` bucket:
 The `S3_*` variables in `.env.example` point at it. They are MinIO's dev-only credentials. If port 9000 or
 9001 is taken, set `HBM_S3_PORT` or `HBM_S3_CONSOLE_PORT` for `docker compose` and match `S3_ENDPOINT`.
 The browser PUTs photos straight to the bucket, so `S3_ENDPOINT` must be an address the browser can reach.
-MinIO allows any origin. On R2, add a CORS rule that allows `PUT` and the `Content-Type` header from the site.
+MinIO allows any origin. On R2, add a CORS rule that allows `PUT` and `GET` and the `Content-Type` header from the site.
 The official `minio/minio` image is no longer published, so `docker-compose.yml` pins a frozen Bitnami build.
 
 ## Accounts

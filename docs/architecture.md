@@ -520,7 +520,11 @@ The rules live in `apps/web/lib/uploads.ts`, which takes the database and the bu
   cannot decode, or a conversion that fails), a clip of 15 s and 25 MB or less goes up whole, rewritten
   without its tags when it can be copied, and anything else is told what to do.
 - **CORS.** The browser PUTs to the bucket's origin, so the bucket must allow the site's origin to `PUT`
-  with a `Content-Type` header. MinIO allows every origin by default. On R2 add a CORS rule for the site.
+  with a `Content-Type` header. "Save print" also fetches the photos back to draw them, so allow `GET` too.
+  MinIO allows every origin by default. On R2 add a CORS rule for the site.
+- **The reward is a photobooth print** (`play/js/print.js`). The live stage is copied behind the photos or the
+  letter, so each mix of packs prints differently. A pack adds only corner stickers: `print: { stickers: [{ sprite, swaps? }] }`.
+  "Save print" draws the same print at about 2,048 px wide as a PNG in the browser, a clip as the frame on screen. Nothing is stored.
 
 Known leaks, left for a cleanup job: a photo uploaded and then never saved (tab closed, or the card is
 saved as a letter and never reopened), a photo queued for deletion when the tab closes, and the photos of
