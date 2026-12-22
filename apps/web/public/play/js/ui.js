@@ -329,6 +329,10 @@ window.HB = window.HB || {};
     return { start: () => { if (count > 1) show(at, true); }, stop, at: () => at, go: (set) => { if (count > 1) at = set % count; } };
   })();
 
+  // The recipient's way to send a card of their own, starting from the same occasion. In a preview it would load the site inside its own frame.
+  $("make-one").href = `/design?occasion=${encodeURIComponent(HB.pack.occasion.id)}`;
+  $("make-one").hidden = !!HB.preview;
+
   // The print is drawn while its dialog is open: the dialog may wait its turn in the queue, so watch `open` itself.
   let print = null;
   const saveBtn = $("print-save"), printStatus = $("print-status");

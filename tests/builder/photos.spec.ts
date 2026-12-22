@@ -311,6 +311,18 @@ test("the reward plays a clip in its polaroid, with a Save on each item and a Do
   expect(picture.readUInt32BE(16)).toBeGreaterThan(1900); // px wide, enough to print
   await expect(view.locator("#print-status")).toHaveText("saved! look in your downloads.");
 
+  // and the way to make a card of their own: a new tab, the same occasion, nothing that names this card
+  const make = view.getByRole("link", { name: "Make one for someone" });
+  await expect(make).toHaveAttribute("href", "/design?occasion=birthday");
+  const opened = visitor.waitForEvent("page");
+  await make.click();
+  const builder = await opened;
+  await expect(builder).toHaveURL(/\/design$/); // the builder takes the pick and clears it from the address
+  await expect(builder.getByRole("radio", { name: "Birthday" })).toBeChecked();
+  expect(await builder.evaluate(() => document.referrer)).toBe("");
+  await builder.close();
+  await expect(view.locator("#collage")).toBeVisible(); // the reward is still open behind it
+
   await expect(view.locator("#collage-keep")).toBeVisible();
   const all = view.waitForEvent("download");
   await view.getByRole("link", { name: "Download all" }).click();

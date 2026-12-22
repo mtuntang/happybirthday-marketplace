@@ -32,6 +32,7 @@ test("Photos & videos opens the real reward with the sample photos and the typed
   await expect(photos).toHaveCount(10);
   await expect.poll(() => photos.evaluateAll((imgs) => imgs.map((img) => (img as HTMLImageElement).naturalWidth > 0).every(Boolean))).toBe(true);
   await expect(pressed(page, "Reward")).toHaveAttribute("aria-pressed", "true");
+  await expect(preview(page).locator("#make-one")).toBeHidden(); // for a recipient; here it would open the site inside the demo
 
   // Nothing was earned: the goal count is the engine's own, and the unlock never ran.
   expect(await readEngine(page, () => (window as unknown as { HB: { game: { goals(): Set<string> } } }).HB.game.goals().size, null)).toBe(0);

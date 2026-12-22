@@ -381,7 +381,7 @@
       state.rewarded = true;
       state.legend = true;
       setTimeout(() => { banner("REWARD UNLOCKED!", "p", 3.5, true); party(8); }, 1800);
-      setTimeout(() => ui.unlockReward && ui.unlockReward(), 4500);
+      setTimeout(() => { banners.length = 0; if (ui.unlockReward) ui.unlockReward(); }, 4500); // the print copies the stage: no banner across it
     }
   }
 
