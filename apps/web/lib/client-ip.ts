@@ -7,13 +7,10 @@
 //
 // Unset means `ipAddressHeaders: []`, which trusts no header. Clients then share one bucket per path:
 // too strict behind a proxy, but never bypassable. Set it in production (see the README).
+import { headerNameFromEnv } from "./env-header";
 
 /** A single header name, lower-cased. `undefined` or blank gives `[]`, which trusts nothing. */
 export function ipAddressOptions(env: Record<string, string | undefined>): { ipAddressHeaders: string[] } {
-  const name = env.TRUSTED_IP_HEADER?.trim().toLowerCase();
-  if (!name) return { ipAddressHeaders: [] };
-  if (!/^[a-z0-9-]+$/.test(name)) {
-    throw new Error(`TRUSTED_IP_HEADER must be one header name such as "cf-connecting-ip", got ${JSON.stringify(env.TRUSTED_IP_HEADER)}`);
-  }
-  return { ipAddressHeaders: [name] };
+  const name = headerNameFromEnv(env, "TRUSTED_IP_HEADER");
+  return { ipAddressHeaders: name ? [name] : [] };
 }
