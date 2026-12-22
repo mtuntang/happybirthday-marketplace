@@ -1,5 +1,5 @@
 "use client";
-import { CardSpec, ageLabelFor, assetPolicy, EDIT_WINDOW_DAYS, type Price } from "@hbm/spec";
+import { CATALOG, CardSpec, ageLabelFor, assetPolicy, EDIT_WINDOW_DAYS, type Price } from "@hbm/spec";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { EditStateDTO } from "../../lib/api";
@@ -100,6 +100,7 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
   }
 
   const { recipient, message, reward } = draft;
+  const petName = CATALOG.character.find((c) => c.id === draft.character)?.name.toLowerCase() ?? "pet";
   const discard = useAssetCleanup(save.cardId, save.savedBody);
 
   // Switching the reward must not throw away what the buyer typed or uploaded, so the one switched out is kept for the way back.
@@ -172,6 +173,9 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
 
           <fieldset className="group">
             <legend>Message</legend>
+            <Field id="line" label="First words" error={errors["message.line"]} note={`Your ${petName} says this as the party starts. Try an inside joke. ${[...message.line].length}/30`}>
+              {(props) => <input {...props} type="text" autoComplete="off" value={message.line} onChange={(e) => dispatch({ type: "message", field: "line", text: e.target.value })} />}
+            </Field>
             <Field id="body" label="Wish" error={errors["message.body"]} note={`${message.body.length}/240`}>
               {(props) => <textarea {...props} rows={3} value={message.body} onChange={(e) => dispatch({ type: "message", field: "body", text: e.target.value })} />}
             </Field>

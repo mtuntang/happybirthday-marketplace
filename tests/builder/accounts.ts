@@ -82,10 +82,10 @@ export function nextAutosave(page: Page, cardId: string) {
 }
 
 /** Run the seeding script (`scripts/e2e-seed.ts`), which writes to the database with @hbm/db. */
-export function seed(command: "pay" | "refund", cardId: string, daysAgo?: number) {
+export function seed(command: "pay" | "refund" | "legacy", cardId: string, daysAgo?: number): string {
   const args = ["scripts/e2e-seed.ts", command, cardId, ...(daysAgo === undefined ? [] : [String(daysAgo)])];
   // A command string, not `execFileSync("bun")`: on Windows `bun` is a .cmd shim that needs a shell. The arguments are ids and numbers.
-  execSync(`bun ${args.join(" ")}`, { env: { ...process.env, DATABASE_URL: process.env.E2E_DATABASE_URL ?? e2eDatabaseUrl() }, stdio: "pipe" });
+  return execSync(`bun ${args.join(" ")}`, { env: { ...process.env, DATABASE_URL: process.env.E2E_DATABASE_URL ?? e2eDatabaseUrl() }, stdio: "pipe" }).toString();
 }
 
 /** A browser context with its own cookies and its own rate-limit bucket: a second person, or a stranger with no session. */
