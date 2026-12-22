@@ -290,6 +290,18 @@ answers with `hb:spec`. A valid change, debounced by 400 ms, changes the iframe'
 reloads the engine with the new spec. "Party" sends the same spec with `lock.password: null`, so
 the buyer sees the party without typing the password.
 
+The landing page (`/`) plays the same preview in `?preview&attract` and lets the visitor choose the
+reward (`components/RewardPicker.tsx`). The demo card is the visitor's valid draft plus the sample
+reward from `lib/sample-reward.ts`: `withSampleReward` attaches it after validation, because the
+schema refuses the `/sample/...` photo paths on purpose. It goes to the preview only, never into the
+`/design` link, the `localStorage` draft or a save. The page asks the engine for a screen with one
+`ScreenRequest` (`wish`, `reward` or `party`, see `Preview.tsx`), and the engine's `HB.ui` answers
+with `previewReward()` and `closeDialogs()`. Those two exist only when `boot.js` took the spec from
+the parent window (`HB.preview`), so a card served at `/c/<slug>`, which carries `window.CARD_SPEC`,
+has neither, and they never unlock a goal, play a sound or start a celebration. The photos and the
+sample clip (`candles.mp4`) load when the reward is first shown, because the engine builds its items then.
+Another clip is one more line in `SAMPLE_ITEMS` ending in `.mp4`.
+
 Every option comes from `catalog.ts`, and only `active` packs are listed. A test fails when an
 active pack has no thumbnail, or when two thumbnails of one kind are identical. `bun run thumbs`
 renders them from the packs' own data: a headless page loads the engine's `sprites.js`, `font.js`
