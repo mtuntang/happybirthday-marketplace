@@ -1,6 +1,6 @@
 // Email through Resend's HTTP API (https://resend.com/docs/api-reference/emails/send-email). Three environment variables:
 //   RESEND_API_KEY   the API key
-//   EMAIL_FROM       the sender, on a domain verified at Resend: `Pixel Party <hello@playpixelparty.com>`
+//   EMAIL_FROM       the sender, on a domain verified at Resend: `Pixel Party <hello@example.com>`
 //   EMAIL_API_BASE   optional: send to this URL, which is how tests use a local fake
 
 export type Mail = { to: string; subject: string; text: string };
