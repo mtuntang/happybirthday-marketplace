@@ -5,12 +5,12 @@ import {
   LENGTH_PRESETS,
   type SourceInfo,
   chooseRoute,
-  clampWindow,
+  clampCut,
   clipCounter,
-  describeWindow,
+  describeCut,
   fallbackPlan,
   formatTime,
-  initialWindow,
+  initialCut,
   isWholeClip,
   lengthChoices,
   makingText,
@@ -24,19 +24,19 @@ import {
   withStart,
 } from "../app/design/clipTrim";
 
-describe("the window", () => {
+describe("the cut", () => {
   test("a fresh pick is the first 10 seconds, or the whole clip when it is shorter", () => {
-    expect(initialWindow(60)).toEqual({ start: 0, length: 10 });
-    expect(initialWindow(12)).toEqual({ start: 0, length: 10 });
-    expect(initialWindow(7.34)).toEqual({ start: 0, length: 7.3 }); // to a tenth, never past the last frame
-    expect(initialWindow(3)).toEqual({ start: 0, length: 3 });
+    expect(initialCut(60)).toEqual({ start: 0, length: 10 });
+    expect(initialCut(12)).toEqual({ start: 0, length: 10 });
+    expect(initialCut(7.34)).toEqual({ start: 0, length: 7.3 }); // to a tenth, never past the last frame
+    expect(initialCut(3)).toEqual({ start: 0, length: 3 });
   });
 
-  test("a window never leaves the video or passes the card's limit", () => {
-    expect(clampWindow(30, { start: -4, length: 10 })).toEqual({ start: 0, length: 10 });
-    expect(clampWindow(30, { start: 28, length: 10 })).toEqual({ start: 20, length: 10 });
-    expect(clampWindow(8, { start: 0, length: 15 })).toEqual({ start: 0, length: 8 });
-    expect(clampWindow(60, { start: 0, length: 40 }).length).toBe(assetPolicy.limits.video.maxSeconds);
+  test("a cut never leaves the video or passes the card's limit", () => {
+    expect(clampCut(30, { start: -4, length: 10 })).toEqual({ start: 0, length: 10 });
+    expect(clampCut(30, { start: 28, length: 10 })).toEqual({ start: 20, length: 10 });
+    expect(clampCut(8, { start: 0, length: 15 })).toEqual({ start: 0, length: 8 });
+    expect(clampCut(60, { start: 0, length: 40 }).length).toBe(assetPolicy.limits.video.maxSeconds);
   });
 
   test("a new length keeps the start, and slides back only when the video runs out", () => {
@@ -54,7 +54,7 @@ describe("the window", () => {
     expect(withStart(60, w, 99).start).toBe(50);
   });
 
-  test("a tap on the strip puts the middle of the window there", () => {
+  test("a tap on the strip puts the middle of the cut there", () => {
     expect(startAtFraction(60, { start: 0, length: 10 }, 0.5)).toEqual({ start: 25, length: 10 });
     expect(startAtFraction(60, { start: 0, length: 10 }, 0)).toEqual({ start: 0, length: 10 });
     expect(startAtFraction(60, { start: 0, length: 10 }, 1)).toEqual({ start: 50, length: 10 });
@@ -89,8 +89,8 @@ describe("text", () => {
     expect(formatTime(12)).toBe("0:12");
     expect(formatTime(12.5)).toBe("0:12.5");
     expect(formatTime(65)).toBe("1:05");
-    expect(describeWindow({ start: 12, length: 10 })).toBe("0:12 to 0:22");
-    expect(describeWindow({ start: 12.5, length: 5 })).toBe("0:12.5 to 0:17.5");
+    expect(describeCut({ start: 12, length: 10 })).toBe("0:12 to 0:22");
+    expect(describeCut({ start: 12.5, length: 5 })).toBe("0:12.5 to 0:17.5");
   });
 
   test("the queue and progress lines", () => {

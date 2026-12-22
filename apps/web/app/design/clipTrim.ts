@@ -18,36 +18,36 @@ export const OUTPUT = { maxShortSide: 720, maxFps: 30, videoBitrate: 2_000_000, 
 export const COPY_MAX_BYTES = 4 * MB;
 
 /** The part of the video that is kept, in seconds. */
-export type Window = { start: number; length: number };
+export type Cut = { start: number; length: number };
 
 const tenths = (n: number) => Math.round(n * 10) / 10;
 const floorTenths = (n: number) => Math.floor(n * 10 + 1e-6) / 10;
 
-/** The seconds of a video the buyer can use: its length to a tenth, rounded down so the window never runs past the last frame. */
+/** The seconds of a video the buyer can use: its length to a tenth, rounded down so the cut never runs past the last frame. */
 export const usableSeconds = (duration: number): number => floorTenths(duration);
 
-/** `window` made to fit a video of `duration`: no longer than the video or the card's limit, and starting no earlier than 0 or later than the room left. */
-export function clampWindow(duration: number, window: Window): Window {
+/** `cut` made to fit a video of `duration`: no longer than the video or the card's limit, and starting no earlier than 0 or later than the room left. */
+export function clampCut(duration: number, cut: Cut): Cut {
   const usable = usableSeconds(duration);
-  const length = Math.min(tenths(window.length), usable, maxSeconds);
-  return { start: tenths(Math.min(Math.max(window.start, 0), Math.max(usable - length, 0))), length };
+  const length = Math.min(tenths(cut.length), usable, maxSeconds);
+  return { start: tenths(Math.min(Math.max(cut.start, 0), Math.max(usable - length, 0))), length };
 }
 
 /** Where a fresh pick starts: the first 10 seconds, or the whole clip when it is shorter. */
-export const initialWindow = (duration: number): Window => clampWindow(duration, { start: 0, length: RECOMMENDED_LENGTH });
+export const initialCut = (duration: number): Cut => clampCut(duration, { start: 0, length: RECOMMENDED_LENGTH });
 
 /** A new length, keeping the start where the video has room for it and sliding it back when it has not. */
-export const withLength = (duration: number, window: Window, length: number): Window => clampWindow(duration, { start: window.start, length });
+export const withLength = (duration: number, cut: Cut, length: number): Cut => clampCut(duration, { start: cut.start, length });
 
 /** A new start, kept inside the video. */
-export const withStart = (duration: number, window: Window, start: number): Window => clampWindow(duration, { start, length: window.length });
+export const withStart = (duration: number, cut: Cut, start: number): Cut => clampCut(duration, { start, length: cut.length });
 
 /** Half a second earlier (`-1`) or later (`1`). The start stops at both ends. */
-export const nudge = (duration: number, window: Window, direction: -1 | 1): Window => withStart(duration, window, window.start + direction * NUDGE_SECONDS);
+export const nudge = (duration: number, cut: Cut, direction: -1 | 1): Cut => withStart(duration, cut, cut.start + direction * NUDGE_SECONDS);
 
-/** The start that puts the middle of the window under a tap `fraction` (0 to 1) of the way along the strip. */
-export const startAtFraction = (duration: number, window: Window, fraction: number): Window =>
-  withStart(duration, window, Math.min(Math.max(fraction, 0), 1) * usableSeconds(duration) - window.length / 2);
+/** The start that puts the middle of the cut under a tap `fraction` (0 to 1) of the way along the strip. */
+export const startAtFraction = (duration: number, cut: Cut, fraction: number): Cut =>
+  withStart(duration, cut, Math.min(Math.max(fraction, 0), 1) * usableSeconds(duration) - cut.length / 2);
 
 export type LengthChoice = { seconds: number; label: string; recommended: boolean };
 
@@ -62,8 +62,8 @@ export function lengthChoices(duration: number): LengthChoice[] {
   return choices;
 }
 
-/** Whether the window covers the whole video, which is when a video that is already small may be copied. */
-export const isWholeClip = (duration: number, window: Window): boolean => window.start === 0 && window.length >= usableSeconds(duration) - 0.05;
+/** Whether the cut covers the whole video, which is when a video that is already small may be copied. */
+export const isWholeClip = (duration: number, cut: Cut): boolean => cut.start === 0 && cut.length >= usableSeconds(duration) - 0.05;
 
 /** `0:12`, `1:05`, and a tenth when there is one (`0:12.5`). */
 export function formatTime(seconds: number): string {
@@ -74,7 +74,7 @@ export function formatTime(seconds: number): string {
 }
 
 /** `0:12 to 0:22`. */
-export const describeWindow = (window: Window): string => `${formatTime(window.start)} to ${formatTime(window.start + window.length)}`;
+export const describeCut = (cut: Cut): string => `${formatTime(cut.start)} to ${formatTime(cut.start + cut.length)}`;
 
 /** `Clip 2 of 3`, or nothing when only one video was picked. */
 export const clipCounter = (index: number, total: number): string => (total > 1 ? `Clip ${index + 1} of ${total}` : "");
@@ -122,11 +122,11 @@ export type SourceInfo = {
  * `copy` rewrites the file with its metadata removed and no re-encoding. It is for a whole clip that is already
  * H.264 and AAC, upright, at most 720 px on the short side, at most 30 fps and at most 4 MB. Everything else is `convert`.
  */
-export function chooseRoute(source: SourceInfo, duration: number, window: Window): "copy" | "convert" {
+export function chooseRoute(source: SourceInfo, duration: number, cut: Cut): "copy" | "convert" {
   const small = Math.min(source.width, source.height) <= OUTPUT.maxShortSide;
   const rightCodecs = source.videoCodec === "avc" && (source.audioCodec === "aac" || source.audioCodec === null);
   const slowEnough = outputFrameRate(source.fps) === undefined;
-  return isWholeClip(duration, window) && rightCodecs && small && slowEnough && source.rotation === 0 && source.bytes <= COPY_MAX_BYTES ? "copy" : "convert";
+  return isWholeClip(duration, cut) && rightCodecs && small && slowEnough && source.rotation === 0 && source.bytes <= COPY_MAX_BYTES ? "copy" : "convert";
 }
 
 /** What to do when the browser cannot cut: a clip that already fits the card goes up as it is, and anything else is told what to do. */
