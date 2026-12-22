@@ -13,12 +13,12 @@ export default async function Page({ searchParams }: { searchParams: Promise<{ t
       {typeof token === "string" ? (
         <NewPassword token={token} />
       ) : (
-        <>
+        <div className="form auth-form">
           <h1 className="form-title">This link has expired</h1>
-          <p className="lede">
+          <p className="note">
             A reset link works once, for an hour. <Link href="/forgot-password">Get a new one</Link>
           </p>
-        </>
+        </div>
       )}
     </main>
   );

@@ -28,6 +28,22 @@ async function buyerWithCard(request: APIRequestContext, baseURL: string | undef
 
 const getCard = (request: APIRequestContext, baseURL: string | undefined, id: string) => api(request, baseURL).get(id).then((r) => r.json());
 
+test("Save and then Checkout, before the save has answered, make one card", async ({ page, baseURL }) => {
+  await signUpViaApi(page.request, baseURL);
+  await openDesign(page);
+  await nameField(page).fill("Once");
+  let creates = 0;
+  await page.route("**/api/cards", async (route) => {
+    creates++;
+    await new Promise((r) => setTimeout(r, 1000)); // a slow connection
+    await route.continue();
+  });
+  await page.getByRole("button", { name: "Save to my account" }).click();
+  await continueButton(page).click();
+  await page.waitForURL(/\/pay\/cs_test_/);
+  expect(creates).toBe(1);
+});
+
 test("design, pay at Stripe, and the webhook makes the card live", async ({ page, baseURL }) => {
   await signUpViaApi(page.request, baseURL);
   await openDesign(page);
