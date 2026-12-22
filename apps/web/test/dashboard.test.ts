@@ -33,14 +33,15 @@ describe("dashboard state", () => {
 describe("orders on the dashboard", () => {
   const order = { status: "paid" as const, amountCents: 500, currency: "cad", paidAt: new Date("2026-12-10T09:30:00Z"), createdAt: new Date("2026-12-09T09:30:00Z"), receiptUrl: "https://pay.stripe.test/r/1" };
 
-  test("money reads $5.00 CAD", () => {
-    expect(formatMoney(500, "cad")).toBe("$5.00 CAD");
+  test("money reads $8 CAD and $7 USD, and keeps the cents when there are some", () => {
+    expect(formatMoney(800, "cad")).toBe("$8 CAD");
+    expect(formatMoney(700, "usd")).toBe("$7 USD");
     expect(formatMoney(1234, "CAD")).toBe("$12.34 CAD");
   });
 
   test("a paid order shows its payment date, any other the day it was started", () => {
-    expect(orderSummary(order)).toEqual({ amount: "$5.00 CAD", status: "paid", date: order.paidAt });
-    expect(orderSummary({ ...order, status: "pending", paidAt: null })).toEqual({ amount: "$5.00 CAD", status: "awaiting payment", date: order.createdAt });
+    expect(orderSummary(order)).toEqual({ amount: "$5 CAD", status: "paid", date: order.paidAt });
+    expect(orderSummary({ ...order, status: "pending", paidAt: null })).toEqual({ amount: "$5 CAD", status: "awaiting payment", date: order.createdAt });
     expect(orderSummary({ ...order, status: "refunded" }).status).toBe("refunded");
     expect(orderSummary({ ...order, status: "expired", paidAt: null }).status).toBe("expired");
   });
