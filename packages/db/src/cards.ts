@@ -51,7 +51,6 @@ export type CardListing = {
   slug: string;
   spec: CardSpec;
   specVersion: number;
-  thumbKey: string | null;
   createdAt: Date;
   updatedAt: Date;
   orders: Prisma.OrderGetPayload<object>[];

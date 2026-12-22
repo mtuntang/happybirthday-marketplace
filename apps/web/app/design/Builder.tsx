@@ -3,6 +3,7 @@ import { CardSpec, ageLabelFor, assetPolicy, EDIT_WINDOW_DAYS, priceFor } from "
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { EditStateDTO } from "../../lib/api";
+import { formatMoney } from "../../lib/dashboard";
 import { PackPicker } from "../../components/PackPicker";
 import { CollageEditor, MediaBeats } from "./CollageEditor";
 import { LockFields } from "./LockFields";
@@ -33,8 +34,6 @@ const read = (): string | null => {
 export type BuilderCard = { id: string; spec: Draft; editState: EditStateDTO };
 
 const day = (iso: string) => iso.slice(0, 10);
-
-const money = (amountCents: number, currency: string) => `${new Intl.NumberFormat("en-CA", { style: "currency", currency }).format(amountCents / 100)} ${currency.toUpperCase()}`;
 
 type Checkout = { kind: "idle" } | { kind: "working" } | { kind: "failed"; message: string } | { kind: "live"; link: string };
 
@@ -264,7 +263,7 @@ export function Builder({ signedIn, card }: { signedIn: boolean; card: BuilderCa
               {checkout.kind === "working" ? "Opening checkout…" : "Continue to checkout"}
             </button>
             <p id="checkout-note" className="note">
-              {price ? `${money(price.amountCents, price.currency)}, paid once.` : "Paid once."} You get a permanent link to your card, and {EDIT_WINDOW_DAYS} days after you pay to edit it.
+              {price ? `${formatMoney(price.amountCents, price.currency)}, paid once.` : "Paid once."} You get a permanent link to your card, and {EDIT_WINDOW_DAYS} days after you pay to edit it.
             </p>
             {checkout.kind === "failed" && (
               <p className="field-error" role="alert">

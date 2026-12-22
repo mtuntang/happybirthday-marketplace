@@ -298,7 +298,7 @@ migrations, and the repository functions. The schema has the four Better Auth
 core models (`User`, `Session`, `Account`, `Verification`, mapped to the
 lowercase tables Better Auth expects), plus:
 
-	Card   id, slug (unique), ownerId, spec (Json), specVersion, thumbKey, timestamps
+	Card   id, slug (unique), ownerId, spec (Json), specVersion, timestamps
 	Order  id, cardId, userId, stripeSessionId (unique), amountCents,
 	       currency, status (pending|paid|expired|refunded), paidAt,
 	       editableUntil, receiptUrl, createdAt

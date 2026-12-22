@@ -85,7 +85,6 @@ model Card {
   owner       User     @relation(fields: [ownerId], references: [id], onDelete: Restrict)
   spec        Json
   specVersion Int
-  thumbKey    String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   orders      Order[]
