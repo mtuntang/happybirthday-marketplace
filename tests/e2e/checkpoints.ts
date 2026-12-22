@@ -1,6 +1,5 @@
-// The parity checkpoints, shared by the recorder (scripts/record-goldens.ts,
-// which points it at the original repos) and parity.spec.ts (which points it at
-// the new engine). One code path means both sides get identical inputs.
+// The checkpoints a card is captured at, shared by parity.spec.ts, packs.spec.ts and
+// scripts/contact-sheet.ts, so they all get identical inputs.
 import type { Browser } from "@playwright/test";
 import { advance, openDeterministic, readCanvas, type CanvasShot } from "./determinism";
 import { engineReady } from "./card";
@@ -8,7 +7,7 @@ import { unlock } from "./unlock";
 
 export interface Variant {
   name: string;
-  /** Spec fixture the new engine loads. The originals have it baked in. */
+  /** Spec fixture the engine loads. */
   spec: string;
   password: string;
 }
@@ -37,8 +36,6 @@ const BEFORE = new Date("2026-10-01T12:00:00Z");
 const AFTER = new Date("2026-10-20T12:00:00Z");
 const PARTY_SECONDS = 4;
 
-/** Under the Playwright test dir; matches `snapshotPathTemplate` in playwright.config.ts. */
-export const GOLDEN_SUBDIR = "__screenshots__/parity.spec.ts";
 export const goldenName = (v: Variant, vp: ViewportName, step: Step) => `${v.name}-${vp}-${step}.png`;
 
 /**
@@ -65,7 +62,7 @@ function pinStageFrame() {
 
 /**
  * Open `url` in a fresh context, drive it to `step`, and read the canvas.
- * `url` is the new engine with `?spec=` or an original repo's index. `spec`
+ * `url` is the engine with `?spec=`. `spec`
  * serves a card that has no fixture file at `play/fixtures/inline.json`.
  */
 export async function capture(
@@ -84,7 +81,7 @@ export async function capture(
     // a spec that exists only for this capture: `url` then points at `fixtures/inline.json`
     if (spec) await page.route("**/play/fixtures/inline.json", (route) => route.fulfill({ json: spec }));
     await openDeterministic(page, url, { start: step === "lock-after-date" ? AFTER : BEFORE });
-    await engineReady(page); // the new engine boots after fetching its spec; the originals are ready at once
+    await engineReady(page); // the engine boots after fetching its spec
     if (step === "party") {
       await unlock(page, variant.password);
       await advance(page, PARTY_SECONDS * 1000);

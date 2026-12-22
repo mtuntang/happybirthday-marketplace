@@ -253,10 +253,6 @@ and checks the current artwork against
 It captures the lock before and after the date, the party four seconds after
 unlocking and the welcome flyby at 1280×800 and 390×844.
 
-The parent folder preserves historical captures of the original sites.
-`bun run record-goldens` refreshes only those historical files. It needs Git
-and network access to fetch both revisions pinned in `scripts/record-goldens.ts`.
-
 Goldens recorded on Windows pass on Linux because the harness removes the two
 host differences that reached the canvas. It pins the audio sample rate to
 48000, since `audio.js` draws one `Math.random()` per sample and Linux runners
