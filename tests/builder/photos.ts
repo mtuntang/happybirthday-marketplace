@@ -79,10 +79,13 @@ export function makeGif(): Buffer {
 export const gifFrames = (gif: Buffer): number => gif.toString("latin1").split("\x21\xf9\x04").length - 1;
 
 /**
- * A real clip, small enough to commit. Playwright's Chromium has no H.264, so the fixtures are VP8 in WebM.
- * `clip-3s.webm` and `clip-20s.webm` came from ffmpeg's `testsrc` (160x120 at 10 fps, and 64x48 at 5 fps).
+ * A real clip, small enough to commit. Playwright's Chromium has no H.264 decoder on every machine, so the fixtures are VP8 in WebM.
+ * They came from ffmpeg's `testsrc` (`clip-3s.webm` is 160x120 at 10 fps, the others 64x48 at 5 fps, `-c:v libvpx -an`).
  */
-export const clipFile = (name: "clip-3s.webm" | "clip-20s.webm"): Buffer => readFileSync(resolve("tests/builder/fixtures", name));
+export const clipFile = (name: "clip-3s.webm" | "clip-12s.webm" | "clip-20s.webm" | "clip-70s.webm"): Buffer => readFileSync(resolve("tests/builder/fixtures", name));
+
+/** Make the page behave like a browser with no WebCodecs encoder (Firefox before 130, an insecure origin): a clip cannot be cut there. Call it before the page loads. */
+export const withoutEncoder = (page: Page) => page.addInitScript(() => delete (window as unknown as { VideoEncoder?: unknown }).VideoEncoder);
 
 /** The entries of a zip, read from its central directory the way `unzip` does, with the bytes of each. */
 export function zipEntries(zip: Buffer): { name: string; data: Buffer; crc: number }[] {

@@ -33,7 +33,8 @@ export function fitWithin(width: number, height: number, max = MAX_LONG_SIDE): {
   return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) };
 }
 
-export type Prepared = { ok: true; blob: Blob; contentType: AssetContentType } | { ok: false; message: string };
+/** A file ready to upload, or the reason it is not. `notice` is something the buyer should know about a file that went through. */
+export type Prepared = { ok: true; blob: Blob; contentType: AssetContentType; notice?: string } | { ok: false; message: string };
 
 const encode = (canvas: HTMLCanvasElement, type: string, quality?: number) => new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, quality));
 

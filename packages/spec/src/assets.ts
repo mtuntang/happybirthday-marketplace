@@ -29,10 +29,14 @@ export type AssetExt = (typeof TYPES)[AssetContentType]["ext"];
 
 export const assetPolicy = {
   contentTypes: Object.keys(TYPES) as readonly AssetContentType[],
-  /** Per kind. The server only sees bytes. The builder checks a clip's length in the browser, because nothing here can probe it. */
+  /**
+   * Per kind. The server only sees bytes. The builder checks a clip's length in the browser, because nothing here can probe it.
+   * `maxBytes` and `maxSeconds` are what is stored. A phone video may be picked up to `sourceMaxSeconds` and `sourceMaxBytes`,
+   * because the builder cuts the chosen part (at most `maxSeconds`) and uploads only that.
+   */
   limits: {
     image: { maxBytes: 5 * MB },
-    video: { maxBytes: 25 * MB, maxSeconds: 15 },
+    video: { maxBytes: 25 * MB, maxSeconds: 15, sourceMaxSeconds: 60, sourceMaxBytes: 500 * MB },
   },
   maxItemsPerCard: 24,
   /** What one account may upload in all, counted when a URL is issued: two full cards of clips. Each live card adds as much again. */

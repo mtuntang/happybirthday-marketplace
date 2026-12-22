@@ -2,13 +2,15 @@
 import { assetPolicy, checkUpload, mediaKindOf } from "@hbm/spec";
 import { useEffect, useRef, useState, type Dispatch } from "react";
 import type { Action, CollageReward } from "./draft";
-import { MAX_CLIP_MB, MAX_CLIP_SECONDS, isClip, prepareClip } from "./clips";
+import { MAX_CLIP_SECONDS, MAX_SOURCE_MB, MAX_SOURCE_MINUTES, isClip, prepareClip } from "./clips";
+import { type Cut, clipCounter, makingText } from "./clipTrim";
 import { MAX_LONG_SIDE, MAX_MB, prepareImage } from "./images";
+import { TrimPanel } from "./TrimPanel";
 import { refusalMessage, uploadMedia } from "./uploads";
 
 /** The whole loop in three beats, shown wherever the buyer meets the collage with nothing in it yet. */
 export function MediaBeats() {
-  const beats = [`Add photos and clips up to ${MAX_CLIP_SECONDS} seconds long.`, "They play the party.", "It all unlocks at the end, and they can keep it."];
+  const beats = [`Add photos and clips, and pick the best moment of a video, up to ${MAX_CLIP_SECONDS} seconds.`, "They play the party.", "It all unlocks at the end, and they can keep it."];
   return (
     <div className="media-intro">
       <h3 className="media-intro-title">Hide photos and short clips behind the party</h3>
@@ -26,13 +28,19 @@ export function MediaBeats() {
   );
 }
 
-/** A file on its way up, or the reason it did not make it. It leaves the list when it is in the collage or dismissed. */
-type Transfer = { id: number; name: string; progress: number; error?: string };
+/**
+ * A file on its way up, or the reason it did not make it. It leaves the list when it is in the collage or dismissed.
+ * `making` is 0 to 1 while a video is cut and shrunk, and `note` is something to read about a file that did go in.
+ */
+type Transfer = { id: number; name: string; progress: number; stage?: "choosing" | "making"; making?: number; error?: string; note?: string };
+
+/** A video waiting for the buyer to choose its part, and the way to hand the choice back. */
+type Pending = { id: number; file: File; duration: number; counter: string; resolve: (cut: Cut | null) => void };
 
 /**
  * Pick, shrink, upload, describe and arrange the collage's photos and clips. It needs a saved card, so the builder only shows it with one. Each file goes straight to the bucket, and only
- * then is its path added to the draft, so the card never names a file that is not there. A photo is shrunk first. A clip goes up as it is, once the browser has played it and measured it. Files go one after
- * another, which keeps the count `checkUpload` sees honest. `onRemove` is told which file to delete after the next save.
+ * then is its path added to the draft, so the card never names a file that is not there. A photo is shrunk first. A video opens the trim panel, and only the part the buyer chose is cut,
+ * shrunk and uploaded (see `clips.ts`). Files go one after another, which keeps the count `checkUpload` sees honest. `onRemove` is told which file to delete after the next save.
  */
 export function CollageEditor({
   cardId,
@@ -49,8 +57,20 @@ export function CollageEditor({
 }) {
   const { items } = reward;
   const [transfers, setTransfers] = useState<Transfer[]>([]);
-  const busy = transfers.some((t) => t.error === undefined);
+  const [pending, setPending] = useState<Pending | null>(null);
+  const busy = pending !== null || transfers.some((t) => t.error === undefined && t.note === undefined);
   useEffect(() => onBusy(busy), [busy, onBusy]);
+  const aborts = useRef(new Map<number, AbortController>());
+  const waiting = useRef<Pending | null>(null);
+  waiting.current = pending;
+  // leaving the page stops whatever is being made, and a panel left open counts as cancelled
+  useEffect(() => {
+    const running = aborts.current;
+    return () => {
+      for (const controller of running.values()) controller.abort();
+      waiting.current?.resolve(null);
+    };
+  }, []);
 
   const itemCount = useRef(items.length);
   itemCount.current = items.length;
@@ -62,10 +82,29 @@ export function CollageEditor({
     const batch = files.map((file) => ({ file, id: nextId.current++ }));
     setTransfers((all) => [...all, ...batch.map(({ file, id }) => ({ id, name: file.name, progress: 0 }))]);
     let count = itemCount.current;
+    const videos = batch.filter((b) => isClip(b.file)).length;
+    let videoIndex = 0;
     for (const { file, id } of batch) {
-      const prepared = await (isClip(file) ? prepareClip(file) : prepareImage(file));
+      let prepared;
+      if (isClip(file)) {
+        const counter = clipCounter(videoIndex++, videos);
+        const controller = new AbortController();
+        aborts.current.set(id, controller);
+        prepared = await prepareClip(file, {
+          choose: (duration) => {
+            patch(id, { stage: "choosing" });
+            return new Promise<Cut | null>((resolve) => setPending({ id, file, duration, counter, resolve: (cut) => (setPending(null), resolve(cut)) }));
+          },
+          onMaking: (making) => patch(id, { stage: "making", making }),
+          signal: controller.signal,
+        });
+        aborts.current.delete(id);
+        patch(id, { stage: undefined });
+      } else {
+        prepared = await prepareImage(file);
+      }
       if (!prepared.ok) {
-        patch(id, { error: prepared.message });
+        patch(id, "canceled" in prepared ? null : { error: prepared.message });
         continue;
       }
       const check = checkUpload({ contentType: prepared.contentType, bytes: prepared.blob.size, currentCount: count });
@@ -80,11 +119,12 @@ export function CollageEditor({
       }
       count += 1;
       dispatch({ type: "addPhoto", src: outcome.src });
-      patch(id, null);
+      patch(id, prepared.notice === undefined ? null : { progress: 1, note: prepared.notice });
     }
   }
 
   const full = items.length >= assetPolicy.maxItemsPerCard;
+  const listed = transfers.filter((t) => t.stage !== "choosing"); // the trim panel is the row for a video being chosen
   return (
     <div className="collage-editor">
       {items.length === 0 && <MediaBeats />}
@@ -103,21 +143,36 @@ export function CollageEditor({
         />
       </label>
       <p className="note">
-        {items.length}/{assetPolicy.maxItemsPerCard} photos and clips. Photos: JPEG, PNG and WebP are shrunk to {MAX_LONG_SIDE} px, and GIFs up to {MAX_MB} MB keep their animation. Clips: MP4, WebM or MOV, up to {MAX_CLIP_SECONDS} seconds and {MAX_CLIP_MB} MB.
+        {items.length}/{assetPolicy.maxItemsPerCard} photos and clips. Photos: JPEG, PNG and WebP are shrunk to {MAX_LONG_SIDE} px, and GIFs up to {MAX_MB} MB keep their animation. Videos: MP4, MOV or WebM, up to {MAX_SOURCE_MINUTES} minute and{" "}
+        {MAX_SOURCE_MB} MB. You pick up to {MAX_CLIP_SECONDS} seconds of it, and only that part is uploaded.
       </p>
 
-      {transfers.length > 0 && (
+      {pending !== null && <TrimPanel key={pending.id} file={pending.file} duration={pending.duration} counter={pending.counter} onUse={pending.resolve} onCancel={() => pending.resolve(null)} />}
+
+      {listed.length > 0 && (
         <ul className="transfers" aria-live="polite">
-          {transfers.map((t) => (
-            <li key={t.id} className={t.error ? "transfer failed" : "transfer"}>
+          {listed.map((t) => (
+            <li key={t.id} className={t.error ? "transfer failed" : t.note ? "transfer noted" : t.stage === "making" ? "transfer making" : "transfer"}>
               <span className="transfer-name">{t.name}</span>
-              {t.error ? (
+              {t.error || t.note ? (
                 <>
-                  <span className="field-error" role="alert">
-                    {t.error}
-                  </span>
+                  {t.error ? (
+                    <span className="field-error" role="alert">
+                      {t.error}
+                    </span>
+                  ) : (
+                    <span className="note">{t.note}</span>
+                  )}
                   <button type="button" className="btn" onClick={() => patch(t.id, null)}>
                     Dismiss
+                  </button>
+                </>
+              ) : t.stage === "making" ? (
+                <>
+                  <span className="note">{makingText(t.making ?? 0)}</span>
+                  <progress max={1} value={t.making ?? 0} aria-label={`Making ${t.name}`} />
+                  <button type="button" className="btn" onClick={() => aborts.current.get(t.id)?.abort()}>
+                    Cancel
                   </button>
                 </>
               ) : (

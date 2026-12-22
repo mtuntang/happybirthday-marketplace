@@ -157,6 +157,51 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
   .photo-thumb { width: 64px; height: 64px; }
 }
 
+/* ---- trim panel: choosing the moment of a video, inline in the collage editor ---- */
+.transfer.making { grid-template-columns: minmax(0, 1fr) auto; }
+.transfer.making .btn { grid-column: 2; grid-row: 1 / span 2; }
+.transfer.noted { grid-template-columns: 1fr; }
+.trim { display: grid; gap: 14px; padding: 14px; min-width: 0; background: var(--cream); box-shadow: var(--frame), inset -3px -3px 0 0 var(--lavender), inset 3px 3px 0 0 #fff; }
+.trim-title { font: var(--t-legend) / 1.6 var(--font-display); text-wrap: balance; }
+.trim-title:focus-visible { outline: 3px dashed var(--cornflower); outline-offset: 4px; }
+.trim-counter { font: 10px / 1.4 var(--font-display); color: var(--ink-soft); }
+.trim-file { overflow-wrap: anywhere; }
+.trim-stage { position: relative; display: grid; background: var(--ink); box-shadow: var(--frame); min-height: 120px; }
+.trim-stage video { display: block; width: 100%; max-height: min(52vh, 420px); object-fit: contain; background: var(--ink); }
+.trim-sound, .trim-play { position: absolute; bottom: 8px; }
+.trim-sound { right: 8px; }
+.trim-play { left: 8px; }
+.trim-range { font: 600 22px / 1.2 var(--font-body); text-align: center; }
+.trim-lengths, .trim-nudges { display: flex; flex-wrap: wrap; gap: 10px; }
+.trim-lengths .btn { flex: 1 1 84px; min-height: 44px; }
+.trim .trim-lengths .btn { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; } /* the phone rule for .builder .btn would put the two lines side by side */
+.trim-len { display: block; white-space: nowrap; }
+.trim-rec { display: block; margin-top: 4px; font: 600 12px / 1 var(--font-body); }
+.trim-strip { position: relative; display: flex; height: 64px; overflow: hidden; background: var(--ink); box-shadow: var(--frame); touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: pointer; }
+.trim-frame { flex: 1 1 0; min-width: 0; background: var(--ice) center / cover no-repeat; border-right: 1px solid var(--ink); }
+/* The box over the chosen part. Everything outside it is dimmed by its own huge shadow, which the strip clips. */
+.trim-window { position: absolute; top: 0; bottom: 0; left: min(calc(var(--trim-start) * 1%), calc(100% - 44px)); width: max(calc(var(--trim-length) * 1%), 44px); box-sizing: border-box; border: 4px solid var(--butter); box-shadow: 0 0 0 100vmax rgba(36, 28, 58, 0.62), inset 0 0 0 2px var(--ink); cursor: grab; }
+.trim-window:focus-visible { outline: 3px dashed var(--cornflower); outline-offset: -9px; }
+.trim-axis { display: flex; justify-content: space-between; margin-top: -8px; font-size: 13px; color: var(--ink-soft); }
+.trim-hint { text-align: center; margin-top: -4px; }
+.trim-nudges { justify-content: center; }
+.trim-nudges .btn { flex: 1 1 120px; max-width: 200px; min-height: 44px; }
+.trim-actions { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; }
+.trim .btn { min-height: 44px; min-width: 44px; }
+.trim .trim-cancel { background: transparent; box-shadow: none; text-decoration: underline; text-underline-offset: 4px; }
+.trim .trim-cancel:hover { background: var(--ice); }
+/* On a phone the card preview is pinned to the top. It lets go while a moment is chosen, so the video, the strip and the button fit on one screen. */
+.trim { scroll-margin-block: 12px; }
+@media (max-width: 899px) {
+  .page.builder:has(.trim) .preview { position: static; }
+  .trim-actions { position: sticky; bottom: 0; z-index: 1; margin: 0 -10px -10px; padding: 10px; background: var(--cream); }
+  .trim-stage video { max-height: min(34dvh, 320px); }
+}
+@media (max-width: 560px) {
+  .trim { padding: 10px; }
+  .trim-lengths .btn { flex-basis: 0; padding-inline: 4px; }
+}
+
 /* Phones: a finger needs 44 x 44 CSS px (WCAG 2.5.5; Apple HIG). The radio and checkbox are 18 px, so their label is the target. */
 @media (max-width: 560px) {
   .builder .btn, .builder .choice label, .builder .photo-wide { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
