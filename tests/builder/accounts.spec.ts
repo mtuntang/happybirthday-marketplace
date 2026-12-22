@@ -217,7 +217,7 @@ test("while the window is open the builder keeps saving, and the dashboard shows
 
   await openDesign(page, `/design?card=${card.id}`);
   await expect(nameField(page)).toBeEnabled();
-  await expect(page.getByText(/You can edit this card until \d{4}-\d{2}-\d{2}/)).toBeVisible();
+  await expect(page.getByText(/You can edit this card until \w{3}\.? \d+, \d{4}.*UTC/)).toBeVisible();
   const opened = nextAutosave(page, card.id);
   await nameField(page).fill("Opened");
   await opened();
@@ -225,9 +225,23 @@ test("while the window is open the builder keeps saving, and the dashboard shows
 
   await page.goto("/dashboard");
   const row = page.locator(".card-row");
-  await expect(row).toContainText(/editable until \d{4}-\d{2}-\d{2}/);
+  await expect(row).toContainText(/editable until \w{3}\.? \d+, \d{4}.*UTC/);
   await expect(row.getByRole("link", { name: `/c/${card.slug}` })).toBeVisible();
   await row.getByRole("button", { name: "Copy link" }).click();
   await expect(row.getByRole("button", { name: "Copied" })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${new URL(baseURL!).origin}/c/${card.slug}`);
+});
+
+test.describe("a buyer in Vancouver", () => {
+  test.use({ timezoneId: "America/Vancouver" });
+
+  test("sees the edit deadline on their own clock", async ({ page, baseURL }) => {
+    await signUpViaApi(page.request, baseURL);
+    const card = await createCard(page.request, baseURL, specFor("Zone"));
+    seed("pay", card.id, 0);
+    const { editState } = await api(page.request, baseURL).get(card.id).then((r) => r.json());
+    const day = new Intl.DateTimeFormat("en-US", { timeZone: "America/Vancouver", day: "numeric" }).format(new Date(editState.until));
+    await page.goto("/dashboard");
+    await expect(page.locator(".card-state")).toHaveText(new RegExp(`editable until \\w{3}\\.? ${day}, \\d{4}.*(PST|PDT|MST)`));
+  });
 });

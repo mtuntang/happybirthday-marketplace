@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { EditStateDTO } from "../../lib/api";
 import { formatMoney } from "../../lib/dashboard";
+import { LocalTime } from "../../components/LocalTime";
 import { PackPicker } from "../../components/PackPicker";
 import { CollageEditor, MediaBeats } from "./CollageEditor";
 import { LockFields } from "./LockFields";
@@ -32,8 +33,6 @@ const read = (): string | null => {
 
 /** A card the server loaded for `/design?card=<id>`. Its spec is the source, so `localStorage` is not read. */
 export type BuilderCard = { id: string; spec: Draft; editState: EditStateDTO };
-
-const day = (iso: string) => iso.slice(0, 10);
 
 type Checkout = { kind: "idle" } | { kind: "working" } | { kind: "failed"; message: string } | { kind: "live"; link: string };
 
@@ -321,7 +320,7 @@ function AccountBar({ signedIn, card, cardId, status, canSave, onSave }: { signe
       <p className={`save-status ${status.kind}`} role="status">
         {statusText(status)}
       </p>
-      {card?.editState.kind === "open" && status.kind !== "closed" && <p className="note">You can edit this card until {day(card.editState.until)}.</p>}
+      {card?.editState.kind === "open" && status.kind !== "closed" && <p className="note">You can edit this card until <LocalTime iso={card.editState.until} time />.</p>}
     </div>
   );
 }
