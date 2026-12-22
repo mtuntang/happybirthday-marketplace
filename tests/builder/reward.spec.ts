@@ -22,17 +22,17 @@ test("Photos & videos opens the real reward with the sample photos and the typed
 
   await expect(preview(page).locator("#collage")).toBeVisible();
   await expect(preview(page).locator("#collage-title")).toHaveText("Happy Birthday, Mia ♥");
-  await expect(preview(page).locator(".polaroid")).toHaveCount(5);
-  // The first is the clip: a <video> in the engine's own polaroid. Playwright's Chromium has no H.264, so playback is checked in Chrome (see the PR).
+  await expect(preview(page).locator(".polaroid")).toHaveCount(4);
+  // The second is the clip: a <video> in the engine's own frame. Playwright's Chromium has no H.264, so playback is checked in Chrome (see the PR).
   const clip = preview(page).locator(".polaroid.is-clip video");
   await expect(clip).toHaveCount(1);
   await expect(clip).toHaveAttribute("src", "/sample/candles.mp4");
   await expect(clip).toHaveAttribute("aria-label", "Blowing on trick candles that will not go out, and laughing");
-  expect(await preview(page).locator(".polaroid").first().evaluate((el) => el.classList.contains("is-clip"))).toBe(true);
+  expect(await preview(page).locator(".polaroid").nth(1).evaluate((el) => el.classList.contains("is-clip"))).toBe(true);
   const photos = preview(page).locator(".polaroid img");
-  await expect(photos).toHaveCount(4);
-  await expect.poll(() => photos.evaluateAll((imgs) => imgs.map((img) => (img as HTMLImageElement).naturalWidth > 0))).toEqual([true, true, true, true]);
-  expect(await photos.evaluateAll((imgs) => imgs.map((img) => (img as HTMLImageElement).getAttribute("src")))).toEqual(["dog", "beach", "noodles", "cake"].map((n) => `/sample/${n}.webp`));
+  await expect(photos).toHaveCount(3);
+  await expect.poll(() => photos.evaluateAll((imgs) => imgs.map((img) => (img as HTMLImageElement).naturalWidth > 0))).toEqual([true, true, true]);
+  expect(await photos.evaluateAll((imgs) => imgs.map((img) => (img as HTMLImageElement).getAttribute("src")))).toEqual(["dog", "beach", "noodles"].map((n) => `/sample/${n}.webp`));
   await expect(pressed(page, "Reward")).toHaveAttribute("aria-pressed", "true");
 
   // Nothing was earned: the goal count is the engine's own, and the unlock never ran.
@@ -58,19 +58,33 @@ test("Letter shows a short sample letter, and choosing it again opens it again",
   await expect.poll(() => rewardOpen(page)).toBe(true);
 });
 
-test("changing the scenery or the name shows the party again, and the switch goes both ways", async ({ page }) => {
+test("the demo stays on its screen and device when the card changes, and the switch goes both ways", async ({ page }) => {
   await landing(page);
+  const device = page.getByRole("group", { name: "Preview on" });
+  await device.getByRole("button", { name: "Phone" }).click();
   await choice(page, "Photos & videos").click();
   await expect(preview(page).locator("#collage")).toBeVisible();
 
-  await page.getByRole("group", { name: "Scenery", exact: true }).locator("label.pack", { hasText: "Snowy night" }).click();
-  await expect.poll(() => readEngine(page, () => (window as unknown as { HB: { pack: { scenery: { id: string } } } }).HB.pack.scenery.id, null)).toBe("snowy-night");
-  await expect.poll(() => rewardOpen(page)).toBe(false);
-  await expect(pressed(page, "Party")).toHaveAttribute("aria-pressed", "true");
-
-  await pressed(page, "Reward").click();
-  await expect.poll(() => rewardOpen(page)).toBe(true);
-  await expect(pressed(page, "Reward")).toHaveAttribute("aria-pressed", "true");
+  // Every frame from here on: the card on screen must never be one without its reward open.
+  await page.evaluate(() => {
+    const w = window as unknown as { partySeen: number };
+    w.partySeen = 0;
+    const look = () => {
+      const card = document.querySelector<HTMLIFrameElement>("iframe[title='Live card preview']")?.contentDocument;
+      if (card?.getElementById("collage") && !card.querySelector("#collage[open]")) w.partySeen++;
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  const shows = (kind: string, id: string) => expect.poll(() => readEngine(page, (k) => (window as unknown as { HB: { pack: Record<string, { id: string }> } }).HB.pack[k]?.id, kind)).toBe(id);
+  for (const [group, label, kind, id] of [["Scenery", "Snowy night", "scenery", "snowy-night"], ["Occasion", "Christmas", "occasion", "christmas"], ["Character", "Cat", "character", "cat"]] as const) {
+    await page.getByRole("group", { name: group, exact: true }).locator("label.pack", { hasText: label }).click();
+    await shows(kind, id);
+    expect(await rewardOpen(page)).toBe(true);
+    await expect(pressed(page, "Reward")).toHaveAttribute("aria-pressed", "true");
+    await expect(device.getByRole("button", { name: "Phone" })).toHaveAttribute("aria-pressed", "true");
+  }
+  expect(await page.evaluate(() => (window as unknown as { partySeen: number }).partySeen)).toBe(0);
   await preview(page).getByRole("button", { name: "Close" }).click(); // closed inside the game: the switch follows
   await expect(pressed(page, "Party")).toHaveAttribute("aria-pressed", "true");
   await pressed(page, "Reward").click();
@@ -82,8 +96,13 @@ test("changing the scenery or the name shows the party again, and the switch goe
   await expect.poll(() => rewardOpen(page)).toBe(true);
   await page.getByLabel("Their name").fill("Zed");
   await expect.poll(() => readEngine(page, () => (window as unknown as { HB: { params: { name: string } } }).HB.params.name, null)).toBe("Zed");
+  expect(await rewardOpen(page)).toBe(true);
+
+  await pressed(page, "Party").click(); // and a card on its party stays there
   await expect.poll(() => rewardOpen(page)).toBe(false);
-  await expect(pressed(page, "Party")).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("group", { name: "Scenery", exact: true }).locator("label.pack", { hasText: "Beach sunset" }).click();
+  await shows("scenery", "beach-sunset");
+  expect(await rewardOpen(page)).toBe(false);
 });
 
 test("choosing with the keyboard leaves focus and scroll where they were", async ({ page }) => {
@@ -106,7 +125,7 @@ test("the sample never reaches the /design link, a draft or any request that sav
   await landing(page);
   await page.getByLabel("Their name").fill("Mia");
   await choice(page, "Photos & videos").click();
-  await expect(preview(page).locator(".polaroid")).toHaveCount(5);
+  await expect(preview(page).locator(".polaroid")).toHaveCount(4);
   await choice(page, "Letter").click();
   await expect(preview(page).locator("#reward-letter p").first()).toBeVisible();
 
