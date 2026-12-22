@@ -33,6 +33,7 @@ test("a forgotten password is reset by an emailed link that works once and signs
 
   await page.goto("/sign-in");
   await page.getByRole("link", { name: "Forgot your password?" }).click();
+  await expect(page).toHaveURL(/\/forgot-password$/); // the page before it has an Email box too
   await page.getByLabel("Email").fill(email);
   await page.getByRole("button", { name: "Email me a link" }).click();
   await expect(page.getByRole("status")).toContainText("a link is on its way");
