@@ -114,6 +114,9 @@ window.HB = window.HB || {};
   ];
   const FOUND = [{ freq: 784, dur: 0.07, type: "triangle", vol: 0.1 }, { freq: 1175, dur: 0.1, type: "triangle", vol: 0.1, at: 0.07 }];
 
+  // the six nodes of the constellation heart, relative to its top-left corner (9x8)
+  const HEART_NODES = [[0, 2], [2, 0], [4, 2], [6, 0], [8, 2], [4, 7]];
+
   /* Per-occasion dressing. Pure data: the code below reads it, never branches on ids.
      colours: sky[4] dark->light, far/near hills (+ rim = lit top edge), gnd/gnd2 play ground
      (+ gndRim), shadow under the character, glint (specks), wire, star (cream) / starDim (butter),
@@ -121,7 +124,12 @@ window.HB = window.HB || {};
      decor: "bunting" | "lights" | "fairy"; bulbs colour the lights; glow = warm window spill;
      pineStar = a gold star on some pines; hearts = pink hearts among the stars;
      wonder = one brighter gold star of wonder; constellation = a tiny heart drawn in stars.
-     ambient: list of { kind: snow|confetti, per: LW/per far, nearPer: LW/nearPer in front }. */
+     ambient: list of { kind: snow|confetti, per: LW/per far, nearPer: LW/nearPer in front }.
+     life: the sky above the village, drawn live for every occasion (see skyLife). Colour names are the
+     mood's own or palette keys. `shooting` { every: [min, max] s, tail: colours head->end, pair: a second star
+     falls beside the first, tail2 }, `clouds` [rim, body, under], `smoke` { puffs, rise px, colours } from each
+     cottage chimney, and the optional extras: `fireworks` { every, colors, radius } and
+     `heartChase` (the constellation heart twinkles node by node). */
   const winter = {
     sky0: "#151d49", sky1: "#222e66", sky2: "#384884", sky3: "#576da9",
     far: "#2b3970", farRim: "#91bced", near: "#4665a1", nearRim: "#b5dfff",
@@ -133,16 +141,20 @@ window.HB = window.HB || {};
       colors: winter,
       decor: "lights", bulbs: ["R", "Y", "G", "S", "p"], glow: false, pineStar: false, hearts: 0,
       ambient: [{ kind: "snow", colors: ["snow", "W"], per: 15, nearPer: 55 }],
+      life: { shooting: { every: [10, 20], tail: ["star", "starDim", "halo"] }, clouds: ["farRim", "halo", "sky3"], smoke: { puffs: 4, rise: 11, colors: ["u", "v"] } },
     },
     birthday: { // a bright little party under the moon: bunting, confetti
       colors: { ...winter, sky0: "#142354", sky1: "#273e82", sky2: "#3260a9", sky3: "#5395cb", far: "#335197", near: "#567fc1" },
       decor: "bunting", bulbs: ["p", "Y", "S", "G", "O", "R"], glow: false, pineStar: false, hearts: 0,
       ambient: [{ kind: "snow", colors: ["snow"], per: 17 }, { kind: "confetti", colors: ["Y", "p", "S", "G", "O", "R"], per: 15, nearPer: 70 }],
+      life: { shooting: { every: [10, 20], tail: ["star", "starDim", "halo"] }, clouds: ["farRim", "halo", "sky3"], smoke: { puffs: 4, rise: 11, colors: ["u", "v"] },
+        fireworks: { every: [3, 6], colors: ["Y", "p", "W", "G", "O", "R"], radius: [9, 12] } },
     },
     christmas: { // cozy: string lights, warm windows, gold-starred pines, quiet snow
       colors: { ...winter, sky0: "#101b40", sky1: "#182e5c", sky2: "#20547c", sky3: "#397f9c", far: "#26436b", near: "#446c95" },
       decor: "lights", bulbs: ["R", "Y", "G", "R", "Y", "G"], glow: true, pineStar: true, hearts: 0, wonder: true,
       ambient: [{ kind: "snow", colors: ["snow", "snow", "W"], per: 16, nearPer: 60 }],
+      life: { shooting: { every: [10, 20], tail: ["star", "starDim", "halo"] }, clouds: ["farRim", "halo", "far"], smoke: { puffs: 5, rise: 14, colors: ["u", "v"] } },
     },
     anniversary: { // violet night with fairy lights and hearts
       colors: { ...winter, sky0: "#241745", sky1: "#392569", sky2: "#59418b", sky3: "#9961a7", far: "#493570", near: "#7262a2", gnd: "#b1b5f3", gnd2: "#959bde", starLine: "#ab96db", heart: "#ff86ad" },
@@ -150,12 +162,172 @@ window.HB = window.HB || {};
       ambient: [
         { kind: "snow", colors: ["snow", "W"], per: 16, nearPer: 66 },
       ],
+      life: { shooting: { every: [10, 20], tail: ["star", "starDim", "halo"], pair: true, tail2: ["W", "heart", "starLine"] }, clouds: ["starLine", "near", "sky3"],
+        smoke: { puffs: 4, rise: 12, colors: ["u", "v"] }, heartChase: true },
     },
   };
 
   const key = (mood, name) => `sn-${mood}-${name}`;
   const PALETTE = { u: "#dfe2f6", v: "#aab0e0", e: "#21627a", "sn-print": "#4a68ad", "sn-wonder": "#ffe590" }; // sprite keys; the ramps below are per mood
   for (const [id, m] of Object.entries(MOODS)) for (const [name, hex] of Object.entries(m.colors)) PALETTE[key(id, name)] = hex;
+
+  /* ---- THE SKY ABOVE THE VILLAGE: the night is never a still picture. Thin clouds drift past the moon, a
+     shooting star falls every 10-20 s, and smoke curls up from the cottage chimneys, for every occasion. What an
+     occasion adds is data (mood.life): far-off fireworks, a second shooting star
+     and a heart of stars that twinkles node by node. All of it runs on the clock and a seeded stream (so a
+     card plays the same way twice), is drawn behind the party, and never takes a tap. Anything that crosses
+     the sky steps aside while the flyby is on screen, and the whole sky is a still frame under REDUCED.
+     Counts follow how much sky there is: a phone's tall sky gets more clouds than a desktop's short one.
+     `G` is the scenery's geometry (moon, chimneys, the heart, boxes to keep clear); layout() keeps it current. ---- */
+  function skyLife(env, life, col, G) {
+    const { REDUCED, dot } = env;
+    const LIMIT = 44; // the far ridge starts near here: the sky layer stops above it
+    // the wire and the flags hang across the top: whatever flies behind them is hidden there
+    const put = (ctx, x, y, c) => {
+      x = Math.round(x); y = Math.round(y);
+      const w = G.wireY(x);
+      if (y < LIMIT && !(y >= w && y <= w + 3)) dot(ctx, x, y, c);
+    };
+    let jet = null; // while the flyby is on screen: the row it flies on
+    env.on("flyby", (e) => { jet = e.phase === "exit" ? null : { y: e.y }; });
+    const clash = (y) => jet !== null && Math.abs(jet.y - y) < 22;
+
+    /* an endless list of events at seeded, spaced-out times: `at(t)` is the latest one that has begun */
+    function timeline(seed, [lo, hi], first, make) {
+      const rnd = env.seeded(seed), ev = [{ t0: first, ...make(rnd) }];
+      return (t) => {
+        while (ev[ev.length - 1].t0 <= t) ev.push({ t0: ev[ev.length - 1].t0 + lo + rnd() * (hi - lo), ...make(rnd) });
+        let i = ev.length - 2;
+        while (i >= 0 && ev[i].t0 > t) i--;
+        return i >= 0 ? ev[i] : null;
+      };
+    }
+    const shotAt = life.shooting && timeline(7101, life.shooting.every, 5, (r) => ({ u: 0.12 + 0.46 * r(), v: r(), dir: r() < 0.5 ? -1 : 1 }));
+    const boomAt = life.fireworks && timeline(7211, life.fireworks.every, 2, (r) => ({ u: r(), v: r(), hue: r(), size: r(), spin: r() }));
+
+    // cloud: [start across, row (a sky row 0-1, or a row beside the moon), length, drift px/s]
+    const CLOUDS = [
+      { u: 0.66, moon: 2, len: 34, speed: 3.4 }, { u: 0.12, moon: 10, len: 26, speed: 2.2 },
+      { u: 0.10, v: 0.18, len: 30, speed: 1.5 }, { u: 0.55, v: 0.40, len: 36, speed: 2.6 }, { u: 0.82, v: 0.08, len: 24, speed: 1.9 },
+      { u: 0.30, v: 0.62, len: 28, speed: 1.2 }, { u: 0.70, v: 0.30, len: 30, speed: 2.9 }, { u: 0.40, v: 0.85, len: 32, speed: 1.7 },
+    ];
+    const [cRim, cBody, cUnder] = (life.clouds || []).map(col);
+
+    /* a shooting star's straight path, or null when it would cross the moon, the heart or the star of wonder */
+    function path(ev, spread) {
+      const LW = env.LW, top = -env.SKY + 2, moon = G.moon;
+      const x0 = ev.u * LW, y0 = top + 2 + ev.v * (26 - top - 2);
+      let run = ev.dir * 34;
+      if (run > 0) run = Math.min(run, Math.max(8, moon.x - 8 - x0)); // heading for the moon: fall short of it
+      const dx = run, dy = Math.abs(run) * 0.55;
+      for (let k = 0; k <= 8; k++) {
+        const x = x0 + (dx * k) / 8, y = y0 + (dy * k) / 8;
+        if (G.avoid.some((a) => x >= a[0] - spread && x <= a[2] + spread && y >= a[1] - spread && y <= a[3] + spread)) return null;
+      }
+      return { x0, y0, dx, dy };
+    }
+    const FALL = 0.9; // seconds a star takes to fall
+    function shoot(ctx, ev, now, o, tail) {
+      const age = now - ev.t0 - o.delay;
+      if (age < 0 || age > FALL) return;
+      const pa = path(ev, o.spread);
+      if (!pa || clash(pa.y0 + pa.dy / 2)) return;
+      const p = age / FALL, L = Math.hypot(pa.dx, pa.dy), ux = pa.dx / L, uy = pa.dy / L;
+      const hx = pa.x0 + o.dx + pa.dx * p, hy = pa.y0 + o.dy + pa.dy * p;
+      const n = Math.round(o.tail * (1 - 0.7 * Math.max(0, (p - 0.7) / 0.3)));
+      put(ctx, hx, hy, "W");
+      for (let i = 1; i <= n; i++) {
+        if (i > 6 && i % 2) continue; // the far end of the tail is a dotted line
+        put(ctx, hx - ux * i, hy - uy * i, i < 2 ? "W" : tail[i < 5 ? 0 : i < 8 ? 1 : 2]);
+      }
+    }
+
+    /* a far-off firework: a spark climbs, bursts in a ring that opens, sags and goes out */
+    function boom(ctx, ev, now) {
+      const f = life.fireworks, age = now - ev.t0;
+      if (age > 2.2) return;
+      const LW = env.LW, top = -env.SKY + 2, moon = G.moon;
+      const R = Math.round(f.radius[0] + ev.size * (f.radius[1] - f.radius[0]));
+      // rows 27-36 on a short sky; on a tall one the rows above the flags as well
+      const upper = Math.max(0, -4 - (top + R + 2)), yy = ev.v * (upper + 9);
+      const y = yy < upper ? top + R + 2 + yy : 27 + (yy - upper);
+      let x = R + 2 + ev.u * (LW - 2 * R - 4);
+      if (Math.hypot(x - moon.x - 6, y - moon.y - 6) < R + 14) x = LW - x;
+      if (Math.hypot(x - moon.x - 6, y - moon.y - 6) < R + 14) return;
+      const c = col(f.colors[Math.floor(ev.hue * f.colors.length)]);
+      if (age < 0.45) { // the spark
+        const sy = y + (1 - age / 0.45) * 16;
+        put(ctx, x, sy, "W"); put(ctx, x, sy + 2, col("starDim")); put(ctx, x, sy + 3, col("halo"));
+        return;
+      }
+      const b = age - 0.45, open = Math.min(1, b / 0.5), r = R * (1 - (1 - open) * (1 - open)), sag = Math.max(0, b - 0.5) ** 2 * 7;
+      if (b < 0.7) { // the burst lights the sky around it: a flat disc, one step fainter as it opens
+        ctx.save();
+        ctx.globalAlpha = b < 0.2 ? 0.3 : b < 0.45 ? 0.2 : 0.1;
+        const g = Math.round(r) + 2;
+        for (let gy = -g; gy <= g; gy++) for (let gx = -g; gx <= g; gx++) if (gx * gx + gy * gy <= g * g) put(ctx, x + gx, y + gy, c);
+        ctx.restore();
+      }
+      if (b < 0.25) for (let gy = -2; gy <= 2; gy++) for (let gx = -2; gx <= 2; gx++) if (Math.abs(gx) + Math.abs(gy) <= 2) put(ctx, x + gx, y + gy, "W");
+      const rays = 12, fading = b > 1.3;
+      for (let k = 0; k < rays; k++) {
+        if (fading && (k + Math.floor(b * 10)) % 2) continue; // going out: the sparks blink, still in colour
+        const a = (k / rays) * Math.PI * 2 + ev.spin, dx = Math.cos(a), dy = Math.sin(a);
+        const hx = Math.round(x + dx * r), hy = Math.round(y + dy * r + sag);
+        put(ctx, hx, hy, open < 1 ? "W" : c); // a fat spark at the tip, white-hot while it flies
+        if (!fading) { put(ctx, hx + 1, hy, c); put(ctx, hx, hy + 1, c); put(ctx, hx + 1, hy + 1, c); }
+        put(ctx, x + dx * r * 0.7, y + dy * r * 0.7 + sag, c); // its tail
+        if (!fading) put(ctx, x + dx * r * 0.45, y + dy * r * 0.45 + sag, c);
+      }
+    }
+
+    return function drawSky(ctx, t) {
+      const LW = env.LW, SKY = env.SKY, moon = G.moon, clock = REDUCED ? 0 : t;
+      if (!REDUCED) { // what crosses the sky: nothing, in a still frame
+        if (boomAt) { const ev = boomAt(t); if (ev) boom(ctx, ev, t); }
+        if (shotAt) {
+          const ev = shotAt(t), s = life.shooting;
+          if (ev) {
+            shoot(ctx, ev, t, { delay: 0, dx: 0, dy: 0, tail: 10, spread: s.pair ? 10 : 2 }, s.tail.map(col));
+            if (s.pair) shoot(ctx, ev, t, { delay: 0.14, dx: 8, dy: -3, tail: 8, spread: 10 }, s.tail2.map(col));
+          }
+        }
+      }
+      // clouds: two thin ones go past the moon, more drift over the rest of a tall sky
+      const top = -SKY + 2, free = Math.min(CLOUDS.length - 2, 1 + Math.round(SKY / 26));
+      for (let i = 0; i < 2 + free; i++) {
+        const c = CLOUDS[i], y = Math.round(c.moon !== undefined ? moon.y + c.moon : top + 4 + c.v * (34 - top - 4));
+        const span = LW + c.len * 2, x = Math.round((((c.u * LW + clock * c.speed) % span) + span) % span) - c.len;
+        const putc = (px, py, c2) => { if (!G.keep.some((a) => px >= a[0] && px <= a[2] && py >= a[1] && py <= a[3])) put(ctx, px, py, c2); }; // a cloud goes behind the heart and the star of wonder
+        for (let k = 0; k < c.len; k++) { // a low swell: one row at the ends, two above, three at the crown; the top pixel catches the moon
+          const rise = k < c.len * 0.18 || k >= c.len * 0.82 ? 0 : k >= c.len * 0.38 && k < c.len * 0.62 ? 2 : 1;
+          for (let h = 0; h <= rise; h++) putc(x + k, y - h, h === rise ? cRim : cBody);
+          if (k >= 3 && k < c.len - 5 && k % 2) putc(x + k, y + 1, cUnder);
+        }
+      }
+      // the heart of stars twinkles node by node
+      if (life.heartChase && G.heart && !REDUCED) {
+        const N = HEART_NODES, k = Math.floor(clock * 2.4) % (N.length + 2), hx = G.heart.x, hy = G.heart.y;
+        if (k > 0 && k <= N.length) dot(ctx, hx + N[k - 1][0], hy + N[k - 1][1], col("starDim"));
+        if (k < N.length) {
+          const [nx, ny] = N[k];
+          for (const [ax, ay] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) dot(ctx, hx + nx + ax, hy + ny + ay, col("star"));
+        }
+      }
+      // smoke curling up from every chimney, drifting the way the wind leans
+      const sm = life.smoke, [s0, s1] = sm.colors.map(col);
+      for (const ch of G.chimneys) {
+        for (let i = 0; i < sm.puffs; i++) {
+          const u = (((clock * 0.3 + i / sm.puffs + ch.x * 0.37) % 1) + 1) % 1;
+          if (u > 0.9 && i % 2) continue;
+          const x = Math.round(ch.x + u * 3 + Math.sin(clock * 1.3 + i * 2.1 + ch.x) * 1.5 * u), y = Math.round(ch.y - u * sm.rise);
+          dot(ctx, x, y, u < 0.5 ? s0 : s1);
+          if (u < 0.5) { dot(ctx, x + 1, y, s0); dot(ctx, x, y + 1, s0); dot(ctx, x + 1, y + 1, s1); } // a fat puff that thins as it climbs
+          else if (u < 0.75) dot(ctx, x + 1, y, s1);
+        }
+      }
+    };
+  }
 
   HB.packs.sceneries["snowy-night"] = {
     id: "snowy-night",
@@ -200,6 +372,8 @@ window.HB = window.HB || {};
 
       let parts = [], stars = [], extras = [], bulbs = [];
       const moon = { x: 0, y: 20 };
+      const G = { moon, chimneys: [], heart: null, keep: [], avoid: [], wireY: (x) => wireY(x) }; // what the sky layer needs to know about the scenery
+      const drawSky = skyLife(env, M.life, col, G);
       let moonClicks = 0, moonCool = false;
       let breathT = 2 + rand(0, 2), breathP = 3.5 + rand(0, 2), lastCrunch = -1;
       const rims = []; // snow settling round what dropped: { x, w, t }
@@ -247,13 +421,20 @@ window.HB = window.HB || {};
       }
       /* a tiny heart drawn in stars: six nodes joined by a faint thread */
       function drawHeart(ctx, ox, oy) {
-        const N = [[0, 2], [2, 0], [4, 2], [6, 0], [8, 2], [4, 7]];
+        const N = HEART_NODES;
         for (let k = 0; k < N.length; k++) {
           const a = N[k], b = N[(k + 1) % N.length], n = Math.max(Math.abs(b[0] - a[0]), Math.abs(b[1] - a[1]));
           for (let i = 1; i < n; i++) dot(ctx, ox + Math.round(a[0] + ((b[0] - a[0]) * i) / n), oy + Math.round(a[1] + ((b[1] - a[1]) * i) / n), C("starLine"));
         }
         for (const [nx, ny] of N) dot(ctx, ox + nx, oy + ny, C("star"));
         for (const [nx, ny] of [[2, 0], [6, 0]]) { dot(ctx, ox + nx - 1, oy + ny, C("starDim")); dot(ctx, ox + nx + 1, oy + ny, C("starDim")); }
+      }
+
+      const farY = (x) => Math.round(72 + 4 * Math.sin(x * 0.045 + 0.5) + 2 * Math.sin(x * 0.11));
+      /* where the cottages stand on the far hills: the baked ones and the chimneys' smoke both read this */
+      function cottageSpots() {
+        const tableEdge = env.table ? env.table.x - 4 : env.LW;
+        return [0.4, 0.62, 0.87].map((f, i) => Math.round(env.LW * f + (i - 1) * 3)).filter((hx) => hx + 4 < tableEdge);
       }
 
       function wireY(x) {
@@ -302,6 +483,13 @@ window.HB = window.HB || {};
           stars.push({ x: Math.floor(r() * LW), y: -1 - Math.floor(r() * SKY), size: i % 9 ? 1 : 3, tw: true, ph: r() * 6 });
         }
         for (const e of extras) if (e.size) stars.push(e);
+
+        // what the sky layer steers clear of, and where it starts: the moon, the heart, the star of wonder, the chimneys
+        G.keep = keepOut;
+        G.avoid = keepOut.concat([[moon.x - 6, moon.y - 6, moon.x + 16, moon.y + 16]]);
+        const heart = extras.find((e) => !e.size);
+        G.heart = heart ? { x: heart.x, y: heart.y } : null;
+        G.chimneys = cottageSpots().map((hx) => ({ x: hx + 3, y: farY(hx + 4) - 7 }));
 
         makeBulbs();
       }
@@ -368,14 +556,10 @@ window.HB = window.HB || {};
 
         // far hills: a dark silhouette with a thin moonlit rim. Cottages and pines sit on it, behind the
         // horizon, clear of the tree (left) and the table (right).
-        const farY = (x) => Math.round(72 + 4 * Math.sin(x * 0.045 + 0.5) + 2 * Math.sin(x * 0.11));
         for (let x = 0; x < LW; x++) for (let y = farY(x); y < GROUND; y++) dot(b, x, y, y === farY(x) ? C("farRim") : C("far"));
         // The taller cakes reach the ridge. Leave their candles a clear sky.
         const tableEdge = env.table ? env.table.x - 4 : LW;
-        const cottages = [0.4, 0.62, 0.87];
-        cottages.forEach((f, i) => {
-          const hx = Math.round(LW * f + (i - 1) * 3);
-          if (hx + 4 >= tableEdge) return;
+        cottageSpots().forEach((hx) => {
           draw(b, COTTAGE, hx - 4, farY(hx + 4) - 7);
           if (M.glow) { // warm light spilling onto the snow below the door
             const cy = farY(hx + 4) - 7;
@@ -460,6 +644,7 @@ window.HB = window.HB || {};
           if (d > 10 && d < 12 && x < 3 && (x + y) % 2 === 0) dot(ctx, mx + x, my + y, C("halo"));
         }
         draw(ctx, MOON, mx - 9, my - 9);
+        drawSky(ctx, t);
         if (moonCool) draw(ctx, NIGHTCAP, mx - 7, my - 12);
         for (const p of parts) if (!p.near) particle(ctx, p, t);
       }
