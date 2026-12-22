@@ -175,38 +175,45 @@ window.HB = window.HB || {};
   // Five staggered lights leave the moon, sun and edges of the sky clear.
   const SLOTS = [[0.46, 4], [0.32, 10], [0.60, 10], [0.18, 17], [0.74, 17]];
   const LANTERN_GOAL = SLOTS.length;
-  const BAYER = [[0, 8, 2, 10], [12, 4, 14, 6], [3, 11, 1, 9], [15, 7, 13, 5]];
 
   function loveLanterns(env) {
     const { REDUCED, draw, dot, clamp, inBox, burst, sfx, hearts, say, unlock, hero, state } = env;
     const list = [];
     let made = 0, arrived = 0, done = false, cheerT = -1;
     const basket = () => ({ x: 4, y: env.FEET - 5 });
-    const washes = new Map();
+    let warmth = 0; // 0-1, eases up a step as each lantern arrives
 
-    // a calm warm wash over the sky: four flat bands that thicken toward the horizon, each one a
-    // fixed ordered-dither tint (the Bayer matrix the sky itself uses), one cached canvas per step.
-    // The top of the sky stays clear. Strength is a count of the 16 Bayer cells that get tinted.
-    const BANDS = [0, 0, 1, 2];
-    function wash(level) {
-      const W = env.LW, H = env.SKY + env.GROUND;
-      const key = `${level}:${W}:${H}`;
-      let c = washes.get(key);
-      if (c) return c;
-      c = document.createElement("canvas");
-      c.width = W; c.height = H;
-      const x = c.getContext("2d");
-      const top = Math.round(H * 0.3), bottom = H - 36;       // the band edges, in whole rows
+    // the lower sky turns a shade warmer: flat see-through bands, stronger toward the horizon.
+    // Never a dither: a sparse one reads as a grid of dots over a busy sky.
+    const BANDS = [0.03, 0.06, 0.09];
+    function warmSky(ctx) {
+      const H = env.SKY + env.GROUND, top = Math.round(H * 0.3) - env.SKY, bottom = env.GROUND - 36;
       const rows = Math.ceil((bottom - top) / BANDS.length);
-      for (let y = top; y < bottom; y++) {
-        const strength = Math.round(BANDS[Math.min(BANDS.length - 1, Math.floor((y - top) / rows))] * level / LANTERN_GOAL);
-        if (strength <= 0) continue;
-        x.fillStyle = env.ground.material.id === "snow" ? env.P.D : env.P.Y;
-        for (let px = 0; px < W; px++) if (BAYER[y & 3][px & 3] < strength) x.fillRect(px, y, 1, 1);
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter"; // added light, so the moon and the snow stay white
+      ctx.fillStyle = env.P.O;
+      BANDS.forEach((alpha, i) => {
+        const y = top + i * rows;
+        ctx.globalAlpha = alpha * warmth;
+        ctx.fillRect(0, y, env.LW, Math.min(rows, bottom - y));
+      });
+      ctx.restore();
+    }
+
+    // each lantern's own light: two flat hard-edged discs, breathing by a pixel
+    function halo(ctx, l, p) {
+      const cx = Math.round(p.x) + 6, cy = Math.round(p.y) + 8;
+      const breathe = !REDUCED && Math.sin(l.t * 1.6 + l.ph) > 0 ? 1 : 0;
+      ctx.save();
+      ctx.fillStyle = "#ff8a1f"; // amber: a yellow goes grey over the purple skies, and added light goes pink
+      for (const [r, alpha] of [[14 + breathe, 0.15], [10, 0.22]]) {
+        ctx.globalAlpha = alpha;
+        for (let y = -r; y <= r; y++) {
+          const half = Math.round(Math.sqrt((r + 0.5) ** 2 - y * y) - 0.5);
+          ctx.fillRect(cx - half, cy + y, half * 2 + 1, 1);
+        }
       }
-      washes.clear(); // one size at a time
-      washes.set(key, c);
-      return c;
+      ctx.restore();
     }
 
     function target(l) {
@@ -247,6 +254,8 @@ window.HB = window.HB || {};
             plink(sfx, BOX[(arrived + 3) % BOX.length], 0, 0.09);
           }
         }
+        const goal = arrived / LANTERN_GOAL;
+        warmth = REDUCED ? goal : Math.min(goal, warmth + dt * 0.25);
         if (!done && arrived >= LANTERN_GOAL) {
           done = true;
           cheerT = 0.5;
@@ -258,13 +267,11 @@ window.HB = window.HB || {};
         if (cheerT >= 0 && (cheerT -= dt) < 0) { hero.jump(); say("♥ ♥ ♥", 1.6); hearts(hero.headX, hero.y - 4, 5); }
       },
       drawBack(ctx) {
-        const level = Math.min(LANTERN_GOAL, arrived);
-        if (level > 0) ctx.drawImage(wash(level), 0, -env.SKY);
-        // Released lanterns pass behind the biplane and its message.
-        for (const l of list) {
-          const p = pos(l);
-          draw(ctx, LANTERN, p.x, p.y);
-        }
+        if (warmth > 0) warmSky(ctx);
+        // Released lanterns pass behind the biplane and its message. All the light goes under all the paper.
+        const lit = list.map((l) => [l, pos(l)]);
+        for (const [l, p] of lit) halo(ctx, l, p);
+        for (const [, p] of lit) draw(ctx, LANTERN, p.x, p.y);
       },
       drawMid(ctx) {
         const b = basket();
