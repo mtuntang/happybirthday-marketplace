@@ -17,7 +17,8 @@ window.HB = window.HB || {};
 
   const TOP_ROWS = 10;       // the stage's top rows hold the goal counter, so the copy starts below them
   const MARGIN = 10, GAP = 5, HEAD_PAD = 9;
-  const FOOT = 54;           // rows of the party left clear under the photos
+  const FOOT = 64;           // rows of the party left clear under the photos: the tallest centerpiece, candles lit, is 61
+  const MIN_CELL = 40;       // below this a face is too small to enjoy: the print scrolls instead
   const PAPER = 3;           // the white edge of the print (.print in style.css draws it on the page)
   const SAVE_WIDTH = 2048;   // px, about 300 dpi on a 7 inch print
   const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
@@ -31,7 +32,7 @@ window.HB = window.HB || {};
    */
   HB.createPrint = function ({ root, stage, title, lines, name, from }) {
     const back = root.querySelector(".print-back"), front = root.querySelector(".print-front");
-    const items = () => [...root.querySelectorAll(".print-item")].filter((el) => !el.hidden);
+    const items = () => [...root.querySelectorAll(".print-item")].filter((el) => !el.hidden && !el.hasAttribute("data-away")); // away: waiting its turn in a frame
     const stickers = [HB.pack.occasion, HB.pack.scenery].map((p) => (p.print && p.print.stickers) || []);
     const sky = HB.pack.scenery.lockColors.slice(0, 3).map(colour);
     const font = HB.font;
@@ -59,7 +60,11 @@ window.HB = window.HB || {};
       const px = k / dpr;
       const n = items().reduce((sum, el) => sum + (el.classList.contains("wide") ? 2 : 1), 0);
       const cols = w < 200 ? Math.min(n, 2) : n === 5 || n === 6 ? 3 : Math.min(n, 4);
-      const cell = Math.min(w < 200 ? 90 : 62, Math.floor((w - MARGIN * 2 - GAP * (cols - 1)) / cols));
+      // As wide as the row allows, but no taller than the screen has room for, so the title, the photos and the party show at once.
+      const dialog = root.closest("dialog"), rows = Math.ceil(n / cols);
+      const free = (window.innerHeight * 0.96 - (dialog.offsetHeight - root.parentElement.offsetHeight)) / px - 8 - headHeight() - FOOT - GAP * (rows - 1);
+      const tall = Math.floor((free / rows - 4) * 0.75) + 4;
+      const cell = Math.max(MIN_CELL, Math.min(w < 200 ? 90 : 62, Math.floor((w - MARGIN * 2 - GAP * (cols - 1)) / cols), tall));
       const set = (key, v) => root.style.setProperty(key, `${v * px}px`);
       set("--px", 1);
       set("--print-w", w);

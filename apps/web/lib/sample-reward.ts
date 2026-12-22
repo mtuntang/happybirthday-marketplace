@@ -4,13 +4,21 @@ import type { CollageReward, Draft, LetterReward } from "../app/design/draft";
 /**
  * The photos and the clip in the demo, in the order they appear. Another clip is one more line like the second:
  * the engine plays any `src` that ends in `.mp4`, `.webm` or `.mov` as a muted, looping clip (ui.js, `buildCollage`).
- * Nothing loads until the reward is shown, because the engine builds its items then. All of it is AI-made and the page says so.
+ * There are more than four on purpose, so the visitor sees the print's frames take turns.
+ * Nothing loads until the reward is shown, because the engine builds its items then.
  */
 export const SAMPLE_ITEMS: CollageReward["items"] = [
   { src: "/sample/dog.webp", alt: "Laughing and hugging a fluffy dog on the sofa" },
   { src: "/sample/candles.mp4", alt: "Blowing on trick candles that will not go out, and laughing" },
   { src: "/sample/beach.webp", alt: "Holding back windblown hair on a pebble beach" },
   { src: "/sample/noodles.webp", alt: "About to eat a big bowl of noodles with chopsticks" },
+  { src: "/sample/cookies.webp", alt: "Holding up a tray of misshapen cookies, with flour on her cheek" },
+  { src: "/sample/karaoke.webp", alt: "Singing with her eyes shut in a karaoke room" },
+  { src: "/sample/cake.webp", alt: "Smiling beside a strawberry cake on the table" },
+  { src: "/sample/selfie.webp", alt: "Pulling silly faces in a selfie with a friend" },
+  { src: "/sample/roadtrip.webp", alt: "Asleep in the passenger seat on a road trip" },
+  { src: "/sample/hike.webp", alt: "Two thumbs up on a muddy forest hike" },
+  { src: "/sample/watermelon.webp", alt: "Laughing over a dripping slice of watermelon in the park" },
 ];
 
 /** Words any sender could type into the builder's letter. They fit every occasion, so changing it leaves the letter true. */

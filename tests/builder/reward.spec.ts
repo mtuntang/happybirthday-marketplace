@@ -16,23 +16,21 @@ async function landing(page: Page) {
 
 test("Photos & videos opens the real reward with the sample photos and the typed name", async ({ page }) => {
   await landing(page);
-  await expect(page.getByText("Sample photos and video made with AI.")).toBeVisible(); // the default choice
   await page.getByLabel("Their name").fill("Mia");
   await choice(page, "Photos & videos").click();
 
   await expect(preview(page).locator("#collage")).toBeVisible();
   await expect(preview(page).locator("#collage-title")).toHaveText("Happy Birthday, Mia ♥");
-  await expect(preview(page).locator(".polaroid")).toHaveCount(4);
+  await expect(preview(page).locator(".polaroid")).toHaveCount(11);
   // The second is the clip: a <video> in the engine's own frame. Playwright's Chromium has no H.264, so playback is checked in Chrome (see the PR).
   const clip = preview(page).locator(".polaroid.is-clip video");
   await expect(clip).toHaveCount(1);
   await expect(clip).toHaveAttribute("src", "/sample/candles.mp4");
   await expect(clip).toHaveAttribute("aria-label", "Blowing on trick candles that will not go out, and laughing");
-  expect(await preview(page).locator(".polaroid").nth(1).evaluate((el) => el.classList.contains("is-clip"))).toBe(true);
+  expect(await preview(page).locator(".print-stack").nth(1).locator(".polaroid").first().evaluate((el) => el.classList.contains("is-clip"))).toBe(true);
   const photos = preview(page).locator(".polaroid img");
-  await expect(photos).toHaveCount(3);
-  await expect.poll(() => photos.evaluateAll((imgs) => imgs.map((img) => (img as HTMLImageElement).naturalWidth > 0))).toEqual([true, true, true]);
-  expect(await photos.evaluateAll((imgs) => imgs.map((img) => (img as HTMLImageElement).getAttribute("src")))).toEqual(["dog", "beach", "noodles"].map((n) => `/sample/${n}.webp`));
+  await expect(photos).toHaveCount(10);
+  await expect.poll(() => photos.evaluateAll((imgs) => imgs.map((img) => (img as HTMLImageElement).naturalWidth > 0).every(Boolean))).toBe(true);
   await expect(pressed(page, "Reward")).toHaveAttribute("aria-pressed", "true");
 
   // Nothing was earned: the goal count is the engine's own, and the unlock never ran.
@@ -41,7 +39,32 @@ test("Photos & videos opens the real reward with the sample photos and the typed
 
   await choice(page, "Letter").click();
   await expect(preview(page).locator("#reward-letter p").first()).toBeVisible();
-  await expect(page.getByText("Sample photos and video made with AI.")).toHaveCount(0); // said for the photos only
+});
+
+test("more than four photos take turns in the four frames, by themselves and with the arrows", async ({ page }) => {
+  await landing(page);
+  await choice(page, "Photos & videos").click();
+  const view = preview(page);
+  const set = view.locator("#print-set");
+  const shown = () => view.locator("#collage-grid .polaroid:not([data-away]) :is(img, video)").evaluateAll((els) => els.map((el) => /([a-z]+)\.\w+$/.exec(el.getAttribute("src")!)![1]));
+  await expect(set).toHaveText("1/3");
+  expect(await shown()).toEqual(["dog", "candles", "beach", "noodles"]);
+  await expect(set).toHaveText("2/3", { timeout: 15_000 }); // nobody touched it
+  await expect.poll(shown).toEqual(["cookies", "karaoke", "cake", "selfie"]);
+
+  const next = view.getByRole("button", { name: "More photos" });
+  await next.click();
+  await expect(set).toHaveText("3/3");
+  await expect.poll(shown).toEqual(["roadtrip", "hike", "watermelon", "selfie"]); // eleven photos: the last frame keeps its older one
+
+  // another scenery repaints the same set
+  await page.getByRole("group", { name: "Scenery", exact: true }).locator("label.pack", { hasText: "Snowy night" }).click();
+  await expect.poll(() => readEngine(page, () => (window as unknown as { HB: { pack: { scenery: { id: string } } } }).HB.pack.scenery.id, null)).toBe("snowy-night");
+  await expect(set).toHaveText("3/3");
+  await next.click();
+  await expect(set).toHaveText("1/3");
+  await view.getByRole("button", { name: "Earlier photos" }).click();
+  await expect(set).toHaveText("3/3");
 });
 
 test("Letter shows a short sample letter, and choosing it again opens it again", async ({ page }) => {
@@ -125,7 +148,7 @@ test("the sample never reaches the /design link, a draft or any request that sav
   await landing(page);
   await page.getByLabel("Their name").fill("Mia");
   await choice(page, "Photos & videos").click();
-  await expect(preview(page).locator(".polaroid")).toHaveCount(4);
+  await expect(preview(page).locator(".polaroid")).toHaveCount(11);
   await choice(page, "Letter").click();
   await expect(preview(page).locator("#reward-letter p").first()).toBeVisible();
 

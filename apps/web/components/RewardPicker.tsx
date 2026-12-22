@@ -72,7 +72,6 @@ export function RewardPicker({ value, onChoose }: { value: RewardChoice; onChoos
           </label>
         ))}
       </div>
-      {value === "collage" && <p className="note reward-note">Sample photos and video made with AI.</p>}
     </fieldset>
   );
 }

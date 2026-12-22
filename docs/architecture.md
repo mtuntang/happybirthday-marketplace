@@ -524,7 +524,8 @@ The rules live in `apps/web/lib/uploads.ts`, which takes the database and the bu
   MinIO allows every origin by default. On R2 add a CORS rule for the site.
 - **The reward is a photobooth print** (`play/js/print.js`). The live stage is copied behind the photos or the
   letter, so each mix of packs prints differently. A pack adds only corner stickers: `print: { stickers: [{ sprite, swaps? }] }`.
-  "Save print" draws the same print at about 2,048 px wide as a PNG in the browser, a clip as the frame on screen. Nothing is stored.
+  More than four photos share the four frames and take turns, a set at a time.
+  "Save print" draws the set on screen at about 2,048 px wide as a PNG in the browser, a clip as the frame on screen. Nothing is stored.
 
 Known leaks, left for a cleanup job: a photo uploaded and then never saved (tab closed, or the card is
 saved as a letter and never reopened), a photo queued for deletion when the tab closes, and the photos of

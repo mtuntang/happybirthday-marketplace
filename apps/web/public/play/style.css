@@ -338,6 +338,8 @@ body.relocking .scene { opacity: 0; transition: opacity 400ms steps(4); }
   max-height: 96dvh;
   overflow: visible;
 }
+.collage-dialog[open] { display: flex; flex-direction: column; }
+.collage-dialog > :not(.print-tray) { flex: none; }
 .collage-dialog::backdrop { background: rgba(36, 28, 58, 0.93); }
 /* the slot the print comes out of */
 .print-slot {
@@ -349,7 +351,8 @@ body.relocking .scene { opacity: 0; transition: opacity 400ms steps(4); }
 }
 .print-tray {
   overflow: hidden auto;
-  max-height: calc(96dvh - 78px);
+  flex: 0 1 auto;
+  min-height: 0;
   scrollbar-color: var(--rose) var(--ink);
 }
 .print {
@@ -389,6 +392,12 @@ body.relocking .scene { opacity: 0; transition: opacity 400ms steps(4); }
 }
 .polaroid.wide { width: calc(var(--cell, 150px) * 2 + var(--gap, 10px)); }
 .polaroid img, .polaroid video { display: block; width: 100%; height: var(--photo-h, 200px); object-fit: cover; background: var(--ink); }
+/* More than four photos: each of the four frames holds a stack that takes turns. */
+.print-stack { display: grid; flex: none; width: var(--cell, 150px); }
+.print-stack > .polaroid { grid-area: 1 / 1; width: 100%; transition: opacity 280ms steps(4), visibility 0s; }
+.print-stack > [data-away] { opacity: 0; visibility: hidden; transition: opacity 280ms steps(4), visibility 0s 280ms; }
+.print-sets { display: flex; align-items: center; gap: 10px; font-size: 10px; color: var(--cream); }
+.print-sets .btn { min-width: 44px; }
 /* Save: a small plum-edged tab in the photo's corner. */
 .polaroid-save {
   position: absolute;
@@ -430,7 +439,6 @@ body.relocking .scene { opacity: 0; transition: opacity 400ms steps(4); }
 @media (max-width: 560px) {
   .reward-letter { padding: 12px; line-height: 24px;
     background: repeating-linear-gradient(to bottom, transparent 0 23px, rgba(255, 143, 177, 0.35) 23px 24px), var(--cream); }
-  .print-tray { max-height: calc(96dvh - 92px); }
 }
 
 /* ------------------------------------------------------------- touch/mobile */

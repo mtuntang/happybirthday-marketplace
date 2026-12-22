@@ -223,10 +223,13 @@ window.HB = window.HB || {};
   // inside its polaroid; with reduced motion it waits for the player's own controls instead. Every item the card keeps
   // in its own storage gets a Save link, and the dialog a "Download all" for the whole set.
   const OWN_ASSET = /^\/assets\/cards\/([0-9a-f-]{36})\//;
+  const PER_PRINT = 4;
   function buildCollage() {
     const grid = $("collage-grid");
     grid.hidden = false;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // up to four photos sit side by side; more share four frames and take turns (see `sets`)
+    const frames = reward.items.length > PER_PRINT ? Array.from({ length: PER_PRINT }, () => grid.appendChild(Object.assign(document.createElement("div"), { className: "print-stack" }))) : null;
     reward.items.forEach((item, i) => {
       const clip = /\.(mp4|webm|mov)$/.test(item.src);
       const fig = document.createElement("figure");
@@ -257,7 +260,9 @@ window.HB = window.HB || {};
         save.setAttribute("aria-label", `Save ${clip ? "clip" : "photo"} ${i + 1}`);
         fig.appendChild(save);
       }
-      grid.appendChild(fig);
+      if (!frames) return void grid.appendChild(fig);
+      fig.toggleAttribute("data-away", i >= PER_PRINT);
+      frames[i % PER_PRINT].appendChild(fig);
     });
     const own = OWN_ASSET.exec(reward.items[0] ? reward.items[0].src : "");
     if (own) {
@@ -292,21 +297,55 @@ window.HB = window.HB || {};
     openDialog($("collage"));
   }
 
+  /* A reward of more than four photos is several prints: set 1 is photos 1-4, set 2 is 5-8 and so on. The frames change one
+     after another. A last set that is short keeps the older photo in the frames it cannot fill. They take turns by
+     themselves until the player uses the arrows; with reduced motion only the arrows change them. */
+  const sets = (() => {
+    const count = reward.kind === "collage" && reward.items.length > PER_PRINT ? Math.ceil(reward.items.length / PER_PRINT) : 1;
+    const HOLD_S = 4, STAGGER_MS = 260;
+    let at = 0, timer = 0, steps = [], auto = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const frames = () => [...document.querySelectorAll("#collage-grid .print-stack")];
+    const turn = (frame, set) => {
+      const show = frame.children[Math.min(set, frame.children.length - 1)];
+      for (const fig of frame.children) {
+        const away = fig !== show, clip = fig.querySelector("video");
+        fig.toggleAttribute("data-away", away);
+        if (clip && away) clip.pause();
+        else if (clip && clip.autoplay && clip.paused) { clip.currentTime = 0; clip.play().catch(() => {}); }
+      }
+    };
+    const stop = () => { clearTimeout(timer); steps.forEach(clearTimeout); steps = []; };
+    /** Long enough for the longest clip on show to play through. */
+    const hold = () => Math.max(HOLD_S, ...[...document.querySelectorAll("#collage-grid .polaroid:not([data-away]) video")].map((v) => v.duration || 0));
+    function show(set, still) {
+      stop();
+      at = (set + count) % count;
+      $("print-set").textContent = `${at + 1}/${count}`;
+      frames().forEach((frame, i) => { if (still) turn(frame, at); else steps.push(setTimeout(() => turn(frame, at), i * STAGGER_MS)); });
+      if (auto) timer = setTimeout(() => { timer = setTimeout(() => show(at + 1), hold() * 1000); }, PER_PRINT * STAGGER_MS);
+    }
+    $("print-sets").hidden = count === 1;
+    for (const [id, by] of [["print-prev", -1], ["print-next", 1]]) $(id).addEventListener("click", () => { auto = false; show(at + by); });
+    return { start: () => { if (count > 1) show(at, true); }, stop, at: () => at, go: (set) => { if (count > 1) at = set % count; } };
+  })();
+
   // The print is drawn while its dialog is open: the dialog may wait its turn in the queue, so watch `open` itself.
   let print = null;
   const saveBtn = $("print-save"), printStatus = $("print-status");
   new MutationObserver(() => {
-    if (!$("collage").open) { if (print) print.stop(); return; }
+    if (!$("collage").open) { if (print) print.stop(); sets.stop(); return; }
     print ??= HB.createPrint({
       root: $("print"), stage: $("stage"), name: params.name, from: params.from,
       title: copy.collageTitle(params.name).replace(/ ♥$/, params.name ? " ♥" : "!"), lines: copy.startTitle,
     });
     printStatus.hidden = true;
     print.start();
+    sets.start();
   }).observe($("collage"), { attributes: true, attributeFilter: ["open"] });
   window.addEventListener("resize", () => { if (print && $("collage").open) print.layout(); });
   saveBtn.addEventListener("click", async () => {
     saveBtn.disabled = true;
+    sets.stop(); // hold this set while it is drawn
     try {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(await print.picture());
@@ -319,6 +358,7 @@ window.HB = window.HB || {};
     }
     printStatus.hidden = false;
     saveBtn.disabled = false;
+    if ($("collage").open) sets.start();
   });
   function unlockReward() {
     rewardOpen = true;
@@ -376,7 +416,7 @@ window.HB = window.HB || {};
     document.querySelectorAll("dialog[open]").forEach((d) => d.close());
   }
   const previewOnly = HB.preview
-    ? { closeDialogs, previewReward(still = false) { closeDialogs(); $("print").classList.toggle("is-still", still); openCollage(); } }
+    ? { closeDialogs, rewardSet: sets.at, previewReward(still = false, set = 0) { closeDialogs(); sets.go(set); $("print").classList.toggle("is-still", still); openCollage(); } }
     : {};
 
   HB.ui = {

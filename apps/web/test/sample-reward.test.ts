@@ -19,7 +19,8 @@ describe("the landing page's sample reward", () => {
 
   test("the second sample is a clip the engine plays as one, and a photo is not", () => {
     const isClip = (src: string) => /\.(mp4|webm|mov)$/.test(src); // ui.js, buildCollage
-    expect(SAMPLE_ITEMS.map((i) => isClip(i.src))).toEqual([false, true, false, false]);
+    expect(SAMPLE_ITEMS.flatMap((item, i) => (isClip(item.src) ? [i] : []))).toEqual([1]);
+    expect(SAMPLE_ITEMS.length).toBeGreaterThan(4); // enough for the print's frames to take turns
   });
 
   test("the schema refuses the sample photos, so they can only be attached after validation", () => {
