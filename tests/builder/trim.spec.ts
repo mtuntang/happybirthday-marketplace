@@ -218,6 +218,16 @@ test("with an H.264 encoder, only the chosen part is stored: a small MP4 with it
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
 
+  test("the video, the strip and the button are on screen together, with no pinned preview over them", async ({ page, baseURL }) => {
+    await startCollage(page, baseURL);
+    await pick(page, "dance.webm", clipFile("clip-20s.webm"));
+    for (const part of [panel(page).locator("video"), slider(page), panel(page).getByRole("button", { name: "Use this clip" })]) {
+      await expect(part).toBeInViewport({ ratio: 1 });
+      // it is what is drawn at its own middle, so nothing pinned covers it
+      expect(await part.evaluate((el) => { const r = el.getBoundingClientRect(); return el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); })).toBe(true);
+    }
+  });
+
   test("every control in the panel is at least 44 px, and the strip is a 44 px target", async ({ page, baseURL }) => {
     await startCollage(page, baseURL);
     await pick(page, "dance.webm", clipFile("clip-20s.webm"));

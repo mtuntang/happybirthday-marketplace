@@ -35,7 +35,12 @@ export function TrimPanel({ file, duration, counter, onUse, onCancel }: { file: 
     return () => URL.revokeObjectURL(made);
   }, [file]);
 
-  useEffect(() => title.current?.focus(), []);
+  // Bring the whole panel on screen, not just its title: once now, and again when the video has its real height.
+  const reveal = () => title.current?.closest(".trim")?.scrollIntoView({ block: "nearest" });
+  useEffect(() => {
+    title.current?.focus({ preventScroll: true });
+    reveal();
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -115,7 +120,7 @@ export function TrimPanel({ file, duration, counter, onUse, onCancel }: { file: 
 
       <div className="trim-stage">
         {/* a muted loop of just the chosen part: `#t` is not used because the part moves while the buyer chooses */}
-        {url !== null && <video ref={video} src={url} muted playsInline autoPlay={!reduced} preload="auto" aria-label="Preview of the part you chose" onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />}
+        {url !== null && <video ref={video} src={url} muted playsInline autoPlay={!reduced} preload="auto" aria-label="Preview of the part you chose" onLoadedMetadata={reveal} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />}
         <button type="button" className="btn trim-sound" onClick={() => setSound((s) => !s)}>
           {sound ? "Turn sound off" : "Turn sound on"}
         </button>
