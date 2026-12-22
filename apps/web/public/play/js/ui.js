@@ -18,6 +18,7 @@ window.HB = window.HB || {};
     age: spec.recipient.age,
     msg: spec.message.body,
     from: spec.message.from,
+    line: spec.message.line || "", // fixtures and injected specs can lack it
   };
   HB.params = params;
 
@@ -112,12 +113,17 @@ window.HB = window.HB || {};
     $("stage").focus({ preventScroll: true });
     setTimeout(() => {
       if (!HB.audio.isMuted()) playWelcome(true);
+      // the sender's own words: the pet says them as the party starts and keeps them up until the popup opens
+      game().opening.show();
+      if (params.line) announce(params.line);
       // explain the goals + reward. The welcome flyby waits until that
       // popup is closed so it isn't hidden behind it.
       setTimeout(() => {
+        game().opening.end();
         updateGoals(game().GOALS, game().goals());
         openDialog($("goals"));
-        $("goals").addEventListener("close", () => game().scheduleFlyby(1.5), { once: true });
+        // once it is closed the pet says them again, for a few seconds
+        $("goals").addEventListener("close", () => { game().scheduleFlyby(1.5); game().opening.show(3); }, { once: true });
       }, 3000);
     }, fadeMs);
   }
