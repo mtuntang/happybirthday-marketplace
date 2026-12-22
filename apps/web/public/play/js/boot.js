@@ -4,7 +4,7 @@
    in @hbm/spec, at the server and builder boundary, not here.
    Spec sources, first match wins:
      1. window.CARD_SPEC             (the server injects it into a paid card)
-     2. ?spec=<url>                  (tests and dev)
+     2. ?spec=fixtures/<name>.json   (tests and dev; nothing else, or a link could carry an unpaid card)
      3. postMessage from the parent  (the builder preview, when ?preview is set)
      4. fixtures/demo.json           (no spec given)
    The spec names three packs (character, occasion, scenery). Each lives in
@@ -54,7 +54,9 @@ window.HB = window.HB || {};
   if (window.CARD_SPEC) {
     start(window.CARD_SPEC);
   } else if (params.has("spec")) {
-    loadJson(params.get("spec")).then(start, fail);
+    const spec = params.get("spec");
+    if (/^fixtures\/[\w-]+\.json$/.test(spec)) loadJson(spec).then(start, fail);
+    else fail(new Error("?spec= only takes fixtures/<name>.json"));
   } else if (params.has("preview") && window.parent !== window) {
     window.addEventListener("message", function onSpec(e) {
       if (e.source !== window.parent || e.origin !== location.origin) return;

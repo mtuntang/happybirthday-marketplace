@@ -126,6 +126,20 @@ test("the engine loads the three selected packs and their matching moment", asyn
 });
 
 test.describe("spec sources", () => {
+  for (const [what, spec] of [
+    ["a data: URL", `data:application/json,${encodeURIComponent(JSON.stringify(fixtures))}`],
+    ["another host", "https://evil.example/fixtures/demo.json"],
+    ["a protocol-relative host", "//evil.example/fixtures/demo.json"],
+    ["a path out of the fixtures", "fixtures/../fixtures/demo.json"],
+  ] as const) {
+    test(`?spec= refuses ${what}`, async ({ page }) => {
+      const refused = page.waitForEvent("console", (m) => m.type() === "error" && m.text().includes("could not load the card spec"));
+      await page.goto(`/play/?spec=${encodeURIComponent(spec)}`);
+      await refused;
+      expect(await page.evaluate(() => (window as any).HB.spec)).toBeUndefined();
+    });
+  }
+
   test("window.CARD_SPEC wins over ?spec", async ({ page }) => {
     await page.addInitScript((spec) => ((window as any).CARD_SPEC = spec), { ...fixtures, recipient: { name: "Inline", age: null } });
     await openCard(page, DEMO);

@@ -25,7 +25,7 @@ The engine loads the same way in every context:
 | ------------ | ------------------------------------------- |
 | Builder      | `iframe /play/?preview`, spec sent with `postMessage` |
 | Paid card    | `/c/<slug>`, spec embedded as `window.CARD_SPEC` |
-| Tests, dev   | `/play/?spec=<url>`                          |
+| Tests, dev   | `/play/?spec=fixtures/<name>.json`           |
 
 With none of these, the engine renders `fixtures/demo.json`. `js/boot.js`
 resolves the spec in the order `window.CARD_SPEC`, `?spec`, `postMessage`, demo.

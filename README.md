@@ -26,7 +26,7 @@ typecheck` checks `apps/web` and `packages/spec`. After you add a pack to the ca
 data, and the output is the same every run), and commit the PNGs.
 
 Every card is a JSON `CardSpec` (schema in `packages/spec`). The engine reads
-one through `js/boot.js`: `window.CARD_SPEC`, else `?spec=<url>`, else a
+one through `js/boot.js`: `window.CARD_SPEC`, else `?spec=fixtures/<name>.json`, else a
 `postMessage` from the parent when `?preview` is set, else
 `fixtures/demo.json`. `fixtures/site.json` and `fixtures/shim.json` reproduce
 the two original cards. `fixtures/christmas-cat-snowy.json` is a Christmas card
