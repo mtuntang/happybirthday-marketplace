@@ -16,8 +16,16 @@ function useDebounced<T>(value: T, ms: number): T {
   return settled;
 }
 
-type EngineWindow = Window & { HB?: { game?: unknown; ui?: { openCard: () => void } } };
+/** What the engine lets a parent page ask for. `previewReward` and `closeDialogs` exist only in a preview iframe (ui.js). */
+type EngineUi = { openCard: () => void; previewReward?: () => void; closeDialogs?: () => void };
+type EngineWindow = Window & { HB?: { game?: unknown; ui?: EngineUi } };
 const isBooted = (frame: HTMLIFrameElement | null | undefined) => Boolean((frame?.contentWindow as EngineWindow | null | undefined)?.HB?.game);
+
+/** A screen of the card the page can ask the demo to show. `party` is the game with every dialog closed. */
+export type Screen = "wish" | "reward" | "party";
+/** `id` counts up, so asking again for the screen already showing is a new request and shows it again. */
+export type ScreenRequest = { id: number; screen: Screen };
+const NO_REQUEST: ScreenRequest = { id: 0, screen: "party" };
 
 // An ordered dither: the 4 x 4 Bayer matrix at 8 px a cell. Step k shows every cell ranked below k.
 const BAYER = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
@@ -41,8 +49,11 @@ function dither(): string[] {
  * with `hb:spec` (see apps/web/public/play/js/boot.js). The card on screen stays put while the next one
  * boots behind it, then the next one dithers in over it, so an edit never blanks the preview.
  */
-/** `bare` is the landing page's level window: no screen switch or note, and the engine skips its title screen (`?attract`). */
-export function Preview({ spec, mode, onMode, bare = false, wishRequest = 0 }: { spec: CardSpec; mode: PreviewMode; onMode: (mode: PreviewMode) => void; bare?: boolean; wishRequest?: number }) {
+/**
+ * `bare` is the landing page's level window: a Party / Reward switch instead of the lock switch, no note, and the engine
+ * skips its title screen (`?attract`). `request` asks the card to show a screen once the right iframe has booted.
+ */
+export function Preview({ spec, mode, onMode, bare = false, request = NO_REQUEST }: { spec: CardSpec; mode: PreviewMode; onMode: (mode: PreviewMode) => void; bare?: boolean; request?: ScreenRequest }) {
   const [device, setDevice] = useState<Device>("desktop");
   useEffect(() => {
     if (matchMedia("(max-width: 560px)").matches) setDevice("phone");
@@ -73,21 +84,47 @@ export function Preview({ spec, mode, onMode, bare = false, wishRequest = 0 }: {
     document.addEventListener("focusin", onFocusIn);
     return () => document.removeEventListener("focusin", onFocusIn);
   }, []);
+  /** If an iframe of this preview holds focus, return it to `to`. The page does not scroll. */
+  const giveFocusBack = (to: Element | null | undefined) => {
+    const active = document.activeElement;
+    if (active?.tagName === "IFRAME" && stage.current?.contains(active) && to instanceof HTMLElement && to.isConnected) to.focus({ preventScroll: true });
+  };
 
   const [bootedFor, setBootedFor] = useState<string | null>(null);
   const booting = bootedFor !== payload;
 
-  // An immediate click after typing must wait for the new wish, including the dissolve.
-  const opened = useRef(0);
+  // The screen last asked for, until the card can show it. A new `request.id` replaces it, even for the same screen.
+  const [seen, setSeen] = useState(request.id);
+  const [pending, setPending] = useState<Screen | null>(null);
+  if (seen !== request.id) {
+    setSeen(request.id);
+    setPending(request.screen);
+  }
+  // An immediate click after typing must wait for the new card, including the dissolve.
   useEffect(() => {
-    if (opened.current === wishRequest || booting || next || latest !== settled) return;
-    const frame = stage.current?.querySelector("iframe");
-    const ui = (frame?.contentWindow as EngineWindow | null)?.HB?.ui;
-    if (ui) {
-      opened.current = wishRequest;
-      ui.openCard();
-    }
-  }, [wishRequest, booting, next, latest, settled]);
+    if (pending === null || booting || next || latest !== settled) return;
+    const ui = (stage.current?.querySelector("iframe")?.contentWindow as EngineWindow | null)?.HB?.ui;
+    if (!ui) return;
+    setPending(null);
+    // A dialog takes focus into its iframe. A keyboard visitor stays where they were.
+    const before = document.activeElement;
+    ui.closeDialogs?.();
+    if (pending === "wish") ui.openCard();
+    else if (pending === "reward") ui.previewReward?.();
+    giveFocusBack(before);
+  }, [pending, booting, next, latest, settled]);
+
+  // Whether the reward is on screen, read from the engine's own dialog so closing it inside the game keeps the switch right.
+  const [rewardShown, setRewardShown] = useState(false);
+  useEffect(() => {
+    const dialog = (!booting && stage.current?.querySelector("iframe")?.contentDocument?.getElementById("collage")) || null;
+    if (!bare || !dialog) return;
+    const sync = () => setRewardShown(dialog.hasAttribute("open"));
+    sync();
+    const watch = new MutationObserver(sync);
+    watch.observe(dialog, { attributes: true, attributeFilter: ["open"] });
+    return () => watch.disconnect();
+  }, [bare, booting, onScreen]);
 
   useEffect(() => {
     let raf = 0;
@@ -113,11 +150,7 @@ export function Preview({ spec, mode, onMode, bare = false, wishRequest = 0 }: {
   useEffect(() => {
     if (!booting) return;
     // The window loses focus when an iframe takes it. `activeElement` is that iframe once it settles.
-    const onBlur = () =>
-      queueMicrotask(() => {
-        const active = document.activeElement;
-        if (active?.tagName === "IFRAME" && stage.current?.contains(active) && field.current?.isConnected) field.current.focus({ preventScroll: true });
-      });
+    const onBlur = () => queueMicrotask(() => giveFocusBack(field.current));
     window.addEventListener("blur", onBlur);
     return () => window.removeEventListener("blur", onBlur);
   }, [booting]);
@@ -141,7 +174,19 @@ export function Preview({ spec, mode, onMode, bare = false, wishRequest = 0 }: {
   return (
     <section className={bare ? "preview level-window" : "preview"} data-device={device} aria-label="Live preview">
       <div className={bare ? "level-bar" : "preview-bar"}>
-        {bare ? <span>Live demo</span> : (
+        {bare ? (
+          <>
+            <span>Live demo</span>
+            <div className="device-switch" role="group" aria-label="Demo screen">
+              <button type="button" className="btn" aria-pressed={!rewardShown} onClick={() => setPending("party")}>
+                Party
+              </button>
+              <button type="button" className="btn" aria-pressed={rewardShown} onClick={() => setPending("reward")}>
+                Reward
+              </button>
+            </div>
+          </>
+        ) : (
           <div className="preview-modes" role="group" aria-label="Preview screen">
             <button type="button" className="btn" aria-pressed={shown === "party"} onClick={() => onMode("party")}>
               Party

@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { Price } from "@hbm/spec";
-import { Preview } from "../app/design/Preview";
+import { Preview, type ScreenRequest } from "../app/design/Preview";
 import { KINDS, defaultPicks, textDraft, type Picks, type Words } from "../app/design/draft";
 import { Castle } from "./Castle";
 import { MakeItTheirs } from "./MakeItTheirs";
@@ -22,7 +22,7 @@ export function Overworld({ price }: { price: Price }) {
   if (draft.recipient.name) words.set("name", draft.recipient.name);
   if (draft.message.body) words.set("message", draft.message.body);
   const design = `/design?${query}${words.size ? "#" + words : ""}`;
-  const [wishRequest, setWishRequest] = useState(0);
+  const [request, setRequest] = useState<ScreenRequest>({ id: 0, screen: "party" });
 
   return (
     <main className="overworld">
@@ -44,7 +44,7 @@ export function Overworld({ price }: { price: Price }) {
         <a href="#map-title" className="try-demo">Try your own message ↓</a>
       </section>
 
-      <Preview spec={draft} mode="party" onMode={() => {}} bare wishRequest={wishRequest} />
+      <Preview spec={draft} mode="party" onMode={() => {}} bare request={request} />
 
       <section className="map" aria-labelledby="map-title">
         <h2 id="map-title" className="map-title">
@@ -54,7 +54,7 @@ export function Overworld({ price }: { price: Price }) {
           text={text}
           errors={errors}
           onChange={setText}
-          onWishCard={() => setWishRequest((request) => request + 1)}
+          onWishCard={() => setRequest((last) => ({ id: last.id + 1, screen: "wish" }))}
         />
         <div className="demo-picks">
           {KINDS.map((kind) => (
