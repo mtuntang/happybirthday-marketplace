@@ -270,7 +270,8 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .coin-face { width: 20px; height: 20px; background: var(--butter); box-shadow: var(--frame), inset -4px -4px 0 0 #e8c95c, inset 4px 4px 0 0 #fff8d6; }
 
 /* the level window: the real card, framed like a game screen */
-.level-window { gap: 0; background: var(--ink); padding: 0 var(--gutter) 12px; z-index: 5; position: sticky; top: 0; }
+/* The server draws the desktop frame, which is wider than a phone, until the page picks the phone one. `clip` keeps that from widening the page. */
+.level-window { gap: 0; background: var(--ink); padding: 0 var(--gutter) 12px; z-index: 5; position: sticky; top: 0; overflow-x: clip; }
 .level-bar { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--cream); font: 10px/1.6 var(--font-display); padding: 12px 0 14px; }
 .try-demo { color: var(--cream); justify-self: start; font-weight: 600; }
 .try-demo:hover { color: var(--butter); }
