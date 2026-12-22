@@ -69,6 +69,8 @@ export default defineConfig({
         // Each test sends its own x-forwarded-for to get its own rate-limit bucket (tests/builder/accounts.ts).
         // Production leaves this unset, so no header is trusted.
         TRUSTED_IP_HEADER: "x-forwarded-for",
+        // The specs say where a visitor is with this header (tests/builder/checkout.spec.ts). Production names its host's header.
+        COUNTRY_HEADER: "x-test-country",
       },
     },
   ],

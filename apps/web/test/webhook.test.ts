@@ -113,7 +113,7 @@ describe("events", () => {
   test("a slow payment that fails frees the card, so the buyer can check out again", async () => {
     const { gateway, deliver } = setup();
     const { owner, cardId, sessionId } = await buy(ctx.db, gateway);
-    const again = () => startCheckout({ db: ctx.db, gateway, log: () => {} }, { userId: owner.id, email: "buyer@example.test", cardId, origin: "https://app.test" });
+    const again = () => startCheckout({ db: ctx.db, gateway, log: () => {} }, { userId: owner.id, email: "buyer@example.test", cardId, origin: "https://app.test", country: null });
     gateway.sessions.get(sessionId)!.status = "complete"; // and unpaid, for good
     expect((await again()).kind).toBe("payment_in_progress");
 

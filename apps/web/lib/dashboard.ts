@@ -20,10 +20,11 @@ export const occasionName = (id: string): string => CATALOG.occasion.find((p) =>
 /** The slice of an order the dashboard shows. */
 export type OrderRow = { status: OrderStatus; amountCents: number; currency: string; paidAt: Date | null; createdAt: Date; receiptUrl: string | null };
 
-/** `$5.00 CAD`. */
+/** `$8 CAD`, `$7 USD`, `$12.34 CAD`: the one way a price is written. The code stays, because both currencies use `$`. */
 export const formatMoney = (amountCents: number, currency: string): string => {
   const code = currency.toUpperCase();
-  return `${new Intl.NumberFormat("en-CA", { style: "currency", currency: code }).format(amountCents / 100)} ${code}`;
+  const amount = new Intl.NumberFormat("en-CA", { style: "currency", currency: code, currencyDisplay: "narrowSymbol", trailingZeroDisplay: "stripIfInteger" });
+  return `${amount.format(amountCents / 100)} ${code}`;
 };
 
 const ORDER_LABEL: Record<OrderStatus, string> = { pending: "awaiting payment", paid: "paid", expired: "expired", refunded: "refunded" };

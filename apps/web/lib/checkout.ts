@@ -14,11 +14,12 @@ export type CheckoutResult =
   /** An earlier session was paid with a slow method that has not cleared. A second one could charge twice. */
   | { kind: "payment_in_progress" };
 
-export type CheckoutInput = { userId: string; email: string; cardId: string; origin: string };
+/** `country` is the buyer's, from the request headers (`countryFromHeaders`), or null when unknown. */
+export type CheckoutInput = { userId: string; email: string; cardId: string; origin: string; country: string | null };
 
 /**
- * Starts a payment for a draft card. Price comes from `priceFor` on the saved spec, never from the
- * request. The buyer's earlier unpaid sessions for this card are closed first, so one card is
+ * Starts a payment for a draft card. Price comes from `priceFor` on the buyer's country, never from the
+ * request body. The buyer's earlier unpaid sessions for this card are closed first, so one card is
  * rarely open to two payments. A pair that still gets through is refunded by `fulfill`.
  */
 export async function startCheckout(deps: { db: Db; gateway: PaymentGateway; log?: Logger }, input: CheckoutInput): Promise<CheckoutResult> {
@@ -39,7 +40,7 @@ export async function startCheckout(deps: { db: Db; gateway: PaymentGateway; log
     return { kind: "payment_in_progress" };
   }
 
-  const price = priceFor(card.spec);
+  const price = priceFor(input.country);
   const orderId = crypto.randomUUID();
   const session = await gateway.createSession({
     orderId,

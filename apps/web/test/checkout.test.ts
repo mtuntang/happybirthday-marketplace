@@ -11,7 +11,7 @@ const silent = () => {};
 async function draft(spec = demoSpec()) {
   const owner = await makeUser(ctx.db);
   const card = await createDraft(ctx.db, owner.id, spec);
-  return { owner, card, input: { userId: owner.id, email: owner.email, cardId: card.id, origin: ORIGIN } };
+  return { owner, card, input: { userId: owner.id, email: owner.email, cardId: card.id, origin: ORIGIN, country: null as string | null } };
 }
 const start = (gateway: FakeGateway, input: Parameters<typeof startCheckout>[1]) => startCheckout({ db: ctx.db, gateway, log: silent }, input);
 
@@ -19,21 +19,33 @@ describe("startCheckout", () => {
   test("creates a session priced by the server, and records a pending order for it", async () => {
     const gateway = new FakeGateway();
     const { card, owner, input } = await draft();
-    const result = await start(gateway, input);
+    const result = await start(gateway, { ...input, country: "CA" });
 
     const [request] = gateway.created;
     expect(result).toEqual({ kind: "redirect", url: `https://checkout.stripe.test/${[...gateway.sessions.keys()][0]}` });
     expect(request).toMatchObject({
       cardId: card.id,
       email: owner.email,
-      amountCents: 500, // priceFor, not anything the buyer sent
+      amountCents: 800, // priceFor, not anything the buyer sent
       currency: "cad",
       productName: `Pixel card for ${demoSpec().recipient.name}`,
       successUrl: `${ORIGIN}/checkout/success?session_id={CHECKOUT_SESSION_ID}`,
       cancelUrl: `${ORIGIN}/design?card=${card.id}`,
     });
     const order = await orderOf(ctx.db, [...gateway.sessions.keys()][0]!);
-    expect(order).toMatchObject({ id: request!.orderId, cardId: card.id, userId: owner.id, status: "pending", amountCents: 500, currency: "cad" });
+    expect(order).toMatchObject({ id: request!.orderId, cardId: card.id, userId: owner.id, status: "pending", amountCents: 800, currency: "cad" });
+  });
+
+  test.each([
+    ["US", "US"],
+    ["a country we cannot tell", null],
+    ["GB", "GB"],
+  ])("a buyer in %s is charged 7 USD", async (_label, country) => {
+    const gateway = new FakeGateway();
+    const { input } = await draft();
+    await start(gateway, { ...input, country });
+    expect(gateway.created[0]).toMatchObject({ amountCents: 700, currency: "usd" });
+    expect(await orderOf(ctx.db, [...gateway.sessions.keys()][0]!)).toMatchObject({ status: "pending", amountCents: 700, currency: "usd" });
   });
 
   test("a card with no recipient name is named by its occasion", async () => {
@@ -68,7 +80,7 @@ describe("startCheckout", () => {
     await fulfill({ db: ctx.db, gateway, log: silent }, sessionId);
     const card = await ctx.db.card.findUniqueOrThrow({ where: { id: cardId } });
     const before = gateway.created.length;
-    expect(await start(gateway, { userId: owner.id, email: "a@example.test", cardId, origin: ORIGIN })).toEqual({ kind: "already_live", slug: card.slug });
+    expect(await start(gateway, { userId: owner.id, email: "a@example.test", cardId, origin: ORIGIN, country: null })).toEqual({ kind: "already_live", slug: card.slug });
     expect(gateway.created).toHaveLength(before);
   });
 

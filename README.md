@@ -95,11 +95,11 @@ Unset, nothing can be spoofed, but all visitors share one limit per route, so se
 Use a header your host sets itself and overwrites on every request, and make sure clients cannot reach
 the app except through that host.
 
-| Host | `TRUSTED_IP_HEADER` | Source |
-| ---- | ------------------- | ------ |
-| Vercel | `x-vercel-forwarded-for` | [Vercel request headers](https://vercel.com/docs/headers/request-headers) |
-| Fly.io | `fly-client-ip` | [Fly.io request headers](https://docs.fly.io/networking/request-headers) |
-| Cloudflare in front of the origin | `cf-connecting-ip` | [Cloudflare HTTP headers](https://developers.cloudflare.com/fundamentals/reference/http-headers/) |
+| Host | `TRUSTED_IP_HEADER` | `COUNTRY_HEADER` (see [Payment](#payment)) | Source |
+| ---- | ------------------- | ------------------------------------------ | ------ |
+| Vercel | `x-vercel-forwarded-for` | `x-vercel-ip-country` | [Vercel request headers](https://vercel.com/docs/headers/request-headers) |
+| Fly.io | `fly-client-ip` | none: Fly lists no country header, so put Cloudflare in front | [Fly.io request headers](https://docs.fly.io/networking/request-headers) |
+| Cloudflare in front of the origin | `cf-connecting-ip` | `cf-ipcountry` | [Cloudflare HTTP headers](https://developers.cloudflare.com/fundamentals/reference/http-headers/), [IP geolocation](https://developers.cloudflare.com/network/ip-geolocation/) |
 
 Behind Cloudflare and another host (Cloudflare to Fly, say), use the Cloudflare header: the host's own
 header would hold Cloudflare's address. Playwright sets `TRUSTED_IP_HEADER=x-forwarded-for` because each
@@ -126,17 +126,19 @@ engine's font request must not carry it).
 
 ## Payment
 
-A card is free to design and costs a flat 500 CAD (`priceFor` in `packages/spec`) to make live. Paying
+A card is free to design. Making it live costs 8 CAD for a buyer in Canada and 7 USD for everyone else,
+paid once (`priceFor` in `packages/spec`, the only place the two prices are written). Paying
 uses [Stripe Checkout](https://docs.stripe.com/payments/checkout): the buyer leaves for Stripe's page and
 comes back. The buyer gets the card's permanent `/c/<slug>` link and 7 days to edit it.
 
 | Piece | Where |
 | --- | --- |
-| `POST /api/checkout {cardId}` | `apps/web/app/api/checkout/route.ts`, logic in `lib/checkout.ts`. Owner only, JSON and `Origin` guarded. Closes the buyer's earlier unpaid sessions for the card, creates a Checkout Session and a pending order, answers `{url}`. A live card answers 409 with its link. |
+| `POST /api/checkout {cardId}` | `apps/web/app/api/checkout/route.ts`, logic in `lib/checkout.ts`. Owner only, JSON and `Origin` guarded. Prices the card from the country in the request's headers, never from the body. Closes the buyer's earlier unpaid sessions for the card, creates a Checkout Session and a pending order, answers `{url}`. A live card answers 409 with its link. |
 | `fulfill(sessionId)` | `lib/fulfill.ts`. Asks Stripe what happened and makes the order match. The only code that marks an order paid. Safe to run twice or at once. A second payment for a live card is refunded. |
 | `POST /api/stripe/webhook` | `lib/webhook.ts`. Verifies the signature on the raw body (400 if bad), then `checkout.session.completed` and `async_payment_succeeded` call `fulfill`, `checkout.session.expired` and `async_payment_failed` expire the order, `charge.refunded` refunds it and takes the card down. 2xx only after the database write, so Stripe retries a failure. |
 | `/checkout/success` | Calls `fulfill` itself, so the buyer lands on the dashboard even if the webhook is late. |
-| `lib/stripe.ts` | The only module that touches the Stripe SDK. |
+| `lib/stripe.ts` | The only module that touches the Stripe SDK. It turns Stripe's Adaptive Pricing off, which would otherwise show a buyer in the UK pounds instead of the USD price our site showed. |
+| `lib/country.ts` | Reads the visitor's country from the header `COUNTRY_HEADER` names. The server turns it into a price and passes that to the landing page and the builder, so the price on screen and the price charged come from one rule. |
 
 Request bodies are capped before they are parsed: 64 KB for `/api/cards`, `/api/cards/:id` and
 `/api/checkout`, and 1 MB for the webhook (413 over the cap). The server writes one JSON log line per
@@ -147,6 +149,24 @@ webhook event and per `fulfill` run (type, ids and outcome, never card contents 
 | `STRIPE_SECRET_KEY` | API key, `sk_test_...` in test mode. Unset: checkout answers 503 and the rest of the app works. |
 | `STRIPE_WEBHOOK_SECRET` | Webhook signing secret, `whsec_...`. |
 | `STRIPE_API_BASE` | Optional. Points the SDK at another host. Tests set it to the fake Stripe. |
+| `COUNTRY_HEADER` | Production only. The one header your host sets to the visitor's two-letter country. See below. Unset by default. Unlike `TRUSTED_IP_HEADER`, it is read on every request, so a malformed value makes `/`, `/design` and checkout answer 500: check the home page after setting it. |
+
+### Prices by country: `COUNTRY_HEADER`
+
+The host looks up the visitor's IP and sends the country in a request header. The header's name depends on
+the host, so `COUNTRY_HEADER` names it (`apps/web/lib/country.ts`, read the way `TRUSTED_IP_HEADER` is). Use the
+column in the [host table](#behind-a-proxy-trusted_ip_header): `x-vercel-ip-country` on Vercel, `cf-ipcountry`
+behind Cloudflare. Cloudflare needs its IP geolocation setting on. Fly.io lists no country header, so Fly needs
+Cloudflare in front of it.
+
+A value of `CA` costs 8 CAD. Anything else costs 7 USD: another country, a missing header, a value that is
+not two letters, and Cloudflare's `XX` (unknown) and `T1` (Tor). **With `COUNTRY_HEADER` unset, everyone is charged
+USD**, so a Canadian buyer pays 7 USD until you set it. A visitor can fake the header if clients can reach the app
+without passing through the host, so route all traffic through it. The worst case is that someone pays the
+other real price.
+
+Locally you can try both: set `COUNTRY_HEADER=x-test-country` in `.env` and send that header with a browser
+extension or `curl -H 'x-test-country: CA' localhost:3000`.
 
 ### Test with real Stripe
 
@@ -160,10 +180,10 @@ no keys were available when it was written.
 4. In `.env` (copied from `.env.example`), set `STRIPE_SECRET_KEY` and `STRIPE_WEBHOOK_SECRET` to those two values. Leave `STRIPE_API_BASE` unset. `BETTER_AUTH_URL` must be `http://localhost:3000`, since Stripe sends the buyer back to it.
 5. Start the database (`bun run db:up`, then `bun run db:migrate`) and the app (`bun run dev`). Restart the app after any `.env` change.
 6. At <http://localhost:3000/design>, sign up, design a card and click **Continue to checkout**. On Stripe's page pay with card `4242 4242 4242 4242`, any future expiry, any CVC and any postal code.
-7. Check that:
+7. Check that (the price is 7 USD with `COUNTRY_HEADER` unset, and 8 CAD when the header it names says `CA`):
    - the buyer lands on `/dashboard?paid=<card id>`, which shows the card's `/c/<slug>` link and "editable until" a date 7 days away;
    - `stripe listen` shows `checkout.session.completed` answered `200`, and the server log has a `stripe_webhook` line with `"outcome":"settled"`;
-   - the dashboard lists the order as `$5.00 CAD`, `paid`, with a Receipt link, and `/c/<slug>` shows the card.
+   - the dashboard lists the order as `$7 USD` or `$8 CAD`, `paid`, with a Receipt link, and `/c/<slug>` shows the card.
 8. Refund the payment in full (Dashboard > Payments > the payment > Refund, or `stripe refunds create --payment-intent pi_...`). `stripe listen` should show `charge.refunded` answered `200`, `/c/<slug>` should now be a 404, and the order should read `refunded`.
 9. Other cases worth a look. Start a checkout, then `stripe checkout sessions expire cs_test_...`: the order becomes `expired`. Pay with `4000 0000 0000 0002`: Stripe declines it and the order stays awaiting payment. Click Continue to checkout twice: the first session is closed and only the second can be paid.
 

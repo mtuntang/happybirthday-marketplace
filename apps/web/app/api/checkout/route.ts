@@ -1,6 +1,7 @@
 import { failureResponse, JSON_BODY_LIMIT, parseCheckoutBody, readJson } from "../../../lib/api";
 import { authorizeMutation } from "../../../lib/card-route";
 import { startCheckout } from "../../../lib/checkout";
+import { countryFromHeaders } from "../../../lib/country";
 import { db } from "../../../lib/db";
 import { publicOrigin } from "../../../lib/origin";
 import { paymentGateway } from "../../../lib/stripe";
@@ -16,7 +17,13 @@ export async function POST(request: Request) {
   const gateway = paymentGateway();
   if (!gateway) return failureResponse({ kind: "payments_unavailable" });
 
-  const result = await startCheckout({ db, gateway }, { userId: auth.userId, email: auth.email, cardId, origin: publicOrigin(request, process.env.BETTER_AUTH_URL) });
+  const result = await startCheckout({ db, gateway }, {
+    userId: auth.userId,
+    email: auth.email,
+    cardId,
+    origin: publicOrigin(request, process.env.BETTER_AUTH_URL),
+    country: countryFromHeaders(request.headers, process.env), // from the host's header, never the body
+  });
   switch (result.kind) {
     case "redirect":
       return Response.json({ url: result.url });

@@ -1,17 +1,17 @@
 import { expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { parseCardSpec, priceFor } from "../src";
+import { priceFor } from "../src";
 
-const demo = parseCardSpec(
-  JSON.parse(readFileSync(join(import.meta.dir, "../../../apps/web/public/play/fixtures/demo.json"), "utf8")),
-);
+test("Canada pays 8 CAD", () => {
+  expect(priceFor("CA")).toEqual({ amountCents: 800, currency: "cad" });
+});
 
-test("a card costs 500 cents in cad", () => {
-  expect(priceFor(demo)).toEqual({ amountCents: 500, currency: "cad" });
+test("everyone else pays 7 USD: the US, other countries, and a country that is not known", () => {
+  for (const country of ["US", "GB", null]) expect(priceFor(country)).toEqual({ amountCents: 700, currency: "usd" });
 });
 
 test("callers cannot change the price by mutating a result", () => {
-  priceFor(demo).amountCents = 1;
-  expect(priceFor(demo).amountCents).toBe(500);
+  priceFor("CA").amountCents = 1;
+  priceFor(null).amountCents = 1;
+  expect(priceFor("CA").amountCents).toBe(800);
+  expect(priceFor(null).amountCents).toBe(700);
 });

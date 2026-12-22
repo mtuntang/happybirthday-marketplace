@@ -45,10 +45,42 @@ describe("createSession", () => {
     expect(lifetime).toBeLessThan(35 * 60);
   });
 
+  test("a usd price is accepted, and the session and its payment keep that currency", async () => {
+    const { id } = await gateway().createSession(request({ amountCents: 700, currency: "usd" }));
+    expect((await control(`session/${id}`, "GET")).session.currency).toBe("usd");
+    await control(`pay/${id}`);
+    const { session } = await control(`session/${id}`, "GET");
+    expect(session.amount_total).toBe(700);
+    const stripe = createStripeClient(FAKE_SECRET_KEY, fake.url);
+    const paid = await stripe.checkout.sessions.retrieve(id, { expand: ["payment_intent"] });
+    expect(paid.payment_intent).toMatchObject({ amount: 700, currency: "usd" });
+  });
+
+  test("Adaptive Pricing is switched off, so Stripe cannot swap in the buyer's own currency", async () => {
+    const { id } = await gateway().createSession(request());
+    expect((await control(`session/${id}`, "GET")).params.adaptive_pricing).toEqual({ enabled: "false" });
+    const raw = createStripeClient(FAKE_SECRET_KEY, fake.url);
+    const req = request();
+    await expect(
+      raw.checkout.sessions.create({
+        mode: "payment",
+        adaptive_pricing: { enabled: true },
+        line_items: [{ quantity: 1, price_data: { currency: "cad", unit_amount: 800, product_data: { name: "x" } } }],
+        customer_email: "a@example.test",
+        client_reference_id: req.orderId,
+        metadata: { orderId: req.orderId, cardId: req.cardId },
+        success_url: req.successUrl,
+        cancel_url: req.cancelUrl,
+        expires_at: Math.floor(Date.now() / 1000) + 31 * 60,
+        custom_text: { submit: { message: "m" } },
+      }),
+    ).rejects.toThrow(/adaptive_pricing/);
+  });
+
   test("the fake is strict: a wrong key, an unknown parameter, a bad currency and a missing placeholder are refused", async () => {
     const wrongKey = createStripeClient("sk_test_not_the_key", fake.url);
     await expect(stripeGateway(wrongKey).createSession(request())).rejects.toThrow(/Invalid API Key/);
-    await expect(gateway().createSession(request({ currency: "usd" }))).rejects.toThrow(/currency/);
+    await expect(gateway().createSession(request({ currency: "eur" }))).rejects.toThrow(/currency/);
     await expect(gateway().createSession(request({ successUrl: "https://cards.example/ok" }))).rejects.toThrow(/CHECKOUT_SESSION_ID/);
     const raw = createStripeClient(FAKE_SECRET_KEY, fake.url);
     await expect(raw.checkout.sessions.create({ mode: "payment", bogus_param: "1" } as never)).rejects.toThrow(/unknown parameter: bogus_param/);

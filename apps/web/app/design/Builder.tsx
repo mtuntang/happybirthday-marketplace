@@ -1,5 +1,5 @@
 "use client";
-import { CardSpec, ageLabelFor, assetPolicy, EDIT_WINDOW_DAYS, priceFor } from "@hbm/spec";
+import { CardSpec, ageLabelFor, assetPolicy, EDIT_WINDOW_DAYS, type Price } from "@hbm/spec";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { EditStateDTO } from "../../lib/api";
@@ -36,7 +36,8 @@ export type BuilderCard = { id: string; spec: Draft; editState: EditStateDTO };
 
 type Checkout = { kind: "idle" } | { kind: "working" } | { kind: "failed"; message: string } | { kind: "live"; link: string };
 
-export function Builder({ signedIn, card }: { signedIn: boolean; card: BuilderCard | null }) {
+/** `price` is worked out on the server from the visitor's country. */
+export function Builder({ signedIn, card, price }: { signedIn: boolean; card: BuilderCard | null; price: Price }) {
   const [draft, dispatch] = useReducer(draftReducer, card, (c) => c?.spec ?? defaultDraft());
   const [loaded, setLoaded] = useState(false);
   const [mode, setMode] = useState<PreviewMode>("party");
@@ -84,7 +85,6 @@ export function Builder({ signedIn, card }: { signedIn: boolean; card: BuilderCa
   }, [loaded, result, save.cardId]);
 
   const [checkout, setCheckout] = useState<Checkout>({ kind: "idle" });
-  const price = lastValid && priceFor(lastValid);
   const paidFor = card !== null && card.editState.kind !== "draft"; // already live: nothing to buy
 
   async function continueToCheckout() {
@@ -262,7 +262,7 @@ export function Builder({ signedIn, card }: { signedIn: boolean; card: BuilderCa
               {checkout.kind === "working" ? "Opening checkout…" : "Continue to checkout"}
             </button>
             <p id="checkout-note" className="note">
-              {price ? `${formatMoney(price.amountCents, price.currency)}, paid once.` : "Paid once."} You get a permanent link to your card, and {EDIT_WINDOW_DAYS} days after you pay to edit it.
+              {formatMoney(price.amountCents, price.currency)}, paid once. You get a permanent link to your card, and {EDIT_WINDOW_DAYS} days after you pay to edit it.
             </p>
             {checkout.kind === "failed" && (
               <p className="field-error" role="alert">
