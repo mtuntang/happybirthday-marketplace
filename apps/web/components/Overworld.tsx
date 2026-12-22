@@ -2,12 +2,14 @@
 import Link from "next/link";
 import { useState } from "react";
 import type { Price } from "@hbm/spec";
-import { Preview, type ScreenRequest } from "../app/design/Preview";
+import { Preview, type Screen, type ScreenRequest } from "../app/design/Preview";
 import { KINDS, defaultPicks, textDraft, type Picks, type Words } from "../app/design/draft";
 import { Castle } from "./Castle";
 import { MakeItTheirs } from "./MakeItTheirs";
 import { formatMoney } from "../lib/dashboard";
 import { PackPicker } from "./PackPicker";
+import { RewardPicker } from "./RewardPicker";
+import { withSampleReward, type RewardChoice } from "../lib/sample-reward";
 
 /** `price` is worked out on the server from the visitor's country. */
 export function Overworld({ price }: { price: Price }) {
@@ -22,7 +24,11 @@ export function Overworld({ price }: { price: Price }) {
   if (draft.recipient.name) words.set("name", draft.recipient.name);
   if (draft.message.body) words.set("message", draft.message.body);
   const design = `/design?${query}${words.size ? "#" + words : ""}`;
+  // The demo plays `draft` with a sample reward. `draft` itself, which the link above is built from, never holds one.
+  const [reward, setReward] = useState<RewardChoice>("collage");
+  const demo = withSampleReward(draft, reward);
   const [request, setRequest] = useState<ScreenRequest>({ id: 0, screen: "party" });
+  const show = (screen: Screen) => setRequest((last) => ({ id: last.id + 1, screen }));
 
   return (
     <main className="overworld">
@@ -44,7 +50,7 @@ export function Overworld({ price }: { price: Price }) {
         <a href="#map-title" className="try-demo">Try your own message ↓</a>
       </section>
 
-      <Preview spec={draft} mode="party" onMode={() => {}} bare request={request} />
+      <Preview spec={demo} mode="party" onMode={() => {}} bare request={request} />
 
       <section className="map" aria-labelledby="map-title">
         <h2 id="map-title" className="map-title">
@@ -54,7 +60,7 @@ export function Overworld({ price }: { price: Price }) {
           text={text}
           errors={errors}
           onChange={setText}
-          onWishCard={() => setRequest((last) => ({ id: last.id + 1, screen: "wish" }))}
+          onWishCard={() => show("wish")}
         />
         <div className="demo-picks">
           {KINDS.map((kind) => (
@@ -66,8 +72,15 @@ export function Overworld({ price }: { price: Price }) {
               onChange={(id) => setPicks({ ...picks, [kind]: id })}
             />
           ))}
+          <RewardPicker
+            value={reward}
+            onChoose={(choice) => {
+              setReward(choice);
+              show("reward");
+            }}
+          />
         </div>
-        <p className="demo-next">In the builder, add a letter, or hide photos, GIFs and short clips for them to unlock and keep.</p>
+        <p className="demo-next">In the builder you write your own letter, or add your own photos and short videos, for them to unlock and keep.</p>
         <Link href={design} className="btn btn-gold">Continue with this card</Link>
       </section>
       </div>
