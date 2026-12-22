@@ -62,6 +62,7 @@ window.HB = window.HB || {};
       if (e.source !== window.parent || e.origin !== location.origin) return;
       if (!e.data || e.data.type !== "hb:spec") return;
       window.removeEventListener("message", onSpec);
+      HB.preview = true; // only this branch: a served card (CARD_SPEC) or a fixture never gets the preview-only ui calls
       start(e.data.spec);
     });
     // the engine has no teardown, so the parent reloads the iframe per spec

@@ -341,8 +341,21 @@ window.HB = window.HB || {};
   const live = $("live");
   function announce(msg) { live.textContent = msg; }
 
+  /* ---------------- preview only: look at a screen without earning it -----
+     The landing page's demo shows the reward on request. This only opens the dialog: no goal, count, sound or
+     celebration changes (unlockReward does those). boot.js sets HB.preview only when the spec came from the parent
+     window, so a card served at /c/<slug> (window.CARD_SPEC) or a fixture has neither call. */
+  function closeDialogs() {
+    queue.length = 0;
+    document.querySelectorAll("dialog[open]").forEach((d) => d.close());
+  }
+  const previewOnly = HB.preview
+    ? { closeDialogs, previewReward() { closeDialogs(); openCollage(); } }
+    : {};
+
   HB.ui = {
     openCard, updateGoals, announce, unlockReward, primeSong, showHint, hasBegun,
     songPlaying: () => !!song && !song.paused,
+    ...previewOnly,
   };
 })(window.HB);
