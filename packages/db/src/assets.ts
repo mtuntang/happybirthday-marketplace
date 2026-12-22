@@ -1,4 +1,5 @@
-import { parseCardSpec, type CardSpec } from "@hbm/spec";
+import { assetPolicy, parseCardSpec, type CardSpec } from "@hbm/spec";
+import type { PrismaClient } from "@prisma/client";
 import type { Db } from "./client";
 
 /**
@@ -15,6 +16,26 @@ export async function canReadCardAssets(db: Db, input: { cardId: string; userId:
 export async function readableCardSpec(db: Db, input: { cardId: string; userId: string | null }): Promise<CardSpec | null> {
   const card = await db.card.findFirst({ where: readable(input), select: { spec: true } });
   return card ? parseCardSpec(card.spec) : null;
+}
+
+/**
+ * Count an upload of `bytes` against its owner's allowance, or return false when it does not fit. The allowance is
+ * `assetPolicy.accountUploadBytes`, once for the account and once more per live card. It is charged when the URL is
+ * issued, not when the file lands: otherwise a client could collect any number of URLs first and use them all after.
+ * The caller has checked that `ownerId` owns the card.
+ */
+export async function reserveUpload(db: PrismaClient, input: { ownerId: string; cardId: string; bytes: number }): Promise<boolean> {
+  const { ownerId, cardId } = input;
+  const kb = Math.ceil(input.bytes / 1024);
+  return db.$transaction(async (tx) => {
+    // One reservation per account at a time, or two requests could both see the last free space.
+    await tx.$queryRaw`SELECT "id" FROM "user" WHERE "id" = ${ownerId} FOR NO KEY UPDATE`;
+    const used = await tx.card.aggregate({ where: { ownerId }, _sum: { uploadedKb: true } });
+    const live = await tx.order.count({ where: { card: { ownerId }, status: "paid" } });
+    if ((used._sum.uploadedKb ?? 0) + kb > (assetPolicy.accountUploadBytes / 1024) * (1 + live)) return false;
+    await tx.card.update({ where: { id: cardId }, data: { uploadedKb: { increment: kb } } });
+    return true;
+  });
 }
 
 const readable = ({ cardId, userId }: { cardId: string; userId: string | null }) => {

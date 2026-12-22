@@ -482,8 +482,9 @@ The rules live in `apps/web/lib/uploads.ts`, which takes the database and the bu
 
 Known leaks, left for a cleanup job: a photo uploaded and then never saved (tab closed, or the card is
 saved as a letter and never reopened), a photo queued for deletion when the tab closes, and the photos of
-a card that is deleted (there is no card delete yet). Nothing caps how many presigned URLs one user can
-request, so a quota or a rate limit belongs with that job.
+a card that is deleted (there is no card delete yet). They cannot grow without
+limit: `reserveUpload` charges every presigned URL to the account when it is issued, up to `assetPolicy.accountUploadBytes`
+plus as much again per live card. Accounts themselves are free, so sign-up's rate limit is what bounds many accounts.
 
 ## Build stages
 

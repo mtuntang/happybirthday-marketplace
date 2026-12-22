@@ -59,7 +59,7 @@ export type CardListing = {
 
 const withOrders = { orders: { orderBy: { createdAt: "asc" } } } as const;
 
-function toListing({ spec, ownerId: _owner, ...card }: Prisma.CardGetPayload<{ include: typeof withOrders }>, now: Date): CardListing {
+function toListing({ spec, ownerId: _owner, uploadedKb: _kb, ...card }: Prisma.CardGetPayload<{ include: typeof withOrders }>, now: Date): CardListing {
   return { ...card, spec: parseCardSpec(spec), editState: editState(card.orders, now) };
 }
 
