@@ -23,7 +23,7 @@ The card is a small game, not a static e-card. The recipient presses start, blow
 ## Operating Context
 
 - The buyer picks an occasion (birthday, Christmas, anniversary), a scenery (meadow, snowy night, beach sunset) and a character (pup, cat, bunny).
-- They add a name, a message, an optional lock and a reward in the builder, and the card plays live beside the form.
+- They add a name, a message, an optional line their pet says as the party starts, an optional lock and a reward in the builder, and the card plays live beside the form.
 - They pay once through Stripe Checkout, $8 CAD in Canada and $7 USD everywhere else, then share the permanent `/c/<slug>` link.
 - The dashboard lists their cards and orders.
 
