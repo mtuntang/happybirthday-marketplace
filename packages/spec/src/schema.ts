@@ -2,6 +2,7 @@ import { z } from "zod";
 import { assetPolicy, parseAssetPath } from "./assets";
 import { packIds } from "./catalog";
 import { fontSupports } from "./font";
+import { MAX_ANSWER_LENGTH } from "./hash";
 
 const codePoints = (s: string) => [...s].length;
 
@@ -20,7 +21,7 @@ const hint = z.string().min(1).max(80);
 
 const password = z.discriminatedUnion("match", [
   z.strictObject({ match: z.literal("exact"), hint, hash: uint32 }),
-  z.strictObject({ match: z.literal("forgiving"), hint, hash: uint32, length: z.number().int().min(1).max(40) }),
+  z.strictObject({ match: z.literal("forgiving"), hint, hash: uint32, length: z.number().int().min(1).max(MAX_ANSWER_LENGTH) }),
 ]);
 
 /** Our own asset route, `/assets/<AssetKey>`. This one rule rules out `data:`, remote hosts, `javascript:` and path tricks. */

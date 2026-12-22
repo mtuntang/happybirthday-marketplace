@@ -4,6 +4,9 @@
 
 export type Match = "exact" | "forgiving";
 
+/** The longest answer the lock's key box takes (`maxlength` of `#keybox-input` in play/index.html). The builder must not accept a longer one. */
+export const MAX_ANSWER_LENGTH = 40;
+
 /** The hash part of `lock.password`. The builder adds `hint`. */
 export type PasswordHash =
   | { match: "exact"; hash: number }

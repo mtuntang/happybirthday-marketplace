@@ -1,5 +1,5 @@
 "use client";
-import { hashAnswer, type Match } from "@hbm/spec";
+import { MAX_ANSWER_LENGTH, hashAnswer, type Match, type PasswordHash } from "@hbm/spec";
 import { useState, type Dispatch } from "react";
 import { Field } from "./fields";
 import type { Action, Draft, FieldErrors } from "./draft";
@@ -13,33 +13,32 @@ export function LockFields({ lock, errors, dispatch }: { lock: Draft["lock"]; er
   const { password } = lock;
   const [answer, setAnswer] = useState("");
   const [match, setMatch] = useState<Match>(password?.match ?? "exact");
-  const [changing, setChanging] = useState(false);
+  // The password being changed. The card keeps it until the box holds a usable new one. Null while making a first password.
+  const [previous, setPrevious] = useState<Draft["lock"]["password"]>(null);
   const [problem, setProblem] = useState<string>();
 
   const apply = (nextAnswer: string, nextMatch: Match) => {
     setAnswer(nextAnswer);
     setMatch(nextMatch);
     setProblem(undefined);
-    if (!nextAnswer.trim()) {
-      // Clearing the box while making a new password removes it. While changing one, keep the old.
-      if (!changing) dispatch({ type: "password", hash: null });
-      return;
-    }
+    // Every keystroke reaches the card, so a box with no usable answer must put the old password back, not leave a half-typed one.
+    let hash: PasswordHash | null = previous;
     try {
-      dispatch({ type: "password", hash: hashAnswer(nextAnswer, nextMatch) });
+      if (nextAnswer.trim()) hash = hashAnswer(nextAnswer, nextMatch);
     } catch (e) {
       setProblem(e instanceof Error ? e.message : String(e));
     }
+    dispatch({ type: "password", hash });
   };
 
-  const typing = !password || changing || answer !== "";
+  const typing = !password || previous !== null || answer !== "";
   return (
     <fieldset className="group">
       <legend>Lock</legend>
       {typing ? (
         <>
           <Field id="password-answer" label={password ? "New password" : "Password (optional)"} error={problem} note="The recipient types this to open the card.">
-            {(props) => <input {...props} type="text" autoComplete="off" value={answer} onChange={(e) => apply(e.target.value, match)} />}
+            {(props) => <input {...props} type="text" autoComplete="off" maxLength={MAX_ANSWER_LENGTH} value={answer} onChange={(e) => apply(e.target.value, match)} />}
           </Field>
           <div className="field">
             <span id="match-label" className="label">
@@ -59,7 +58,7 @@ export function LockFields({ lock, errors, dispatch }: { lock: Draft["lock"]; er
       ) : (
         <p className="field">
           Password is set ({password.match}).{" "}
-          <button type="button" className="btn" onClick={() => setChanging(true)}>
+          <button type="button" className="btn" onClick={() => setPrevious(password)}>
             Change password
           </button>
         </p>
@@ -74,7 +73,8 @@ export function LockFields({ lock, errors, dispatch }: { lock: Draft["lock"]; er
             className="btn"
             onClick={() => {
               setAnswer("");
-              setChanging(false);
+              setPrevious(null);
+              setProblem(undefined);
               dispatch({ type: "password", hash: null });
             }}
           >
