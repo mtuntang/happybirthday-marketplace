@@ -8,7 +8,7 @@ import { assetPolicy, cardPrefix } from "../../packages/spec/src";
 import { DRAFT_KEY, openDesign, readEngine } from "./helpers";
 import { api, bodyOf, createCard as createAccountCard, expect, freshContext, seed, signUpViaApi, specFor, test } from "./accounts";
 import { completedEvent, fakePay, sendWebhook, sessionIdFromUrl } from "./stripe";
-import { bucket, collageSpec, deleteAsset, gifFrames, headOf, keyOf, makeGif, makeJpeg, makePng, readAsset, requestUpload, uploadFile, clipFile, zipEntries } from "./photos";
+import { bucket, collageSpec, deleteAsset, gifFrames, headOf, keyOf, makeGif, makeJpeg, makePng, readAsset, requestUpload, uploadFile, clipFile, withoutEncoder, zipEntries } from "./photos";
 
 const SHOTS = resolve("test-results/screenshots");
 
@@ -51,7 +51,7 @@ const loadedInPreview = (page: Page) =>
 test("pick a PNG, a JPEG and an animated GIF: they are shrunk, previewed, saved and still there after a reload", async ({ page, baseURL }) => {
   const card = await startCollage(page, baseURL);
   await expect(page.getByText("Hide photos and short clips behind the party")).toBeVisible();
-  await expect(page.locator(".beats li")).toHaveText([/^1Add photos and clips up to 15 seconds long\.$/, /^2They play the party\.$/, /^3It all unlocks at the end, and they can keep it\.$/]);
+  await expect(page.locator(".beats li")).toHaveText([/^1Add photos and clips, and pick the best moment of a video, up to 15 seconds\.$/, /^2They play the party\.$/, /^3It all unlocks at the end, and they can keep it\.$/]);
 
   const png = makePng();
   const jpeg = await makeJpeg(page, 2400, 1200);
@@ -205,7 +205,8 @@ test("picking it with a draft that has errors says why and saves nothing", async
   await expect(page.getByRole("button", { name: "Save to my account" })).toBeVisible();
 });
 
-test("a clip is played by the browser, uploaded as it is, shown with a play badge and saved", async ({ page, baseURL }) => {
+test("a browser that cannot cut video still adds a clip that fits: played, rewritten without its tags, shown with a play badge and saved", async ({ page, baseURL }) => {
+  await withoutEncoder(page);
   const card = await startCollage(page, baseURL);
   const clip = clipFile("clip-3s.webm");
   await page.getByLabel("Add photos & clips").setInputFiles([
@@ -217,7 +218,10 @@ test("a clip is played by the browser, uploaded as it is, shown with a play badg
 
   const [pngSrc, clipSrc] = (await photos(page).locator("img, video").evaluateAll((els) => els.map((e) => e.getAttribute("src")!))) as [string, string];
   expect(clipSrc).toMatch(new RegExp(`^/assets/cards/${card.id}/[0-9a-f-]{36}\\.webm#t=0\\.1$`));
-  expect(await headOf(clipSrc.replace(/#.*/, ""))).toEqual({ bytes: clip.length, contentType: "video/webm" }); // byte for byte, no transcoding
+  const stored = await headOf(clipSrc.replace(/#.*/, "")); // copied into a fresh WebM with no tags, never re-encoded
+  expect(stored?.contentType).toBe("video/webm");
+  expect(stored?.bytes).toBeGreaterThan(clip.length * 0.8);
+  expect(stored?.bytes).toBeLessThan(clip.length * 1.2);
   await expect(page.getByLabel("Description of clip 2")).toBeVisible();
   await expect(photos(page).nth(1).locator(".play-badge")).toBeVisible();
   await expect(photos(page).nth(0).locator(".play-badge")).toHaveCount(0);
@@ -229,19 +233,21 @@ test("a clip is played by the browser, uploaded as it is, shown with a play badg
   expect(pngSrc).toContain(".png");
 });
 
-test("a clip over 15 s, over 25 MB, or that the browser cannot play is refused with the way out", async ({ page, baseURL }) => {
+test("with no way to cut, a clip over 15 s or that the browser cannot play is refused with the way out", async ({ page, baseURL }) => {
+  await withoutEncoder(page);
   const card = await startCollage(page, baseURL);
   const input = page.getByLabel("Add photos & clips");
   const alerts = page.locator(".transfers").getByRole("alert");
 
   await input.setInputFiles({ name: "long.webm", mimeType: "video/webm", buffer: clipFile("clip-20s.webm") });
-  await expect(alerts.filter({ hasText: "Trim it to 15 seconds first" })).toBeVisible();
+  await expect(alerts.filter({ hasText: "This browser can't cut videos. It can add a clip of up to 15 seconds and 25 MB" })).toBeVisible();
 
+  // a video over 25 MB is read now, because only the cut part is uploaded; this one is not a video, so it fails on playing
   await input.setInputFiles({ name: "huge.mp4", mimeType: "video/mp4", buffer: Buffer.alloc(26 * MB, 7) });
-  await expect(alerts.filter({ hasText: "over 25 MB" })).toBeVisible();
+  await expect(alerts.filter({ hasText: "This video can't be played in this browser" })).toHaveCount(1);
 
   await input.setInputFiles({ name: "broken.mp4", mimeType: "video/mp4", buffer: Buffer.from("not a video at all") });
-  await expect(alerts.filter({ hasText: "This video can't be played in this browser" })).toBeVisible();
+  await expect(alerts.filter({ hasText: "This video can't be played in this browser" })).toHaveCount(2);
 
   await input.setInputFiles({ name: "movie.avi", mimeType: "video/x-msvideo", buffer: Buffer.from("avi") });
   await expect(alerts.filter({ hasText: "Only MP4, WebM and MOV clips" })).toBeVisible();
