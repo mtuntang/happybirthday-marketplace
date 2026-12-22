@@ -143,7 +143,8 @@ test("abandoning a password change keeps the old password, and an answer fits th
   await expect(page.getByText("needs at least one letter")).toBeVisible();
   await expect.poll(stored).toEqual(original);
 
-  const keyBox = Number(await preview(page).locator("#keybox-input").getAttribute("maxlength"));
+  const engine = await (await page.request.get("/play/")).text();
+  const keyBox = Number(engine.match(/id="keybox-input"[^>]*maxlength="(\d+)"/)![1]);
   await box.fill("");
   await box.pressSequentially("A".repeat(keyBox + 5));
   await expect(box).toHaveValue("A".repeat(keyBox));
