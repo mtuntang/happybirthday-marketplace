@@ -12,9 +12,11 @@
 //   POST /v1/refunds                        refund a payment intent in full, idempotent like Stripe's v1 POSTs:
 //                                           a same-key request replays the saved response, or gets 409
 //                                           idempotency_key_in_use while the first is still executing
+//   POST /emails                            not Stripe: a stand-in for the email API (lib/mail.ts), here so the e2e run needs one fake
 //   GET  /pay/:id                           the page the buyer is redirected to
 //   /__fake/*                               test controls (pay, refund, expire, inspect, sessions-for/<cardId>,
-//                                           refunds-for/<paymentIntentId>: executed refunds, 409s and replays)
+//                                           refunds-for/<paymentIntentId>: executed refunds, 409s and replays,
+//                                           emails-for/<address>)
 
 type Json = Record<string, unknown>;
 type Form = Record<string, unknown>;
@@ -135,6 +137,7 @@ export function startFakeStripe(options: { port?: number; secretKey?: string; re
   const inFlight = new Set<string>(); // idempotency keys whose refund request is still executing
   const refundStats = new Map<string, { executed: Json[]; conflicts: number; replays: number }>(); // by payment intent
   const statsFor = (paymentIntentId: string) => refundStats.get(paymentIntentId) ?? refundStats.set(paymentIntentId, { executed: [], conflicts: 0, replays: 0 }).get(paymentIntentId)!;
+  const emails: { to: string[]; subject: string; text: string }[] = [];
   const log: { method: string; path: string }[] = [];
   const nowS = () => Math.floor(Date.now() / 1000);
   const rand = () => crypto.randomUUID().replaceAll("-", "").slice(0, 24);
@@ -178,6 +181,7 @@ export function startFakeStripe(options: { port?: number; secretKey?: string; re
           const [, , action, id] = url.pathname.split("/");
           const session = id ? sessions.get(id) : undefined;
           if (action === "requests") return json(log);
+          if (action === "emails-for") return json(emails.filter((e) => e.to.includes(decodeURIComponent(id ?? ""))));
           if (action === "refunds-for") return json(refundStats.get(id ?? "") ?? { executed: [], conflicts: 0, replays: 0 }); // `id` is a payment intent here
           if (action === "sessions-for") return json([...sessions.values()].filter((s) => (s.metadata as Form | undefined)?.cardId === id).map((s) => s.id)); // `id` is a card id here
           if (action === "session") return session ? json({ session, params: created.get(session.id) }) : json({ error: "no such session" }, 404);
@@ -203,6 +207,11 @@ export function startFakeStripe(options: { port?: number; secretKey?: string; re
           const message = ((params.custom_text as Form).submit as Form).message as string;
           const html = `<!doctype html><title>Fake Stripe Checkout</title><h1>Fake Stripe Checkout</h1><p id="status">${session.status}</p><p id="product">${esc(String((item.product_data as Form).name))}</p><p id="amount">${(Number(item.unit_amount) / 100).toFixed(2)} ${String(item.currency).toUpperCase()}</p><p id="email">${esc(String(params.customer_email))}</p><p id="submit-message">${esc(message)}</p>`;
           return new Response(html, { headers: { "content-type": "text/html; charset=utf-8" } });
+        }
+
+        if (request.method === "POST" && url.pathname === "/emails") {
+          emails.push((await request.json()) as (typeof emails)[number]);
+          return json({ id: crypto.randomUUID() });
         }
 
         // The API proper: it needs the key.

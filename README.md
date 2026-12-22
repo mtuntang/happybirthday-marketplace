@@ -83,6 +83,7 @@ Set these in `.env` (`.env.example` has working local values):
 | `BETTER_AUTH_SECRET` | Signs sessions. 32 or more random characters: `openssl rand -base64 32`. Production needs its own. |
 | `BETTER_AUTH_URL`    | The origin the app is served from, such as `http://localhost:3000`. It must match the address bar, or sign-in is refused as cross-origin. |
 | `TRUSTED_IP_HEADER`  | Production only. The one header your host sets to the real client IP. See below. Unset by default. |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Production only. Sends the "Forgot your password?" email through [Resend](https://resend.com). `EMAIL_FROM` must be on a domain verified there. Unset, password reset is off in production, and `bun run dev` prints the link in the terminal. |
 
 ### Behind a proxy: `TRUSTED_IP_HEADER`
 
@@ -107,7 +108,7 @@ test sends its own `X-Forwarded-For`.
 The `.env` lives at the repo root. `apps/web/next.config.ts` loads it, because Next only reads the
 app's own folder. A variable already in the environment wins over the file.
 
-The pages are `/sign-up`, `/sign-in`, `/dashboard` (signed in only) and `/design?card=<id>`. The card
+The pages are `/sign-up`, `/sign-in`, `/forgot-password`, `/reset-password`, `/dashboard` (signed in only) and `/design?card=<id>`. The card
 API is `POST /api/cards`, `GET /api/cards/:id` and `PUT /api/cards/:id`. Only the owner can read or
 change a card, and anyone else gets a 404, the same as for an id that does not exist.
 

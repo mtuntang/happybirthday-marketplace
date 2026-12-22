@@ -42,6 +42,11 @@ export async function fakeRefundsFor(request: APIRequestContext, paymentIntentId
   return (await request.get(`${FAKE()}/__fake/refunds-for/${paymentIntentId}`)).json();
 }
 
+/** The emails the app sent to an address, oldest first. */
+export async function fakeEmailsFor(request: APIRequestContext, address: string): Promise<{ subject: string; text: string }[]> {
+  return (await request.get(`${FAKE()}/__fake/emails-for/${encodeURIComponent(address)}`)).json();
+}
+
 /** The session id in a Stripe-hosted page URL: `.../pay/cs_test_...`. */
 export const sessionIdFromUrl = (url: string): string => new URL(url).pathname.split("/").pop()!;
 
