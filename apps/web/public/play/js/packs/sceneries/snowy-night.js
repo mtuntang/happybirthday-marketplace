@@ -114,16 +114,6 @@ window.HB = window.HB || {};
   ];
   const FOUND = [{ freq: 784, dur: 0.07, type: "triangle", vol: 0.1 }, { freq: 1175, dur: 0.1, type: "triangle", vol: 0.1, at: 0.07 }];
 
-  /* Santa's far-off sleigh: two reindeer, the sleigh and a hunched Santa, drawn as one dark silhouette facing
-     RIGHT. `n` is the lead reindeer's red nose. The top edge of every dark pixel gets a moonlit rim ('v') when
-     the frames are built, so the shape reads against the deep sky as well as across the moon. */
-  const DEER_A = ["......K.K.", "......KKK.", ".....KKKKn", "KK..KKKK..", "KKKKKKKK..", ".KKKKKKK..", ".K.K.K.K..", "K...K...K."];
-  const DEER_B = ["......K.K.", "......KKK.", ".....KKKKn", "KK..KKKK..", "KKKKKKKK..", ".KKKKKKK..", ".K.K.K.K..", ".K.K.K.K.."];
-  const SANTA = [".......KK...", ".KKK..KKKK..", "KKKKK.KKKKK.", "KKKKKKKKKKKK", "KKKKKKKKKKKK", ".KKKKKKKKKKK", "..K.K..K.K.K", "KKKKKKKKKKKK"];
-  const SLEIGH_FRAMES = [DEER_A, DEER_B].map((deer) => {
-    const rows = SANTA.map((r, y) => r + (y === 4 ? "KKK" : "...") + deer[y].replace("n", "K") + (y === 4 ? "KK" : "..") + deer[y]);
-    return rows.map((r, y) => [...r].map((ch, x) => (ch === "K" && y <= 4 && (y === 0 || rows[y - 1][x] === ".") ? "v" : ch === "n" ? "R" : ch)).join(""));
-  });
   // the six nodes of the constellation heart, relative to its top-left corner (9x8)
   const HEART_NODES = [[0, 2], [2, 0], [4, 2], [6, 0], [8, 2], [4, 7]];
 
@@ -138,7 +128,7 @@ window.HB = window.HB || {};
      life: the sky above the village, drawn live for every occasion (see skyLife). Colour names are the
      mood's own or palette keys. `shooting` { every: [min, max] s, tail: colours head->end, pair: a second star
      falls beside the first, tail2 }, `clouds` [rim, body, under], `smoke` { puffs, rise px, colours } from each
-     cottage chimney, and the optional extras: `fireworks` { every, colors, radius }, `sleigh` { every, first },
+     cottage chimney, and the optional extras: `fireworks` { every, colors, radius } and
      `heartChase` (the constellation heart twinkles node by node). */
   const winter = {
     sky0: "#151d49", sky1: "#222e66", sky2: "#384884", sky3: "#576da9",
@@ -158,14 +148,13 @@ window.HB = window.HB || {};
       decor: "bunting", bulbs: ["p", "Y", "S", "G", "O", "R"], glow: false, pineStar: false, hearts: 0,
       ambient: [{ kind: "snow", colors: ["snow"], per: 17 }, { kind: "confetti", colors: ["Y", "p", "S", "G", "O", "R"], per: 15, nearPer: 70 }],
       life: { shooting: { every: [10, 20], tail: ["star", "starDim", "halo"] }, clouds: ["farRim", "halo", "sky3"], smoke: { puffs: 4, rise: 11, colors: ["u", "v"] },
-        fireworks: { every: [3, 6], colors: ["Y", "p", "S", "G", "O", "R"], radius: [7, 10] } },
+        fireworks: { every: [3, 6], colors: ["Y", "p", "W", "G", "O", "R"], radius: [9, 12] } },
     },
     christmas: { // cozy: string lights, warm windows, gold-starred pines, quiet snow
       colors: { ...winter, sky0: "#101b40", sky1: "#182e5c", sky2: "#20547c", sky3: "#397f9c", far: "#26436b", near: "#446c95" },
       decor: "lights", bulbs: ["R", "Y", "G", "R", "Y", "G"], glow: true, pineStar: true, hearts: 0, wonder: true,
       ambient: [{ kind: "snow", colors: ["snow", "snow", "W"], per: 16, nearPer: 60 }],
-      life: { shooting: { every: [10, 20], tail: ["star", "starDim", "halo"] }, clouds: ["farRim", "halo", "far"], smoke: { puffs: 5, rise: 14, colors: ["u", "v"] },
-        sleigh: { every: [36, 60], first: 12 } },
+      life: { shooting: { every: [10, 20], tail: ["star", "starDim", "halo"] }, clouds: ["farRim", "halo", "far"], smoke: { puffs: 5, rise: 14, colors: ["u", "v"] } },
     },
     anniversary: { // violet night with fairy lights and hearts
       colors: { ...winter, sky0: "#241745", sky1: "#392569", sky2: "#59418b", sky3: "#9961a7", far: "#493570", near: "#7262a2", gnd: "#b1b5f3", gnd2: "#959bde", starLine: "#ab96db", heart: "#ff86ad" },
@@ -184,14 +173,14 @@ window.HB = window.HB || {};
 
   /* ---- THE SKY ABOVE THE VILLAGE: the night is never a still picture. Thin clouds drift past the moon, a
      shooting star falls every 10-20 s, and smoke curls up from the cottage chimneys, for every occasion. What an
-     occasion adds is data (mood.life): far-off fireworks, Santa's sleigh across the moon, a second shooting star
+     occasion adds is data (mood.life): far-off fireworks, a second shooting star
      and a heart of stars that twinkles node by node. All of it runs on the clock and a seeded stream (so a
      card plays the same way twice), is drawn behind the party, and never takes a tap. Anything that crosses
      the sky steps aside while the flyby is on screen, and the whole sky is a still frame under REDUCED.
      Counts follow how much sky there is: a phone's tall sky gets more clouds than a desktop's short one.
      `G` is the scenery's geometry (moon, chimneys, the heart, boxes to keep clear); layout() keeps it current. ---- */
   function skyLife(env, life, col, G) {
-    const { REDUCED, draw, dot } = env;
+    const { REDUCED, dot } = env;
     const LIMIT = 44; // the far ridge starts near here: the sky layer stops above it
     // the wire and the flags hang across the top: whatever flies behind them is hidden there
     const put = (ctx, x, y, c) => {
@@ -215,8 +204,6 @@ window.HB = window.HB || {};
     }
     const shotAt = life.shooting && timeline(7101, life.shooting.every, 5, (r) => ({ u: 0.12 + 0.46 * r(), v: r(), dir: r() < 0.5 ? -1 : 1 }));
     const boomAt = life.fireworks && timeline(7211, life.fireworks.every, 2, (r) => ({ u: r(), v: r(), hue: r(), size: r(), spin: r() }));
-    const SLEIGH_W = SLEIGH_FRAMES[0][0].length, SLEIGH_SPEED = 20;
-    const sleighAt = life.sleigh && timeline(7307, life.sleigh.every, life.sleigh.first, (r) => ({ dir: r() < 0.5 ? -1 : 1, slope: (r() - 0.5) * 16 }));
 
     // cloud: [start across, row (a sky row 0-1, or a row beside the moon), length, drift px/s]
     const CLOUDS = [
@@ -274,13 +261,23 @@ window.HB = window.HB || {};
         return;
       }
       const b = age - 0.45, open = Math.min(1, b / 0.5), r = R * (1 - (1 - open) * (1 - open)), sag = Math.max(0, b - 0.5) ** 2 * 7;
-      if (b < 0.12) { put(ctx, x, y, "W"); put(ctx, x - 1, y, "W"); put(ctx, x + 1, y, "W"); put(ctx, x, y - 1, "W"); put(ctx, x, y + 1, "W"); }
-      const rays = 14, dim = b > 1.2;
+      if (b < 0.7) { // the burst lights the sky around it: a flat disc, one step fainter as it opens
+        ctx.save();
+        ctx.globalAlpha = b < 0.2 ? 0.3 : b < 0.45 ? 0.2 : 0.1;
+        const g = Math.round(r) + 2;
+        for (let gy = -g; gy <= g; gy++) for (let gx = -g; gx <= g; gx++) if (gx * gx + gy * gy <= g * g) put(ctx, x + gx, y + gy, c);
+        ctx.restore();
+      }
+      if (b < 0.25) for (let gy = -2; gy <= 2; gy++) for (let gx = -2; gx <= 2; gx++) if (Math.abs(gx) + Math.abs(gy) <= 2) put(ctx, x + gx, y + gy, "W");
+      const rays = 12, fading = b > 1.3;
       for (let k = 0; k < rays; k++) {
-        if (b > 1.45 && k % 2) continue; // going out
-        const a = (k / rays) * Math.PI * 2 + ev.spin;
-        put(ctx, x + Math.cos(a) * r, y + Math.sin(a) * r + sag, dim ? col("starDim") : c);
-        put(ctx, x + Math.cos(a) * r * 0.78, y + Math.sin(a) * r * 0.78 + sag, open < 1 ? "W" : dim ? col("halo") : c); // the spark's tail, white while it opens
+        if (fading && (k + Math.floor(b * 10)) % 2) continue; // going out: the sparks blink, still in colour
+        const a = (k / rays) * Math.PI * 2 + ev.spin, dx = Math.cos(a), dy = Math.sin(a);
+        const hx = Math.round(x + dx * r), hy = Math.round(y + dy * r + sag);
+        put(ctx, hx, hy, open < 1 ? "W" : c); // a fat spark at the tip, white-hot while it flies
+        if (!fading) { put(ctx, hx + 1, hy, c); put(ctx, hx, hy + 1, c); put(ctx, hx + 1, hy + 1, c); }
+        put(ctx, x + dx * r * 0.7, y + dy * r * 0.7 + sag, c); // its tail
+        if (!fading) put(ctx, x + dx * r * 0.45, y + dy * r * 0.45 + sag, c);
       }
     }
 
@@ -315,23 +312,6 @@ window.HB = window.HB || {};
         if (k < N.length) {
           const [nx, ny] = N[k];
           for (const [ax, ay] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) dot(ctx, hx + nx + ax, hy + ny + ay, col("star"));
-        }
-      }
-      // Santa's far-off sleigh, a silhouette across the moon
-      if (sleighAt && !REDUCED) {
-        const ev = sleighAt(t);
-        if (ev) {
-          const age = t - ev.t0, x = ev.dir > 0 ? -SLEIGH_W + age * SLEIGH_SPEED : LW - age * SLEIGH_SPEED;
-          if (x > -SLEIGH_W && x < LW) {
-            const cx = x + SLEIGH_W / 2, y = Math.round(moon.y + 1 + (ev.slope * (cx - moon.x)) / LW + Math.sin(age * 1.6) * 1.2);
-            if (!clash(y + 3)) {
-              draw(ctx, SLEIGH_FRAMES[Math.floor(age * 5) % 2], Math.round(x), y, { flip: ev.dir < 0 });
-              for (let i = 0; i < 6; i++) { // a trail of sparks, twinkling
-                if ((Math.floor(age * 5) + i) % 3 === 0) continue;
-                put(ctx, cx - ev.dir * (SLEIGH_W / 2 + 2 + i * 4), y + 3 + Math.sin(age * 3 + i) * 1.6, i % 2 ? "Y" : "W");
-              }
-            }
-          }
         }
       }
       // smoke curling up from every chimney, drifting the way the wind leans
