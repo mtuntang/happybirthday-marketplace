@@ -240,7 +240,7 @@
     width: HERO_W,
     walkTo(x, run) { if (pn.present && pn.state !== "sleep") { pn.target = clamp(x, L.heroMin, L.heroMax); pn.run = !!run; if (pn.state !== "jump") pn.state = "walk"; } },
     jump() { if (pn.present && pn.state !== "jump") { pn.state = "jump"; pn.vy = -75; } },
-    say(text, dur = 1.2) { pn.bubble = text; pn.bubbleT = dur; },
+    say(text, dur = 1.2) { if (!openingShowing()) { pn.bubble = text; pn.bubbleT = dur; } },
     face(dir) { if (pn.state !== "sleep") pn.facing = dir < 0 ? -1 : 1; },
     busy(seconds) { pn.busyT = Math.max(0, seconds); },
   });
@@ -357,7 +357,16 @@
     banners.push({ text, color, t: 0, dur, big });
     if (ui.announce) ui.announce(text.replace(/\*/g, "").trim());
   }
-  function say(text, dur = 1.1) { hero.bubble = text; hero.bubbleT = dur; }
+  /* The sender's opening line (spec.message.line, "" for none) is the hero's bubble while it shows, held up with an
+     infinite timer until ui.js ends it. Bubbles the player did not just cause (idle chatter, a remark on a flyby, the
+     partner's hello) wait their turn; a reaction to a tap replaces it. */
+  const OPENING = params.line || "";
+  const openingShowing = () => !!OPENING && hero.bubble === OPENING && hero.bubbleT > 0;
+  const justTapped = () => state.lastInput > 0 && state.t - state.lastInput < 0.3;
+  function say(text, dur = 1.1) {
+    if (openingShowing() && !justTapped()) return;
+    hero.bubble = text; hero.bubbleT = dur;
+  }
 
   function unlock(id) {
     // A built-in still counts on a card whose occasion left its goal out (balloons pop, the sky sparkles):
@@ -1473,6 +1482,11 @@
     moment: moment ? { id: MOMENT.id, hint: MOMENT.hint || null, next: moment.next ? moment.next : () => null, found: () => state.momentFound } : null,
     partner: partnerApi,
     scheduleFlyby: (sec) => { state.jetT = sec; },
+    // the sender's opening line: show(seconds) says it (no seconds: until end()), end() takes it down. Both do nothing without a line.
+    opening: {
+      show: (sec = Infinity) => { if (OPENING) { hero.bubble = OPENING; hero.bubbleT = sec; } },
+      end: () => { if (openingShowing()) hero.bubbleT = 0; },
+    },
     fireworks: () => { for (let i = 0; i < 4; i++) setTimeout(() => launch(rand(16, LW - 16), rand(10 - SKY * 0.7, 44)), i * 200); state.fireworks += 4; if (state.fireworks >= TARGET.fw) unlock("fw"); },
     debug: { state, hero, ball, partner: pn, prints, dropped, emit, ground: env.ground, throwBall, jet: () => jet, rollJet, candles: () => candles, gifts: () => gifts, balloons, celebrate, unlock },
   };

@@ -46,7 +46,7 @@ the engine trusts the spec it is handed and does no validation of its own.
 	scenery:   SceneryId      meadow | snowy-night | ...
 	character: CharacterId    pup | cat | ...
 	recipient: { name: FontSafe<20>, age: 1..120 | null }
-	message:   { body: Text<240>, from: Text<24> }
+	message:   { body: Text<240>, from: Text<24>, line: FontSafe<30> = "" }
 	lock: {
 	  opensOn:  LocalDate | null
 	  password: null
@@ -65,6 +65,13 @@ the engine trusts the spec it is handed and does no validation of its own.
   only, upper-cases them, and accepts any window of `length` letters that
   hashes to `hash`, so plurals and extra words still open the card.
   `hashAnswer` in `@hbm/spec` builds both objects.
+- `message.line` is the pet's first words: a speech bubble when the party
+  starts, held until the goals popup opens, and again for 3 s once that popup
+  is closed (`HB.game.opening` in party.js, driven by `begin()` in ui.js). It
+  is optional and defaults to `""`, so cards saved before it existed still
+  parse, and an empty line changes nothing on screen. The pet's own chatter
+  cannot replace it while it shows, a reaction to a tap can. The landing page's
+  `?attract` demo skips `begin()`, so it never says one.
 - A card with no date opens as if the date has passed. A card with no password
   has no lock screen.
 - `FontSafe` names contain only glyphs that the 3x5 bitmap font can draw. The

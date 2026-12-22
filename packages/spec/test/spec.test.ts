@@ -42,6 +42,17 @@ describe("invalid specs are rejected", () => {
     s.recipient.name = "mia-rose";
     expect(parseCardSpec(s).recipient.name).toBe("mia-rose");
   });
+  test("a card saved before the opening line existed reads as an empty line", () => {
+    expect(base().message.line).toBeUndefined();
+    expect(parseCardSpec(base()).message.line).toBe("");
+  });
+  test("a 30-character opening line is fine, even with a lowercase letter", () => {
+    const s = base();
+    s.message.line = "Remember the lake? Best day ev";
+    expect(parseCardSpec(s).message.line).toBe(s.message.line);
+  });
+  test("a 31-character opening line", () => reject((s) => (s.message.line = "A".repeat(31))));
+  test("an opening line with a glyph the font cannot draw", () => reject((s) => (s.message.line = "Zoë says hi")));
   test("a malformed date", () => reject((s) => (s.lock.opensOn = "12/10/2026")));
   test("a date that is not on the calendar", () => reject((s) => (s.lock.opensOn = "2026-02-30")));
   test("an unknown reward kind", () => reject((s) => (s.reward = { kind: "video", src: "x.mp4" })));

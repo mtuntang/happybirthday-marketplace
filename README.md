@@ -13,7 +13,7 @@ imported at commit `f374664` into `apps/web/public/play/`.
     bun run dev          # http://localhost:3000, the builder is at /design
 
 `apps/web` is a Next.js app (App Router). `/` is the landing page and `/design` is the card
-builder: pick an occasion, a scenery and a character, fill in the name, message, lock and reward,
+builder: pick an occasion, a scenery and a character, fill in the name, message (and the pet's first words), lock and reward,
 and watch the real engine render the card in a live preview. Signed out, a draft stays in this
 browser's `localStorage`. Signed in, "Save to my account" stores it on the server, and later edits
 autosave, and the reward can be a letter or a collage of your own photos and GIFs (a saved card only, since

@@ -63,7 +63,16 @@ export const CardSpec = z.strictObject({
       .refine(fontSupports, "contains a character the pixel font cannot draw"),
     age: z.number().int().min(1).max(120).nullable(),
   }),
-  message: z.strictObject({ body: z.string().max(240), from: z.string().max(24) }),
+  message: z.strictObject({
+    body: z.string().max(240),
+    from: z.string().max(24),
+    /** What the pet says as the party starts. Optional: cards saved before it existed read as empty. */
+    line: z
+      .string()
+      .refine((s) => codePoints(s) <= 30, "at most 30 characters")
+      .refine(fontSupports, "contains a character the pixel font cannot draw")
+      .default(""),
+  }),
   lock: z.strictObject({ opensOn: localDate.nullable(), password: password.nullable() }),
   reward,
 });

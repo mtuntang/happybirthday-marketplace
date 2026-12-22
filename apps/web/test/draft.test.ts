@@ -66,10 +66,11 @@ describe("draftReducer", () => {
       { type: "age", age: 9 },
       { type: "message", field: "body", text: "Hi" },
       { type: "message", field: "from", text: "Ann" },
+      { type: "message", field: "line", text: "Hi pal" },
       { type: "opensOn", date: "2027-01-02" },
     );
     expect(next.recipient).toEqual({ name: "Zed", age: 9 });
-    expect(next.message).toEqual({ body: "Hi", from: "Ann" });
+    expect(next.message).toEqual({ body: "Hi", from: "Ann", line: "Hi pal" });
     expect(next.lock.opensOn).toBe("2027-01-02");
     expect(base.recipient.name).toBe(""); // the input is not mutated
   });
@@ -175,6 +176,14 @@ describe("validate", () => {
     const result = validate(run(base, { type: "name", name: "Zoë~" }));
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.errors["recipient.name"]).toBe('The pixel font cannot draw "ë", "~"');
+  });
+
+  test("the opening line is checked like the name: its length, and the glyph the font cannot draw", () => {
+    const long = validate(run(base, { type: "message", field: "line", text: "A".repeat(31) }));
+    expect(!long.ok && long.errors["message.line"]).toBe("At most 30 characters");
+    const bad = validate(run(base, { type: "message", field: "line", text: "Zoë~" }));
+    expect(!bad.ok && bad.errors["message.line"]).toBe('The pixel font cannot draw "ë", "~"');
+    expect(validate(run(base, { type: "message", field: "line", text: "Remember the lake?" })).ok).toBe(true);
   });
 
   test("lowercase names are fine because the font folds case", () => {

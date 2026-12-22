@@ -92,7 +92,7 @@ export function defaultDraft(picks: Picks = defaultPicks()): Draft {
     v: 1,
     ...picks,
     recipient: { name: "", age: null },
-    message: { body: "", from: "" },
+    message: { body: "", from: "", line: "" },
     lock: { opensOn: null, password: null },
     reward: defaultLetter(),
   };
@@ -106,7 +106,7 @@ export type Action =
   | { type: "replace"; draft: Draft }
   | { type: "name"; name: string }
   | { type: "age"; age: number | null }
-  | { type: "message"; field: "body" | "from"; text: string }
+  | { type: "message"; field: "body" | "from" | "line"; text: string }
   | { type: "opensOn"; date: string | null }
   /** `hash` comes from `hashAnswer`. The plain answer never reaches the reducer. */
   | { type: "password"; hash: PasswordHash | null }
@@ -223,8 +223,11 @@ export function validate(draft: Draft): Validation {
     const key = issue.path.map(String).join(".");
     errors[key] ??= describeIssue(issue);
   }
-  const bad = unsupportedChars(draft.recipient.name);
-  if (bad.length) errors["recipient.name"] = `The pixel font cannot draw ${bad.map((c) => `"${c}"`).join(", ")}`;
+  // The schema's own wording for a glyph the font lacks does not say which one; here the buyer sees it.
+  for (const [key, text] of [["recipient.name", draft.recipient.name], ["message.line", draft.message.line]] as const) {
+    const bad = unsupportedChars(text);
+    if (bad.length) errors[key] = `The pixel font cannot draw ${bad.map((c) => `"${c}"`).join(", ")}`;
+  }
   return { ok: false, errors };
 }
 
