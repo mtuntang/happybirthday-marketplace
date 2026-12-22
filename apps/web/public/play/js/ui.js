@@ -337,7 +337,7 @@ window.HB = window.HB || {};
   let print = null;
   const saveBtn = $("print-save"), printStatus = $("print-status");
   new MutationObserver(() => {
-    if (!$("collage").open) { if (print) print.stop(); sets.stop(); return; }
+    if (!$("collage").open) { if (print) print.stop(); sets.stop(); game().shape(null); return; }
     print ??= HB.createPrint({
       root: $("print"), stage: $("stage"), name: params.name, from: params.from,
       title: copy.collageTitle(params.name).replace(/ ♥$/, params.name ? " ♥" : "!"), lines: copy.startTitle,
@@ -345,25 +345,42 @@ window.HB = window.HB || {};
     printStatus.hidden = true;
     print.start();
     sets.start();
+    markShape();
   }).observe($("collage"), { attributes: true, attributeFilter: ["open"] });
   window.addEventListener("resize", () => { if (print && $("collage").open) print.layout(); });
-  saveBtn.addEventListener("click", async () => {
-    saveBtn.disabled = true;
-    sets.stop(); // hold this set while it is drawn
+  /* Portrait or landscape, whatever the screen: the party is drawn in that shape, and the print follows. */
+  const shapeBtns = [...document.querySelectorAll("[data-shape]")];
+  const shapeNow = () => ($("stage").width < 200 ? "portrait" : "landscape");
+  function markShape() { for (const b of shapeBtns) b.setAttribute("aria-pressed", String(b.dataset.shape === shapeNow())); }
+  function setShape(name) {
+    if (name !== shapeNow()) { game().shape(name); print.layout(); }
+    markShape();
+  }
+  for (const b of shapeBtns) b.addEventListener("click", () => { $("print").classList.add("is-still"); setShape(b.dataset.shape); });
+
+  /** Make a file from the print and save it. The set on show and the shape hold still meanwhile. */
+  async function savePrint(btn, ending, make) {
+    const label = btn.textContent, busy = [saveBtn, gifBtn, ...shapeBtns];
+    for (const b of busy) b.disabled = true;
+    sets.stop();
     try {
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(await print.picture());
-      a.download = `${copy.snapshotFile}${params.name ? "-" + params.name.replace(/[^\w-]+/g, "") : ""}-print.png`;
+      a.href = URL.createObjectURL(await make((done) => { btn.textContent = `Making ${Math.floor(done * 100)}%`; }));
+      a.download = `${copy.snapshotFile}${params.name ? "-" + params.name.replace(/[^\w-]+/g, "") : ""}-print.${ending}`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
       printStatus.textContent = "saved! look in your downloads.";
     } catch {
       printStatus.textContent = $("collage-download").hidden ? "that did not work. try a screenshot instead." : "that did not work. try download all instead.";
     }
-    printStatus.hidden = false;
-    saveBtn.disabled = false;
+    btn.textContent = label;
+    printStatus.hidden = !$("collage").open;
+    for (const b of busy) b.disabled = false;
     if ($("collage").open) sets.start();
-  });
+  }
+  const gifBtn = $("print-gif");
+  saveBtn.addEventListener("click", () => savePrint(saveBtn, "png", () => print.picture()));
+  gifBtn.addEventListener("click", () => savePrint(gifBtn, "gif", (progress) => print.moving(progress)));
   function unlockReward() {
     rewardOpen = true;
     rewardBtn.textContent = "♥ Open reward";
@@ -420,7 +437,7 @@ window.HB = window.HB || {};
     document.querySelectorAll("dialog[open]").forEach((d) => d.close());
   }
   const previewOnly = HB.preview
-    ? { closeDialogs, rewardSet: sets.at, previewReward(still = false, set = 0) { closeDialogs(); sets.go(set); $("print").classList.toggle("is-still", still); openCollage(); } }
+    ? { closeDialogs, rewardView: () => ({ set: sets.at(), shape: shapeNow() }), previewReward(still = false, view = null) { closeDialogs(); sets.go(view ? view.set : 0); if (view && view.shape !== shapeNow()) game().shape(view.shape); $("print").classList.toggle("is-still", still); openCollage(); } }
     : {};
 
   HB.ui = {

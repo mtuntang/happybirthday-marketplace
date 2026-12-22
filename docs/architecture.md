@@ -527,6 +527,9 @@ The rules live in `apps/web/lib/uploads.ts`, which takes the database and the bu
 - **The reward is a photobooth print** (`play/js/print.js`). The live stage is copied behind the photos or the
   letter, so each mix of packs prints differently. A pack adds only corner stickers: `print: { stickers: [{ sprite, swaps? }] }`.
   More than four photos share the four frames and take turns, a set at a time.
+  The two shape buttons draw it tall or wide on any screen: `HB.game.shape()` gives the party that size while the reward is open.
+  "Save GIF" (`js/gif.js`, encoder in `js/vendor/gifenc.js`) makes a loop of every set, 4 to 15 s at 10 frames a second,
+  in the recipient's browser. It uses the last seconds of the party, which the open print keeps filming.
   "Save print" draws the set on screen at about 2,048 px wide as a PNG in the browser, a clip as the frame on screen. Nothing is stored.
 
 Known leaks, left for a cleanup job: a photo uploaded and then never saved (tab closed, or the card is

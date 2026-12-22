@@ -398,6 +398,13 @@ body.relocking .scene { opacity: 0; transition: opacity 400ms steps(4); }
 .print-stack > [data-away] { opacity: 0; visibility: hidden; transition: opacity 280ms steps(4), visibility 0s 280ms; }
 .print-sets { display: flex; align-items: center; gap: 10px; font-size: 10px; color: var(--cream); }
 .print-sets .btn { min-width: 44px; }
+.print-shapes { display: flex; gap: 8px; }
+.print-shapes .btn { display: grid; place-items: center; width: 44px; padding: 0; }
+.print-shapes i { display: block; border: 2px solid var(--ink); background: var(--cream); }
+.print-shapes [data-shape="portrait"] i { width: 11px; height: 16px; }
+.print-shapes [data-shape="landscape"] i { width: 18px; height: 11px; }
+.print-shapes [aria-pressed="true"] { background: var(--baby); }
+#print-gif { min-width: 104px; }
 /* Save: a small plum-edged tab in the photo's corner. */
 .polaroid-save {
   position: absolute;

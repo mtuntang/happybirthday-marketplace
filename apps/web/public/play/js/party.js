@@ -1299,20 +1299,23 @@
   }
 
   /* ------------------------------------------------------------------ 8 */
+  /* The reward's print can ask for a tall or a wide party, whatever the screen: `shape` is null or [world width, canvas rows]. */
+  const SHAPES = { portrait: [Math.max(160, occasion.minWidth || 160), 220], landscape: [256, 135] };
+  let shape = null;
   function resize() {
     const frame = canvas.parentElement.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
     // room for the pixel frame drawn with box-shadow + margin (thinner on phones)
     const pad = window.matchMedia("(max-width: 560px)").matches ? 22 : 52;
     const aw = Math.max(100, frame.width - pad), ah = Math.max(80, frame.height - pad);
-    LW = clamp(Math.round(LH * (aw / ah)), occasion.minWidth || 160, 256);
-    let scale = Math.floor(Math.min((aw * dpr) / LW, (ah * dpr) / LH));
+    LW = shape ? shape[0] : clamp(Math.round(LH * (aw / ah)), occasion.minWidth || 160, 256);
+    let scale = Math.floor(Math.min((aw * dpr) / LW, (ah * dpr) / (shape ? shape[1] : LH)));
     // At narrow widths, fit the complete pair and both activity areas.
     if (pn && scale < 2) scale = Math.min((aw * dpr) / LW, (ah * dpr) / LH);
     else if (scale < 1) scale = 1;
     // Portrait / tall space: keep the integer scale set by the width and grow
     // the canvas upward with extra sky instead of leaving empty page.
-    CH = clamp(Math.floor((ah * dpr) / scale), LH, 220);
+    CH = shape ? shape[1] : clamp(Math.floor((ah * dpr) / scale), LH, 220);
     SKY = CH - LH;
     canvas.width = LW;
     canvas.height = CH;
@@ -1478,6 +1481,8 @@
   HB.game = {
     GOALS, goals: () => state.goals, next: nextTap,
     blowAll, relight, snapshot, flyby,
+    /** "portrait", "landscape", or null for the shape that fits the screen. */
+    shape: (name) => { const next = SHAPES[name] || null; if (next !== shape) { shape = next; resize(); } },
     // this combo's moment (null when it has none) and its partner (null when the occasion has none)
     moment: moment ? { id: MOMENT.id, hint: MOMENT.hint || null, next: moment.next ? moment.next : () => null, found: () => state.momentFound } : null,
     partner: partnerApi,

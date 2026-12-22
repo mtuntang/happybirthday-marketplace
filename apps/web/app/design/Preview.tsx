@@ -17,7 +17,9 @@ function useDebounced<T>(value: T, ms: number): T {
 }
 
 /** What the engine lets a parent page ask for. `previewReward` and `closeDialogs` exist only in a preview iframe (ui.js). */
-type EngineUi = { openCard: () => void; previewReward?: (still?: boolean, set?: number) => void; rewardSet?: () => number; closeDialogs?: () => void };
+/** The set of photos the reward is on, and the print's shape. */
+type RewardView = { set: number; shape: string };
+type EngineUi = { openCard: () => void; previewReward?: (still?: boolean, view?: RewardView) => void; rewardView?: () => RewardView; closeDialogs?: () => void };
 type EngineWindow = Window & { HB?: { game?: unknown; ui?: EngineUi } };
 const isBooted = (frame: HTMLIFrameElement | null | undefined) => Boolean((frame?.contentWindow as EngineWindow | null | undefined)?.HB?.game);
 
@@ -152,7 +154,7 @@ export function Preview({ spec, mode, onMode, bare = false, request = NO_REQUEST
         if (screen !== "party" && (asked.current === null || asked.current === screen)) {
           const before = document.activeElement;
           if (screen === "wish") ui?.openCard();
-          else ui?.previewReward?.(true, (now?.contentWindow as EngineWindow | null)?.HB?.ui?.rewardSet?.() ?? 0);
+          else ui?.previewReward?.(true, (now?.contentWindow as EngineWindow | null)?.HB?.ui?.rewardView?.());
           giveFocusBack(before);
           const from = doc(now)?.querySelector(".print-tray"), to = doc(frame)?.querySelector(".print-tray");
           if (from && to) to.scrollTop = from.scrollTop;
