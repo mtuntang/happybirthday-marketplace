@@ -8,8 +8,9 @@ import { chromium } from "@playwright/test";
 import { mkdirSync } from "node:fs";
 import { createServer } from "node:net";
 import { dirname, resolve } from "node:path";
-import { capture, type CanvasShot, type Step } from "../tests/e2e/checkpoints";
+import { capture, type Step } from "../tests/e2e/checkpoints";
 import { COMBOS, comboSpec, comboVariant } from "../tests/e2e/combos";
+import type { CanvasShot } from "../tests/e2e/determinism";
 
 const SCALE = 3;
 const STEPS: Step[] = ["lock", "party", "flyby"];

@@ -10,7 +10,7 @@
     "dev": "bun run --cwd apps/web dev",
     "build": "bun run --cwd apps/web build",
     "start": "bun run --cwd apps/web start",
-    "typecheck": "bun run --cwd apps/web typecheck && bun run --cwd packages/spec typecheck && bun run --cwd packages/storage typecheck",
+    "typecheck": "bun run --cwd apps/web typecheck && bun run --cwd packages/spec typecheck && bun run --cwd packages/storage typecheck && tsc --noEmit",
     "test": "bun test",
     "test:e2e": "playwright test",
     "serve": "bun scripts/serve.ts",

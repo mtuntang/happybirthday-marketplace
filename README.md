@@ -21,7 +21,7 @@ photos live in the bucket). `/dashboard` lists your cards and their orders. "Con
 card with Stripe (see Payment).
 
 For a production build, run `bun run build` and then `bun run start` (port 3000). `bun run
-typecheck` checks `apps/web` and `packages/spec`. After you add a pack to the catalog, run
+typecheck` checks the app, the packages, the scripts and the tests. After you add a pack to the catalog, run
 `bun run thumbs` to render its thumbnails for the pick-lists (it redraws all of them from the pack
 data, and the output is the same every run), and commit the PNGs.
 

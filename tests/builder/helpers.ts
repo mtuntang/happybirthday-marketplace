@@ -21,7 +21,7 @@ export const preview = (page: Page) => page.frameLocator("iframe[title='Live car
  */
 export async function readEngine<A, T>(page: Page, read: (arg: A) => T, arg: A): Promise<T | undefined> {
   try {
-    return await page.frames().find((f) => f.url().includes("/play/"))?.evaluate(read, arg);
+    return await page.frames().find((f) => f.url().includes("/play/"))?.evaluate(read as (arg: unknown) => T, arg);
   } catch {
     return undefined;
   }
