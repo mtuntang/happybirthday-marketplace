@@ -8,13 +8,15 @@ import type { APIRequestContext, Page } from "@playwright/test";
 const origin = (baseURL: string | undefined) => new URL(baseURL!).origin;
 const nameField = (page: Page) => page.getByLabel("Name", { exact: true });
 const continueButton = (page: Page) => page.getByRole("button", { name: "Continue to checkout" });
+// The app's COUNTRY_HEADER in playwright.config.ts. A real host sets it from the visitor's IP.
+const COUNTRY = "x-test-country";
 
 /** POST /api/checkout as the builder does. */
 const checkout = (request: APIRequestContext, baseURL: string | undefined, cardId: unknown, headers: Record<string, string> = {}) =>
   request.post("/api/checkout", { headers: { origin: origin(baseURL), "content-type": "application/json", ...headers }, data: JSON.stringify({ cardId }) });
 
-async function startCheckout(request: APIRequestContext, baseURL: string | undefined, cardId: string) {
-  const res = await checkout(request, baseURL, cardId);
+async function startCheckout(request: APIRequestContext, baseURL: string | undefined, cardId: string, headers: Record<string, string> = {}) {
+  const res = await checkout(request, baseURL, cardId, headers);
   expect(res.status()).toBe(200);
   const { url } = await res.json();
   return { url: url as string, sessionId: sessionIdFromUrl(url) };
@@ -44,11 +46,15 @@ test("Save and then Checkout, before the save has answered, make one card", asyn
   expect(creates).toBe(1);
 });
 
-test("design, pay at Stripe, and the webhook makes the card live", async ({ page, baseURL }) => {
+test("a buyer in Canada: design, pay 8 CAD at Stripe, and the webhook makes the card live", async ({ page, baseURL }) => {
   await signUpViaApi(page.request, baseURL);
+  await page.context().setExtraHTTPHeaders({ [COUNTRY]: "CA" }); // every page and fetch of this browser comes from Canada
+  await page.goto("/");
+  await expect(page.locator(".coin")).toContainText("$8 CAD");
+  await expect(page.locator(".gate-terms")).toContainText("Pay once: $8 CAD.");
   await openDesign(page);
   await nameField(page).fill("Maya");
-  await expect(page.locator("#checkout-note")).toContainText("$5.00 CAD");
+  await expect(page.locator("#checkout-note")).toContainText("$8 CAD, paid once");
   await expect(page.locator("#checkout-note")).toContainText("7 days");
 
   // The card is not saved yet: the button saves it, then asks the server for a session, then follows the redirect.
@@ -56,7 +62,7 @@ test("design, pay at Stripe, and the webhook makes the card live", async ({ page
   await page.waitForURL(/\/pay\/cs_test_/);
   const sessionId = sessionIdFromUrl(page.url());
   await expect(page.locator("#product")).toHaveText("Pixel card for Maya");
-  await expect(page.locator("#amount")).toHaveText("5.00 CAD");
+  await expect(page.locator("#amount")).toHaveText("8.00 CAD");
   await expect(page.locator("#submit-message")).toContainText("7 days");
 
   const { params } = await fakeSession(page.request, sessionId);
@@ -86,11 +92,32 @@ test("design, pay at Stripe, and the webhook makes the card live", async ({ page
   await expect(row).toContainText("editable until");
   const order = row.locator(".order");
   await expect(order).toHaveCount(1);
-  await expect(order).toContainText("$5.00 CAD");
+  await expect(order).toContainText("$8 CAD");
   await expect(order).toContainText("paid");
   await expect(order.getByRole("link", { name: "Receipt" })).toHaveAttribute("href", /^https:\/\/pay\.stripe\.test\/receipts\/ch_/);
   expect((await getCard(page.request, baseURL, card.id)).editState.kind).toBe("open");
 });
+
+for (const [label, country] of [["in the US", "US"], ["whose country is not known", null]] as const) {
+  test(`a buyer ${label} sees and pays 7 USD`, async ({ page, baseURL }) => {
+    const card = await buyerWithCard(page.request, baseURL);
+    if (country) await page.context().setExtraHTTPHeaders({ [COUNTRY]: country });
+    await page.goto("/");
+    await expect(page.locator(".coin")).toContainText("$7 USD");
+    await expect(page.locator(".gate-terms")).toContainText("Pay once: $7 USD.");
+    await openDesign(page);
+    await expect(page.locator("#checkout-note")).toContainText("$7 USD, paid once");
+
+    // The body names no price and no country, so the server's header decides.
+    const { url, sessionId } = await startCheckout(page.request, baseURL, card.id, country ? { [COUNTRY]: country } : {});
+    await page.goto(url);
+    await expect(page.locator("#amount")).toHaveText("7.00 USD");
+    await fakePay(page.request, sessionId);
+    await sendWebhook(page.request, "checkout.session.completed", completedEvent(sessionId));
+    await page.goto("/dashboard");
+    await expect(page.locator(".order")).toContainText("$7 USD");
+  });
+}
 
 test("the success page settles the order itself when it arrives before the webhook, and the late webhook changes nothing", async ({ page, baseURL }) => {
   const card = await buyerWithCard(page.request, baseURL);
