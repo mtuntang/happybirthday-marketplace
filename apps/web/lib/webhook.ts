@@ -55,6 +55,7 @@ async function handle(event: Stripe.Event, { db, gateway, log }: WebhookDeps): P
       const session = event.data.object;
       return { orderId: session.metadata?.orderId, ...fulfilled(await fulfill({ db, gateway, log }, session.id)) };
     }
+    case "checkout.session.async_payment_failed": // a slow method (bank debit) fell through: the order can never be paid, so free the card for a new checkout
     case "checkout.session.expired": {
       const session = event.data.object;
       const { changed } = await markOrderExpired(db, session.id);

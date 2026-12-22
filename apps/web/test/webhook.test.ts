@@ -2,6 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { getLiveCard } from "@hbm/db";
 import Stripe from "stripe";
 import type { LogFields } from "../lib/log";
+import { startCheckout } from "../lib/checkout";
 import { processWebhook } from "../lib/webhook";
 import { FakeGateway, buy, orderOf, useTestDb } from "./support";
 
@@ -107,6 +108,19 @@ describe("events", () => {
     expect((await orderOf(ctx.db, pending.sessionId)).status).toBe("expired");
     await deliver((await signed("checkout.session.expired", { id: paid.sessionId, object: "checkout.session" })).request());
     expect((await orderOf(ctx.db, paid.sessionId)).status).toBe("paid");
+  });
+
+  test("a slow payment that fails frees the card, so the buyer can check out again", async () => {
+    const { gateway, deliver } = setup();
+    const { owner, cardId, sessionId } = await buy(ctx.db, gateway);
+    const again = () => startCheckout({ db: ctx.db, gateway, log: () => {} }, { userId: owner.id, email: "buyer@example.test", cardId, origin: "https://app.test" });
+    gateway.sessions.get(sessionId)!.status = "complete"; // and unpaid, for good
+    expect((await again()).kind).toBe("payment_in_progress");
+
+    const failed = await signed("checkout.session.async_payment_failed", { id: sessionId, object: "checkout.session", payment_status: "unpaid" });
+    expect(await (await deliver(failed.request())).json()).toMatchObject({ outcome: "expired" });
+    expect((await orderOf(ctx.db, sessionId)).status).toBe("expired");
+    expect((await again()).kind).toBe("redirect");
   });
 
   test("a refund takes the card down, and a replay of it changes nothing", async () => {

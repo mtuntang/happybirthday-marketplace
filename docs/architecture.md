@@ -403,6 +403,7 @@ sessions first, but two requests at once can still get past it, so the refund is
 order. A partial refund leaves the card live. Only a full refund takes it down.
 
 The webhook handles `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+`checkout.session.async_payment_failed` (which expires the order, so the buyer can try again),
 `checkout.session.expired` and `charge.refunded`, and answers 200 for any other event. It verifies the
 signature on the raw body with the SDK's async verifier (the sync one throws under Web Crypto
 runtimes such as Bun). It answers 2xx only after the database write, so any failure is retried by Stripe.

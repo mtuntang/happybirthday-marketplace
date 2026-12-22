@@ -133,7 +133,7 @@ comes back. The buyer gets the card's permanent `/c/<slug>` link and 7 days to e
 | --- | --- |
 | `POST /api/checkout {cardId}` | `apps/web/app/api/checkout/route.ts`, logic in `lib/checkout.ts`. Owner only, JSON and `Origin` guarded. Closes the buyer's earlier unpaid sessions for the card, creates a Checkout Session and a pending order, answers `{url}`. A live card answers 409 with its link. |
 | `fulfill(sessionId)` | `lib/fulfill.ts`. Asks Stripe what happened and makes the order match. The only code that marks an order paid. Safe to run twice or at once. A second payment for a live card is refunded. |
-| `POST /api/stripe/webhook` | `lib/webhook.ts`. Verifies the signature on the raw body (400 if bad), then `checkout.session.completed` and `async_payment_succeeded` call `fulfill`, `checkout.session.expired` expires the order, `charge.refunded` refunds it and takes the card down. 2xx only after the database write, so Stripe retries a failure. |
+| `POST /api/stripe/webhook` | `lib/webhook.ts`. Verifies the signature on the raw body (400 if bad), then `checkout.session.completed` and `async_payment_succeeded` call `fulfill`, `checkout.session.expired` and `async_payment_failed` expire the order, `charge.refunded` refunds it and takes the card down. 2xx only after the database write, so Stripe retries a failure. |
 | `/checkout/success` | Calls `fulfill` itself, so the buyer lands on the dashboard even if the webhook is late. |
 | `lib/stripe.ts` | The only module that touches the Stripe SDK. |
 
@@ -167,7 +167,7 @@ no keys were available when it was written.
 9. Other cases worth a look. Start a checkout, then `stripe checkout sessions expire cs_test_...`: the order becomes `expired`. Pay with `4000 0000 0000 0002`: Stripe declines it and the order stays awaiting payment. Click Continue to checkout twice: the first session is closed and only the second can be paid.
 
 For a deployed site, add a webhook endpoint at `https://<host>/api/stripe/webhook` (Developers > Webhooks) for
-`checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired` and
+`checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired` and
 `charge.refunded`, and use that endpoint's signing secret as `STRIPE_WEBHOOK_SECRET`.
 
 ### Trying it with no keys
