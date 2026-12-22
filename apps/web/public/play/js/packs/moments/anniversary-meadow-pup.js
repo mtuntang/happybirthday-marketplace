@@ -10,10 +10,6 @@ window.HB = window.HB || {};
 (function (HB) {
   "use strict";
 
-  const BOX = [587, 659, 740, 880, 988, 1175];
-  const plink = (sfx, f, at = 0, vol = 0.1) =>
-    sfx.play([{ freq: f, dur: 0.5, type: "sine", vol, at }, { freq: f * 2.01, dur: 0.2, type: "triangle", vol: vol * 0.3, at }]);
-
   // one daisy standing in the grass, 7 x 8
   const DAISY = [
     "..KKK..",
@@ -38,11 +34,7 @@ window.HB = window.HB || {};
     hint: "Psst... tap the daisies",
     create(env) {
       const { REDUCED, draw, dot, inBox, burst, sfx, hearts, banner, FEET } = env;
-      const hero = env.hero;
-      const pn = () => (env.partner && env.partner.present ? env.partner : null);
-      const timers = [];
-      const after = (s, fn) => timers.push({ s, fn });
-      const cx = () => Math.round(env.LW * 0.5);
+      const { BOX, plink, hero, pn, cx, after, tick } = HB.anniversaryKit(env);
       let phase = "idle"; // idle, gather, hold, pull, done
       let step = 0, heartT = -1, ringT = -1;
       let sway = 0;
@@ -87,7 +79,7 @@ window.HB = window.HB || {};
         },
         update(dt) {
           sway += dt;
-          for (let i = timers.length - 1; i >= 0; i--) { timers[i].s -= dt; if (timers[i].s <= 0) { const f = timers[i].fn; timers.splice(i, 1); f(); } }
+          tick(dt);
           if (heartT >= 0) heartT += dt;
           if (ringT >= 0) ringT += dt;
           const p = pn();

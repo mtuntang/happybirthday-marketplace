@@ -32,7 +32,7 @@ window.HB = window.HB || {};
     create(env) {
       const { hero, GROUND, FEET, sfx, burst, banner, draw, dot, REDUCED } = env;
       const bunnies = [];                 // { x, born }
-      let phase = "build", t = 0, songT = 0, found = false, dissolve = 0; // build -> sing -> melt
+      let phase = "build", t = 0, songT = 0, found = false; // build -> sing -> melt
 
       const room = () => [10, env.table.x - 36];
 
@@ -57,8 +57,6 @@ window.HB = window.HB || {};
         hero.busy(4); hero.say("ALL TOGETHER!", 1.4);
       }
 
-      HB.packs.moments["birthday/snowy-night/bunny"].peek = () => ({ phase, n: bunnies.length, songT: +songT.toFixed(2) });
-
       let lastNote = -1;
       return {
         update(dt) {
@@ -74,7 +72,7 @@ window.HB = window.HB || {};
               if (k === NOTES.length - 1) hero.jump();
             }
             if (songT > BEAT * (NOTES.length + 1.5)) {
-              phase = "melt"; dissolve = 0;
+              phase = "melt";
               for (const b of bunnies) burst(b.x, FEET - 8, 14, { min: 12, max: 40, up: 30, colors: ["W", "C", "g", "Y"] });
               sfx.play([523, 659, 784, 1047].map((freq, i) => ({ freq, dur: 0.1, type: "triangle", vol: 0.09, at: i * 0.07 })));
               bunnies.length = 0;

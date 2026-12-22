@@ -32,7 +32,7 @@ window.HB = window.HB || {};
     id: "tree-topper",
     hint: "Psst... the cat is eyeing the tree",
     create(env) {
-      const { REDUCED, draw, dot, hero, sfx, burst, banner, say, floatText, hearts, FEET, ground } = env;
+      const { REDUCED, draw, dot, hero, sfx, burst, banner, say, floatText, hearts, ground } = env;
       const T = () => HB.christmasTree;
       let knocks = 0, pending = 0, phase = "idle", t = 0, topper = null, sulk = 0;
       const tr = () => T().tree();

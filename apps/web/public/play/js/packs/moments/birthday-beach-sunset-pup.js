@@ -10,19 +10,6 @@ window.HB = window.HB || {};
 (function (HB) {
   "use strict";
 
-  const BODY = [
-    "KKKKKKKKKKKKK",
-    "KZZZZYYYZZZZK",
-    "KZZZZYKYZZZZK",
-    "KMMMMYYYMMMMK",
-    "KKKKKKKKKKKKK",
-  ];
-  const TOP = [
-    "..KKKKKKKKK..",
-    ".KZZZZZZZZZK.",
-    "KZZIZZZZZIZZK",
-    "KKKKKKYKKKKKK",
-  ];
   const OPEN_TOP = [
     ".KKKKKKKKKKK.",
     "KZZZZZZZZZZZK",
@@ -46,7 +33,7 @@ window.HB = window.HB || {};
     id: "buried-treasure",
     hint: "Psst... X marks the spot",
     create(env) {
-      const { hero, GROUND, FEET, sfx, burst, banner, draw, dot, REDUCED } = env;
+      const { hero, FEET, sfx, burst, banner, draw, dot, REDUCED } = env;
       let X = 60, digs = 0, phase = "x", pending = null, t = 0, found = false;
       // phase: x -> digging -> open -> (frisbee) rest -> flight -> chase -> carry -> rest
       let fris = null, rise = 0, landX = 0;
@@ -84,8 +71,6 @@ window.HB = window.HB || {};
         hero.face(landX - center());
         hero.walkTo(landX - hero.width / 2, true);
       }
-
-      HB.packs.moments["birthday/beach-sunset/pup"].peek = () => ({ phase, digs, fris: fris && [Math.round(fris.x), fris.mode], X });
 
       return {
         layout,

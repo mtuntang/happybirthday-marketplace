@@ -24,10 +24,8 @@
   --t-small: 15px;
   --t-title: clamp(20px, 2.8vw, 30px);
   --t-legend: 12px;
-  /* The page title's plum outline and rose drop, at two sizes. */
-  --outline-2: -2px 0 0 var(--ink), 2px 0 0 var(--ink), 0 -2px 0 var(--ink), 0 2px 0 var(--ink), 4px 4px 0 var(--rose);
+  /* The page title's plum outline and rose drop. */
   --outline-3: -3px 0 0 var(--ink), 3px 0 0 var(--ink), 0 -3px 0 var(--ink), 0 3px 0 var(--ink), 6px 6px 0 var(--rose);
-  --step-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 body { font: var(--t-body) / 1.5 var(--font-body); overflow-x: hidden; -webkit-font-smoothing: auto; }

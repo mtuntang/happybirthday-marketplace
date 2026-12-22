@@ -25,11 +25,10 @@ window.HB = window.HB || {};
     id: "surfing-santa",
     hint: "Psst... something washed up in the foam",
     create(env) {
-      const { REDUCED, draw, dot, hero, sfx, burst, banner, say, floatText, hearts, FEET, clamp } = env;
+      const { REDUCED, draw, dot, hero, sfx, burst, banner, say, hearts, FEET } = env;
       let phase = "float", t = 0, leg = 0, goal = 0, spray = 0;
       const lidX = () => Math.round(env.LW * 0.46);
       const lidY = (t2) => 86 + (REDUCED ? 0 : Math.round(Math.sin(t2 * 1.3)));
-      const wet = () => 89;                            // the foam line
 
       function nextLeg() {
         const L = env.LW;

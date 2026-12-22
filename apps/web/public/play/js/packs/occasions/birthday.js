@@ -164,7 +164,6 @@ window.HB = window.HB || {};
 
   /* The pinata's sounds, as data for env.sfx.play: [{ freq, dur, type, vol, slide, at }]. */
   const WHACK = [{ freq: 220, dur: 0.07, slide: -120, vol: 0.9, type: "triangle" }, { freq: 1300, dur: 0.04, slide: -600, vol: 0.4, at: 0.02 }];
-  const CREAK = [{ freq: 330, dur: 0.12, slide: 120, vol: 0.25, type: "sawtooth" }, { freq: 300, dur: 0.12, slide: 120, vol: 0.25, at: 0.14, type: "sawtooth" }];
   const DROP = [{ freq: 900, dur: 0.35, slide: -650, vol: 0.3, type: "triangle" }, { freq: 120, dur: 0.1, slide: -50, vol: 0.5, at: 0.34, type: "triangle" }];
   const CANDY_RAIN = [1318, 1568, 1760, 2093, 2349, 2637].map((freq, i) => ({ freq, dur: 0.09, vol: 0.3, type: "triangle", at: i * 0.045 }));
 

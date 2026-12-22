@@ -198,7 +198,7 @@ window.HB = window.HB || {};
   /* ------------------------------------------------------ the poses, whole
      Each is the engine's pose format ({ body, legs, legY, dy, tail, face }); the
      face is drawn into the body, so `face: false` keeps the engine's own blink
-     and mouth off it. Shared by pose() and by peek(). A squash is one row less
+     and mouth off it. Used by pose(). A squash is one row less
      body drawn a pixel lower (the paws spread), a stretch one row more. */
   const POSE = {
     sit: (o) => ({ body: body(o), legs: LEGS.stand, face: false }),
@@ -335,28 +335,6 @@ window.HB = window.HB || {};
     // Every default swap is pinned, so the collar and face keep the hero's colours.
     partnerCoat: { W: "p", g: "m", p: "W", O: "O", R: "R", Y: "Y", D: "D", P: "P" },
     treatName: "CARROT",
-    // for tests and close-ups: the pose frames without running the card
-    peek: () => ({
-      poses: {
-        sit: () => POSE.sit(),
-        blink: (half) => POSE.sit({ eyes: half ? "half" : "shut" }),
-        crouch: (n) => POSE.squash({ lean: n || 0 }),
-        takeoff: () => POSE.takeoff(),
-        peak: () => POSE.peak(),
-        fall: () => POSE.fall(),
-        earsIn: (n) => POSE.sit({ lean: n }),
-        flop: () => POSE.flop({}),
-        thump: (up) => (up ? POSE.thumpUp() : POSE.flop({}, true)),
-        munch: (open) => POSE.flop({ nose: 1, mouth: open ? "chew" : "smile", blush: open ? "m" : "p" }, true),
-        sleep: () => POSE.nap(),
-        wiggle: (nose) => POSE.sit({ nose: nose === "left" ? -1 : nose === "right" ? 1 : 0, mouth: "open" }),
-        freeze: () => POSE.stretched(),
-        burrow: (k) => ({ body: sunk(k), dy: k, tail: null, face: false }),
-        view: (v) => { const f = { q3r: TWIST[0], front: TWIST[1], q3l: TWIST[2], back: TWIST[3] }[v]; return { body: f.body, legs: f.legs, dy: f.dy, tail: null, face: false }; },
-        leap: () => POSE.leap(),
-      },
-      print: BUNNY_PRINT,
-    }),
     sprites: { body: BUNNY_TOP, legs: LEGS, tail: TAIL, shades: SHADES, treat: CARROT },
 
     width: 24,         // body sprite width

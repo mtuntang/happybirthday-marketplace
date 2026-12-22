@@ -172,7 +172,6 @@ window.HB = window.HB || {};
   HB.audio = {
     ensure, sfx, playSong, stopSong,
     isMuted: () => muted, setMuted,
-    isPlaying: () => !!songTimer,
     context: () => ac,
   };
 })(window.HB);

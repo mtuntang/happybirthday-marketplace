@@ -24,9 +24,9 @@ window.HB = window.HB || {};
     ownsLights: true,
     hint: "Psst... the string lights look walkable",
     create(env) {
-      const { REDUCED, draw, dot, hero, sfx, burst, banner, say, floatText, hearts, FEET, clamp } = env;
+      const { REDUCED, draw, dot, hero, sfx, burst, banner, say, hearts, clamp } = env;
       const N = 9;
-      let phase = "idle", t = 0, lit = 0, catU = 0, chase = 0, nextBulb = 0;
+      let phase = "idle", t = 0, lit = 0, catU = 0, chase = 0;
       const x0 = () => 5, x1 = () => env.LW - 6, Y = 23, SAG = 12;
       const ropeY = (x) => { const u = (x - x0()) / (x1() - x0()); return Math.round(Y + SAG * 4 * u * (1 - u)); };
       const bulbX = (i) => Math.round(x0() + (x1() - x0()) * (i + 0.5) / N);

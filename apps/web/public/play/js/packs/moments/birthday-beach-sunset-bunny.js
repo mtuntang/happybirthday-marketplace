@@ -22,9 +22,9 @@ window.HB = window.HB || {};
     id: "burrow-surprise",
     hint: "Psst... tap the shore above the carrots for a sweet",
     create(env) {
-      const { hero, GROUND, FEET, sfx, burst, banner, draw, dot, REDUCED } = env;
+      const { hero, GROUND, FEET, sfx, burst, banner, dot, REDUCED } = env;
       const holes = [];                 // { x, t }
-      let phase = "tap", pending = null, pops = 0, found = false, t = 0, fin = false;
+      let phase = "tap", pending = null, pops = 0, found = false, t = 0;
       // tap -> go -> dive -> tap ... then "final" (a hole under the table) -> done
 
       const center = () => hero.x + hero.width / 2;
@@ -62,7 +62,7 @@ window.HB = window.HB || {};
       }
 
       function finale(x) {
-        fin = true; phase = "done";
+        phase = "done";
         sfx.play(FANFARE);
         banner("SURPRISE!", "p", 2.8, true);
         const a = env.centerpiece && env.centerpiece.anchor ? env.centerpiece.anchor : { x: env.table.x + 20, y: FEET - 24 };
@@ -72,8 +72,6 @@ window.HB = window.HB || {};
         hero.jump(); hero.say("SURPRISE!", 1.6);
         setTimeout(() => { phase = "done"; }, 1500);
       }
-
-      HB.packs.moments["birthday/beach-sunset/bunny"].peek = () => ({ phase, pops, holes: holes.length, pend: pending ? Math.round(pending.x) : null });
 
       return {
         update(dt) {

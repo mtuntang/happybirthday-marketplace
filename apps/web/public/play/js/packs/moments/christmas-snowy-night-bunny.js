@@ -11,7 +11,6 @@ window.HB = window.HB || {};
 
   /* Once the snowman is built, the bunny starts nibbling its carrot nose. Tap the snowman's face to
      put a new one on (three times). Then the bunny brings a carrot of its own, as a sorry. */
-  const CARROT = ["..G.", ".GG.", "OOO.", ".OOR", "..R."];
   const CARROT_BIG = ["...GG.", "..GG..", "OOOOO.", ".OOOOR", "...RR."];
   const note = (f, d, at = 0, vol = 0.09, type = "triangle") => ({ freq: f, dur: d, type, vol, at });
   const NOM = [{ noise: true, freq: 1800, dur: 0.05, vol: 0.2, q: 1, type: "bandpass" }, { noise: true, freq: 1500, dur: 0.05, vol: 0.2, q: 1, type: "bandpass", at: 0.09 }, { noise: true, freq: 1700, dur: 0.05, vol: 0.2, q: 1, type: "bandpass", at: 0.18 }];
@@ -20,9 +19,9 @@ window.HB = window.HB || {};
     id: "carrot-thief",
     hint: "Psst... guard the snowman's nose",
     create(env) {
-      const { REDUCED, draw, dot, hero, sfx, burst, banner, say, floatText, hearts, FEET } = env;
+      const { REDUCED, draw, hero, sfx, burst, banner, say, floatText, hearts } = env;
       const S = () => HB.christmasSnowman;
-      let phase = "watch", t = 0, eaten = 0, replaced = 0, delay = 0, carry = false;
+      let phase = "watch", t = 0, eaten = 0, replaced = 0, carry = false;
       const sx = () => S().cx(), faceY = () => S().headTop() + 4;
 
       const side = () => sx() - 20;                       // the bunny stands left of the snowman, facing it

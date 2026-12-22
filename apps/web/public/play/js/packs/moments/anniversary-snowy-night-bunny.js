@@ -9,10 +9,6 @@ window.HB = window.HB || {};
 (function (HB) {
   "use strict";
 
-  const BOX = [587, 659, 740, 880, 988, 1175];
-  const plink = (sfx, f, at = 0, vol = 0.1) =>
-    sfx.play([{ freq: f, dur: 0.5, type: "sine", vol, at }, { freq: f * 2.01, dur: 0.2, type: "triangle", vol: vol * 0.3, at }]);
-
   const DENT = "rgba(40, 28, 92, 0.8)", RIM = "rgba(244, 238, 255, 1)";
   const CY = 112, SX = 1.25, SY = 0.4; // the heart's middle row, and its scale over the 16 x 17 curve
   const OUT = 50, IN = 13;             // each bunny's centre starts this far from the middle and ends this close
@@ -36,11 +32,7 @@ window.HB = window.HB || {};
     hint: "Psst... tap the sparkling heart in the snow",
     create(env) {
       const { REDUCED, dot, inBox, burst, sfx, hearts, banner, FEET, clamp } = env;
-      const hero = env.hero;
-      const pn = () => (env.partner && env.partner.present ? env.partner : null);
-      const timers = [];
-      const after = (s, fn) => timers.push({ s, fn });
-      const cx = () => Math.round(env.LW * 0.5);
+      const { BOX, plink, hero, pn, cx, after, tick } = HB.anniversaryKit(env);
       let t = 0, phase = "idle", resend = 0, uH = 0, uP = 0, glowT = -1, lastTick = 0;
 
       const cH = () => hero.x + hero.width / 2;
@@ -69,7 +61,7 @@ window.HB = window.HB || {};
         },
         update(dt) {
           t += dt;
-          for (let i = timers.length - 1; i >= 0; i--) { timers[i].s -= dt; if (timers[i].s <= 0) { const f = timers[i].fn; timers.splice(i, 1); f(); } }
+          tick(dt);
           if (glowT >= 0) glowT += dt;
           const p = pn();
           if (!p || phase === "idle" || phase === "done") return;

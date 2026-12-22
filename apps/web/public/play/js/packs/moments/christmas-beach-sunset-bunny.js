@@ -30,7 +30,7 @@ window.HB = window.HB || {};
     id: "crab-tree",
     hint: "Psst... the hermit crabs want some sparkle",
     create(env) {
-      const { REDUCED, draw, dot, hero, sfx, burst, banner, say, floatText, hearts, FEET, clamp } = env;
+      const { REDUCED, draw, hero, sfx, burst, banner, say, floatText, hearts, FEET, clamp } = env;
       const CW = 8, CH = 6, Y0 = FEET + 8;
       let crabs = null, phase = "idle", t = 0, target = -1, decorated = 0, cx = 0, walkT = 0;
       const init = () => {

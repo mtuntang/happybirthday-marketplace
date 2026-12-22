@@ -24,7 +24,7 @@ window.HB = window.HB || {};
     id: "reindeer-pup",
     hint: "Psst... watch for Santa's sleigh",
     create(env) {
-      const { REDUCED, draw, dot, hero, sfx, burst, banner, say, floatText, hearts, FEET, clamp } = env;
+      const { REDUCED, draw, dot, hero, sfx, burst, banner, say, floatText, hearts, FEET } = env;
       const SLEIGH = HB.pack.occasion.sprites.flyer, SW = SLEIGH[0].length, SH = SLEIGH.length;
       let phase = "wait", t = 0, x = 0, y = 0, dir = 1, leg = 0, antlers = 0, goal = 0, home = 0;
       const ground = () => FEET - SH + 3;

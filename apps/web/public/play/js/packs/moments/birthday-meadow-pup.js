@@ -80,8 +80,6 @@ window.HB = window.HB || {};
         if (!found) { found = true; env.momentFound(); }
       }
 
-      HB.packs.moments["birthday/meadow/pup"].peek = () => ({ digs, pend: pending ? [Math.round(pending.x), +pending.t.toFixed(1), +pending.settle.toFixed(2)] : null, mounds: mounds.length, moles: moles.length, conga: moles.filter((m) => m.mode === "conga").length });
-
       return {
         update(dt) {
           if (pending) {

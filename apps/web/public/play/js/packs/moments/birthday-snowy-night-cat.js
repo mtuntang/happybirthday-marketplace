@@ -35,7 +35,7 @@ window.HB = window.HB || {};
     id: "present-sled",
     hint: "Psst... an open present makes a fine sled",
     create(env) {
-      const { hero, GROUND, FEET, sfx, burst, banner, draw, dot, REDUCED } = env;
+      const { hero, FEET, sfx, burst, banner, draw, dot, REDUCED } = env;
       const SW0 = { a: "m", b: "p", c: "W", r: "Y" };
       let phase = "wait", sled = null, sw = SW0, t = 0, hatT = 0, found = false, drift = 0, settle = 0, rideT = 0;
       // phase: wait -> sled -> mount -> ride -> crash -> done
@@ -65,8 +65,6 @@ window.HB = window.HB || {};
         setTimeout(() => { hero.jump(); burst(center(), FEET - 10, 14, { min: 10, max: 35, up: 30, colors: ["W", "C"] }); phase = "done"; }, REDUCED ? 100 : 700);
         if (!found) { found = true; env.momentFound(); }
       }
-
-      HB.packs.moments["birthday/snowy-night/cat"].peek = () => ({ phase, sled: sled && sled.x, hat: +hatT.toFixed(1), x: Math.round(hero.x) });
 
       return {
         update(dt) {

@@ -9,10 +9,6 @@ window.HB = window.HB || {};
 (function (HB) {
   "use strict";
 
-  const BOX = [587, 659, 740, 880, 988, 1175];
-  const plink = (sfx, f, at = 0, vol = 0.1) =>
-    sfx.play([{ freq: f, dur: 0.5, type: "sine", vol, at }, { freq: f * 2.01, dur: 0.2, type: "triangle", vol: vol * 0.3, at }]);
-
   const SWISHES = 3; // each pup sweeps its arms this many times
   const AY = 112;    // the angels' middle row
 
@@ -20,12 +16,8 @@ window.HB = window.HB || {};
     id: "snow-angels",
     hint: "Psst... tap the sparkling snow",
     create(env) {
-      const { REDUCED, dot, inBox, burst, sfx, hearts, banner, FEET, clamp } = env;
-      const hero = env.hero;
-      const pn = () => (env.partner && env.partner.present ? env.partner : null);
-      const timers = [];
-      const after = (s, fn) => timers.push({ s, fn });
-      const cx = () => Math.round(env.LW * 0.5);
+      const { REDUCED, dot, inBox, burst, sfx, hearts, banner, FEET } = env;
+      const { BOX, plink, hero, pn, cx, after, tick } = HB.anniversaryKit(env);
       let t = 0, phase = "idle", swish = 0, pT = 0, resend = 0, heartT = -1, done = false;
 
       const heroC = () => cx() - 22, partC = () => cx() + 22; // where each angel lies (its middle column)
@@ -79,7 +71,7 @@ window.HB = window.HB || {};
         },
         update(dt) {
           t += dt;
-          for (let i = timers.length - 1; i >= 0; i--) { timers[i].s -= dt; if (timers[i].s <= 0) { const f = timers[i].fn; timers.splice(i, 1); f(); } }
+          tick(dt);
           const p = pn();
           if (!p || phase === "idle" || done && phase === "done") return;
           hero.busy(2); p.busy(2);
@@ -123,7 +115,6 @@ window.HB = window.HB || {};
           if (stage > 0) { angel(ctx, heroC(), stage); angel(ctx, partC(), stage); }
           if (phase === "idle") {
             // two glints, one over each place an angel could lie
-            const tw = REDUCED ? 0.1 : (t % 2.6);
             [[heroC() + 4, AY - 2], [partC() - 3, AY + 3], [cx(), AY + 5]].forEach(([x, y], i) => {
               const f = REDUCED ? 0.1 : ((t + i * 0.8) % 2.6);
               if (f < 0.5) { dot(ctx, x, y, f < 0.25 ? "W" : "C"); if (f > 0.1 && f < 0.4) { dot(ctx, x - 1, y, "W"); dot(ctx, x + 1, y, "W"); dot(ctx, x, y - 1, "W"); dot(ctx, x, y + 1, "W"); } }

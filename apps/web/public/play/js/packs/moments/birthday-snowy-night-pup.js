@@ -55,8 +55,6 @@ window.HB = window.HB || {};
         }, REDUCED ? 100 : 900);
       }
 
-      HB.packs.moments["birthday/snowy-night/pup"].peek = () => ({ phase, tiers, pend: pending ? Math.round(pending.x) : null, flying: flying.length, sticks: sticks.length });
-
       return {
         update(dt) {
           t += dt;
