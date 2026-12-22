@@ -48,6 +48,8 @@ export function stripeGateway(stripe: Stripe, now: () => number = Date.now): Pay
     async createSession(request: CheckoutRequest) {
       const session = await stripe.checkout.sessions.create({
         mode: "payment",
+        // Without this, Stripe may show a buyer their own currency (pounds to a UK buyer) instead of the CAD or USD price our site showed.
+        adaptive_pricing: { enabled: false },
         line_items: [
           {
             quantity: 1,

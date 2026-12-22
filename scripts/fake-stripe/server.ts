@@ -62,7 +62,8 @@ class StripeError extends Error {
 const bad = (message: string, param?: string) => new StripeError(400, message, undefined, param);
 const errorBody = (e: StripeError): Json => ({ error: { type: e.type, message: e.message, code: e.code, param: e.param } });
 
-const ALLOWED_CREATE = new Set(["mode", "line_items", "customer_email", "client_reference_id", "metadata", "success_url", "cancel_url", "expires_at", "custom_text"]);
+const ALLOWED_CREATE = new Set(["mode", "line_items", "customer_email", "client_reference_id", "metadata", "success_url", "cancel_url", "expires_at", "custom_text", "adaptive_pricing"]);
+const CURRENCIES = ["cad", "usd"];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 const obj = (value: unknown, name: string): Form => {
@@ -89,7 +90,7 @@ function validateCreate(form: Form, nowS: number) {
   if (item.quantity !== "1") throw bad("Invalid quantity", "line_items[0][quantity]");
   const price = obj(item.price_data, "line_items[0][price_data]");
   onlyKeys(price, ["currency", "unit_amount", "product_data"], "line_items[0][price_data]");
-  if (price.currency !== "cad") throw bad("Invalid currency: expected cad", "line_items[0][price_data][currency]");
+  if (typeof price.currency !== "string" || !CURRENCIES.includes(price.currency)) throw bad(`Invalid currency: expected one of ${CURRENCIES.join(", ")}`, "line_items[0][price_data][currency]");
   if (!/^[1-9]\d*$/.test(str(price.unit_amount, "line_items[0][price_data][unit_amount]"))) throw bad("Invalid integer", "line_items[0][price_data][unit_amount]");
   const product = obj(price.product_data, "line_items[0][price_data][product_data]");
   onlyKeys(product, ["name"], "line_items[0][price_data][product_data]");
@@ -111,6 +112,13 @@ function validateCreate(form: Form, nowS: number) {
   if (!Number.isInteger(expiresAt) || expiresAt < nowS + 30 * 60) throw bad("`expires_at` must be at least 30 minutes after the session is created.", "expires_at");
   if (expiresAt > nowS + 24 * 3600) throw bad("`expires_at` cannot be more than 24 hours after the session is created.", "expires_at");
 
+  // Stripe's Adaptive Pricing would show buyers their own currency. The app must switch it off, and nothing else is accepted.
+  if (form.adaptive_pricing !== undefined) {
+    const adaptive = obj(form.adaptive_pricing, "adaptive_pricing");
+    onlyKeys(adaptive, ["enabled"], "adaptive_pricing");
+    if (adaptive.enabled !== "false") throw bad("This app only sends adaptive_pricing[enabled]=false", "adaptive_pricing[enabled]");
+  }
+
   const text = obj(form.custom_text, "custom_text");
   onlyKeys(text, ["submit"], "custom_text");
   const submit = obj(text.submit, "custom_text[submit]");
@@ -120,7 +128,7 @@ function validateCreate(form: Form, nowS: number) {
 
 type Charge = { id: string; object: "charge"; created: number; receipt_url: string; refunded: boolean; amount: number; amount_refunded: number; payment_intent: string };
 type Intent = { id: string; object: "payment_intent"; latest_charge: string; amount: number; currency: string; status: "succeeded" };
-type Session = Json & { id: string; status: "open" | "complete" | "expired"; payment_status: "unpaid" | "paid"; payment_intent: string | null };
+type Session = Json & { id: string; status: "open" | "complete" | "expired"; payment_status: "unpaid" | "paid"; payment_intent: string | null; currency: string };
 
 /** What the fake remembers of a `POST /v1/refunds` once it has run: the response to replay, and the parameters the key was first used with. */
 type Saved = { params: string; status: number; body: Json };
@@ -159,7 +167,7 @@ export function startFakeStripe(options: { port?: number; secretKey?: string; re
       };
 
       const pay = (session: Session, at = nowS()) => {
-        const intent: Intent = { id: `pi_${rand()}`, object: "payment_intent", latest_charge: `ch_${rand()}`, amount: Number(session.amount_total), currency: "cad", status: "succeeded" };
+        const intent: Intent = { id: `pi_${rand()}`, object: "payment_intent", latest_charge: `ch_${rand()}`, amount: Number(session.amount_total), currency: session.currency, status: "succeeded" };
         charges.set(intent.latest_charge, { id: intent.latest_charge, object: "charge", created: at, receipt_url: `https://pay.stripe.test/receipts/${intent.latest_charge}`, refunded: false, amount: intent.amount, amount_refunded: 0, payment_intent: intent.id });
         intents.set(intent.id, intent);
         Object.assign(session, { status: "complete", payment_status: "paid", payment_intent: intent.id });
@@ -233,7 +241,7 @@ export function startFakeStripe(options: { port?: number; secretKey?: string; re
             mode: "payment",
             url: `${base}/pay/${id}`,
             amount_total: Number(item.unit_amount),
-            currency: "cad",
+            currency: item.currency as string,
             created: nowS(),
             expires_at: Number(form.expires_at),
             customer_email: form.customer_email,
