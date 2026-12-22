@@ -10,6 +10,13 @@
    characters, cakes and presents are the lightest things in the frame.
    Scenery props live in the back plane only; the ground stays clear.
 
+   THE LIVING SKY: besides the baked sky, one layer owned by this scenery (see
+   `skyLife`) keeps the sky moving: a far cloud layer, small flocks, a balloon, evening
+   stars, chimney smoke, geese, lovebirds and dandelion seeds. Which of these an
+   occasion gets is DATA (`life` in MOODS), not branches. Everything is a pure function
+   of the clock (and seeded), so goldens stay deterministic; REDUCED gives a still frame
+   with nothing crossing. Decoration only: it never takes a tap.
+
    A scenery may ADD palette keys, never redefine a base one (see packs.js).
 
    MATERIAL (optional data: what the ground is and does; absent = the engine's own behaviour)
@@ -91,6 +98,49 @@ window.HB = window.HB || {};
   ];
   /* bunting pennant: b = colour, a = its shade */
   const FLAG = ["bbbbb", ".bbba", ".bba.", "..a.."];
+  /* far clouds: thin haze that drifts slower than the near ones. c = body, u = underside */
+  const FAR_CLOUD = [
+    "...cccc.....",
+    ".ccccccccc..",
+    "uuuuuuuuuuu.",
+  ];
+  const FAR_STREAK = [
+    "....cccc..........",
+    ".cccccccccccc..ccc",
+    "uuuuuuuuuuuuuuuuuu",
+  ];
+  /* a hot-air balloon: a/b/c are the stripes (built below), K the outline and basket */
+  const AIR_BALLOON = (() => {
+    const widths = [5, 9, 11, 11, 11, 9, 7, 5], stripe = "aabbcccbbaa";
+    const rows = widths.map((w, y) => {
+      const pad = (11 - w) / 2;
+      let r = ".".repeat(pad);
+      for (let i = 0; i < w; i++) {
+        const c = pad + i;
+        r += y === 0 || y === widths.length - 1 || i === 0 || i === w - 1 ? "K" : (y === 2 && c === 3 ? "W" : stripe[c]);
+      }
+      return r + ".".repeat(pad);
+    });
+    return [...rows, "...K...K...", "...KKKKK...", "...KOOOK..."];
+  })();
+  /* birds in a far-off flock (K), two wing frames */
+  const BIRD = [
+    ["KK.....KK", ".KKK.KKK.", "...KKK...", "....K...."],
+    ["...KKK...", ".KKKKKKK.", "KK.....KK", "........."],
+  ];
+  /* a goose far off, seen as a wing stroke: wings up, wings down */
+  const GOOSE = [
+    ["KK.......KK", ".KKK...KKK.", "...KK.KK...", "....KKK....", ".....K....."],
+    ["....KKK....", "...KKKKK...", ".KKK...KKK.", "KK.......KK", "..........."],
+  ];
+  /* a lovebird, facing right: b = body, w = wing, h = head */
+  const LOVEBIRD = [
+    ["..ww..", ".wbbh.", "wbbbhY", ".bbb.."],
+    ["......", "wwbbh.", ".bbbhY", ".bbb.."],
+  ];
+  const HEART_MINI = ["b.b", "bbb", ".b."];
+  /* a dandelion seed: a white tuft on a dark seed */
+  const SEED = ["W.W", ".W.", ".D."];
   const BUTTERFLY = [
     ["b.b", "bKb"],
     ["...", "bKb"],
@@ -191,7 +241,17 @@ window.HB = window.HB || {};
        pines    count of tiny back-plane pines on the far hills
        deco     { kind: "bunting" | "lights" | "fairy", cord, ... }
        ambient  list of { kind, n, colors } (see AMBIENT)
-       stars    { n, hearts }                                              */
+       stars    { n, hearts }
+       life     the living sky, one optional entry per thing that moves in it (see skyLife):
+                haze { body, under }          a far cloud layer, slower than the near clouds
+                flock { lane, n, color, warm? }   a few birds crossing now and then (warm < 0 holds the first one back)
+                balloon { stripes: [a, b, c] }   a hot-air balloon drifting across
+                dusk { dim, depth }           the first stars, fading in over the top `depth` rows
+                smoke { colors }              curls from the village chimneys (the bake adds them)
+                geese { n, color }            a V of geese crossing
+                lovebirds { birds, heart }    a pair of birds crossing, with a heart now and then
+                seeds { n }                   dandelion seeds floating up
+                lane is "low" (below the flyby strip) or "top" (above it).         */
   const MOODS = {
     birthday: {
       label: "bunting under a smiling sun",
@@ -205,6 +265,11 @@ window.HB = window.HB || {};
       deco: { kind: "bunting", cord: "K", flags: [["p", "m"], ["Y", "O"], ["S", "B"], ["L", "G"], ["g", "D"]] },
       ambient: [{ kind: "butterfly", n: 4, colors: ["p", "Y", "S", "D"] }],
       stars: null, bloom: ["p", "W", "m", "S"],
+      life: {
+        haze: { body: "C", under: "S" },
+        flock: { lane: "low", n: 3, color: "K" },
+        balloon: { stripes: ["R", "Y", "S"] },
+      },
     },
 
     /* cozy and festive: dusk-blue sky, snow-capped hills and pines, warm
@@ -225,6 +290,13 @@ window.HB = window.HB || {};
       deco: { kind: "lights", cord: "mwCordX", bulbs: ["mwRed", "mwGold", "mwGreen", "mwBlue"] },
       ambient: [{ kind: "snow", n: 14, colors: ["W"] }],
       stars: null, bloom: ["W", "mwBlue", "mwGold"],
+      life: {
+        haze: { body: "mwXl", under: "mwFx" },
+        dusk: { dim: "mwXm", depth: 26 },
+        smoke: { colors: ["mwCxs", "mwCx"] },
+        geese: { n: 5, color: "K" },
+        flock: { lane: "low", n: 3, color: "K", warm: -0.6 }, // the geese get the low lane first
+      },
     },
 
     /* soft and romantic: golden-hour sky, heart clouds, fairy lights,
@@ -244,6 +316,12 @@ window.HB = window.HB || {};
       deco: { kind: "fairy", cord: "K", bulbs: ["Y", "W", "O"] },
       ambient: [{ kind: "petal", n: 8, colors: ["p", "m"] }, { kind: "firefly", n: 7, colors: ["Y"] }],
       stars: { n: 9, hearts: 3 }, bloom: ["p", "m", "W", "Y"],
+      life: {
+        haze: { body: "mwCas", under: "mwAm" },
+        lovebirds: { birds: [{ b: "G", w: "T", h: "R" }, { b: "Y", w: "O", h: "p" }], heart: "p" },
+        flock: { lane: "top", n: 3, color: "K", warm: -0.6 }, // the pair gets the top lane first
+        seeds: { n: 7 },
+      },
     },
   };
   MOODS.default = Object.assign({}, MOODS.birthday, { label: "a sunny meadow" });
@@ -369,6 +447,158 @@ window.HB = window.HB || {};
     },
   };
 
+  /* ---- THE LIVING SKY. One layer owned by this scenery, built from the mood's `life` table.
+     Every part is a pure function of the clock plus a seeded pool, never of `update(dt)`, so a
+     golden taken at a given time is the same every run. REDUCED freezes the clock at 0 and
+     shows nothing mid-crossing.
+     The biplane flies at y 18-34 (minus half the extra sky), 15 rows tall, banner behind it.
+     Crossers keep to two lanes beside that strip: "top" above it and "low" below it, and
+     the sun and its rays sit inside the strip or above the low lane. Crossers also wait for
+     a flyby to end before they set off, and two crossers never share a lane at once.
+     Counts scale with LW and SKY, like the beach: a phone's tall sky gets more. ---- */
+  const hash = (k, salt) => { // a stable 0..1 from two ints
+    let h = Math.imul(k + 1, 0x9e3779b1) ^ Math.imul(salt + 1, 0x85ebca6b);
+    h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12;
+    return ((h >>> 0) % 10000) / 10000;
+  };
+  const mod = (a, n) => ((a % n) + n) % n;
+
+  function skyLife(env, life, sun) {
+    const { REDUCED, draw, dot } = env;
+    const S = { jetOn: false, lane: {} }; // is a flyby on screen; who is flying in each lane
+    env.on("flyby", (e) => { S.jetOn = e.phase !== "exit"; });
+    const chimneys = []; // { x, y } of each chimney top, filled in by the bake
+
+    // the lanes a crosser may fly in, as [first, last] top row for a sprite `h` tall
+    const LANES = {
+      top: (h) => { const lo = 6 - env.SKY; return [lo, Math.max(lo, 16 - Math.round(env.SKY * 0.5) - h)]; },
+      low: (h) => { const lo = 52 - Math.round(env.SKY * 0.5); return [lo, Math.max(lo, 59 - h)]; },
+    };
+    /* One crossing per slot: it starts somewhere in the slot's slack and crosses the screen once.
+       `warm` is how far across the very first crossing already is at the start. */
+    function crossing(me, clock, { speed, margin, gap, warm, lane, h, salt }) {
+      const dur = (env.LW + margin * 2) / speed, slot = dur + gap;
+      const k = Math.floor(clock / slot);
+      const start = k === 0 ? -warm * dur : k * slot + hash(k, salt) * gap;
+      const u = (clock - start) / dur;
+      if (u < 0 || u > 1) return null;
+      if (me.k !== k) { // first frame of this crossing: hold back while a flyby or another crosser is up
+        me.k = k;
+        const other = S.lane[lane];
+        me.skip = S.jetOn || (other && other.by !== me && clock - other.at < 0.5);
+      }
+      if (me.skip) return null;
+      S.lane[lane] = { by: me, at: clock };
+      const dir = hash(k, salt + 1) < 0.5 ? -1 : 1;
+      const [y0, y1] = LANES[lane](h);
+      return { u, dir, x: dir > 0 ? -margin + u * (env.LW + margin * 2) : env.LW + margin - u * (env.LW + margin * 2), y: Math.round(y0 + hash(k, salt + 2) * (y1 - y0)), k };
+    }
+
+    /* each part: pass "far" (before the near clouds), "cross" (after them, before the sun)
+       or "mid" (with the decor, behind the party); make(cfg) returns draw(ctx, clock) */
+    const PARTS = {
+      haze: { pass: "far", make(cfg) {
+        const rnd = env.seeded(2207);
+        const pool = Array.from({ length: 10 }, (_, i) => ({ u: rnd(), v: rnd(), sp: 0.4 + rnd() * 0.5, streak: i % 3 === 2 }));
+        const swaps = { c: cfg.body, u: cfg.under };
+        return (ctx, clock) => {
+          const n = Math.min(pool.length, 2 + Math.round(env.LW / 90) + Math.round(env.SKY / 45));
+          for (let i = 0; i < n; i++) {
+            const c = pool[i], sp = c.streak ? FAR_STREAK : FAR_CLOUD, w = sp[0].length;
+            draw(ctx, sp, Math.round(mod(c.u * (env.LW + w * 2) + clock * c.sp, env.LW + w * 2)) - w, Math.round(2 - env.SKY + c.v * (44 + env.SKY)), { swaps });
+          }
+        };
+      } },
+      dusk: { pass: "far", make(cfg) {
+        const rnd = env.seeded(1931);
+        const pool = Array.from({ length: 48 }, () => ({ u: rnd(), v: rnd(), ap: 0.5 + rnd() * 20, ph: rnd() * 6 }));
+        return (ctx, clock) => {
+          const n = Math.min(pool.length, Math.round((env.LW * (env.SKY + cfg.depth)) / 500));
+          for (let i = 0; i < n; i++) {
+            const s = pool[i], x = 1 + Math.round(s.u * (env.LW - 2)), y = Math.round(2 - env.SKY + s.v * (env.SKY + cfg.depth));
+            if (env.inBox(x, y, sun.x - 6, sun.y - 14, 32, 40)) continue; // keep clear of the sun
+            const age = REDUCED ? 9 : clock - s.ap; // the first stars come out one by one, then stay
+            if (age < 0) continue;
+            dot(ctx, x, y, age < 1.2 ? cfg.dim : "W");
+            if (age > 2.4 && i % 2 === 0 && !REDUCED && (clock * 0.8 + s.ph) % 6 < 0.4) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) dot(ctx, x + dx, y + dy, "W");
+          }
+        };
+      } },
+      flock: { pass: "cross", make(cfg) {
+        const me = {}, off = [[0, 0], [-12, 3], [-23, -1], [-34, 3], [-45, 0]];
+        return (ctx, clock) => {
+          const f = crossing(me, clock, { speed: 14, margin: 52, gap: 18, warm: cfg.warm ?? 0.35, lane: cfg.lane, h: 9, salt: 11 });
+          if (!f) return;
+          const n = Math.min(off.length, cfg.n + Math.round(env.SKY / 70));
+          for (let i = 0; i < n; i++) {
+            const bob = Math.round(Math.sin(clock * 1.3 + i) * 1);
+            draw(ctx, BIRD[Math.floor(clock * 2.4 + i * 0.7) % 2], Math.round(f.x + off[i][0] * -f.dir), f.y + off[i][1] + bob, { swaps: { K: cfg.color } });
+          }
+        };
+      } },
+      balloon: { pass: "cross", make(cfg) {
+        const me = {}, swaps = { a: cfg.stripes[0], b: cfg.stripes[1], c: cfg.stripes[2] };
+        return (ctx, clock) => {
+          const f = crossing(me, clock, { speed: 4.5, margin: 14, gap: 40, warm: 0.3, lane: "top", h: AIR_BALLOON.length, salt: 23 });
+          if (f) draw(ctx, AIR_BALLOON, Math.round(f.x - 5), f.y + Math.round(Math.sin(clock * 0.5) * 1), { swaps });
+        };
+      } },
+      geese: { pass: "cross", make(cfg) {
+        const me = {};
+        return (ctx, clock) => {
+          const f = crossing(me, clock, { speed: 13, margin: 46, gap: 24, warm: 0.15, lane: "low", h: 17, salt: 37 });
+          if (!f) return;
+          const n = cfg.n + (env.SKY > 60 ? 2 : 0);
+          for (let i = 0; i < n; i++) { // a V: the leader in front, the rest alternate left and right behind it
+            const rank = Math.ceil(i / 2), side = i % 2 ? 1 : -1;
+            draw(ctx, GOOSE[Math.floor(clock * 1.8) % 2], Math.round(f.x - f.dir * rank * 11), f.y + 6 + side * rank * 3, { swaps: { K: cfg.color } });
+          }
+        };
+      } },
+      lovebirds: { pass: "cross", make(cfg) {
+        const me = {};
+        return (ctx, clock) => {
+          const f = crossing(me, clock, { speed: 10, margin: 20, gap: 22, warm: 0.45, lane: "top", h: 9, salt: 51 });
+          if (!f) return;
+          const bob = Math.round(Math.sin(clock * 1.1) * 1);
+          cfg.birds.forEach((swaps, i) => draw(ctx, LOVEBIRD[Math.floor(clock * 2.6 + i * 0.5) % 2], Math.round(f.x - f.dir * i * 8), f.y + i * 2 + bob, { flip: f.dir < 0, swaps }));
+          const age = (clock + f.k) % 2.8;
+          if (age < 1.5) draw(ctx, HEART_MINI, Math.round(f.x - f.dir * 5), f.y - 3 - Math.round(age * 2) + bob, { swaps: { b: cfg.heart } });
+        };
+      } },
+      smoke: { pass: "mid", make(cfg) {
+        return (ctx, clock) => {
+          chimneys.forEach((c, i) => {
+            for (let j = 0; j < 4; j++) { // four puffs per chimney, each rising on its own beat
+              const u = mod(clock / 8 + j / 4 + i * 0.37, 1);
+              const x = Math.round(c.x + Math.sin(u * 7 + i) * 1.6 + u * 6), y = Math.round(c.y - u * 20), col = u < 0.5 ? cfg.colors[0] : cfg.colors[1];
+              if (u > 0.82 && Math.floor(clock * 6 + j) % 2) continue; // thins out into nothing
+              dot(ctx, x, y, col);
+              if (u > 0.3) { dot(ctx, x + 1, y, col); dot(ctx, x, y - 1, col); dot(ctx, x + 1, y - 1, col); }
+            }
+          });
+        };
+      } },
+      seeds: { pass: "mid", make(cfg) {
+        const rnd = env.seeded(4409);
+        const pool = Array.from({ length: 16 }, () => ({ x: rnd(), up: 3 + rnd() * 3, off: rnd(), ph: rnd() * 6 }));
+        return (ctx, clock) => {
+          const n = Math.min(pool.length, Math.round((cfg.n * env.LW) / 256) + Math.round(env.SKY / 60));
+          const bottom = env.GROUND - 8, top = 14 - Math.round(env.SKY * 0.4), span = bottom - top;
+          for (let i = 0; i < n; i++) {
+            const s = pool[i], u = mod((clock * s.up) / span + s.off, 1);
+            if (u < 0.05 || u > 0.96 || ((u < 0.12 || u > 0.88) && Math.floor(clock * 7 + i) % 2)) continue; // fades in and out
+            draw(ctx, SEED, Math.round(mod(s.x * env.LW + Math.sin(clock * 0.7 + s.ph) * 4 + u * 24, env.LW)), Math.round(bottom - u * span));
+          }
+        };
+      } },
+    };
+    const parts = Object.keys(life).map((k) => ({ pass: PARTS[k].pass, draw: PARTS[k].make(life[k]) }));
+    const run = (pass) => (ctx, t) => { const clock = REDUCED ? 0 : t; for (const p of parts) if (p.pass === pass) p.draw(ctx, clock); };
+    // under REDUCED nothing crosses: a still frame
+    return { chimneys, far: run("far"), cross: REDUCED ? () => {} : run("cross"), mid: run("mid") };
+  }
+
   HB.packs.sceneries.meadow = {
     id: "meadow",
     sprites: {
@@ -413,6 +643,7 @@ window.HB = window.HB || {};
       let clouds = [], decor = [], stars = [];
       const ambient = [];
       const sun = { x: 0, y: M.sun.y };
+      const sky = skyLife(env, M.life, sun);
       let sunClicks = 0, sunCool = false;
       const flowers = [];   // sprung up where the ground was tapped: { x, y, age, c }
       let rustleAt = -1;
@@ -514,6 +745,7 @@ window.HB = window.HB || {};
             draw(b, PINE, px - 2, py, { swaps: { p: "mwPine", s: "mwSnow" } });
           }
         }
+        sky.chimneys.length = 0;
         // Space the houses along the ridge. Paint them after the pines so
         // branches cannot cut through a roof or cover a window.
         // Leave the cake and the Christmas tree silhouetted against open sky.
@@ -527,6 +759,10 @@ window.HB = window.HB || {};
           draw(b, COTTAGE, x - 5, farY(x) - 9, { swaps: {
             r: roof, s: M.roofSnow || roof, w: wall, l: M.lit ? "Y" : "B", D: r() < 0.5 ? "P" : "O",
           } });
+          if (M.life.smoke) { // a chimney on the right slope of the roof, and where its smoke starts
+            for (const [dx, dy, c] of [[7, -1, "K"], [8, -1, "K"], [7, 0, "P"], [8, 0, "P"], [7, 1, "P"], [8, 1, "K"]]) dot(b, x - 5 + dx, farY(x) - 9 + dy, c);
+            sky.chimneys.push({ x: x + 2, y: farY(x) - 12 });
+          }
         }
         // near hills
         const nearY = (x) => Math.round(84 + 3 * Math.sin(x * 0.06 + 2) + 1.5 * Math.sin(x * 0.17));
@@ -592,7 +828,9 @@ window.HB = window.HB || {};
           dot(ctx, s.x, s.y, "W");
           if (!REDUCED && Math.floor(t * 1.2 + s.ph) % 4 === 0) { dot(ctx, s.x - 1, s.y, "W"); dot(ctx, s.x + 1, s.y, "W"); dot(ctx, s.x, s.y - 1, "W"); dot(ctx, s.x, s.y + 1, "W"); }
         }
+        sky.far(ctx, t);
         for (const c of clouds) draw(ctx, c.small ? CLOUD_SMALL : (M.cloud.heart ? CLOUD_HEART : CLOUD), c.x, c.y, { swaps: cloudSwaps });
+        sky.cross(ctx, t);
         const sx = sun.x + 6, sy = sun.y + 6;
         const spin = REDUCED ? 0 : t * 0.4;
         for (let k = 0; k < 8; k++) {
@@ -606,6 +844,7 @@ window.HB = window.HB || {};
       // decor on the cord (party mode makes it flutter / blink faster), then back-plane ambience
       function drawMid(ctx, t) {
         DECOR[M.deco.kind].draw(decor, ctx, t, E, M.deco);
+        sky.mid(ctx, t);
         for (const f of ambient) if (f.kind.pass === "mid") f.kind.draw(f, ctx, t, E);
         for (const f of flowers) {
           const grid = f.age < 0.3 ? SPROUT : f.age < 0.7 ? BUD : BLOOM;
