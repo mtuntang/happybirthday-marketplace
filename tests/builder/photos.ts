@@ -5,6 +5,7 @@ import { PNG } from "pngjs";
 import { parseAssetPath, type AssetKey } from "../../packages/spec/src";
 import { createStorage, storageConfigFromEnv } from "../../packages/storage/src";
 import type { APIRequestContext, Page } from "@playwright/test";
+import { specFor } from "./accounts";
 import { expect } from "./helpers";
 
 /** A solid-colour PNG. */
@@ -139,13 +140,7 @@ export async function uploadFile(request: APIRequestContext, baseURL: string | u
 }
 
 export const collageSpec = (name: string, srcs: string[]) => ({
-  v: 1,
-  occasion: "birthday",
-  scenery: "meadow",
-  character: "pup",
-  recipient: { name, age: 7 },
-  message: { body: "Cake, naps and zoomies.", from: "Alex" },
-  lock: { opensOn: null, password: null },
+  ...specFor(name),
   reward: { kind: "collage", items: srcs.map((src, i) => ({ src, alt: `Photo ${i + 1}` })) },
 });
 

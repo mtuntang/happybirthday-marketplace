@@ -6,7 +6,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { PNG } from "pngjs";
-import { openCard } from "./card";
+import { clickWorld, debug, openCard } from "./card";
 import { COMBOS, PASSWORD, comboSpec } from "./combos";
 import { advance, readCanvas } from "./determinism";
 import { unlock } from "./unlock";
@@ -27,19 +27,6 @@ async function openParty(page: Page, combo = COMBO) {
   await advance(page, 9000); // the welcome flyby crosses
   await page.evaluate(() => (window as any).HB.game.debug.balloons.splice(0)); // a clear sky
   return errors;
-}
-
-const debug = <T, A = undefined>(page: Page, fn: (d: any, game: any, arg: A) => T, arg?: A): Promise<T> =>
-  page.evaluate(([src, a]) => (0, eval)(`(${src})`)((window as any).HB.game.debug, (window as any).HB.game, a), [fn.toString(), arg] as const) as Promise<T>;
-
-async function clickWorld(page: Page, x: number, y: number) {
-  const p = await page.evaluate(([wx, wy]) => {
-    const c = document.getElementById("stage") as HTMLCanvasElement;
-    const r = c.getBoundingClientRect();
-    const sky = c.height - 120;
-    return { x: r.left + (wx / c.width) * r.width, y: r.top + ((wy + sky) / c.height) * r.height };
-  }, [x, y]);
-  await page.mouse.click(p.x, p.y);
 }
 
 /** Tap whatever `HB.game.next(goal)` names, `n` times, 400 ms apart. */

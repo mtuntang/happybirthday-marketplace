@@ -8,7 +8,7 @@
 //    Re-record after a deliberate art change: bunx playwright test packs.spec.ts --update-snapshots
 import { expect, test, type Page } from "@playwright/test";
 import { capture } from "./checkpoints";
-import { openCard } from "./card";
+import { clickWorld, debug, openCard } from "./card";
 import { COMBOS, ORIGINAL, PASSWORD, comboSpec, comboVariant, type Combo } from "./combos";
 import { advance, distinctColors, readCanvas } from "./determinism";
 import { unlock } from "./unlock";
@@ -46,22 +46,6 @@ function watchErrors(page: Page) {
   return errors;
 }
 
-/** Read engine state through `HB.game.debug`. `fn` runs in the page, so it cannot see this file's variables: pass them as `arg`. */
-const debug = <T, A = undefined>(page: Page, fn: (d: any, game: any, arg: A) => T, arg?: A): Promise<T> =>
-  page.evaluate(([src, a]) => (0, eval)(`(${src})`)((window as any).HB.game.debug, (window as any).HB.game, a), [fn.toString(), arg] as const) as Promise<T>;
-
-/** A click at world pixel (x, y), through the real canvas, so tap boxes and the layout count. */
-async function clickWorld(page: Page, x: number, y: number) {
-  const p = await page.evaluate(([wx, wy]) => {
-    const c = document.getElementById("stage") as HTMLCanvasElement;
-    const r = c.getBoundingClientRect();
-    const sky = c.height - 120; // the world is 120 px tall; a tall screen adds sky above it
-    return { x: r.left + (wx / c.width) * r.width, y: r.top + ((wy + sky) / c.height) * r.height, touch: navigator.maxTouchPoints > 0 };
-  }, [x, y]);
-  if (p.touch) await page.touchscreen.tap(p.x, p.y);
-  else await page.mouse.click(p.x, p.y);
-}
-
 /** Run the fake clock in 100 ms steps until `done` holds. */
 async function until(page: Page, what: string, done: () => Promise<boolean>, maxMs = 20_000) {
   for (let waited = 0; waited < maxMs; waited += 100) {
@@ -69,17 +53,6 @@ async function until(page: Page, what: string, done: () => Promise<boolean>, max
     await advance(page, 100);
   }
   throw new Error(`gave up waiting for ${what}`);
-}
-
-/** Click at the point `where()` names until `done` holds; a tap another thing took (a balloon) is simply retried. */
-async function clickUntil(page: Page, what: string, where: () => Promise<[number, number] | null>, done: () => Promise<boolean>, attempts = 12) {
-  for (let attempt = 0; attempt < attempts; attempt++) {
-    const at = await where();
-    if (at) await clickWorld(page, at[0], at[1]);
-    await advance(page, 400);
-    if (await done()) return;
-  }
-  throw new Error(`clicking never achieved: ${what}`);
 }
 
 /** Unlock, sit through the goals popup, close it, and let the welcome flyby pass. */
