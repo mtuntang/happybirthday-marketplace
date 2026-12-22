@@ -16,16 +16,23 @@ async function landing(page: Page) {
 
 test("Photos & videos opens the real reward with the sample photos and the typed name", async ({ page }) => {
   await landing(page);
-  await expect(page.getByText("Sample photos made with AI.")).toBeVisible(); // the default choice
+  await expect(page.getByText("Sample photos and video made with AI.")).toBeVisible(); // the default choice
   await page.getByLabel("Their name").fill("Mia");
   await choice(page, "Photos & videos").click();
 
   await expect(preview(page).locator("#collage")).toBeVisible();
   await expect(preview(page).locator("#collage-title")).toHaveText("Happy Birthday, Mia ♥");
+  await expect(preview(page).locator(".polaroid")).toHaveCount(5);
+  // The first is the clip: a <video> in the engine's own polaroid. Playwright's Chromium has no H.264, so playback is checked in Chrome (see the PR).
+  const clip = preview(page).locator(".polaroid.is-clip video");
+  await expect(clip).toHaveCount(1);
+  await expect(clip).toHaveAttribute("src", "/sample/candles.mp4");
+  await expect(clip).toHaveAttribute("aria-label", "Blowing on trick candles that will not go out, and laughing");
+  expect(await preview(page).locator(".polaroid").first().evaluate((el) => el.classList.contains("is-clip"))).toBe(true);
   const photos = preview(page).locator(".polaroid img");
-  await expect(photos).toHaveCount(5);
-  await expect.poll(() => photos.evaluateAll((imgs) => imgs.map((img) => (img as HTMLImageElement).naturalWidth > 0))).toEqual([true, true, true, true, true]);
-  expect(await photos.evaluateAll((imgs) => imgs.map((img) => (img as HTMLImageElement).getAttribute("src")))).toEqual(["candles", "dog", "beach", "noodles", "cake"].map((n) => `/sample/${n}.webp`));
+  await expect(photos).toHaveCount(4);
+  await expect.poll(() => photos.evaluateAll((imgs) => imgs.map((img) => (img as HTMLImageElement).naturalWidth > 0))).toEqual([true, true, true, true]);
+  expect(await photos.evaluateAll((imgs) => imgs.map((img) => (img as HTMLImageElement).getAttribute("src")))).toEqual(["dog", "beach", "noodles", "cake"].map((n) => `/sample/${n}.webp`));
   await expect(pressed(page, "Reward")).toHaveAttribute("aria-pressed", "true");
 
   // Nothing was earned: the goal count is the engine's own, and the unlock never ran.
@@ -34,7 +41,7 @@ test("Photos & videos opens the real reward with the sample photos and the typed
 
   await choice(page, "Letter").click();
   await expect(preview(page).locator("#reward-letter p").first()).toBeVisible();
-  await expect(page.getByText("Sample photos made with AI.")).toHaveCount(0); // only photos are AI-made
+  await expect(page.getByText("Sample photos and video made with AI.")).toHaveCount(0); // said for the photos only
 });
 
 test("Letter shows a short sample letter, and choosing it again opens it again", async ({ page }) => {
@@ -99,7 +106,7 @@ test("the sample never reaches the /design link, a draft or any request that sav
   await landing(page);
   await page.getByLabel("Their name").fill("Mia");
   await choice(page, "Photos & videos").click();
-  await expect(preview(page).locator(".polaroid img")).toHaveCount(5);
+  await expect(preview(page).locator(".polaroid")).toHaveCount(5);
   await choice(page, "Letter").click();
   await expect(preview(page).locator("#reward-letter p").first()).toBeVisible();
 

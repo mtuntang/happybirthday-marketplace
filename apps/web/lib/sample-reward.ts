@@ -2,12 +2,12 @@
 import type { CollageReward, Draft, LetterReward } from "../app/design/draft";
 
 /**
- * The photos in the demo, in the order they appear. A clip is one more line: `{ src: "/sample/x.mp4", alt: "..." }`,
- * because the engine plays any `src` that ends in `.mp4`, `.webm` or `.mov` as a looping clip (ui.js, `buildCollage`).
- * The photos are AI-generated and the page says so.
+ * The photos and the clip in the demo, in the order they appear. Another clip is one more line like the first:
+ * the engine plays any `src` that ends in `.mp4`, `.webm` or `.mov` as a muted, looping clip (ui.js, `buildCollage`).
+ * Nothing loads until the reward is shown, because the engine builds its items then. All of it is AI-made and the page says so.
  */
 export const SAMPLE_ITEMS: CollageReward["items"] = [
-  { src: "/sample/candles.webp", alt: "Leaning in to blow out the birthday candles" },
+  { src: "/sample/candles.mp4", alt: "Blowing on trick candles that will not go out, and laughing" },
   { src: "/sample/dog.webp", alt: "Laughing and hugging a fluffy dog on the sofa" },
   { src: "/sample/beach.webp", alt: "Holding back windblown hair on a pebble beach" },
   { src: "/sample/noodles.webp", alt: "About to eat a big bowl of noodles with chopsticks" },
