@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { CopyLink } from "../../components/CopyLink";
+import { LocalTime } from "../../components/LocalTime";
 import { db } from "../../lib/db";
 import { isLive, newestFirst, occasionName, orderSummary, receiptHref, stateLabel } from "../../lib/dashboard";
 import { currentUser } from "../../lib/session";
@@ -32,12 +33,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <div className="card-main">
                 <strong className="card-name">{card.spec.recipient.name || "(no name)"}</strong>
                 <span className="card-occasion">{occasionName(card.spec.occasion)}</span>
-                <span className="card-state">{stateLabel(card.editState)}</span>
+                <span className="card-state">
+                  {stateLabel(card.editState)}
+                  {card.editState.kind === "open" && <> <LocalTime iso={card.editState.until.toISOString()} time /></>}
+                </span>
               </div>
               {paid === card.id && card.editState.kind !== "draft" && (
                 <p className="paid-notice" role="status">
                   Payment received. Your card is live at <a href={`/c/${card.slug}`}>/c/{card.slug}</a>.{" "}
-                  {card.editState.kind === "open" ? `You can edit it until ${card.editState.until.toISOString().slice(0, 10)}.` : "Its edit window has ended."}
+                  {card.editState.kind === "open" ? <>You can edit it until <LocalTime iso={card.editState.until.toISOString()} time />.</> : "Its edit window has ended."}
                 </p>
               )}
               {card.orders.length > 0 && (
@@ -49,7 +53,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                       <li key={order.id} className="order" data-status={order.status}>
                         <span>{amount}</span>
                         <span className="order-status">{status}</span>
-                        <span>{date}</span>
+                        <LocalTime iso={date.toISOString()} />
                         {receipt && (
                           <a href={receipt} target="_blank" rel="noopener noreferrer">
                             Receipt

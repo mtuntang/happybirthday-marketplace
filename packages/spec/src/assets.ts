@@ -35,6 +35,8 @@ export const assetPolicy = {
     video: { maxBytes: 25 * MB, maxSeconds: 15 },
   },
   maxItemsPerCard: 24,
+  /** What one account may upload in all, counted when a URL is issued: two full cards of clips. Each live card adds as much again. */
+  accountUploadBytes: 2 * 24 * 25 * MB,
 } as const;
 
 export type UploadCheck =

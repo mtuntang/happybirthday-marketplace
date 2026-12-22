@@ -61,6 +61,11 @@ export function AuthForm({ mode, next }: { mode: Mode; next: string }) {
         {signUp ? "Already have an account? " : "New here? "}
         <Link href={other}>{signUp ? "Sign in" : "Create an account"}</Link>
       </p>
+      {!signUp && (
+        <p className="note">
+          <Link href="/forgot-password">Forgot your password?</Link>
+        </p>
+      )}
     </form>
   );
 }

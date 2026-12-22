@@ -118,6 +118,38 @@ test("a glyph the pixel font cannot draw shows an error and keeps the last valid
   await expect(greeting).toContainText(/zed2/i);
 });
 
+test("abandoning a password change keeps the old password, and an answer fits the lock's key box", async ({ page }) => {
+  const stored = () => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? "{}").lock?.password, DRAFT_KEY);
+  await openDesign(page);
+  await page.getByLabel("Password (optional)").fill("coconut");
+  await page.getByLabel("Hint", { exact: true }).fill("A TREAT");
+  await expect.poll(async () => (await stored())?.hint).toBe("A TREAT");
+  const original = await stored();
+
+  await openDesign(page); // a reload forgets the plain answer, so the form offers to change it
+  await page.getByRole("button", { name: "Change password" }).click();
+  const box = page.getByLabel("New password");
+  await box.pressSequentially("HELLO");
+  await expect.poll(stored).not.toEqual(original);
+  for (let i = 0; i < 5; i++) await box.press("Backspace");
+  await expect(box).toHaveValue("");
+  await expect.poll(stored).toEqual(original);
+
+  // Forgiving needs a letter. Until there is one the old password stays too.
+  await box.pressSequentially("H");
+  await expect.poll(stored).not.toEqual(original);
+  await page.getByLabel("Forgiving", { exact: true }).click();
+  await box.fill("123");
+  await expect(page.getByText("needs at least one letter")).toBeVisible();
+  await expect.poll(stored).toEqual(original);
+
+  const engine = await (await page.request.get("/play/")).text();
+  const keyBox = Number(engine.match(/id="keybox-input"[^>]*maxlength="(\d+)"/)![1]);
+  await box.fill("");
+  await box.pressSequentially("A".repeat(keyBox + 5));
+  await expect(box).toHaveValue("A".repeat(keyBox));
+});
+
 test("a password, the lock-screen preview and its hint", async ({ page }) => {
   await openDesign(page);
   await expect(page.getByRole("button", { name: "Lock screen" })).toBeDisabled();

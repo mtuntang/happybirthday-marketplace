@@ -3,6 +3,8 @@ import { CardSpec, ageLabelFor, assetPolicy, EDIT_WINDOW_DAYS, priceFor } from "
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { EditStateDTO } from "../../lib/api";
+import { formatMoney } from "../../lib/dashboard";
+import { LocalTime } from "../../components/LocalTime";
 import { PackPicker } from "../../components/PackPicker";
 import { CollageEditor, MediaBeats } from "./CollageEditor";
 import { LockFields } from "./LockFields";
@@ -31,10 +33,6 @@ const read = (): string | null => {
 
 /** A card the server loaded for `/design?card=<id>`. Its spec is the source, so `localStorage` is not read. */
 export type BuilderCard = { id: string; spec: Draft; editState: EditStateDTO };
-
-const day = (iso: string) => iso.slice(0, 10);
-
-const money = (amountCents: number, currency: string) => `${new Intl.NumberFormat("en-CA", { style: "currency", currency }).format(amountCents / 100)} ${currency.toUpperCase()}`;
 
 type Checkout = { kind: "idle" } | { kind: "working" } | { kind: "failed"; message: string } | { kind: "live"; link: string };
 
@@ -264,7 +262,7 @@ export function Builder({ signedIn, card }: { signedIn: boolean; card: BuilderCa
               {checkout.kind === "working" ? "Opening checkout…" : "Continue to checkout"}
             </button>
             <p id="checkout-note" className="note">
-              {price ? `${money(price.amountCents, price.currency)}, paid once.` : "Paid once."} You get a permanent link to your card, and {EDIT_WINDOW_DAYS} days after you pay to edit it.
+              {price ? `${formatMoney(price.amountCents, price.currency)}, paid once.` : "Paid once."} You get a permanent link to your card, and {EDIT_WINDOW_DAYS} days after you pay to edit it.
             </p>
             {checkout.kind === "failed" && (
               <p className="field-error" role="alert">
@@ -322,7 +320,7 @@ function AccountBar({ signedIn, card, cardId, status, canSave, onSave }: { signe
       <p className={`save-status ${status.kind}`} role="status">
         {statusText(status)}
       </p>
-      {card?.editState.kind === "open" && status.kind !== "closed" && <p className="note">You can edit this card until {day(card.editState.until)}.</p>}
+      {card?.editState.kind === "open" && status.kind !== "closed" && <p className="note">You can edit this card until <LocalTime iso={card.editState.until} time />.</p>}
     </div>
   );
 }

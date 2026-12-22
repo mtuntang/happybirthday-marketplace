@@ -112,7 +112,11 @@ if (!process.env.S3_ENDPOINT) {
 }
 export const bucket = createStorage(storageConfigFromEnv());
 
-export const keyOf = (src: string): AssetKey => parseAssetPath(src) ?? expect.fail(`not an asset path: ${src}`);
+export function keyOf(src: string): AssetKey {
+  const key = parseAssetPath(src);
+  if (key === null) throw new Error(`not an asset path: ${src}`);
+  return key;
+}
 export const headOf = (src: string) => bucket.headAsset(keyOf(src));
 
 // ---------------------------------------------------------------- uploads over the API
@@ -129,7 +133,7 @@ export async function uploadFile(request: APIRequestContext, baseURL: string | u
   const res = await requestUpload(request, baseURL, cardId, { contentType, bytes: bytes.length });
   expect(res.status()).toBe(200);
   const { src, uploadUrl } = (await res.json()) as { src: string; uploadUrl: string };
-  const put = await fetch(uploadUrl, { method: "PUT", headers: { "content-type": contentType }, body: bytes });
+  const put = await fetch(uploadUrl, { method: "PUT", headers: { "content-type": contentType }, body: new Uint8Array(bytes) });
   expect(put.status).toBe(200);
   return src;
 }

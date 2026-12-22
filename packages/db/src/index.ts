@@ -1,5 +1,5 @@
-export { canReadCardAssets, readableCardSpec } from "./assets";
-export { createDb, type Db } from "./client";
+export { canReadCardAssets, readableCardSpec, reserveUpload } from "./assets";
+export { createDb, type Db, type PrismaClient } from "./client";
 export { createDraft, getLiveCard, getOwnedCard, listCards, saveSpec, type CardListing, type SaveSpecResult } from "./cards";
 export {
   createPendingOrder,

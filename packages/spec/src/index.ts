@@ -30,7 +30,7 @@ export {
 } from "./assets";
 export { CardSpec, parseCardSpec } from "./schema";
 export { FONT_CHARS, fontSupports } from "./font";
-export { fnv1a, hashAnswer, type Match, type PasswordHash } from "./hash";
+export { MAX_ANSWER_LENGTH, fnv1a, hashAnswer, type Match, type PasswordHash } from "./hash";
 export {
   EDIT_WINDOW_DAYS,
   EDIT_WINDOW_MS,

@@ -25,7 +25,7 @@ The engine loads the same way in every context:
 | ------------ | ------------------------------------------- |
 | Builder      | `iframe /play/?preview`, spec sent with `postMessage` |
 | Paid card    | `/c/<slug>`, spec embedded as `window.CARD_SPEC` |
-| Tests, dev   | `/play/?spec=<url>`                          |
+| Tests, dev   | `/play/?spec=fixtures/<name>.json`           |
 
 With none of these, the engine renders `fixtures/demo.json`. `js/boot.js`
 resolves the spec in the order `window.CARD_SPEC`, `?spec`, `postMessage`, demo.
@@ -298,7 +298,7 @@ migrations, and the repository functions. The schema has the four Better Auth
 core models (`User`, `Session`, `Account`, `Verification`, mapped to the
 lowercase tables Better Auth expects), plus:
 
-	Card   id, slug (unique), ownerId, spec (Json), specVersion, thumbKey, timestamps
+	Card   id, slug (unique), ownerId, spec (Json), specVersion, timestamps
 	Order  id, cardId, userId, stripeSessionId (unique), amountCents,
 	       currency, status (pending|paid|expired|refunded), paidAt,
 	       editableUntil, receiptUrl, createdAt
@@ -403,6 +403,7 @@ sessions first, but two requests at once can still get past it, so the refund is
 order. A partial refund leaves the card live. Only a full refund takes it down.
 
 The webhook handles `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
+`checkout.session.async_payment_failed` (which expires the order, so the buyer can try again),
 `checkout.session.expired` and `charge.refunded`, and answers 200 for any other event. It verifies the
 signature on the raw body with the SDK's async verifier (the sync one throws under Web Crypto
 runtimes such as Bun). It answers 2xx only after the database write, so any failure is retried by Stripe.
@@ -481,8 +482,9 @@ The rules live in `apps/web/lib/uploads.ts`, which takes the database and the bu
 
 Known leaks, left for a cleanup job: a photo uploaded and then never saved (tab closed, or the card is
 saved as a letter and never reopened), a photo queued for deletion when the tab closes, and the photos of
-a card that is deleted (there is no card delete yet). Nothing caps how many presigned URLs one user can
-request, so a quota or a rate limit belongs with that job.
+a card that is deleted (there is no card delete yet). They cannot grow without
+limit: `reserveUpload` charges every presigned URL to the account when it is issued, up to `assetPolicy.accountUploadBytes`
+plus as much again per live card. Accounts themselves are free, so sign-up's rate limit is what bounds many accounts.
 
 ## Build stages
 

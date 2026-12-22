@@ -2,8 +2,8 @@
 // Pure functions over `Request` and plain values, so `bun test` covers them without a server.
 import { CardSpec, type EditState, type UploadCheck } from "@hbm/spec";
 
-/** Why `checkUpload` said no. The builder maps each to a sentence. */
-export type UploadRefusal = Extract<UploadCheck, { ok: false }>["reason"];
+/** Why `checkUpload` said no, or `quota`: the account has used its upload allowance. The builder maps each to a sentence. */
+export type UploadRefusal = Extract<UploadCheck, { ok: false }>["reason"] | "quota";
 
 /** Every way a card API call can fail. The route handlers return these, and nothing else. */
 export type ApiFailure =
@@ -24,7 +24,7 @@ export type ApiFailure =
   | { kind: "payment_in_progress" }
   /** The server has no Stripe keys, so it cannot take payment. */
   | { kind: "payments_unavailable" }
-  /** `checkUpload` refused the file. `reason` says why, so the builder can tell the buyer. */
+  /** `checkUpload` or the account's allowance refused the file. `reason` says why, so the builder can tell the buyer. */
   | { kind: "upload_refused"; reason: UploadRefusal }
   /** The saved card still shows this image, so deleting it would break the card. */
   | { kind: "in_use" };

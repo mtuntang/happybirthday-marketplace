@@ -21,12 +21,12 @@ photos live in the bucket). `/dashboard` lists your cards and their orders. "Con
 card with Stripe (see Payment).
 
 For a production build, run `bun run build` and then `bun run start` (port 3000). `bun run
-typecheck` checks `apps/web` and `packages/spec`. After you add a pack to the catalog, run
+typecheck` checks the app, the packages, the scripts and the tests. After you add a pack to the catalog, run
 `bun run thumbs` to render its thumbnails for the pick-lists (it redraws all of them from the pack
 data, and the output is the same every run), and commit the PNGs.
 
 Every card is a JSON `CardSpec` (schema in `packages/spec`). The engine reads
-one through `js/boot.js`: `window.CARD_SPEC`, else `?spec=<url>`, else a
+one through `js/boot.js`: `window.CARD_SPEC`, else `?spec=fixtures/<name>.json`, else a
 `postMessage` from the parent when `?preview` is set, else
 `fixtures/demo.json`. `fixtures/site.json` and `fixtures/shim.json` reproduce
 the two original cards. `fixtures/christmas-cat-snowy.json` is a Christmas card
@@ -83,6 +83,7 @@ Set these in `.env` (`.env.example` has working local values):
 | `BETTER_AUTH_SECRET` | Signs sessions. 32 or more random characters: `openssl rand -base64 32`. Production needs its own. |
 | `BETTER_AUTH_URL`    | The origin the app is served from, such as `http://localhost:3000`. It must match the address bar, or sign-in is refused as cross-origin. |
 | `TRUSTED_IP_HEADER`  | Production only. The one header your host sets to the real client IP. See below. Unset by default. |
+| `RESEND_API_KEY`, `EMAIL_FROM` | Production only. Sends the "Forgot your password?" email through [Resend](https://resend.com). `EMAIL_FROM` must be on a domain verified there. Unset, password reset is off in production, and `bun run dev` prints the link in the terminal. |
 
 ### Behind a proxy: `TRUSTED_IP_HEADER`
 
@@ -107,7 +108,7 @@ test sends its own `X-Forwarded-For`.
 The `.env` lives at the repo root. `apps/web/next.config.ts` loads it, because Next only reads the
 app's own folder. A variable already in the environment wins over the file.
 
-The pages are `/sign-up`, `/sign-in`, `/dashboard` (signed in only) and `/design?card=<id>`. The card
+The pages are `/sign-up`, `/sign-in`, `/forgot-password`, `/reset-password`, `/dashboard` (signed in only) and `/design?card=<id>`. The card
 API is `POST /api/cards`, `GET /api/cards/:id` and `PUT /api/cards/:id`. Only the owner can read or
 change a card, and anyone else gets a 404, the same as for an id that does not exist.
 
@@ -133,7 +134,7 @@ comes back. The buyer gets the card's permanent `/c/<slug>` link and 7 days to e
 | --- | --- |
 | `POST /api/checkout {cardId}` | `apps/web/app/api/checkout/route.ts`, logic in `lib/checkout.ts`. Owner only, JSON and `Origin` guarded. Closes the buyer's earlier unpaid sessions for the card, creates a Checkout Session and a pending order, answers `{url}`. A live card answers 409 with its link. |
 | `fulfill(sessionId)` | `lib/fulfill.ts`. Asks Stripe what happened and makes the order match. The only code that marks an order paid. Safe to run twice or at once. A second payment for a live card is refunded. |
-| `POST /api/stripe/webhook` | `lib/webhook.ts`. Verifies the signature on the raw body (400 if bad), then `checkout.session.completed` and `async_payment_succeeded` call `fulfill`, `checkout.session.expired` expires the order, `charge.refunded` refunds it and takes the card down. 2xx only after the database write, so Stripe retries a failure. |
+| `POST /api/stripe/webhook` | `lib/webhook.ts`. Verifies the signature on the raw body (400 if bad), then `checkout.session.completed` and `async_payment_succeeded` call `fulfill`, `checkout.session.expired` and `async_payment_failed` expire the order, `charge.refunded` refunds it and takes the card down. 2xx only after the database write, so Stripe retries a failure. |
 | `/checkout/success` | Calls `fulfill` itself, so the buyer lands on the dashboard even if the webhook is late. |
 | `lib/stripe.ts` | The only module that touches the Stripe SDK. |
 
@@ -167,7 +168,7 @@ no keys were available when it was written.
 9. Other cases worth a look. Start a checkout, then `stripe checkout sessions expire cs_test_...`: the order becomes `expired`. Pay with `4000 0000 0000 0002`: Stripe declines it and the order stays awaiting payment. Click Continue to checkout twice: the first session is closed and only the second can be paid.
 
 For a deployed site, add a webhook endpoint at `https://<host>/api/stripe/webhook` (Developers > Webhooks) for
-`checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.expired` and
+`checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`, `checkout.session.expired` and
 `charge.refunded`, and use that endpoint's signing secret as `STRIPE_WEBHOOK_SECRET`.
 
 ### Trying it with no keys
@@ -252,10 +253,6 @@ and checks the current artwork against
 `tests/e2e/__screenshots__/parity.spec.ts/retro/` with zero pixel tolerance.
 It captures the lock before and after the date, the party four seconds after
 unlocking and the welcome flyby at 1280×800 and 390×844.
-
-The parent folder preserves historical captures of the original sites.
-`bun run record-goldens` refreshes only those historical files. It needs Git
-and network access to fetch both revisions pinned in `scripts/record-goldens.ts`.
 
 Goldens recorded on Windows pass on Linux because the harness removes the two
 host differences that reached the canvas. It pins the audio sample rate to

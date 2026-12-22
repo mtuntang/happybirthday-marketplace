@@ -119,6 +119,29 @@ describe("issueUpload", () => {
     expect(failureOf(await upload())).toEqual({ kind: "upload_refused", reason: "too-many" });
   });
 
+  test("an account's uploads are capped across its cards, even when every request arrives at once", async () => {
+    const { deps, owner, id } = await setup();
+    const other = await createDraft(ctx.db, owner.id, letter());
+    const clip = { contentType: "video/mp4", bytes: assetPolicy.limits.video.maxBytes };
+    const fits = assetPolicy.accountUploadBytes / clip.bytes;
+    for (let i = 0; i < fits - 3; i++) expect((await issueUpload(deps, owner.id, id, clip)).ok).toBe(true);
+
+    const rush = await Promise.all(Array.from({ length: 10 }, (_, i) => issueUpload(deps, owner.id, i % 2 ? id : other.id, clip)));
+    expect(rush.filter((r) => r.ok)).toHaveLength(3);
+    expect(rush.filter((r) => !r.ok).map(failureOf)).toEqual(Array(7).fill({ kind: "upload_refused", reason: "quota" }));
+
+    const stranger = await setup();
+    expect((await stranger.upload("video/mp4", clip.bytes)).ok).toBe(true); // someone else's space is their own
+  });
+
+  test("paying for a card adds upload space", async () => {
+    const { id, upload, pay } = await setup();
+    await ctx.db.card.update({ where: { id }, data: { uploadedKb: assetPolicy.accountUploadBytes / 1024 } });
+    expect(failureOf(await upload())).toEqual({ kind: "upload_refused", reason: "quota" });
+    await pay();
+    expect((await upload()).ok).toBe(true);
+  });
+
   test("a body that is not {contentType, bytes} is a 400", async () => {
     const { deps, owner, id } = await setup();
     for (const body of [undefined, null, "png", {}, { contentType: "image/png" }, { contentType: 5, bytes: 5 }, { contentType: "image/png", bytes: "5" }]) {

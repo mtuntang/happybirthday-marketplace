@@ -1,4 +1,5 @@
 import { describe, expect, test } from "bun:test";
+import { formatDate } from "../lib/dates";
 import { formatMoney, isLive, newestFirst, occasionName, orderSummary, receiptHref, stateLabel } from "../lib/dashboard";
 
 describe("dashboard state", () => {
@@ -6,8 +7,15 @@ describe("dashboard state", () => {
 
   test("labels", () => {
     expect(stateLabel({ kind: "draft" })).toBe("draft");
-    expect(stateLabel({ kind: "open", until })).toBe("editable until 2026-12-17");
+    expect(stateLabel({ kind: "open", until })).toBe("editable until");
     expect(stateLabel({ kind: "closed" })).toBe("final");
+  });
+
+  test("a deadline reads as the day and time on the reader's clock, not the UTC day", () => {
+    const deadline = new Date("2027-02-21T02:00:00Z"); // paid at 6 pm in Vancouver, 7 days before
+    const vancouver = formatDate(deadline, { time: true, timeZone: "America/Vancouver" }).replace(/\s/g, " ");
+    expect(vancouver).toMatch(/^Feb\.? 20, 2027,? .*6:00 p\.m\./);
+    expect(formatDate(deadline, { timeZone: "UTC" })).toMatch(/^Feb\.? 21, 2027$/);
   });
 
   test("a card is live once it has a paid order, whether or not it can still be edited", () => {
@@ -31,8 +39,8 @@ describe("orders on the dashboard", () => {
   });
 
   test("a paid order shows its payment date, any other the day it was started", () => {
-    expect(orderSummary(order)).toEqual({ amount: "$5.00 CAD", status: "paid", date: "2026-12-10" });
-    expect(orderSummary({ ...order, status: "pending", paidAt: null })).toEqual({ amount: "$5.00 CAD", status: "awaiting payment", date: "2026-12-09" });
+    expect(orderSummary(order)).toEqual({ amount: "$5.00 CAD", status: "paid", date: order.paidAt });
+    expect(orderSummary({ ...order, status: "pending", paidAt: null })).toEqual({ amount: "$5.00 CAD", status: "awaiting payment", date: order.createdAt });
     expect(orderSummary({ ...order, status: "refunded" }).status).toBe("refunded");
     expect(orderSummary({ ...order, status: "expired", paidAt: null }).status).toBe("expired");
   });

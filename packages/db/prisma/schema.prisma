@@ -77,6 +77,16 @@ model Verification {
   @@map("verification")
 }
 
+/// Better Auth's rate-limit counters. In the database, so every server process shares them.
+model RateLimit {
+  id          String @id
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+
+  @@map("rateLimit")
+}
+
 /// There is no status column. A card is live when it has a paid Order.
 model Card {
   id          String   @id @default(uuid())
@@ -85,7 +95,8 @@ model Card {
   owner       User     @relation(fields: [ownerId], references: [id], onDelete: Restrict)
   spec        Json
   specVersion Int
-  thumbKey    String?
+  /// KB of uploads issued for this card, ever. `reserveUpload` adds to it. It never goes down, because an issued URL can be used again after a delete.
+  uploadedKb  Int      @default(0)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   orders      Order[]

@@ -42,7 +42,7 @@ export default async function CheckoutSuccess({ searchParams }: { searchParams: 
       </Message>
     );
   }
-  if (outcome?.kind === "settled" || (outcome?.kind === "unpaid" && outcome.sessionStatus === "expired")) {
+  if (outcome?.kind === "settled" || (outcome?.kind === "unpaid" && (outcome.sessionStatus === "expired" || outcome.orderStatus === "expired"))) {
     return (
       <Message title="This checkout expired">
         Nothing was charged. <Link href={outcome.cardId ? `/design?card=${encodeURIComponent(outcome.cardId)}` : "/design"}>Go back to your card</Link> to start again.

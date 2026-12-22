@@ -1,7 +1,7 @@
 // The collage image rules the routes apply, with the database and the bucket passed in. The route
 // files only read the request and turn the result into a response, so `bun test` runs this with a
 // fake bucket.
-import { canReadCardAssets, getOwnedCard, readableCardSpec, type Db } from "@hbm/db";
+import { canReadCardAssets, getOwnedCard, readableCardSpec, reserveUpload, type PrismaClient } from "@hbm/db";
 import { assetPath, checkUpload, newAssetKey, parseAssetKey, parseAssetPath, type AssetKey, type CardSpec } from "@hbm/spec";
 import type { Storage } from "@hbm/storage";
 import type { ApiFailure } from "./api";
@@ -9,7 +9,7 @@ import { collageKeys, collageKeyProblems, type AssetProblem } from "./collage";
 import { downloadItems, saveName, zipName } from "./download";
 
 export type AssetStorage = Pick<Storage, "presignUpload" | "presignRead" | "headAsset" | "deleteAsset">;
-export type Deps = { db: Db; storage: AssetStorage; now: Date };
+export type Deps = { db: PrismaClient; storage: AssetStorage; now: Date };
 
 /** How long a redirect to an image may be used. The browser follows it at once, so a short life costs nothing. */
 export const READ_REDIRECT_SECONDS = 60;
@@ -35,6 +35,7 @@ export async function issueUpload(deps: Deps, userId: string, cardId: string, bo
   const spec = found.card.spec;
   const check = checkUpload({ contentType, bytes, currentCount: spec.reward.kind === "collage" ? spec.reward.items.length : 0 });
   if (!check.ok) return { ok: false, failure: { kind: "upload_refused", reason: check.reason } };
+  if (!(await reserveUpload(deps.db, { ownerId: userId, cardId, bytes }))) return { ok: false, failure: { kind: "upload_refused", reason: "quota" } };
 
   const key = newAssetKey(cardId, contentType);
   const uploadUrl = await deps.storage.presignUpload(key, { contentType, contentLength: bytes });

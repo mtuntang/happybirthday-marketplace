@@ -1,4 +1,5 @@
 import { DRAFT_KEY, openDesign, preview } from "./helpers";
+import { fakeEmailsFor } from "./stripe";
 import { PASSWORD, api, bodyOf, createCard, expect, freshContext, nextAutosave, seed, signUpViaApi, signUpViaUi, specFor, test, uniqueEmail } from "./accounts";
 
 const nameField = (page: import("@playwright/test").Page) => page.getByLabel("Name", { exact: true });
@@ -24,6 +25,48 @@ test("sign up, sign out, and sign in again", async ({ page }) => {
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/dashboard$/); // `?next=/dashboard` brought the buyer back
   await expect(nav).toContainText("Ada");
+});
+
+test("a forgotten password is reset by an emailed link that works once and signs out other browsers", async ({ page, browser, baseURL }) => {
+  const other = await freshContext(browser, baseURL); // still signed in somewhere else
+  const { email } = await signUpViaApi(other.request, baseURL);
+
+  await page.goto("/sign-in");
+  await page.getByRole("link", { name: "Forgot your password?" }).click();
+  await expect(page).toHaveURL(/\/forgot-password$/); // the page before it has an Email box too
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Email me a link" }).click();
+  await expect(page.getByRole("status")).toContainText("a link is on its way");
+
+  await expect.poll(async () => (await fakeEmailsFor(page.request, email)).length).toBe(1);
+  const link = (await fakeEmailsFor(page.request, email))[0]!.text.match(/https?:\/\/\S+/)![0];
+  await page.goto(link);
+  await page.getByLabel("Password").fill("a brand new password");
+  await page.getByRole("button", { name: "Save password" }).click();
+  await expect(page.getByRole("status")).toContainText("Your password is changed");
+  expect((await other.request.get("/api/cards/x")).status()).toBe(401);
+  await other.close();
+
+  await page.goto(link); // used up
+  await expect(page.getByRole("heading", { name: "This link has expired" })).toBeVisible();
+
+  await page.goto("/sign-in");
+  await page.getByLabel("Email").fill(email);
+  await page.getByLabel("Password").fill(PASSWORD);
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.locator("form [role='alert']")).toContainText(/invalid/i);
+  await page.getByLabel("Password").fill("a brand new password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+});
+
+test("asking to reset an unknown address looks the same and sends nothing", async ({ page }) => {
+  const email = uniqueEmail("nobody");
+  await page.goto("/forgot-password");
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Email me a link" }).click();
+  await expect(page.getByRole("status")).toContainText("a link is on its way");
+  expect(await fakeEmailsFor(page.request, email)).toEqual([]);
 });
 
 test("a design saved to the account comes back from the server, not from localStorage", async ({ page }) => {
@@ -217,7 +260,7 @@ test("while the window is open the builder keeps saving, and the dashboard shows
 
   await openDesign(page, `/design?card=${card.id}`);
   await expect(nameField(page)).toBeEnabled();
-  await expect(page.getByText(/You can edit this card until \d{4}-\d{2}-\d{2}/)).toBeVisible();
+  await expect(page.getByText(/You can edit this card until \w{3}\.? \d+, \d{4}.*UTC/)).toBeVisible();
   const opened = nextAutosave(page, card.id);
   await nameField(page).fill("Opened");
   await opened();
@@ -225,9 +268,23 @@ test("while the window is open the builder keeps saving, and the dashboard shows
 
   await page.goto("/dashboard");
   const row = page.locator(".card-row");
-  await expect(row).toContainText(/editable until \d{4}-\d{2}-\d{2}/);
+  await expect(row).toContainText(/editable until \w{3}\.? \d+, \d{4}.*UTC/);
   await expect(row.getByRole("link", { name: `/c/${card.slug}` })).toBeVisible();
   await row.getByRole("button", { name: "Copy link" }).click();
   await expect(row.getByRole("button", { name: "Copied" })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${new URL(baseURL!).origin}/c/${card.slug}`);
+});
+
+test.describe("a buyer in Vancouver", () => {
+  test.use({ timezoneId: "America/Vancouver" });
+
+  test("sees the edit deadline on their own clock", async ({ page, baseURL }) => {
+    await signUpViaApi(page.request, baseURL);
+    const card = await createCard(page.request, baseURL, specFor("Zone"));
+    seed("pay", card.id, 0);
+    const { editState } = await api(page.request, baseURL).get(card.id).then((r) => r.json());
+    const day = new Intl.DateTimeFormat("en-US", { timeZone: "America/Vancouver", day: "numeric" }).format(new Date(editState.until));
+    await page.goto("/dashboard");
+    await expect(page.locator(".card-state")).toHaveText(new RegExp(`editable until \\w{3}\\.? ${day}, \\d{4}.*(PST|PDT|MST)`));
+  });
 });
