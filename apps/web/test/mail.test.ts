@@ -19,7 +19,7 @@ test("sends through the API, and a refusal is an error", async () => {
   await mailer(env)!(mail);
   expect(seen).toEqual([{ path: "/emails", auth: "Bearer re_test", body: { from: env.EMAIL_FROM, to: [mail.to], subject: "Hi", text: "Hello" } }]);
   status = 422;
-  expect(mailer(env)!(mail)).rejects.toThrow("422");
+  await expect(mailer(env)!(mail)).rejects.toThrow("422");
 });
 
 test("production with a missing setting has no mailer, so a reset link is never printed to the logs", () => {
