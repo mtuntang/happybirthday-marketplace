@@ -368,7 +368,7 @@ U+2029, which keeps the spec from ending its own `<script>`. Responses are `priv
 
 ## Payment
 
-	POST /api/checkout   owner only; priceFor(spec) on the server
+	POST /api/checkout   owner only; priceFor(country) on the server, country from a request header
 	                     -> expire this buyer's earlier pending sessions for the card
 	                     -> Stripe Checkout Session (metadata: orderId, cardId) -> Order(pending)
 	webhook              checkout.session.completed -> fulfill(sessionId)
@@ -383,8 +383,15 @@ that update. `charge.refunded` sets `status = refunded` (`markOrderRefunded`, wh
 only touches a paid order), and an expired Checkout Session sets `expired`
 (`markOrderExpired`, which only touches a pending one).
 
-`priceFor(spec)` in `@hbm/spec` is the only source of the amount. It is a flat
-500 cad for now, and only the server calls it.
+`priceFor(country)` in `@hbm/spec` is the only source of the amount: 800 cad for `"CA"`, and 700 usd for
+any other country and for `null`. The server works the country out from the request headers, so a buyer
+cannot name their own price. `lib/country.ts` reads the header that the `COUNTRY_HEADER` variable names, because
+each host uses its own (`x-vercel-ip-country`, `cf-ipcountry`); with it unset the country is `null`. The landing page
+and the builder are server-rendered with that price and take it as a `price` prop, and `POST /api/checkout`
+reads the same header itself, so the amount shown and the amount charged come from one rule and the body
+carries neither. Each order stores its own `amountCents` and `currency`, so changing a price later leaves
+old orders as they were. `createSession` sends `adaptive_pricing: { enabled: false }`, because Stripe would
+otherwise offer a buyer their local currency instead of the one our site showed.
 
 `POST /api/checkout` creates the Stripe session first and then the order, so the order id is
 chosen up front (`createPendingOrder` takes an optional `id`) and sent to Stripe as `metadata.orderId`.

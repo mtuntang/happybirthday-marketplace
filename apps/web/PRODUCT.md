@@ -24,12 +24,12 @@ The card is a small game, not a static e-card. The recipient presses start, blow
 
 - The buyer picks an occasion (birthday, Christmas, anniversary), a scenery (meadow, snowy night, beach sunset) and a character (pup, cat, bunny).
 - They add a name, a message, an optional lock and a reward in the builder, and the card plays live beside the form.
-- They pay $5 CAD once through Stripe Checkout, then share the permanent `/c/<slug>` link.
+- They pay once through Stripe Checkout, $8 CAD in Canada and $7 USD everywhere else, then share the permanent `/c/<slug>` link.
 - The dashboard lists their cards and orders.
 
 ## Capabilities and Constraints
 
-- Price: $5 CAD, paid once.
+- Price: $8 CAD for a buyer in Canada, $7 USD for everyone else, paid once. The server picks it from the visitor's country, and the landing page, the builder, Stripe and the dashboard all show that one price.
 - After payment the buyer can edit the card for 7 days, and the link is permanent.
 - A full refund takes the card's link down.
 - Drafts are saved in the browser when the buyer is signed out, and to their account when signed in. Photos and clips need an account: picking them saves the draft for the buyer.
