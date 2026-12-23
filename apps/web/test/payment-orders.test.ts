@@ -53,20 +53,28 @@ const refund = (which: "a" | "b"): Actor => async (db, w, gateway) => {
 };
 const expire = (which: "a" | "b"): Actor => (db, w) => markOrderExpired(db, w[which]);
 
-/** M1, M2 and M5, once every event has been delivered: each payment is either the live card or returned in full, never both. */
-async function check(w: World, how: string) {
+/**
+ * M1, M2 and M5 for the payments in `settled`, whose events have all been delivered: each is either the live card or
+ * returned in full, never both, and the order says which. `mustBeLive`: nobody refunded or expired anything, so one bought the card.
+ */
+async function check(w: World, how: string, settled: readonly ("a" | "b")[], mustBeLive: boolean) {
   const orders = await ctx.db.order.findMany({ where: { cardId: w.cardId } });
   const paid = orders.filter((o) => o.status === "paid");
   expect(paid.length, `${how}: paid orders`).toBeLessThanOrEqual(1);
-  for (const o of orders) {
+  if (mustBeLive) expect(paid.length, `${how}: a payment nobody refunded bought the card`).toBe(1);
+  for (const o of orders.filter((o) => settled.some((which) => w[which] === o.stripeSessionId))) {
     const session = w.gateway.sessions.get(o.stripeSessionId)!;
+    expect(["paid", "refunded"], `${how}: the order's status`).toContain(o.status);
     expect(o.status === "paid" ? !session.fullyRefunded : session.fullyRefunded, `${how}: order is ${o.status}, refunded at Stripe: ${session.fullyRefunded}`).toBe(true);
   }
   expect((await getLiveCard(ctx.db, w.slug)) !== null, `${how}: live`).toBe(paid.length === 1);
   for (const [intent, n] of w.gateway.refundsMade) expect(n, `${how}: refunds of ${intent}`).toBe(1);
 }
 
-/** Stripe repeats an event until it is answered with a 2xx, so after a crash everything is delivered again. */
+/**
+ * Stripe repeats an event until it is answered with a 2xx, so after a crash everything is delivered again. Never do this
+ * without a crash: settling again repairs a missed refund, and would hide the bug that missed it.
+ */
 async function redeliver(w: World) {
   for (const which of ["a", "b"] as const) {
     await settle(which)(ctx.db, w, w.gateway);
@@ -156,33 +164,31 @@ async function everyOrder(actors: readonly Actor[], before: Actor[], visit: (w: 
   }
 }
 
-const PAIRS: [string, Actor[], Actor[]][] = [
-  ["the webhook and the success page settle one payment", [settle("a"), settle("a")], []],
-  ["two payments for one card settle", [settle("a"), settle("b")], []],
-  ["a payment settles as it is refunded", [settle("a"), refund("a")], []],
-  ["a payment settles as its order expires", [settle("a"), expire("a")], []],
-  ["the second payment settles as the first is refunded", [settle("b"), refund("a")], [settle("a")]],
-  ["a payment on an expired order settles twice", [settle("a"), settle("a")], [expire("a")]],
+type Pair = { name: string; actors: Actor[]; before: Actor[]; settled: ("a" | "b")[]; mustBeLive: boolean };
+const PAIRS: Pair[] = [
+  { name: "the webhook and the success page settle one payment", actors: [settle("a"), settle("a")], before: [], settled: ["a"], mustBeLive: true },
+  { name: "two payments for one card settle", actors: [settle("a"), settle("b")], before: [], settled: ["a", "b"], mustBeLive: true },
+  { name: "a payment settles as it is refunded", actors: [settle("a"), refund("a")], before: [], settled: ["a"], mustBeLive: false },
+  { name: "a payment settles as its order expires", actors: [settle("a"), expire("a")], before: [], settled: ["a"], mustBeLive: false },
+  { name: "the second payment settles as the first is refunded", actors: [settle("b"), refund("a")], before: [settle("a")], settled: ["a", "b"], mustBeLive: false },
+  { name: "a payment on an expired order settles twice", actors: [settle("a"), settle("a")], before: [expire("a")], settled: ["a"], mustBeLive: false },
 ];
 
 describe("every interleaving, call by call", () => {
-  test.each(PAIRS)("%s", async (_, actors, before) => {
-    const runs = await everyOrder(actors, before, async (w, how) => {
-      await redeliver(w);
-      await check(w, how);
-    });
+  test.each(PAIRS)("$name", async ({ actors, before, settled, mustBeLive }) => {
+    const runs = await everyOrder(actors, before, (w, how) => check(w, how, settled, mustBeLive));
     expect(runs).toBeGreaterThan(1);
     console.log(`  ${runs} orders`);
   }, TIMEOUT_MS);
 
-  test.each(PAIRS.filter(([name]) => FULL || /as it is refunded|as its order expires/.test(name)))("%s, with a crash before any one call", async (_, actors, before) => {
+  test.each(PAIRS.filter(({ name }) => FULL || /as it is refunded|as its order expires/.test(name)))("$name, with a crash before any one call", async ({ actors, before, mustBeLive }) => {
     let runs = 0;
     for (const actor of [0, 1]) {
       for (let call = 0; ; call++) {
         const crash: Fault = { actor, call };
         runs += await everyOrder(actors, before, async (w, how) => {
           await redeliver(w);
-          await check(w, how);
+          await check(w, how, ["a", "b"], mustBeLive);
         }, crash);
         if (!crash.hit) break; // no order has that many calls
       }
@@ -207,8 +213,7 @@ test("every order of whole events: each settles twice, one is refunded, both exp
         const [how, actors] = next;
         const w = await world();
         for (const actor of actors) await actor(ctx.db, w, w.gateway);
-        await redeliver(w);
-        await check(w, how);
+        await check(w, how, ["a", "b"], false);
       }
     }),
   );
