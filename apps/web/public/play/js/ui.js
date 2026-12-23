@@ -223,16 +223,17 @@ window.HB = window.HB || {};
   // inside its polaroid; with reduced motion it waits for the player's own controls instead. Every item the card keeps
   // in its own storage gets a Save link, and the dialog a "Download all" for the whole set.
   const OWN_ASSET = /^\/assets\/cards\/([0-9a-f-]{36})\//;
+  const PER_PRINT = 4;
   function buildCollage() {
     const grid = $("collage-grid");
     grid.hidden = false;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    // up to four photos sit side by side; more share four frames and take turns (see `sets`)
+    const frames = reward.items.length > PER_PRINT ? Array.from({ length: PER_PRINT }, () => grid.appendChild(Object.assign(document.createElement("div"), { className: "print-stack" }))) : null;
     reward.items.forEach((item, i) => {
       const clip = /\.(mp4|webm|mov)$/.test(item.src);
       const fig = document.createElement("figure");
-      fig.className = "polaroid" + (item.wide ? " wide" : "") + (/\.gif$/.test(item.src) ? " is-gif" : "") + (clip ? " is-clip" : "");
-      fig.style.setProperty("--tilt", `${[-2, 1.5, -1, 2, -1.5, 1][i % 6]}deg`);
-      fig.style.setProperty("--delay", `${i * 70}ms`);
+      fig.className = "polaroid print-item" + (item.wide ? " wide" : "") + (/\.gif$/.test(item.src) ? " is-gif" : "") + (clip ? " is-clip" : "");
       if (clip) {
         const video = document.createElement("video");
         video.src = item.src;
@@ -259,7 +260,9 @@ window.HB = window.HB || {};
         save.setAttribute("aria-label", `Save ${clip ? "clip" : "photo"} ${i + 1}`);
         fig.appendChild(save);
       }
-      grid.appendChild(fig);
+      if (!frames) return void grid.appendChild(fig);
+      fig.toggleAttribute("data-away", i >= PER_PRINT);
+      frames[i % PER_PRINT].appendChild(fig);
     });
     const own = OWN_ASSET.exec(reward.items[0] ? reward.items[0].src : "");
     if (own) {
@@ -273,7 +276,6 @@ window.HB = window.HB || {};
   function buildLetter() {
     const box = $("reward-letter");
     box.hidden = false;
-    $("collage").classList.add("is-letter");
     reward.paragraphs.forEach((text, i) => {
       const p = document.createElement("p");
       p.textContent = text;
@@ -294,6 +296,93 @@ window.HB = window.HB || {};
     $("collage-title").textContent = copy.collageTitle(params.name);
     openDialog($("collage"));
   }
+
+  /* A reward of more than four photos is several prints: set 1 is photos 1-4, set 2 is 5-8 and so on. The frames change one
+     after another. A last set that is short keeps the older photo in the frames it cannot fill. They take turns by
+     themselves until the player uses the arrows; with reduced motion only the arrows change them. */
+  const sets = (() => {
+    const count = reward.kind === "collage" && reward.items.length > PER_PRINT ? Math.ceil(reward.items.length / PER_PRINT) : 1;
+    const HOLD_S = 4, STAGGER_MS = 260;
+    let at = 0, timer = 0, steps = [], auto = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const frames = () => [...document.querySelectorAll("#collage-grid .print-stack")];
+    const turn = (frame, set) => {
+      const show = frame.children[Math.min(set, frame.children.length - 1)];
+      for (const fig of frame.children) {
+        const away = fig !== show, clip = fig.querySelector("video");
+        fig.toggleAttribute("data-away", away);
+        if (clip && away) clip.pause();
+        else if (clip && clip.autoplay && clip.paused) { clip.currentTime = 0; clip.play().catch(() => {}); }
+      }
+    };
+    const stop = () => { clearTimeout(timer); steps.forEach(clearTimeout); steps = []; };
+    /** Long enough for the longest clip on show to play through. */
+    const hold = () => Math.max(HOLD_S, ...[...document.querySelectorAll("#collage-grid .polaroid:not([data-away]) video")].map((v) => v.duration || 0));
+    function show(set, still) {
+      stop();
+      at = (set + count) % count;
+      $("print-set").textContent = `${at + 1}/${count}`;
+      frames().forEach((frame, i) => { if (still) turn(frame, at); else steps.push(setTimeout(() => turn(frame, at), i * STAGGER_MS)); });
+      if (auto) timer = setTimeout(() => { timer = setTimeout(() => show(at + 1), hold() * 1000); }, PER_PRINT * STAGGER_MS);
+    }
+    $("print-sets").hidden = count === 1;
+    for (const [id, by] of [["print-prev", -1], ["print-next", 1]]) $(id).addEventListener("click", () => { auto = false; show(at + by); });
+    return { start: () => { if (count > 1) show(at, true); }, stop, at: () => at, go: (set) => { if (count > 1) at = set % count; } };
+  })();
+
+  // The recipient's way to send a card of their own, starting from the same occasion. In a preview it would load the site inside its own frame.
+  $("make-one").href = `/design?occasion=${encodeURIComponent(HB.pack.occasion.id)}`;
+  $("make-one").hidden = !!HB.preview;
+
+  // The print is drawn while its dialog is open: the dialog may wait its turn in the queue, so watch `open` itself.
+  let print = null;
+  const saveBtn = $("print-save"), printStatus = $("print-status");
+  new MutationObserver(() => {
+    if (!$("collage").open) { if (print) print.stop(); sets.stop(); game().pose(false); game().shape(null); return; }
+    print ??= HB.createPrint({
+      root: $("print"), stage: $("stage"), name: params.name, from: params.from,
+      title: copy.collageTitle(params.name).replace(/ ♥$/, params.name ? " ♥" : "!"), lines: copy.startTitle,
+    });
+    printStatus.hidden = true;
+    game().pose(true);
+    print.start();
+    sets.start();
+    markShape();
+  }).observe($("collage"), { attributes: true, attributeFilter: ["open"] });
+  window.addEventListener("resize", () => { if (print && $("collage").open) print.layout(); });
+  /* Portrait or landscape, whatever the screen: the party is drawn in that shape, and the print follows. */
+  const shapeBtns = [...document.querySelectorAll("[data-shape]")];
+  const shapeNow = () => ($("stage").width < 200 ? "portrait" : "landscape");
+  function markShape() { for (const b of shapeBtns) b.setAttribute("aria-pressed", String(b.dataset.shape === shapeNow())); }
+  function setShape(name) {
+    if (name !== shapeNow()) { game().shape(name); print.layout(); }
+    markShape();
+  }
+  for (const b of shapeBtns) b.addEventListener("click", () => { $("print").classList.add("is-still"); setShape(b.dataset.shape); });
+
+  /** Make a file from the print and save it. The set on show and the shape hold still meanwhile. */
+  async function savePrint(btn, ending, make) {
+    const label = btn.textContent, busy = [saveBtn, gifBtn, ...shapeBtns];
+    for (const b of busy) b.disabled = true;
+    sets.stop();
+    try {
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(await make((done) => { btn.textContent = `Making ${Math.floor(done * 100)}%`; }));
+      a.download = `${copy.snapshotFile}${params.name ? "-" + params.name.replace(/[^\w-]+/g, "") : ""}-print.${ending}`;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      printStatus.textContent = "saved! look in your downloads.";
+    } catch {
+      printStatus.textContent = $("collage-download").hidden ? "that did not work. try a screenshot instead." : "that did not work. try download all instead.";
+    }
+    btn.textContent = label;
+    printStatus.hidden = !$("collage").open;
+    if ($("collage").open) print.layout(); // the line above takes room
+    for (const b of busy) b.disabled = false;
+    if ($("collage").open) sets.start();
+  }
+  const gifBtn = $("print-gif");
+  saveBtn.addEventListener("click", () => savePrint(saveBtn, "png", () => print.picture()));
+  gifBtn.addEventListener("click", () => savePrint(gifBtn, "gif", (progress) => print.moving(progress)));
   function unlockReward() {
     rewardOpen = true;
     rewardBtn.textContent = "♥ Open reward";
@@ -341,8 +430,21 @@ window.HB = window.HB || {};
   const live = $("live");
   function announce(msg) { live.textContent = msg; }
 
+  /* ---------------- preview only: look at a screen without earning it -----
+     The landing page's demo shows the reward on request, `still` (no entrance) when it only repaints. This only opens the dialog: no goal, count, sound or
+     celebration changes (unlockReward does those). boot.js sets HB.preview only when the spec came from the parent
+     window, so a card served at /c/<slug> (window.CARD_SPEC) or a fixture has neither call. */
+  function closeDialogs() {
+    queue.length = 0;
+    document.querySelectorAll("dialog[open]").forEach((d) => d.close());
+  }
+  const previewOnly = HB.preview
+    ? { closeDialogs, rewardView: () => ({ set: sets.at(), shape: shapeNow() }), previewReward(still = false, view = null) { closeDialogs(); sets.go(view ? view.set : 0); if (view && view.shape !== shapeNow()) game().shape(view.shape); $("print").classList.toggle("is-still", still); openCollage(); } }
+    : {};
+
   HB.ui = {
     openCard, updateGoals, announce, unlockReward, primeSong, showHint, hasBegun,
     songPlaying: () => !!song && !song.paused,
+    ...previewOnly,
   };
 })(window.HB);

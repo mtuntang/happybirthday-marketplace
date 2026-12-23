@@ -326,188 +326,152 @@ body.relocking .scene { opacity: 0; transition: opacity 400ms steps(4); }
 .btn-reward.is-unlocked { background: var(--bubblegum); animation: glow 1.2s steps(2) infinite; }
 @keyframes glow { 50% { background: var(--butter); } }
 
-/* ------------------------------------------------- reward photo frame */
+/* ------------------------------------------------- reward: a photobooth print
+   js/print.js sets the sizes, all whole multiples of one world pixel (--px), and draws the two canvases. */
 .collage-dialog {
   margin: auto;
   border: 0;
   padding: 0;
   background: transparent;
-  max-width: min(94vw, 980px);
-  max-height: 94dvh;
+  width: min(94vw, 816px);
+  max-width: none;
+  max-height: 96dvh;
   overflow: visible;
 }
-.collage-dialog::backdrop {
-  background:
-    repeating-linear-gradient(45deg, rgba(255, 196, 221, 0.85) 0 12px, rgba(255, 250, 242, 0.85) 12px 24px);
-}
-.collage-dialog[open] { animation: frame-in 450ms steps(5); }
-@keyframes frame-in { from { transform: scale(0.6) translateY(40px); opacity: 0; } }
-
-/* the frame: plum outline, butter "wood" moulding with a bevel, inner plum
-   line, cream mat. Hard edges only — every line is a multiple of 4px. */
-.photo-frame {
+.collage-dialog[open] { display: flex; flex-direction: column; }
+.collage-dialog > :not(.print-tray) { flex: none; }
+.collage-dialog::backdrop { background: rgba(36, 28, 58, 0.93); }
+/* the slot the print comes out of */
+.print-slot {
   position: relative;
-  padding: 28px;
-  background: var(--butter);
-  box-shadow:
-    0 0 0 4px var(--ink),
-    inset 4px 4px 0 0 #fff6cf,
-    inset -4px -4px 0 0 var(--peach),
-    inset 0 0 0 12px var(--butter),
-    inset 0 0 0 16px var(--salmon),
-    12px 12px 0 4px rgba(36, 28, 58, 0.3);
-  margin: 12px;
+  z-index: 2;
+  height: 14px;
+  background: var(--ink);
+  box-shadow: 0 0 0 4px var(--ink), inset 0 4px 0 0 var(--mauve), inset 0 -4px 0 0 #000;
 }
-.frame-mat {
-  background: var(--cream);
-  box-shadow: 0 0 0 4px var(--ink), inset 0 0 0 8px var(--bubblegum);
-  padding: 22px 22px 16px;
-  max-height: calc(94dvh - 150px);
-  overflow-y: auto;
-  scrollbar-color: var(--rose) var(--cream);
+.print-tray {
+  overflow: hidden auto;
+  flex: 0 1 auto;
+  min-height: 0;
+  scrollbar-color: var(--rose) var(--ink);
 }
-.collage-title {
-  text-align: center;
-  font-size: clamp(12px, 2.4vw, 20px);
-  line-height: 1.5;
-  color: var(--butter);
-  text-shadow:
-    -2px 0 0 var(--ink), 2px 0 0 var(--ink), 0 -2px 0 var(--ink), 0 2px 0 var(--ink),
-    4px 4px 0 var(--rose);
-  margin: 4px 0 18px;
+.print {
+  --px: 2px;
+  position: relative;
+  width: var(--print-w, 100%);
+  margin: calc(var(--px) * 3) auto calc(var(--px) * 4);
+  padding-bottom: var(--foot, 100px);
+  background: var(--ink);
+  box-shadow: 0 0 0 calc(var(--px) * 3) var(--cream), 0 0 0 calc(var(--px) * 4) var(--ink); /* the white paper edge */
 }
-.collage-note {
-  text-align: center;
-  font-size: 9px;
-  color: var(--mauve);
-  margin-top: 16px;
-}
-.frame-plaque {
-  display: flex;
-  justify-content: center;
-  gap: 18px;
-  flex-wrap: wrap;
-  margin-top: 18px;
-}
-.frame-plaque .btn { margin: 0; }
+.print-back, .print-front { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; }
+.print-front { pointer-events: none; z-index: 2; }
+.collage-dialog[open] .print { animation: print-out 1300ms steps(16) both; }
+.collage-dialog[open] .print.is-still, .print.is-still .reward-letter p { animation: none; }
+@keyframes print-out { from { transform: translateY(-100%); } }
 
-/* pixel heart in each corner of the moulding (box-shadow pixel art, 4px px) */
-.frame-heart {
-  position: absolute;
-  width: 4px; height: 4px;
-  box-shadow:
-    4px 0 var(--ink), 8px 0 var(--ink), 16px 0 var(--ink), 20px 0 var(--ink),
-    0 4px var(--ink), 4px 4px var(--rose), 8px 4px var(--rose), 12px 4px var(--ink), 16px 4px var(--rose), 20px 4px #fff, 24px 4px var(--ink),
-    0 8px var(--ink), 4px 8px var(--rose), 8px 8px var(--rose), 12px 8px var(--rose), 16px 8px var(--rose), 20px 8px var(--rose), 24px 8px var(--ink),
-    4px 12px var(--ink), 8px 12px var(--rose), 12px 12px var(--rose), 16px 12px var(--rose), 20px 12px var(--ink),
-    8px 16px var(--ink), 12px 16px var(--rose), 16px 16px var(--ink),
-    12px 20px var(--ink);
-}
-.frame-heart.tl { left: -14px; top: -14px; }
-.frame-heart.tr { right: 2px; top: -14px; }
-.frame-heart.bl { left: -14px; bottom: 6px; }
-.frame-heart.br { right: 2px; bottom: 6px; }
-
-/* collage: dense grid of little polaroids, each slightly tilted */
+/* the title is drawn on the canvas in the pixel font; the heading holds its place and speaks it */
+.collage-title { position: relative; height: var(--head, 60px); overflow: hidden; color: transparent; font-size: 12px; user-select: none; }
 .collage-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  grid-auto-flow: dense;
-  gap: 18px 14px;
-  align-items: start;
-  padding: 4px;
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--gap, 10px);
+  width: var(--row, 100%);
+  max-width: 100%;
+  margin: 0 auto;
 }
 .polaroid {
-  background: #fff;
-  padding: 6px 6px 20px;
-  box-shadow: 0 0 0 3px var(--ink), 5px 5px 0 3px rgba(36, 28, 58, 0.2);
-  transform: rotate(var(--tilt));
-  animation: pop-in 400ms steps(4) var(--delay) both;
-  transition: transform 120ms steps(2);
   position: relative;
+  flex: none;
+  width: var(--cell, 150px);
+  padding: calc(var(--px) * 2);
+  background: var(--cream);
+  box-shadow: 0 0 0 var(--px) var(--ink);
 }
-.polaroid:hover { transform: rotate(0deg) scale(1.06); z-index: 1; }
-.polaroid.wide { grid-column: span 2; }
-.polaroid img {
-  display: block;
-  width: 100%;
-  aspect-ratio: 3 / 4;
-  object-fit: cover;
-  background: var(--g, #e2d8ee);
-}
-.polaroid.wide img { aspect-ratio: 3 / 2; }
-/* washi-tape strip on top of each photo */
-.polaroid::before {
-  content: "";
-  position: absolute;
-  top: -8px; left: 50%;
-  width: 44px; height: 12px;
-  transform: translateX(-50%) rotate(-3deg);
-  background: rgba(255, 196, 221, 0.85);
-  box-shadow: 0 0 0 2px rgba(36, 28, 58, 0.25);
-}
-.polaroid:nth-child(3n+2)::before { background: rgba(173, 224, 255, 0.85); }
-.polaroid:nth-child(3n)::before { background: rgba(255, 234, 160, 0.9); }
-.polaroid video {
-  display: block;
-  width: 100%;
-  aspect-ratio: 3 / 4;
-  object-fit: cover;
-  background: var(--ink);
-}
-.polaroid.wide video { aspect-ratio: 3 / 2; }
-/* Save: a small plum-edged tab on the polaroid's white strip, big enough to tap. */
+.polaroid.wide { width: calc(var(--cell, 150px) * 2 + var(--gap, 10px)); }
+.polaroid img, .polaroid video { display: block; width: 100%; height: var(--photo-h, 200px); object-fit: cover; background: var(--ink); }
+/* More than four photos: each of the four frames holds a stack that takes turns. */
+.print-stack { display: grid; flex: none; width: var(--cell, 150px); }
+.print-stack > .polaroid { grid-area: 1 / 1; width: 100%; transition: opacity 280ms steps(4), visibility 0s; }
+.print-stack > [data-away] { opacity: 0; visibility: hidden; transition: opacity 280ms steps(4), visibility 0s 280ms; }
+.print-sets { display: flex; align-items: center; gap: 10px; font-size: 10px; color: var(--cream); }
+.print-sets .btn { min-width: 44px; }
+.print-shapes { display: flex; gap: 8px; }
+.print-shapes .btn { display: grid; place-items: center; width: 44px; min-height: 30px; padding: 0; }
+.print-shapes i { display: block; border: 2px solid var(--ink); background: var(--cream); }
+.print-shapes [data-shape="portrait"] i { width: 11px; height: 16px; }
+.print-shapes [data-shape="landscape"] i { width: 18px; height: 11px; }
+.print-shapes [aria-pressed="true"] { background: var(--baby); }
+#print-gif { min-width: 104px; }
+/* Save: a small plum-edged tab in the photo's corner. */
 .polaroid-save {
   position: absolute;
-  left: 6px; bottom: 3px;
+  z-index: 3;
+  left: calc(var(--px) * 2); bottom: calc(var(--px) * 2);
   font: 8px/1 var(--font-pixel);
   color: var(--ink);
   background: var(--butter);
-  padding: 7px 8px;
+  padding: 8px 9px;
   text-decoration: none;
   box-shadow: 0 0 0 2px var(--ink);
 }
-.polaroid:has(.polaroid-save) { padding-bottom: 34px; }
 .polaroid-save:hover { background: var(--bubblegum); }
 .polaroid-save:focus-visible { outline: 3px dashed var(--cornflower); outline-offset: 4px; }
-.polaroid.is-gif::after {
-  content: "\25B6  GIF";
-  position: absolute;
-  right: 8px; bottom: 4px;
-  font-size: 7px;
-  color: var(--rose);
-}
-@keyframes pop-in { from { transform: rotate(var(--tilt)) scale(0.3); opacity: 0; } }
 
-/* reward letter: cream paper, ruled lines, paragraphs pop in one by one */
-.collage-dialog.is-letter { max-width: min(94vw, 640px); }
+.collage-note { text-align: center; font-size: 9px; line-height: 1.6; color: var(--cream); margin-top: 8px; }
+.frame-plaque { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin-top: 12px; }
+.frame-plaque .btn { margin: 0; }
+.make-one {
+  align-self: center;
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0 12px;
+  font: 10px/1.4 var(--font-pixel);
+  color: var(--butter);
+  text-underline-offset: 6px;
+}
+.make-one[hidden] { display: none; }
+.make-one:hover { color: var(--bubblegum); }
+/* a tall print on a wide screen: the buttons stand beside it, so it gets the full height */
+.collage-dialog.is-side[open] { display: grid; grid-template-columns: auto 250px; grid-template-rows: auto 1fr repeat(4, auto) 1fr; column-gap: 20px; width: fit-content; }
+.is-side > .print-slot { grid-area: 1 / 1; }
+.is-side > .print-tray { grid-area: 2 / 1 / 8 / 2; }
+.is-side > :not(.print-slot, .print-tray) { grid-column: 2; }
+.is-side > #print-status { grid-row: 3; }
+.is-side > .frame-plaque { grid-row: 4; }
+.is-side > .collage-note:not(#print-status) { grid-row: 5; }
+.is-side > .make-one { grid-row: 6; justify-self: center; }
+.is-side .print { margin-inline: calc(var(--px) * 4); } /* room for the paper edge */
+.is-side > .frame-plaque { display: grid; grid-template-columns: 1fr 1fr; }
+.is-side .print-sets, .is-side .print-shapes, .is-side #collage-download[hidden] + .btn { grid-column: 1 / -1; justify-content: center; }
+.print.is-soft canvas { image-rendering: auto; }
+.make-one:focus-visible { outline: 3px dashed var(--baby); outline-offset: -4px; }
+
+/* reward letter: cream paper, ruled lines, paragraphs appear one by one */
 .reward-letter {
-  max-width: 52ch;
+  position: relative;
+  width: min(52ch, calc(100% - var(--px) * 20));
   margin: 0 auto;
-  padding: 16px 18px;
+  padding: 18px 20px;
   background:
     repeating-linear-gradient(to bottom, transparent 0 27px, rgba(255, 143, 177, 0.35) 27px 28px),
-    #fff;
-  box-shadow: 0 0 0 3px var(--ink), 6px 6px 0 3px rgba(36, 28, 58, 0.2);
+    var(--cream);
+  box-shadow: 0 0 0 var(--px) var(--ink);
   font-size: clamp(9px, 1.6vw, 11px);
   line-height: 28px;
   color: var(--ink);
 }
-.reward-letter p {
-  margin: 0 0 14px;
-  animation: letter-in 400ms steps(4) var(--delay) both;
-}
+.reward-letter p { margin: 0 0 14px; animation: letter-in 400ms steps(4) calc(1200ms + var(--delay)) both; }
 .reward-letter p:first-child { color: var(--rose); }
 .reward-letter .letter-sign { text-align: right; color: var(--mauve); margin: 0; }
-@keyframes letter-in { from { transform: translateY(8px); opacity: 0; } }
+@keyframes letter-in { from { opacity: 0; } }
 
 @media (max-width: 560px) {
-  .photo-frame { padding: 18px; margin: 8px; }
-  .frame-mat { padding: 14px 12px; }
-  .collage-grid { grid-template-columns: repeat(2, 1fr); gap: 14px 10px; }
-  .polaroid.wide { grid-column: span 2; }
   .reward-letter { padding: 12px; line-height: 24px;
-    background: repeating-linear-gradient(to bottom, transparent 0 23px, rgba(255, 143, 177, 0.35) 23px 24px), #fff; }
+    background: repeating-linear-gradient(to bottom, transparent 0 23px, rgba(255, 143, 177, 0.35) 23px 24px), var(--cream); }
 }
 
 /* ------------------------------------------------------------- touch/mobile */

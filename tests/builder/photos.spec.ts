@@ -263,6 +263,18 @@ test("with no way to cut, a clip over 15 s or that the browser cannot play is re
   expect(await bucket.deleteAssets(cardPrefix(card.id))).toBe(0);
 });
 
+/** Save the moving print and read what matters from the file: size, frames, and the block that makes it loop. */
+async function saveGif(view: Page) {
+  const saved = view.waitForEvent("download", { timeout: 45_000 });
+  await view.getByRole("button", { name: "Save GIF" }).click();
+  const download = await saved;
+  const file = readFileSync((await download.path())!);
+  expect(file.subarray(0, 6).toString("latin1")).toBe("GIF89a");
+  await expect(view.getByRole("button", { name: "Save GIF" })).toBeEnabled();
+  const controls = file.toString("latin1").match(/\x21\xf9\x04[\s\S]{4}\x00\x2c/g) ?? []; // one before each frame
+  return { name: download.suggestedFilename(), width: file.readUInt16LE(6), height: file.readUInt16LE(8), frames: controls.length, loops: file.includes("NETSCAPE2.0\x03\x01\x00\x00", 0, "latin1") };
+}
+
 /** A paid card of Maya's whose collage is a PNG, a clip and a GIF, in that order. */
 async function paidCollage(page: Page, baseURL: string | undefined) {
   await signUpViaApi(page.request, baseURL);
@@ -276,6 +288,7 @@ async function paidCollage(page: Page, baseURL: string | undefined) {
 }
 
 test("the reward plays a clip in its polaroid, with a Save on each item and a Download all", async ({ page, browser, baseURL }) => {
+  test.setTimeout(120_000); // it films two moving prints
   const { card, srcs, files } = await paidCollage(page, baseURL);
   seed("pay", card.id);
   const visitor = await freshContext(browser, baseURL);
@@ -300,6 +313,42 @@ test("the reward plays a clip in its polaroid, with a Save on each item and a Do
   const clipDownload = await saved;
   expect(clipDownload.suggestedFilename()).toBe("maya-02.webm");
   expect(readFileSync((await clipDownload.path())!).equals(files[1]!)).toBe(true);
+
+  // The print is one picture of the lot. The photos are read back from the bucket, another origin, so this proves its CORS rule too.
+  const print = view.waitForEvent("download");
+  await view.getByRole("button", { name: "Save print" }).click();
+  const printDownload = await print;
+  expect(printDownload.suggestedFilename()).toBe("happy-birthday-Maya-print.png");
+  const picture = readFileSync((await printDownload.path())!);
+  expect(picture.subarray(1, 4).toString()).toBe("PNG");
+  expect(picture.readUInt32BE(16)).toBeGreaterThan(1900); // px wide, enough to print
+  await expect(view.locator("#print-status")).toHaveText("saved! look in your downloads.");
+
+  // The moving print: a GIF that loops for ever, in the shape they pick. The clip and photos are read back from the bucket here too.
+  await view.getByRole("button", { name: "Portrait" }).click();
+  await expect(view.getByRole("button", { name: "Portrait" })).toHaveAttribute("aria-pressed", "true");
+  const tall = await saveGif(view);
+  expect(tall.name).toBe("happy-birthday-Maya-print.gif");
+  expect(tall.height).toBeGreaterThan(tall.width);
+  await view.getByRole("button", { name: "Landscape" }).click();
+  const wide = await saveGif(view);
+  expect(wide.width).toBeGreaterThan(wide.height);
+  for (const gif of [tall, wide]) {
+    expect(gif.loops).toBe(true);
+    expect(gif.frames).toBeGreaterThanOrEqual(40); // four seconds or more, at ten a second
+  }
+
+  // and the way to make a card of their own: a new tab, the same occasion, nothing that names this card
+  const make = view.getByRole("link", { name: "Make one for someone" });
+  await expect(make).toHaveAttribute("href", "/design?occasion=birthday");
+  const opened = visitor.waitForEvent("page");
+  await make.click();
+  const builder = await opened;
+  await expect(builder).toHaveURL(/\/design$/); // the builder takes the pick and clears it from the address
+  await expect(builder.getByRole("radio", { name: "Birthday" })).toBeChecked();
+  expect(await builder.evaluate(() => document.referrer)).toBe("");
+  await builder.close();
+  await expect(view.locator("#collage")).toBeVisible(); // the reward is still open behind it
 
   await expect(view.locator("#collage-keep")).toBeVisible();
   const all = view.waitForEvent("download");

@@ -14,6 +14,21 @@ window.HB = window.HB || {};
 (function (HB) {
   "use strict";
 
+  // a rose for the reward print
+  const ROSE = [
+    "...KKKK..",
+    "..KRRmRK.",
+    ".KRmRRmRK",
+    ".KRmmmRmK",
+    ".KRRRRmK.",
+    "..KKmKK..",
+    "...KTK.KK",
+    ".KKKTKKGK",
+    "KGGKTGGK.",
+    ".KKKTKK..",
+    "...KKK...",
+  ];
+
   /* Gold tiara with a faceted heart. Shares the flower crown's eight-pixel band. */
   const HAT = [
     "..K..K..",
@@ -555,6 +570,9 @@ window.HB = window.HB || {};
       },
     },
     sprites: { hat: HAT, crown: CROWN, candle: CANDLE, flame: FLAME, cake: CAKE, plate: PLATE, flyer: BIPLANE, table: HB.buildTable("D"), lantern: LANTERN, basket: BASKET },
+
+    // stickers on the corners of the reward print (js/print.js)
+    print: { stickers: [{ sprite: HEART }, { sprite: ROSE }, { sprite: HEART, swaps: { p: "R", m: "P" } }] },
 
     // what the character wears from the start; `anchor` names a point in the character pack
     hat: { sprite: HAT, anchor: "crown" },

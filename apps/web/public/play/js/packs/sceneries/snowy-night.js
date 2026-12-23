@@ -18,6 +18,34 @@ window.HB = window.HB || {};
 (function (HB) {
   "use strict";
 
+  // a flake for the reward print
+  const FLAKE = [
+    "....KKK....",
+    ".KKKWCWKKK.",
+    ".KWKKWKKWK.",
+    ".KKWKWKWKK.",
+    "KKKKWWWKKKK",
+    "KCWWWCWWWCK",
+    "KKKKWWWKKKK",
+    ".KKWKWKWKK.",
+    ".KWKKWKKWK.",
+    ".KKKWCWKKK.",
+    "....KKK....",
+  ];
+  // and a mitten
+  const RED_MITTEN = [
+    "..KKKKK..",
+    ".KRRRRRK.",
+    ".KRWRWRK.",
+    ".KRRWRRKK",
+    ".KRWRWRRK",
+    "KKRRRRRRK",
+    ".KRRRRmK.",
+    ".KKKKKKK.",
+    ".KWWWWgK.",
+    ".KKKKKKK.",
+  ];
+
   // Keep the inside of the crescent transparent against the stars and aurora.
   const MOON = [
     "......CCCC........",
@@ -332,6 +360,8 @@ window.HB = window.HB || {};
   HB.packs.sceneries["snowy-night"] = {
     id: "snowy-night",
     sprites: { moon: MOON, nightcap: NIGHTCAP, cottage: COTTAGE, pine: PINE },
+    // stickers on the corners of the reward print (js/print.js)
+    print: { stickers: [{ sprite: FLAKE }, { sprite: RED_MITTEN }] },
     moods: MOODS,
     palette: PALETTE,
     get lockColors() {

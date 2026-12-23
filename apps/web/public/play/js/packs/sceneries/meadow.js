@@ -43,6 +43,31 @@ window.HB = window.HB || {};
 (function (HB) {
   "use strict";
 
+  // a daisy for the reward print
+  const DAISY = [
+    "...KKK...",
+    "..KWWWK..",
+    ".KKWWWKK.",
+    "KWWKYKWWK",
+    "KWWYYOWWK",
+    "KWWKOKWWK",
+    ".KKWWWKK.",
+    "..KWWWK..",
+    "...KKK...",
+  ];
+  // and a butterfly
+  const BUTTERFLY_BIG = [
+    ".KK.....KK.",
+    "KSSK.K.KSSK",
+    "KSCSKKKSCSK",
+    "KSSSSKSSSSK",
+    ".KSSSKSSSK.",
+    "..KKBKBKK..",
+    ".KBBKKKBBK.",
+    ".KBBK.KBBK.",
+    "..KK...KK..",
+  ];
+
   /* smiling sun, 12x12 — rays are drawn procedurally around it */
   const SUN = [
     "....KKKK....",
@@ -605,6 +630,8 @@ window.HB = window.HB || {};
       sun: SUN, sunShades: SUN_SHADES, cloud: CLOUD, cloudSmall: CLOUD_SMALL, cloudHeart: CLOUD_HEART,
       flag: FLAG, butterfly: BUTTERFLY, petal: PETAL, heartStar: HEART_STAR, pine: PINE,
     },
+    // stickers on the corners of the reward print (js/print.js)
+    print: { stickers: [{ sprite: DAISY }, { sprite: BUTTERFLY_BIG }] },
     palette: PALETTE,     // extra colours (every mood's), added to the base palette
     moods: MOODS,
     // these follow the occasion, read when the engine needs them (HB.pack is set by then)

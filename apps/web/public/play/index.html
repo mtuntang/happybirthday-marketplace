@@ -102,25 +102,38 @@
     </div>
   </dialog>
 
-  <!-- Final reward in a pixel photo frame: a photo collage or a letter, per spec.reward.kind (see js/ui.js) -->
+  <!-- Final reward, a photobooth print: photos or a letter, per spec.reward.kind (see js/ui.js) -->
   <dialog id="collage" class="collage-dialog" aria-labelledby="collage-title">
-    <div class="photo-frame">
-      <span class="frame-heart tl" aria-hidden="true"></span>
-      <span class="frame-heart tr" aria-hidden="true"></span>
-      <span class="frame-heart bl" aria-hidden="true"></span>
-      <span class="frame-heart br" aria-hidden="true"></span>
-      <div class="frame-mat">
+    <div class="print-slot" aria-hidden="true"></div>
+    <div class="print-tray">
+      <!-- js/print.js draws the party behind the photos (back), and the stickers over them (front) -->
+      <div id="print" class="print">
+        <canvas class="print-back" aria-hidden="true"></canvas>
         <h2 id="collage-title" class="collage-title"></h2>
         <div id="collage-grid" class="collage-grid" hidden></div>
-        <div id="reward-letter" class="reward-letter" hidden></div>
-        <p id="collage-note" class="collage-note">you did every party goal. here's to you!</p>
-        <p id="collage-keep" class="collage-note" hidden>these are yours to keep. save one, or download them all.</p>
-      </div>
-      <div class="frame-plaque">
-        <a id="collage-download" class="btn btn-gold" href="#" download hidden>Download all</a>
-        <button class="btn btn-pink" type="button" data-close autofocus>Close</button>
+        <div id="reward-letter" class="reward-letter print-item" hidden></div>
+        <canvas class="print-front" aria-hidden="true"></canvas>
       </div>
     </div>
+    <p id="collage-keep" class="collage-note" hidden>these are yours to keep. save one, or download them all.</p>
+    <p id="print-status" class="collage-note" role="status" hidden></p>
+    <div class="frame-plaque">
+      <div id="print-sets" class="print-sets" role="group" aria-label="More photos" hidden>
+        <button id="print-prev" class="btn" type="button" aria-label="Earlier photos">&lt;</button>
+        <span id="print-set"></span>
+        <button id="print-next" class="btn" type="button" aria-label="More photos">&gt;</button>
+      </div>
+      <div class="print-shapes" role="group" aria-label="Print shape">
+        <button class="btn" type="button" data-shape="portrait" aria-label="Portrait" title="Portrait"><i></i></button>
+        <button class="btn" type="button" data-shape="landscape" aria-label="Landscape" title="Landscape"><i></i></button>
+      </div>
+      <button id="print-save" class="btn btn-gold" type="button">Save print</button>
+      <button id="print-gif" class="btn btn-gold" type="button">Save GIF</button>
+      <a id="collage-download" class="btn" href="#" download hidden>Download all</a>
+      <button class="btn btn-pink" type="button" data-close autofocus>Close</button>
+    </div>
+    <!-- a new tab, so the card they earned stays open behind it; ui.js fills the link and hides it in a preview -->
+    <a id="make-one" class="make-one" target="_blank" rel="noopener" hidden>Make one for someone ♥</a>
   </dialog>
 
   <!-- boot.js resolves the CardSpec, then loads the engine scripts in order. -->

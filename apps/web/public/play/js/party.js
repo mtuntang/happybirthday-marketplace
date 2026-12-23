@@ -381,7 +381,7 @@
       state.rewarded = true;
       state.legend = true;
       setTimeout(() => { banner("REWARD UNLOCKED!", "p", 3.5, true); party(8); }, 1800);
-      setTimeout(() => ui.unlockReward && ui.unlockReward(), 4500);
+      setTimeout(() => { banners.length = 0; if (ui.unlockReward) ui.unlockReward(); }, 4500); // the print copies the stage: no banner across it
     }
   }
 
@@ -688,6 +688,18 @@
     hero.vy = -75;
     sfx.jump();
   }
+  /* While the reward's print is open the pets pose for it: they stay on their spots, facing the same way, and may breathe,
+     wag, blink, talk and hop there. A moving print has to end where it began, and a pet that wandered off cannot. Packs may
+     still ask for a walk or a nap; it is undone here, after everyone had their say, so none of them needs to know. */
+  let posing = false;
+  function holdPose() {
+    const still = (d, x, facing) => {
+      d.x = x; d.facing = facing; d.target = null;
+      if (d.state === "walk" || d.state === "sleep") d.state = "idle";
+    };
+    still(hero, pn ? L.heroSpot : Math.round(LW * 0.3), 1);
+    if (pn && pn.present) { pn.arriving = false; still(pn, L.partnerSpot, -1); }
+  }
   function walkTo(x, run) {
     if (hero.state === "sleep" || hero.state === "eat") return;
     hero.target = clamp(x, L.heroMin, L.heroMax);
@@ -773,7 +785,8 @@
         if (d.idleT <= 0) {
           d.idleT = rand(3, 7);
           const r = Math.random();
-          if (reactions.onIdle && reactions.onIdle() === true) { /* the pack took this idle moment */ }
+          if (posing) { if (r < 0.5) { hero.state = "jump"; hero.vy = -75; } else if (r < 0.8) speak(pick(voice.idle)); }
+          else if (reactions.onIdle && reactions.onIdle() === true) { /* the pack took this idle moment */ }
           else if (r < 0.55) walkTo(pn ? rand(72, L.heroSpot) : rand(L.heroMin, L.heroMax - 30));
           else if (r < 0.8) speak(pick(voice.idle));
           else d.facing *= -1;
@@ -1148,6 +1161,7 @@
     updateHero(dt);
     if (pn) updatePartner(dt);
     if (reactions.update) reactions.update(dt);
+    if (posing) holdPose();
   }
 
   /* ------------------------------------------------------------------ 7 */
@@ -1299,20 +1313,23 @@
   }
 
   /* ------------------------------------------------------------------ 8 */
+  /* The reward's print can ask for a tall or a wide party, whatever the screen: `shape` is null or [world width, canvas rows]. */
+  const SHAPES = { portrait: [Math.max(160, occasion.minWidth || 160), 220], landscape: [256, 135] };
+  let shape = null;
   function resize() {
     const frame = canvas.parentElement.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
     // room for the pixel frame drawn with box-shadow + margin (thinner on phones)
     const pad = window.matchMedia("(max-width: 560px)").matches ? 22 : 52;
     const aw = Math.max(100, frame.width - pad), ah = Math.max(80, frame.height - pad);
-    LW = clamp(Math.round(LH * (aw / ah)), occasion.minWidth || 160, 256);
-    let scale = Math.floor(Math.min((aw * dpr) / LW, (ah * dpr) / LH));
+    LW = shape ? shape[0] : clamp(Math.round(LH * (aw / ah)), occasion.minWidth || 160, 256);
+    let scale = Math.floor(Math.min((aw * dpr) / LW, (ah * dpr) / (shape ? shape[1] : LH)));
     // At narrow widths, fit the complete pair and both activity areas.
     if (pn && scale < 2) scale = Math.min((aw * dpr) / LW, (ah * dpr) / LH);
     else if (scale < 1) scale = 1;
     // Portrait / tall space: keep the integer scale set by the width and grow
     // the canvas upward with extra sky instead of leaving empty page.
-    CH = clamp(Math.floor((ah * dpr) / scale), LH, 220);
+    CH = shape ? shape[1] : clamp(Math.floor((ah * dpr) / scale), LH, 220);
     SKY = CH - LH;
     canvas.width = LW;
     canvas.height = CH;
@@ -1320,6 +1337,7 @@
     canvas.style.height = `${(CH * scale) / dpr}px`;
     ctx.imageSmoothingEnabled = false;
     layout();
+    if (posing) holdPose();
     render();
   }
 
@@ -1478,6 +1496,10 @@
   HB.game = {
     GOALS, goals: () => state.goals, next: nextTap,
     blowAll, relight, snapshot, flyby,
+    /** The pets hold still for the reward's print (true), or go about their party again (false). */
+    pose: (on) => { posing = on; if (on) { holdPose(); render(); } },
+    /** "portrait", "landscape", or null for the shape that fits the screen. */
+    shape: (name) => { const next = SHAPES[name] || null; if (next !== shape) { shape = next; resize(); } },
     // this combo's moment (null when it has none) and its partner (null when the occasion has none)
     moment: moment ? { id: MOMENT.id, hint: MOMENT.hint || null, next: moment.next ? moment.next : () => null, found: () => state.momentFound } : null,
     partner: partnerApi,

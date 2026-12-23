@@ -370,6 +370,7 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .demo-picks .picker-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 1.6vw, 18px); }
 .demo-picks .pack-name { font: 600 17px/1.2 var(--font-body); }
 .demo-picks .picker legend { padding-bottom: 16px; }
+/* the reward choice: the note under it */
 .map-title { scroll-margin-top: 24px; }
 @media (max-width: 999px) {
   .map > * { max-width: 480px; margin-inline: auto; }

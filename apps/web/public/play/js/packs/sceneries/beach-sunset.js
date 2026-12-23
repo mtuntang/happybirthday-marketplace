@@ -20,6 +20,33 @@ window.HB = window.HB || {};
 (function (HB) {
   "use strict";
 
+  // a starfish for the reward print
+  const SAND_STAR = [
+    "....KKK....",
+    "....KOK....",
+    "...KOYOK...",
+    "KKKKOYOKKKK",
+    "KOYYYOYYYOK",
+    ".KOOYYYOOK.",
+    "..KOYOYOK..",
+    ".KOYOKOYOK.",
+    ".KOOKKKOOK.",
+    ".KKK...KKK.",
+  ];
+  // and a shell
+  const SCALLOP = [
+    "...KKKKK...",
+    ".KKpWpWpKK.",
+    "KpWpWpWpWpK",
+    "KpWpWpWpWpK",
+    "KppWpWpWppK",
+    ".KpWpWpWpK.",
+    "..KpWpWpK..",
+    "...KpppK...",
+    "..KmmKmmK..",
+    "..KKKKKKK..",
+  ];
+
   // Flat bands of light break into the first ripples at the waterline.
   const SUN = [
     "........WWWWWWWW........",
@@ -354,6 +381,8 @@ window.HB = window.HB || {};
   HB.packs.sceneries["beach-sunset"] = {
     id: "beach-sunset",
     sprites: { sun: SUN, gull: GULL, boat: BOAT, palm: PALM, dolphin: DOLPHIN },
+    // stickers on the corners of the reward print (js/print.js)
+    print: { stickers: [{ sprite: SAND_STAR }, { sprite: SCALLOP }] },
     // additions only: V is the sky-top colour (set per mood), then palm wood/leaf, shadow and sand tones
     palette: { V: "#4958c8", J: "#6dda79", Q: "#218775", X: "#15465a", Z: "#a06c52", M: "#74493f", I: "#9d5152", H: "#e3bf92" },
     get lockColors() {
