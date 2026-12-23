@@ -656,3 +656,19 @@ test("after the window closes: uploads and deletes get 409, saves of new photos 
   await expect(photos(page)).toHaveCount(1);
   await expect(page.getByRole("button", { name: "Remove photo 1" })).toBeDisabled();
 });
+
+test("Download all: ten an hour for one visitor, and another visitor is not held up", async ({ page, browser, baseURL }) => {
+  await signUpViaApi(page.request, baseURL);
+  const card = await createCard(page.request, baseURL, specFor("Maya"));
+  const src = await uploadFile(page.request, baseURL, card.id, makePng(), "image/png");
+  expect((await api(page.request, baseURL).put(card.id, collageSpec("Maya", [src]))).status()).toBe(200);
+  seed("pay", card.id);
+  const zip = `/assets/cards/${card.id}/all.zip`;
+  for (let i = 0; i < 10; i++) expect((await page.request.get(zip)).status()).toBe(200);
+  const refused = await page.request.get(zip);
+  expect(refused.status()).toBe(429);
+  expect(Number(refused.headers()["retry-after"])).toBeGreaterThan(0);
+  const other = await freshContext(browser, baseURL);
+  expect((await other.request.get(zip)).status()).toBe(200);
+  await other.close();
+});

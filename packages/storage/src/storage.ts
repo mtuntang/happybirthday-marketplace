@@ -30,6 +30,8 @@ export type Storage = {
   headAsset(key: AssetKey): Promise<AssetHead | null>;
   /** Deletes one object. Deleting a key that is not there is not an error. Refuses anything that is not an exact `AssetKey`. */
   deleteAsset(key: AssetKey): Promise<void>;
+  /** Every object under a card's prefix (`cards/<uuid>/`). Refuses any wider prefix. */
+  listAssets(prefix: string): Promise<string[]>;
   /** Deletes every object under a card's prefix (`cards/<uuid>/`) and returns how many. Refuses any wider prefix. */
   deleteAssets(prefix: string): Promise<number>;
 };
@@ -52,6 +54,18 @@ export function createStorage(config: StorageConfig): Storage {
   });
   const Bucket = config.bucket;
   const limit = () => ({ abortSignal: AbortSignal.timeout(BUCKET_MS) });
+
+  /** The keys under one card's prefix, a page at a time, never an empty page. */
+  async function* pages(prefix: string): AsyncGenerator<string[]> {
+    if (!isCardPrefix(prefix)) throw new Error(`refusing to touch anything outside one card's prefix: ${prefix}`);
+    let ContinuationToken: string | undefined;
+    do {
+      const page = await client.send(new ListObjectsV2Command({ Bucket, Prefix: prefix, ContinuationToken, MaxKeys: DELETE_BATCH }), limit());
+      const keys = (page.Contents ?? []).flatMap(({ Key }) => Key ?? []);
+      if (keys.length) yield keys;
+      ContinuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
+    } while (ContinuationToken);
+  }
 
   return {
     presignUpload(key, { contentType, contentLength, expiresIn = UPLOAD_URL_SECONDS }) {
@@ -83,23 +97,19 @@ export function createStorage(config: StorageConfig): Storage {
       await client.send(new DeleteObjectCommand({ Bucket, Key: key }), limit());
     },
 
+    async listAssets(prefix) {
+      const keys: string[] = [];
+      for await (const page of pages(prefix)) keys.push(...page);
+      return keys;
+    },
+
     async deleteAssets(prefix) {
-      if (!isCardPrefix(prefix)) throw new Error(`refusing to delete outside one card's prefix: ${prefix}`);
       let deleted = 0;
-      let ContinuationToken: string | undefined;
-      do {
-        const page = await client.send(
-          new ListObjectsV2Command({ Bucket, Prefix: prefix, ContinuationToken, MaxKeys: DELETE_BATCH }),
-          limit(),
-        );
-        const Objects = (page.Contents ?? []).map(({ Key }) => ({ Key }));
-        if (Objects.length) {
-          const res = await client.send(new DeleteObjectsCommand({ Bucket, Delete: { Objects, Quiet: true } }), limit());
-          if (res.Errors?.length) throw new Error(`delete failed for ${res.Errors.length} objects: ${res.Errors[0].Message}`);
-          deleted += Objects.length;
-        }
-        ContinuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
-      } while (ContinuationToken);
+      for await (const page of pages(prefix)) {
+        const res = await client.send(new DeleteObjectsCommand({ Bucket, Delete: { Objects: page.map((Key) => ({ Key })), Quiet: true } }), limit());
+        if (res.Errors?.length) throw new Error(`delete failed for ${res.Errors.length} objects: ${res.Errors[0].Message}`);
+        deleted += page.length;
+      }
       return deleted;
     },
   };

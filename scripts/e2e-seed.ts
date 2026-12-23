@@ -5,6 +5,7 @@
 //   bun scripts/e2e-seed.ts pay <cardId> [daysAgo]   a paid order, paid `daysAgo` days ago (default 0)
 //   bun scripts/e2e-seed.ts refund <cardId>          refund the card's paid order
 //   bun scripts/e2e-seed.ts legacy <cardId>          drop `message.line` from the stored spec, as in a card saved before it existed
+//   bun scripts/e2e-seed.ts corrupt <cardId>         store a spec no version of the app can read
 //
 // `pay 8` gives an edit window that closed a day ago. Prints one JSON line.
 import { createDb, createPendingOrder, markOrderPaid, markOrderRefunded } from "../packages/db/src";
@@ -12,7 +13,7 @@ import { e2eDatabaseUrl } from "./e2e-env";
 
 const DAY = 86_400_000;
 const [command, cardId, daysAgo = "0"] = process.argv.slice(2);
-if (!command || !cardId) throw new Error("usage: e2e-seed.ts pay <cardId> [daysAgo] | refund <cardId> | legacy <cardId>");
+if (!command || !cardId) throw new Error("usage: e2e-seed.ts pay <cardId> [daysAgo] | refund <cardId> | legacy <cardId> | corrupt <cardId>");
 
 const db = createDb(e2eDatabaseUrl());
 try {
@@ -35,6 +36,9 @@ try {
     const { line: _, ...message } = (spec as { message: Record<string, unknown> }).message;
     await db.card.update({ where: { id: cardId }, data: { spec: JSON.parse(JSON.stringify({ ...(spec as object), message })) } }); // JSON.parse gives `any`, which Prisma takes as JSON
     console.log(JSON.stringify({ message }));
+  } else if (command === "corrupt") {
+    await db.card.update({ where: { id: cardId }, data: { spec: { v: 99 } } });
+    console.log(JSON.stringify({ cardId }));
   } else {
     throw new Error(`unknown command ${command}`);
   }

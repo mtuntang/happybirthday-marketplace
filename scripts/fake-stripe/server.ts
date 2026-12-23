@@ -7,6 +7,7 @@
 // taxes or webhooks (the tests sign and send those themselves).
 //
 //   POST /v1/checkout/sessions              create
+//   GET  /v1/checkout/sessions              list, newest first, with created[gte], limit, starting_after and expand[]
 //   GET  /v1/checkout/sessions/:id          retrieve, with expand[]=payment_intent.latest_charge
 //   POST /v1/checkout/sessions/:id/expire   expire an open session
 //   POST /v1/refunds                        refund a payment intent in full, idempotent like Stripe's v1 POSTs:
@@ -126,7 +127,7 @@ function validateCreate(form: Form, nowS: number) {
   if (str(submit.message, "custom_text[submit][message]").length > 1200) throw bad("custom_text message is too long", "custom_text[submit][message]");
 }
 
-type Charge = { id: string; object: "charge"; created: number; receipt_url: string; refunded: boolean; amount: number; amount_refunded: number; payment_intent: string };
+type Charge = { id: string; object: "charge"; created: number; receipt_url: string; refunded: boolean; disputed: boolean; amount: number; amount_refunded: number; payment_intent: string };
 type Intent = { id: string; object: "payment_intent"; latest_charge: string; amount: number; currency: string; status: "succeeded" };
 type Session = Json & { id: string; status: "open" | "complete" | "expired"; payment_status: "unpaid" | "paid"; payment_intent: string | null; currency: string };
 
@@ -168,7 +169,7 @@ export function startFakeStripe(options: { port?: number; secretKey?: string; re
 
       const pay = (session: Session, at = nowS()) => {
         const intent: Intent = { id: `pi_${rand()}`, object: "payment_intent", latest_charge: `ch_${rand()}`, amount: Number(session.amount_total), currency: session.currency, status: "succeeded" };
-        charges.set(intent.latest_charge, { id: intent.latest_charge, object: "charge", created: at, receipt_url: `https://pay.stripe.test/receipts/${intent.latest_charge}`, refunded: false, amount: intent.amount, amount_refunded: 0, payment_intent: intent.id });
+        charges.set(intent.latest_charge, { id: intent.latest_charge, object: "charge", created: at, receipt_url: `https://pay.stripe.test/receipts/${intent.latest_charge}`, refunded: false, disputed: false, amount: intent.amount, amount_refunded: 0, payment_intent: intent.id });
         intents.set(intent.id, intent);
         Object.assign(session, { status: "complete", payment_status: "paid", payment_intent: intent.id });
         return intent;
@@ -200,6 +201,10 @@ export function startFakeStripe(options: { port?: number; secretKey?: string; re
           }
           if (action === "expire" && session) {
             session.status = "expired";
+            return json({ ok: true });
+          }
+          if (action === "dispute" && id) {
+            charges.get(intents.get(id)!.latest_charge)!.disputed = true; // `id` is a payment intent here
             return json({ ok: true });
           }
           if (action === "refund" && id) return json(refund(id, undefined)); // `id` is a payment intent here
@@ -253,6 +258,17 @@ export function startFakeStripe(options: { port?: number; secretKey?: string; re
           sessions.set(id, session);
           created.set(id, form);
           return json(session);
+        }
+
+        if (request.method === "GET" && url.pathname === "/v1/checkout/sessions") {
+          for (const key of Object.keys(form)) if (!["created", "limit", "starting_after", "expand"].includes(key)) throw bad(`Received unknown parameter: ${key}`, key);
+          const expand = Object.values((form.expand as Record<string, string>) ?? {});
+          for (const e of expand) if (e !== "data.payment_intent.latest_charge") throw bad(`This property cannot be expanded (${e}).`, "expand");
+          const limit = Number(form.limit ?? 10);
+          if (!(limit >= 1 && limit <= 100)) throw bad("Invalid limit", "limit");
+          const all = [...sessions.values()].reverse().filter((s) => Number(s.created) >= Number((form.created as Form | undefined)?.gte ?? 0));
+          const from = form.starting_after ? all.findIndex((s) => s.id === form.starting_after) + 1 : 0;
+          return json({ object: "list", url: url.pathname, has_more: from + limit < all.length, data: all.slice(from, from + limit).map((s) => expandedSession(s, expand.map((e) => e.slice("data.".length)))) });
         }
 
         if (parts[0] === "v1" && parts[1] === "checkout" && parts[2] === "sessions" && parts[3]) {

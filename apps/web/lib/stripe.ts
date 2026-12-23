@@ -119,6 +119,18 @@ export function factsOf(session: Stripe.Checkout.Session): SessionFacts {
   };
 }
 
+export type ListedSession = SessionFacts & { /** The payment was disputed, whether or not the dispute was lost. */ disputed: boolean };
+
+/** Every Checkout Session on the account since `since`, newest first. For `auditPayments`. */
+export async function* listSessions(stripe: Stripe, since: Date): AsyncGenerator<ListedSession> {
+  const query = { created: { gte: Math.floor(since.getTime() / 1000) }, limit: 100, expand: SESSION_EXPANSION.map((path) => `data.${path}`) };
+  for await (const session of stripe.checkout.sessions.list(query)) {
+    const intent = typeof session.payment_intent === "object" ? session.payment_intent : null;
+    const charge = typeof intent?.latest_charge === "object" ? intent.latest_charge : null;
+    yield { ...factsOf(session), disputed: charge?.disputed === true };
+  }
+}
+
 let cached: { key: string; apiBase?: string; gateway: PaymentGateway } | undefined;
 
 /** The gateway for this process's environment, or null when `STRIPE_SECRET_KEY` is not set. Built on first use, so `next build` needs no keys. */

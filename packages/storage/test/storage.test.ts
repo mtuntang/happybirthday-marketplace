@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { CreateBucketCommand, HeadBucketCommand, S3Client } from "@aws-sdk/client-s3";
 import { cardPrefix, newAssetKey, type AssetKey } from "@hbm/spec";
 import { createStorage, storageConfigFromEnv, type StorageConfig } from "../src";
+import { ensureBucket } from "./bucket";
 
 // Needs a running S3-compatible server: `bun run storage:up` starts MinIO. The defaults are its dev-only credentials.
 const config: StorageConfig = {
@@ -26,18 +26,7 @@ const newCard = () => {
 };
 
 beforeAll(async () => {
-  // CI starts a bare MinIO. The compose file's init container makes the bucket locally.
-  const s3 = new S3Client({
-    endpoint: config.endpoint,
-    region: config.region,
-    forcePathStyle: true,
-    credentials: { accessKeyId: config.accessKeyId, secretAccessKey: config.secretAccessKey },
-  });
-  try {
-    await s3.send(new HeadBucketCommand({ Bucket: config.bucket }));
-  } catch {
-    await s3.send(new CreateBucketCommand({ Bucket: config.bucket }));
-  }
+  await ensureBucket(config);
 });
 
 afterAll(async () => {

@@ -22,6 +22,8 @@
     "test:db": "bun test packages/db",
     "storage:up": "docker compose up -d --wait minio minio-init",
     "test:storage": "bun test packages/storage",
+    "check:payments": "bun --env-file=.env scripts/check-payments.ts",
+    "clean:photos": "bun --env-file=.env scripts/clean-photos.ts",
     "db:migrate:dev": "bun --env-file=.env run --filter @hbm/db migrate:dev"
   },
   "devDependencies": {

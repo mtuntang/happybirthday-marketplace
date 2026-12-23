@@ -82,7 +82,7 @@ export function nextAutosave(page: Page, cardId: string) {
 }
 
 /** Run the seeding script (`scripts/e2e-seed.ts`), which writes to the database with @hbm/db. */
-export function seed(command: "pay" | "refund" | "legacy", cardId: string, daysAgo?: number): string {
+export function seed(command: "pay" | "refund" | "legacy" | "corrupt", cardId: string, daysAgo?: number): string {
   const args = ["scripts/e2e-seed.ts", command, cardId, ...(daysAgo === undefined ? [] : [String(daysAgo)])];
   // A command string, not `execFileSync("bun")`: on Windows `bun` is a .cmd shim that needs a shell. The arguments are ids and numbers.
   return execSync(`bun ${args.join(" ")}`, { env: { ...process.env, DATABASE_URL: process.env.E2E_DATABASE_URL ?? e2eDatabaseUrl() }, stdio: "pipe" }).toString();

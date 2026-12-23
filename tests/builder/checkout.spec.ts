@@ -3,7 +3,7 @@
 import { openDesign } from "./helpers";
 import { bodyOf, createCard, expect, freshContext, signUpViaApi, specFor, test, api } from "./accounts";
 import { completedEvent, fakePay, fakeRefund, fakeRefundsFor, fakeSession, fakeSessionsFor, sendWebhook, sessionIdFromUrl } from "./stripe";
-import type { APIRequestContext, Page } from "@playwright/test";
+import type { APIRequestContext, APIResponse, Page } from "@playwright/test";
 
 const origin = (baseURL: string | undefined) => new URL(baseURL!).origin;
 const nameField = (page: Page) => page.getByLabel("Name", { exact: true });
@@ -252,32 +252,79 @@ async function twoOpenSessions(request: APIRequestContext, baseURL: string | und
   throw new Error("two concurrent checkouts never left two open sessions");
 }
 
-test("20 callers settle a duplicate payment at once, 20 rounds: no 5xx, one refund at Stripe, the first payment stays live", async ({ page, baseURL }) => {
+test("20 callers settle a duplicate payment at once, 20 rounds: no 5xx, one refund at Stripe, the first payment stays live", async ({ browser, baseURL }) => {
   test.setTimeout(240_000);
-  await signUpViaApi(page.request, baseURL);
   let conflicts = 0; // times the fake answered 409 idempotency_key_in_use, as Stripe does while the first refund request still runs
 
   for (let round = 0; round < 20; round++) {
-    const { cardId, slug, sessions } = await twoOpenSessions(page.request, baseURL);
+    const context = await freshContext(browser, baseURL); // a new buyer, because one may only start 10 checkouts in 10 minutes
+    const { request } = context;
+    await signUpViaApi(request, baseURL);
+    const { cardId, slug, sessions } = await twoOpenSessions(request, baseURL);
     const [first, second] = sessions as [string, string];
-    await fakePay(page.request, first);
-    const { paymentIntentId } = await fakePay(page.request, second);
-    expect((await sendWebhook(page.request, "checkout.session.completed", completedEvent(first))).status()).toBe(200);
+    await fakePay(request, first);
+    const { paymentIntentId } = await fakePay(request, second);
+    expect((await sendWebhook(request, "checkout.session.completed", completedEvent(first))).status()).toBe(200);
 
-    const webhooks = Array.from({ length: 10 }, () => sendWebhook(page.request, "checkout.session.completed", completedEvent(second)));
-    const successPages = Array.from({ length: 10 }, () => page.request.get(`/checkout/success?session_id=${second}`, { maxRedirects: 0 }));
+    const webhooks = Array.from({ length: 10 }, () => sendWebhook(request, "checkout.session.completed", completedEvent(second)));
+    const successPages = Array.from({ length: 10 }, () => request.get(`/checkout/success?session_id=${second}`, { maxRedirects: 0 }));
     const responses = await Promise.all([...webhooks, ...successPages]);
     expect(responses.map((r) => r.status()).filter((s) => s >= 500), `round ${round}: 5xx answers`).toEqual([]);
     for (const hook of await Promise.all(webhooks)) expect(["duplicate_refunded", "settled"]).toContain((await hook.json()).outcome);
 
-    const refunds = await fakeRefundsFor(page.request, paymentIntentId);
+    const refunds = await fakeRefundsFor(request, paymentIntentId);
     expect(refunds.executed, `round ${round}: refunds executed at Stripe`).toHaveLength(1);
     conflicts += refunds.conflicts;
 
-    expect((await getCard(page.request, baseURL, cardId)).editState.kind).toBe("open"); // live with the first payment
-    expect((await page.request.get(`/c/${slug}`)).status()).toBe(200);
+    expect((await getCard(request, baseURL, cardId)).editState.kind).toBe("open"); // live with the first payment
+    expect((await request.get(`/c/${slug}`)).status()).toBe(200);
+    await context.close();
   }
   expect(conflicts, "no round overlapped, so the test proved nothing").toBeGreaterThan(0);
+});
+
+for (const first of ["the success page", "the webhook"] as const) {
+  test(`a payment that lands after its order expired is refunded, and the buyer is told so, when ${first} sees it first`, async ({ page, baseURL }) => {
+    const card = await buyerWithCard(page.request, baseURL);
+    const { sessionId } = await startCheckout(page.request, baseURL, card.id);
+    await sendWebhook(page.request, "checkout.session.expired", { id: sessionId, object: "checkout.session", status: "expired" });
+    const { paymentIntentId } = await fakePay(page.request, sessionId);
+    const hook = async () => (await bodyOf(await sendWebhook(page.request, "checkout.session.completed", completedEvent(sessionId)))).body.outcome;
+
+    if (first === "the webhook") expect(await hook()).toBe("rejected_refunded");
+    await page.goto(`/checkout/success?session_id=${sessionId}`);
+    await expect(page.getByRole("heading", { name: "This payment was refunded" })).toBeVisible();
+    if (first === "the success page") expect(await hook()).toBe("settled");
+
+    expect((await fakeRefundsFor(page.request, paymentIntentId)).executed).toHaveLength(1);
+    expect((await page.request.get(`/c/${card.slug}`)).status()).toBe(404);
+    await page.locator(".lede").getByRole("link", { name: "My cards" }).click();
+    await expect(page.locator(".order")).toContainText("refunded");
+  });
+}
+
+test("each limit answers 429 with Retry-After once its turns are used, and the builder says so", async ({ page, baseURL }) => {
+  test.setTimeout(120_000);
+  const card = await buyerWithCard(page.request, baseURL); // the first of 30 cards
+  const headers = { origin: origin(baseURL), "content-type": "application/json" };
+  const live = await createCard(page.request, baseURL, specFor("Zip"));
+  /** Use up `turns` calls, then check that the next one is refused. */
+  const useUp = async (turns: number, call: () => Promise<APIResponse>) => {
+    for (let i = 0; i < turns; i++) expect((await call()).status(), `call ${i + 1}`).not.toBe(429);
+    const refused = await call();
+    expect(refused.status()).toBe(429);
+    expect(Number(refused.headers()["retry-after"])).toBeGreaterThan(0);
+  };
+  await useUp(120, () => page.request.post(`/api/cards/${card.id}/assets`, { headers, data: { contentType: "image/png", bytes: 1 } }));
+  await useUp(10, () => checkout(page.request, baseURL, card.id));
+  await useUp(28, () => api(page.request, baseURL).post(specFor("More")));
+
+  const src = `/assets/cards/${live.id}/all.zip`;
+  expect((await page.request.get(src)).status()).toBe(404); // a letter has nothing to download, and that uses no turn
+
+  await openDesign(page, `/design?card=${card.id}`);
+  await continueButton(page).click();
+  await expect(page.getByText("That is a lot of checkouts in a row.")).toBeVisible();
 });
 
 test("Stripe's own expiry event marks the order expired", async ({ page, baseURL }) => {

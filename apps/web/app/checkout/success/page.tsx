@@ -32,6 +32,14 @@ export default async function CheckoutSuccess({ searchParams }: { searchParams: 
   } catch {
     // Stripe or the database is briefly unreachable. The webhook still settles the order, so wait and ask again.
   }
+  // Said by the outcome and not only by this call's own refund: the webhook has usually made it before the buyer is back.
+  if (outcome?.kind === "rejected_refunded" || (outcome?.kind === "settled" && outcome.orderStatus === "refunded")) {
+    return (
+      <Message title="This payment was refunded">
+        Your money is on its way back. <Link href="/dashboard">My cards</Link> shows whether your card is live. If it is not, open it from there to try again.
+      </Message>
+    );
+  }
   if (outcome?.kind === "settled") redirect(`/dashboard?paid=${encodeURIComponent(outcome.cardId)}`);
   if (outcome?.kind === "duplicate_refunded") redirect(`/dashboard?paid=${encodeURIComponent(outcome.cardId)}`);
 
@@ -39,14 +47,6 @@ export default async function CheckoutSuccess({ searchParams }: { searchParams: 
     return (
       <Message title="Payment not found">
         We could not find that payment. <Link href="/dashboard">Back to my cards</Link>
-      </Message>
-    );
-  }
-  if (outcome?.kind === "rejected_refunded") {
-    return (
-      <Message title="We refunded your payment">
-        {outcome.reason === "late" ? "It arrived after this checkout had expired" : "The amount did not match your order"}, so your card is not live and your money is on its way back.{" "}
-        <Link href={`/design?card=${encodeURIComponent(outcome.cardId)}`}>Go back to your card</Link> to try again.
       </Message>
     );
   }

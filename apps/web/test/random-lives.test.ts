@@ -1,11 +1,12 @@
 // Random lives of a few cards: people create, save, upload, delete, pay, refund and wait, in any order, and after every
 // step each law is checked against the real database. `LAWS_RUNS` sets how many lives (CI runs a few hundred).
 import { expect, test } from "bun:test";
-import { createDraft, findOrderByPaymentIntent, getLiveCard, getOwnedCard, markOrderExpired, markOrderRefunded, saveSpec } from "@hbm/db";
+import { clearStalePhotos, createDraft, findOrderByPaymentIntent, getLiveCard, getOwnedCard, markOrderExpired, markOrderRefunded, saveSpec } from "@hbm/db";
 import { CardSpec, assetPolicy, collageKeys, parseCardSpec, type AssetKey } from "@hbm/spec";
 import * as fc from "fast-check";
 import { startCheckout } from "../lib/checkout";
 import { fulfill } from "../lib/fulfill";
+import { defaultLetter } from "../app/design/draft";
 import { assetReadUrl, checkSpecAssets, discardAsset, issueUpload, type AssetStorage } from "../lib/uploads";
 import { DAY, FakeGateway, demoSpec, makeUser, useTestDb } from "./support";
 
@@ -26,7 +27,7 @@ class Life {
   frozen = new Map<string, string>();
   /** Sessions Stripe has told us were paid. */
   settled = new Set<string>();
-  reached = { savedAfterClose: 0, discardsOfShown: 0 };
+  reached = { savedAfterClose: 0, discardsOfShown: 0, sweptPhotos: 0 };
   storage: AssetStorage = {
     presignUpload: async (key, { expiresIn = 600 }) => (this.uploads.push({ key, cardId: key.split("/")[1]!, until: this.now + expiresIn * 1000 }), key),
     presignRead: async (key) => `http://bucket.test/${key}`,
@@ -99,7 +100,7 @@ class Life {
 
 const pick = <T,>(list: readonly T[], n: number): T | undefined => (list.length ? list[n % list.length] : undefined);
 const step = fc.record({
-  do: fc.constantFrom("create", "save", "save", "upload", "upload", "land", "land", "discard", "checkout", "checkout", "pay", "pay", "settle", "settle", "refund", "expire", "wait", "waitDays"),
+  do: fc.constantFrom("create", "save", "save", "upload", "upload", "land", "land", "discard", "checkout", "checkout", "pay", "pay", "settle", "settle", "refund", "expire", "wait", "waitDays", "sweep"),
   a: fc.nat(30),
   b: fc.nat(30),
   own: fc.integer({ min: 0, max: 9 }).map((n) => n > 1), // mostly the owner, sometimes someone else
@@ -170,6 +171,18 @@ async function act(life: Life, s: Step): Promise<void> {
         await markOrderExpired(ctx.db, session);
       }
       return;
+    case "sweep": {
+      // The cleanup, told that every card was last touched long ago. It must leave a card with any payment alone.
+      if (!card) return;
+      const orders = await ctx.db.order.findMany({ where: { cardId: card.id } });
+      const kept = orders.some((o) => o.status !== "expired") ? await life.contents(card.id) : null;
+      const mine = () => [...life.bucket.keys()].filter((k) => k.startsWith(`cards/${card.id}/`));
+      const had = mine().length;
+      const swept = await clearStalePhotos(ctx.db, { cardId: card.id, cutoff: new Date(Date.now() + 1000), reward: defaultLetter() }, { list: async () => mine(), deleteAll: async () => mine().forEach((k) => life.bucket.delete(k)) });
+      if (kept !== null) expect([swept, await life.contents(card.id), mine().length], "the cleanup touched a card with a payment").toEqual([false, kept, had]);
+      if (swept) life.reached.sweptPhotos += had;
+      return;
+    }
     case "wait":
       life.now += (1 + s.a) * 20_000;
       return;
@@ -208,5 +221,5 @@ test(`${RUNS} random lives keep every law after every step`, async () => {
     { numRuns: RUNS, ...(process.env.LAWS_SEED ? { seed: Number(process.env.LAWS_SEED) } : {}) },
   );
   console.log(`  ${steps} steps, ended with ${JSON.stringify(seen)}`);
-  if (RUNS >= 100) for (const state of ["paid", "refunded", "expired", "frozen", "photos", "savedAfterClose", "discardsOfShown"]) expect(seen[state], `the lives reached "${state}"`).toBeGreaterThan(0);
+  if (RUNS >= 100) for (const state of ["paid", "refunded", "expired", "frozen", "photos", "savedAfterClose", "discardsOfShown", "sweptPhotos"]) expect(seen[state], `the lives reached "${state}"`).toBeGreaterThan(0);
 }, 3_600_000);
