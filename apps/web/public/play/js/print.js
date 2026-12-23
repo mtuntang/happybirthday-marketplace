@@ -18,15 +18,18 @@ window.HB = window.HB || {};
   const TOP_ROWS = 10;       // the stage's top rows hold the goal counter, so the copy starts below them
   const MARGIN = 10, GAP = 5, HEAD_PAD = 9;
   const FOOT = 64;           // rows of the party left clear under the photos: the tallest centerpiece, candles lit, is 61
-  const MIN_CELL = { tall: 60, wide: 40 }; // below this a face is too small to enjoy: the whole print gets smaller, then scrolls
+  const MIN_CELL = { tall: 60, wide: 40 }; // below this a face is too small for the print: the whole print gets smaller instead
+  const SIDE = 270;          // css px for the buttons beside a tall print
   const PAPER = 3;           // the white edge of the print (.print in style.css draws it on the page)
   const GIF_SCALE = 3;       // px per world px in the moving print
   const FRAME_MS = 100;
-  const SEAM = 5;            // frames over which the end of the loop dissolves into its start
-  const REEL = 155;          // frames of the party kept for a moving print: its longest is 15 s
+  const LEAD = 12;           // frames from the party's cut to the end of the file (see `moving`)
+  const FLASH = [0.85, 0.45, 0.15]; // the camera flash, frame by frame
+  const REEL = 150;          // frames of the party kept for a moving print: its longest is 15 s
   const SAVE_WIDTH = 2048;   // px, about 300 dpi on a 7 inch print
   const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 
+  const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches; // nothing drifts then, so the cut needs no flash
   const colour = (c) => HB.PALETTE[c] || c;
   const today = () => { const d = new Date(); return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; };
 
@@ -55,28 +58,34 @@ window.HB = window.HB || {};
     }
     const headHeight = () => HEAD_PAD + titleRows().reduce((sum, r) => sum + 5 * r.scale + 5, 0) + 3;
 
-    /* ---- size: a whole number of screen px per world px, the largest at which the print fits on the screen ---- */
+    /* ---- size: the largest at which the whole print is on the screen, in whole screen px per world px when that costs little ---- */
     function layout() {
-      const tray = root.parentElement, room = tray.clientWidth;
-      if (!room) return;
+      const tray = root.parentElement, dialog = root.closest("dialog");
+      if (!tray.clientWidth) return;
       dpr = Math.max(1, window.devicePixelRatio || 1);
-      if (w !== stage.width) reel = [];
+      if (w !== stage.width || (reel.length && reel[0].height !== stage.height - TOP_ROWS)) reel = [];
       w = stage.width;
-      const widest = Math.max(1, Math.floor((Math.min(room, 800) * dpr) / w));
-      const free = window.innerHeight * 0.96 - (root.closest("dialog").offsetHeight - tray.offsetHeight);
-      k = widest;
-      while (!fit(k, free)) {
-        if (k - 1 >= dpr * 1.5) k--;
-        else { fit((k = widest), free); break; } // too small to enjoy: full size, and it scrolls
-      }
-      h = Math.round(root.offsetHeight / (k / dpr));
+      const side = w < 200 && window.innerWidth > window.innerHeight; // a tall print on a wide screen: the buttons go beside it (style.css)
+      dialog.classList.toggle("is-side", side);
+      const room = side ? window.innerWidth * 0.94 - SIDE : tray.clientWidth;
+      const free = window.innerHeight * 0.96 - (side ? tray.offsetTop : dialog.offsetHeight - tray.offsetHeight);
+      const widest = Math.min(room, 800) / (w + PAPER * 2 + 2), letter = !root.querySelector(".polaroid");
+      let px = widest;
+      while (px > (letter ? 1.4 : 0.6) && !fit(px, free)) px -= 0.05;
+      if (!fit(px, free)) px = Math.min(widest, 480 / w); // only a long letter: it scrolls
+      const whole = Math.floor(px * dpr + 0.01) / dpr;
+      if (whole >= px * 0.85) px = whole;
+      fit(px, free);
+      k = Math.max(1, Math.ceil(px * dpr - 0.01));
+      root.classList.toggle("is-soft", Math.abs(px * dpr - k) > 0.01); // between two whole sizes: smooth it, or some pixels come out wider
+      h = Math.round(root.offsetHeight / px);
       for (const c of [back, front]) { c.width = w * k; c.height = h * k; }
       paintBack(back.getContext("2d"), k);
       paintFront(front.getContext("2d"), k);
     }
-    /** Lay the page out at `scale`. True when all of it fits in `free` css px. */
-    function fit(scale, free) {
-      const px = scale / dpr, narrow = w < 200;
+    /** Lay the page out at `px` css px per world px. True when all of it fits in `free` css px. */
+    function fit(px, free) {
+      const narrow = w < 200;
       const n = items().reduce((sum, el) => sum + (el.classList.contains("wide") ? 2 : 1), 0);
       const cols = narrow ? Math.min(n, 2) : n === 5 || n === 6 ? 3 : Math.min(n, 4), rows = Math.ceil(n / cols);
       // As wide as the row allows, but no taller than there is room for, so the title, the photos and the party show at once.
@@ -91,7 +100,7 @@ window.HB = window.HB || {};
       set("--row", cols * cell + (cols - 1) * GAP + 1);
       set("--cell", cell);
       set("--photo-h", Math.round(((cell - 4) * 4) / 3));
-      return root.offsetHeight + 7 * px <= free + 1;
+      return root.offsetHeight + 7 * px <= free;
     }
     /** Where the page put an item, in world px. */
     function boxOf(el) {
@@ -261,6 +270,15 @@ window.HB = window.HB || {};
       return new Promise((resolve, reject) => sheet.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("picture"))), "image/png"));
     }
 
+    /** The camera flash over the party: cream pixels, thinning out in a dither, so it stays in the pixel art's own colours. */
+    function paintFlash(x, strength) {
+      const tile = layer(4, 4), t = tile.getContext("2d");
+      t.fillStyle = colour("W");
+      [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].forEach((v, i) => { if ((v + 0.5) / 16 < strength) t.fillRect(i % 4, i >> 2, 1, 1); });
+      x.fillStyle = x.createPattern(tile, "repeat");
+      x.fillRect(0, 0, w, h);
+    }
+
     /* ---- the moving print: every set of photos in turn, over the party, as a GIF that loops ---- */
     /** What the frames show in each shot: one shot, or as many as the fullest frame has photos (ui.js, `sets`). */
     function shots() {
@@ -295,38 +313,36 @@ window.HB = window.HB || {};
 
       // Three seconds a shot, longer for a clip to play; two when there are many. Fifteen seconds in all at most.
       const base = all.length === 1 ? 4 : all.length <= 3 ? 3 : 2, most = Math.max(base, 15 / all.length);
-      const counts = all.map((shot) => Math.round(Math.min(most, Math.max(base, ...shot.map((el) => pictures.get(el)?.length ?? 0))) * 10));
+      const counts = all.map((shot) => Math.floor(Math.min(most, Math.max(base, ...shot.map((el) => pictures.get(el)?.length ?? 0))) * 10));
       const total = counts.reduce((a, b) => a + b, 0);
-      while (reel.length < total + SEAM) { still(); progress((reel.length / (total + SEAM)) * 0.3); await new Promise((r) => setTimeout(r, FRAME_MS)); }
-      const party = reel.slice(-(total + SEAM));
+      while (reel.length < total) { still(); progress((reel.length / total) * 0.3); await new Promise((r) => setTimeout(r, FRAME_MS)); }
+      const party = reel.slice(-total);
       reel = []; // these copies are ours now
 
-      const page = layer(W, H), x = page.getContext("2d", { willReadFrequently: true }), scene = layer(w, party[0].height), sc = scene.getContext("2d");
+      const page = layer(W, H), x = page.getContext("2d", { willReadFrequently: true });
       const photo = new Uint8Array(W * H);
       for (const { photo: b } of boxes.values()) if (b) for (let y = Math.round(b.y * s); y < (b.y + b.h) * s; y++) photo.fill(1, (y + edge) * W + edge + Math.round(b.x * s), (y + edge) * W + edge + Math.round((b.x + b.w) * s));
 
       const gif = createGif(W, H, FRAME_MS);
       // The file opens on the first set at rest, because its first frame is the thumbnail. The change into that set closes the loop.
-      const lead = all.length > 1 ? 12 : 0;
+      // The party has to jump back to its start somewhere: it does at that change, under the flash (the pets hold their spots, party.js).
+      const lead = all.length > 1 ? LEAD : 0, partyAt = (at) => (at + LEAD) % total;
       const runs = [...all.keys()].map((n) => ({ n, skip: n ? 0 : lead, count: counts[n] - (n ? 0 : lead) }));
       if (lead) runs.push({ n: 0, skip: 0, count: lead });
       let begun = 0;
       for (const { n, skip, count } of runs) {
         const shot = all[n], before = all[(n + all.length - 1) % all.length], from = begun - skip;
-        const scenes = party.slice(SEAM + begun, SEAM + begun + count).map((c) => c.getContext("2d").getImageData(0, 0, c.width, c.height).data);
+        const scenes = Array.from({ length: count }, (_, j) => party[partyAt(begun + j)]).map((c) => c.getContext("2d").getImageData(0, 0, c.width, c.height).data);
         await gif.shot(count, async (j) => {
           const i = skip + j;
           still();
-          // the party, whose last frames dissolve, block by block, into the ones just before its first
-          const at = from + i, late = at - (total - SEAM);
-          sc.drawImage(party[SEAM + at], 0, 0);
-          if (late >= 0) for (let y = 0, c = 0; y < scene.height; y += 4) for (let q = 0; q < w; q += 4, c++) if ((c * 7 + (y >> 2) * 3) % (SEAM + 1) <= late) sc.drawImage(party[late], q, y, 4, 4, q, y, 4, 4);
+          const at = from + i, scene = party[partyAt(at)], flashed = REDUCED ? 0 : FLASH[partyAt(at)];
           x.setTransform(1, 0, 0, 1, 0, 0);
           x.fillStyle = colour("W"); x.fillRect(0, 0, W, H);
           x.translate(edge, edge);
           x.imageSmoothingEnabled = false;
           x.drawImage(sky, 0, 0);
-          x.save(); x.scale(s, s); paintParty(x, scene, 0); x.restore();
+          x.save(); x.scale(s, s); paintParty(x, scene, 0); if (flashed) paintFlash(x, flashed); x.restore();
           x.drawImage(words, 0, 0);
           x.drawImage(letters, 0, 0);
           for (const [slot, el] of shot.entries()) {
@@ -341,7 +357,7 @@ window.HB = window.HB || {};
               if (Math.abs(m.el.currentTime - to) > 0.01) { const seeked = once(m.el, "seeked"); m.el.currentTime = to; await seeked; }
               paintPhoto(x, m, b.photo, s);
             } else x.drawImage(m.face, px, py);
-            const flash = changes ? [0.85, 0.45, 0.15][since] : 0;
+            const flash = changes ? FLASH[since] : 0;
             if (flash) { x.fillStyle = `rgba(255,249,235,${flash})`; x.fillRect(px, py, m.face.width, m.face.height); }
           }
           x.drawImage(top, 0, 0);

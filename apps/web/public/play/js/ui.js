@@ -337,12 +337,13 @@ window.HB = window.HB || {};
   let print = null;
   const saveBtn = $("print-save"), printStatus = $("print-status");
   new MutationObserver(() => {
-    if (!$("collage").open) { if (print) print.stop(); sets.stop(); game().shape(null); return; }
+    if (!$("collage").open) { if (print) print.stop(); sets.stop(); game().pose(false); game().shape(null); return; }
     print ??= HB.createPrint({
       root: $("print"), stage: $("stage"), name: params.name, from: params.from,
       title: copy.collageTitle(params.name).replace(/ ♥$/, params.name ? " ♥" : "!"), lines: copy.startTitle,
     });
     printStatus.hidden = true;
+    game().pose(true);
     print.start();
     sets.start();
     markShape();
@@ -375,6 +376,7 @@ window.HB = window.HB || {};
     }
     btn.textContent = label;
     printStatus.hidden = !$("collage").open;
+    if ($("collage").open) print.layout(); // the line above takes room
     for (const b of busy) b.disabled = false;
     if ($("collage").open) sets.start();
   }

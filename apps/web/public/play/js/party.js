@@ -688,6 +688,18 @@
     hero.vy = -75;
     sfx.jump();
   }
+  /* While the reward's print is open the pets pose for it: they stay on their spots, facing the same way, and may breathe,
+     wag, blink, talk and hop there. A moving print has to end where it began, and a pet that wandered off cannot. Packs may
+     still ask for a walk or a nap; it is undone here, after everyone had their say, so none of them needs to know. */
+  let posing = false;
+  function holdPose() {
+    const still = (d, x, facing) => {
+      d.x = x; d.facing = facing; d.target = null;
+      if (d.state === "walk" || d.state === "sleep") d.state = "idle";
+    };
+    still(hero, pn ? L.heroSpot : Math.round(LW * 0.3), 1);
+    if (pn && pn.present) { pn.arriving = false; still(pn, L.partnerSpot, -1); }
+  }
   function walkTo(x, run) {
     if (hero.state === "sleep" || hero.state === "eat") return;
     hero.target = clamp(x, L.heroMin, L.heroMax);
@@ -773,7 +785,8 @@
         if (d.idleT <= 0) {
           d.idleT = rand(3, 7);
           const r = Math.random();
-          if (reactions.onIdle && reactions.onIdle() === true) { /* the pack took this idle moment */ }
+          if (posing) { if (r < 0.5) { hero.state = "jump"; hero.vy = -75; } else if (r < 0.8) speak(pick(voice.idle)); }
+          else if (reactions.onIdle && reactions.onIdle() === true) { /* the pack took this idle moment */ }
           else if (r < 0.55) walkTo(pn ? rand(72, L.heroSpot) : rand(L.heroMin, L.heroMax - 30));
           else if (r < 0.8) speak(pick(voice.idle));
           else d.facing *= -1;
@@ -1148,6 +1161,7 @@
     updateHero(dt);
     if (pn) updatePartner(dt);
     if (reactions.update) reactions.update(dt);
+    if (posing) holdPose();
   }
 
   /* ------------------------------------------------------------------ 7 */
@@ -1323,6 +1337,7 @@
     canvas.style.height = `${(CH * scale) / dpr}px`;
     ctx.imageSmoothingEnabled = false;
     layout();
+    if (posing) holdPose();
     render();
   }
 
@@ -1481,6 +1496,8 @@
   HB.game = {
     GOALS, goals: () => state.goals, next: nextTap,
     blowAll, relight, snapshot, flyby,
+    /** The pets hold still for the reward's print (true), or go about their party again (false). */
+    pose: (on) => { posing = on; if (on) { holdPose(); render(); } },
     /** "portrait", "landscape", or null for the shape that fits the screen. */
     shape: (name) => { const next = SHAPES[name] || null; if (next !== shape) { shape = next; resize(); } },
     // this combo's moment (null when it has none) and its partner (null when the occasion has none)

@@ -71,6 +71,41 @@ test("more than four photos take turns in the four frames, by themselves and wit
   await expect(set).toHaveText("3/3");
 });
 
+test("a tall print is all on screen in the Desktop demo, with its buttons beside it", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await landing(page);
+  await page.getByRole("group", { name: "Preview on" }).getByRole("button", { name: "Desktop" }).click();
+  await choice(page, "Photos & videos").click();
+  await preview(page).getByRole("button", { name: "Portrait" }).click();
+  const fits = () => readEngine(page, () => {
+    const tray = document.querySelector(".print-tray")!, print = document.getElementById("print")!.getBoundingClientRect(), close = document.querySelector("#collage [data-close]")!.getBoundingClientRect();
+    return { tall: print.height > print.width, scrolls: tray.scrollHeight > tray.clientHeight, inside: print.top >= 0 && print.bottom <= innerHeight, beside: close.left > print.right && close.right <= innerWidth };
+  }, null);
+  await expect.poll(fits).toEqual({ tall: true, scrolls: false, inside: true, beside: true });
+});
+
+test("the pet holds its spot while the reward is open, so a saved loop ends where it began", async ({ page }) => {
+  await landing(page);
+  await choice(page, "Photos & videos").click();
+  await expect(preview(page).locator("#collage")).toBeVisible();
+  // send it walking, the way a trick or a game would, and follow it for a second
+  const walked = () => readEngine(page, async () => {
+    const { hero } = (window as unknown as { HB: { game: { debug: { hero: { x: number; target: number | null; state: string } } } } }).HB.game.debug;
+    const from = hero.x;
+    let far = 0;
+    for (let i = 0; i < 10; i++) {
+      Object.assign(hero, { target: 4, state: "walk" });
+      await new Promise((r) => setTimeout(r, 100));
+      far = Math.max(far, Math.abs(hero.x - from));
+    }
+    return far;
+  }, null);
+  expect(await walked()).toBe(0);
+  await pressed(page, "Party").click();
+  await expect.poll(() => rewardOpen(page)).toBe(false);
+  expect(await walked()).toBeGreaterThan(5); // and it is free again afterwards
+});
+
 test("Letter shows a short sample letter, and choosing it again opens it again", async ({ page }) => {
   await landing(page);
   await choice(page, "Letter").click();

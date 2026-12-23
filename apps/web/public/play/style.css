@@ -399,7 +399,7 @@ body.relocking .scene { opacity: 0; transition: opacity 400ms steps(4); }
 .print-sets { display: flex; align-items: center; gap: 10px; font-size: 10px; color: var(--cream); }
 .print-sets .btn { min-width: 44px; }
 .print-shapes { display: flex; gap: 8px; }
-.print-shapes .btn { display: grid; place-items: center; width: 44px; padding: 0; }
+.print-shapes .btn { display: grid; place-items: center; width: 44px; min-height: 30px; padding: 0; }
 .print-shapes i { display: block; border: 2px solid var(--ink); background: var(--cream); }
 .print-shapes [data-shape="portrait"] i { width: 11px; height: 16px; }
 .print-shapes [data-shape="landscape"] i { width: 18px; height: 11px; }
@@ -435,6 +435,19 @@ body.relocking .scene { opacity: 0; transition: opacity 400ms steps(4); }
 }
 .make-one[hidden] { display: none; }
 .make-one:hover { color: var(--bubblegum); }
+/* a tall print on a wide screen: the buttons stand beside it, so it gets the full height */
+.collage-dialog.is-side[open] { display: grid; grid-template-columns: auto 250px; grid-template-rows: auto 1fr repeat(4, auto) 1fr; column-gap: 20px; width: fit-content; }
+.is-side > .print-slot { grid-area: 1 / 1; }
+.is-side > .print-tray { grid-area: 2 / 1 / 8 / 2; }
+.is-side > :not(.print-slot, .print-tray) { grid-column: 2; }
+.is-side > #print-status { grid-row: 3; }
+.is-side > .frame-plaque { grid-row: 4; }
+.is-side > .collage-note:not(#print-status) { grid-row: 5; }
+.is-side > .make-one { grid-row: 6; justify-self: center; }
+.is-side .print { margin-inline: calc(var(--px) * 4); } /* room for the paper edge */
+.is-side > .frame-plaque { display: grid; grid-template-columns: 1fr 1fr; }
+.is-side .print-sets, .is-side .print-shapes, .is-side #collage-download[hidden] + .btn { grid-column: 1 / -1; justify-content: center; }
+.print.is-soft canvas { image-rendering: auto; }
 .make-one:focus-visible { outline: 3px dashed var(--baby); outline-offset: -4px; }
 
 /* reward letter: cream paper, ruled lines, paragraphs appear one by one */
