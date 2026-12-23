@@ -583,6 +583,10 @@ in the `Throttle` table, so all servers share them. Over the limit is a 429 with
 
 A Stripe call is given up on after 8 s and tried once more, a database query after 5 s, a bucket call and an email after 10 s.
 
+When the database restarts, requests fail for up to 15 s after it is back, because Prisma does not check a connection it used
+in the last 15 s. It then recovers by itself. Stripe repeats any webhook that failed meanwhile. Do not shorten this by calling
+`$disconnect` on an error: two requests doing that at once can leave the client unusable until the server restarts.
+
 ## Scheduled jobs
 
 Nothing schedules these yet. The host should run both once a day.

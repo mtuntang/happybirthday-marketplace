@@ -1,6 +1,6 @@
 // Input nobody would type, and a database, bucket or Stripe that stops answering.
 import { afterAll, describe, expect, test } from "bun:test";
-import { createDb, createDraft, getLiveCard, saveSpec, takeTurn, withQueryTimeout } from "@hbm/db";
+import { createDb, createDraft, getLiveCard, saveSpec, takeTurn, withQueryTimeout, type PrismaClient } from "@hbm/db";
 import { CardSpec, newAssetKey, parseAssetPath, priceFor } from "@hbm/spec";
 import { createStorage } from "@hbm/storage";
 import * as fc from "fast-check";
@@ -110,24 +110,40 @@ describe("something stops answering", () => {
 
   test("connections killed in the middle of the work leave nothing half done", async () => {
     const [{ schema }] = (await ctx.db.$queryRaw`SELECT current_schema() AS schema`) as [{ schema: string }];
-    const admin = createDb(process.env.DATABASE_URL ?? "postgresql://hbm:hbm@localhost:5432/hbm");
+    const url = new URL(process.env.DATABASE_URL ?? "postgresql://hbm:hbm@localhost:5432/hbm");
+    const admin = createDb(url.toString());
+    const tag = `victim_${crypto.randomUUID().slice(0, 8)}`; // the killer finds its victims by this name, and nothing else has it
+    url.searchParams.set("schema", schema);
+    url.searchParams.set("application_name", tag);
     let killing = true;
     let killed = 0;
     const killer = (async () => {
       while (killing) {
-        killed += Number(await admin.$executeRawUnsafe(`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE pid <> pg_backend_pid() AND query LIKE '%"${schema}"%'`));
-        await Bun.sleep(60 + Math.random() * 60);
+        killed += Number(await admin.$executeRaw`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE application_name = ${tag}`);
+        await Bun.sleep(20 + Math.random() * 60);
       }
     })();
-    const again = async <T,>(work: () => Promise<T>): Promise<T> => {
-      for (let i = 0; ; i++) try { return await work(); } catch (e) { if (i > 200) throw e; await Bun.sleep(5); }
+    // Each try has a client of its own: a shared one keeps handing out a dead connection for up to 15 s (measured), and
+    // disconnecting a shared one from several places at once can leave it unusable for good.
+    const deadline = Date.now() + 60_000;
+    const again = async <T,>(work: (db: PrismaClient) => Promise<T>): Promise<T> => {
+      for (;;) {
+        const db = createDb(url.toString());
+        try {
+          return await work(db);
+        } catch (e) {
+          if (Date.now() > deadline) throw e;
+        } finally {
+          await db.$disconnect().catch(() => {});
+        }
+      }
     };
     const gateway = new FakeGateway();
     const cards = await Promise.all(Array.from({ length: 15 }, async () => {
-      const { sessionId, cardId, owner } = await again(() => buy(ctx.db, gateway));
+      const { sessionId, cardId, owner } = await again((db) => buy(db, gateway));
       gateway.pay(sessionId);
-      await again(() => fulfill({ db: ctx.db, gateway, log: () => {} }, sessionId));
-      await again(() => saveSpec(ctx.db, { cardId, ownerId: owner.id, spec: { ...demoSpec(), recipient: { name: "Kept", age: null } }, now: new Date() }));
+      await again((db) => fulfill({ db, gateway, log: () => {} }, sessionId));
+      await again((db) => saveSpec(db, { cardId, ownerId: owner.id, spec: { ...demoSpec(), recipient: { name: "Kept", age: null } }, now: new Date() }));
       return { sessionId, cardId };
     }));
     killing = false;
@@ -135,7 +151,7 @@ describe("something stops answering", () => {
     await admin.$disconnect();
     expect(killed).toBeGreaterThan(0);
     for (const { sessionId, cardId } of cards) {
-      expect(await again(async () => (await orderOf(ctx.db, sessionId)).status)).toBe("paid");
+      expect((await orderOf(ctx.db, sessionId)).status).toBe("paid");
       const { slug } = await ctx.db.card.findUniqueOrThrow({ where: { id: cardId } });
       expect((await getLiveCard(ctx.db, slug))?.recipient.name).toBe("Kept");
     }
