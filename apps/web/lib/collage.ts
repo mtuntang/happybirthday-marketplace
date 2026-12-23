@@ -3,12 +3,6 @@ import { cardPrefix, parseAssetPath, type AssetKey, type CardSpec } from "@hbm/s
 
 export type AssetProblem = { path: string; message: string };
 
-/** The bucket keys a spec's collage items point at, in order. A letter has none. Items passed the schema, so every `src` parses. */
-export function collageKeys(spec: CardSpec): AssetKey[] {
-  if (spec.reward.kind !== "collage") return [];
-  return spec.reward.items.flatMap((item) => parseAssetPath(item.src) ?? []);
-}
-
 /**
  * Items whose image may not be in this card's collage: it belongs to a different card, or an earlier item already
  * shows it. `cardId` is null for a card that does not exist yet, which owns nothing, so every collage item is foreign.

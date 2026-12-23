@@ -28,7 +28,7 @@ export {
   type MediaKind,
   type UploadCheck,
 } from "./assets";
-export { CardSpec, parseCardSpec } from "./schema";
+export { CardSpec, collageKeys, parseCardSpec } from "./schema";
 export { FONT_CHARS, fontSupports } from "./font";
 export { MAX_ANSWER_LENGTH, fnv1a, hashAnswer, type Match, type PasswordHash } from "./hash";
 export {

@@ -26,5 +26,6 @@ export async function PUT(request: Request, { params }: Context) {
   if (refused) return failureResponse(refused);
   const result = await saveSpec(db, { cardId, ownerId: mutation.userId, spec: mutation.spec, now: new Date() });
   if (result.ok) return Response.json({ ok: true });
+  if (result.reason === "photo_gone") return failureResponse({ kind: "invalid_spec", issues: [{ path: "reward.items", message: "a photo in this card was deleted" }] });
   return failureResponse({ kind: result.reason === "closed" ? "closed" : "not_found" });
 }

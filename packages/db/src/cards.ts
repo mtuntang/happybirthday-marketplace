@@ -1,5 +1,5 @@
-import { CardSpec, editState, parseCardSpec, type EditState } from "@hbm/spec";
-import type { Prisma } from "@prisma/client";
+import { CardSpec, collageKeys, editState, parseCardSpec, type AssetKey, type EditState } from "@hbm/spec";
+import type { Prisma, PrismaClient } from "@prisma/client";
 import type { Db } from "./client";
 import { generateSlug } from "./slug";
 
@@ -15,26 +15,50 @@ export async function createDraft(db: Db, ownerId: string, spec: unknown): Promi
   return card;
 }
 
-export type SaveSpecResult = { ok: true } | { ok: false; reason: "not_found" | "not_owner" | "closed" };
+export type SaveSpecResult = { ok: true } | { ok: false; reason: "not_found" | "not_owner" | "closed" | "photo_gone" };
 
-/** Drafts are always editable. A paid card is editable until its order's `editableUntil`. */
+/** One writer of a card's spec or photos at a time. A payment does not wait for it: an order only needs the card to exist. */
+const lockCard = (tx: Prisma.TransactionClient, cardId: string) => tx.$queryRaw`SELECT "id" FROM "Card" WHERE "id" = ${cardId} FOR NO KEY UPDATE`;
+
+/**
+ * Drafts are always editable. A paid card is editable until its order's `editableUntil`. A spec that shows a photo
+ * `discardAsset` has given up is `photo_gone`: the caller looked in the bucket before this, and the photo may have gone since.
+ */
 export async function saveSpec(
-  db: Db,
+  db: PrismaClient,
   input: { cardId: string; ownerId: string; spec: unknown; now: Date },
 ): Promise<SaveSpecResult> {
   const parsed = parseCardSpec(input.spec);
-  const card = await db.card.findUnique({
-    where: { id: input.cardId },
-    select: { ownerId: true, orders: { select: { status: true, editableUntil: true } } },
+  return db.$transaction(async (tx) => {
+    await lockCard(tx, input.cardId);
+    const card = await tx.card.findUnique({
+      where: { id: input.cardId },
+      select: { ownerId: true, discardedKeys: true, orders: { select: { status: true, editableUntil: true } } },
+    });
+    if (!card) return { ok: false, reason: "not_found" };
+    if (card.ownerId !== input.ownerId) return { ok: false, reason: "not_owner" };
+    if (editState(card.orders, input.now).kind === "closed") return { ok: false, reason: "closed" };
+    if (collageKeys(parsed).some((key) => card.discardedKeys.includes(key))) return { ok: false, reason: "photo_gone" };
+    await tx.card.update({
+      where: { id: input.cardId },
+      data: { spec: asJson(parsed), specVersion: parsed.v },
+    });
+    return { ok: true };
   });
-  if (!card) return { ok: false, reason: "not_found" };
-  if (card.ownerId !== input.ownerId) return { ok: false, reason: "not_owner" };
-  if (editState(card.orders, input.now).kind === "closed") return { ok: false, reason: "closed" };
-  await db.card.update({
-    where: { id: input.cardId },
-    data: { spec: asJson(parsed), specVersion: parsed.v },
+}
+
+/**
+ * Give up a photo of a card: true when the saved card does not show it, and then no later save can. The caller deletes
+ * the object only after a true, so there is no moment at which a saved card points at a missing one.
+ */
+export async function giveUpAsset(db: PrismaClient, input: { cardId: string; key: AssetKey }): Promise<boolean> {
+  return db.$transaction(async (tx) => {
+    await lockCard(tx, input.cardId);
+    const card = await tx.card.findUniqueOrThrow({ where: { id: input.cardId }, select: { spec: true, discardedKeys: true } });
+    if (collageKeys(parseCardSpec(card.spec)).includes(input.key)) return false;
+    if (!card.discardedKeys.includes(input.key)) await tx.card.update({ where: { id: input.cardId }, data: { discardedKeys: { push: input.key } } });
+    return true;
   });
-  return { ok: true };
 }
 
 /** The spec behind `/c/<slug>`, or null when the card has no paid order. */
@@ -59,18 +83,23 @@ export type CardListing = {
 
 const withOrders = { orders: { orderBy: { createdAt: "asc" } } } as const;
 
-function toListing({ spec, ownerId: _owner, uploadedKb: _kb, ...card }: Prisma.CardGetPayload<{ include: typeof withOrders }>, now: Date): CardListing {
-  return { ...card, spec: parseCardSpec(spec), editState: editState(card.orders, now) };
-}
+type CardRow = Prisma.CardGetPayload<{ include: typeof withOrders }>;
 
-/** An owner's cards, newest first, each with its orders and derived `editState`. */
-export async function listCards(db: Db, ownerId: string, now: Date = new Date()): Promise<CardListing[]> {
+const withoutSpec = ({ spec: _spec, ownerId: _owner, uploadedKb: _kb, discardedKeys: _gone, ...card }: CardRow, now: Date) => ({ ...card, editState: editState(card.orders, now) });
+
+const toListing = (card: CardRow, now: Date): CardListing => ({ ...withoutSpec(card, now), spec: parseCardSpec(card.spec) });
+
+/** `spec` is null for a card this version of the app cannot read. */
+export type ListedCard = Omit<CardListing, "spec"> & { spec: CardSpec | null };
+
+/** An owner's cards, newest first, each with its orders and derived `editState`. One that cannot be read does not take the others with it. */
+export async function listCards(db: Db, ownerId: string, now: Date = new Date()): Promise<ListedCard[]> {
   const cards = await db.card.findMany({
     where: { ownerId },
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     include: withOrders,
   });
-  return cards.map((card) => toListing(card, now));
+  return cards.map((card) => ({ ...withoutSpec(card, now), spec: CardSpec.safeParse(card.spec).data ?? null }));
 }
 
 /**

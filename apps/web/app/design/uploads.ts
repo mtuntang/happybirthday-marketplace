@@ -23,6 +23,7 @@ export function describeFailure(status: number, body: unknown): string {
   if (status === 401) return "You are signed out. Sign in again to add photos and clips.";
   if (status === 404) return "This card is no longer in your account.";
   if (status === 409) return "This card is final: its edit window has ended, so photos and clips can't be added.";
+  if (status === 429) return "You have added a lot of files in the last hour. Try again a little later.";
   if (status === 422 && error === "upload_refused" && typeof reason === "string" && Object.hasOwn(refusalMessage, reason)) return refusalMessage[reason as UploadRefusal];
   return NETWORK;
 }

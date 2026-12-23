@@ -3,6 +3,7 @@ import { authorizeMutation } from "../../../lib/card-route";
 import { startCheckout } from "../../../lib/checkout";
 import { countryFromHeaders } from "../../../lib/country";
 import { db } from "../../../lib/db";
+import { limited } from "../../../lib/limits";
 import { publicOrigin } from "../../../lib/origin";
 import { paymentGateway } from "../../../lib/stripe";
 
@@ -16,6 +17,9 @@ export async function POST(request: Request) {
   if (!cardId) return failureResponse({ kind: "invalid_request" });
   const gateway = paymentGateway();
   if (!gateway) return failureResponse({ kind: "payments_unavailable" });
+
+  const tooMany = await limited(db, "checkout", auth.userId); // each one opens a session at Stripe
+  if (tooMany) return failureResponse(tooMany);
 
   const result = await startCheckout({ db, gateway }, {
     userId: auth.userId,

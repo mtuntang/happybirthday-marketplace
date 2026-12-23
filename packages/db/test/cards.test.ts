@@ -8,7 +8,7 @@ import {
   getOwnedCard,
   listCards,
   listPendingSessionIds,
-  markOrderDuplicateRefunded,
+  markUnusedPaymentRefunded,
   markOrderExpired,
   markOrderPaid,
   markOrderRefunded,
@@ -271,8 +271,8 @@ describe("payment intents", () => {
     await pay();
     const paymentIntentId = "pi_" + crypto.randomUUID();
     const input = { stripeSessionId: dupe, paymentIntentId, receiptUrl: null };
-    expect(await markOrderDuplicateRefunded(ctx.db, input)).toEqual({ changed: true });
-    expect(await markOrderDuplicateRefunded(ctx.db, input)).toEqual({ changed: false });
+    expect(await markUnusedPaymentRefunded(ctx.db, input)).toEqual({ changed: true });
+    expect(await markUnusedPaymentRefunded(ctx.db, input)).toEqual({ changed: false });
     const order = await ctx.db.order.findUniqueOrThrow({ where: { stripeSessionId: dupe } });
     expect(order).toMatchObject({ status: "refunded", paymentIntentId, paidAt: null, editableUntil: null });
     expect((await listCards(ctx.db, owner.id)).find((c) => c.id === card.id)!.editState.kind).not.toBe("draft"); // the first payment still holds
@@ -291,7 +291,7 @@ describe("payment intents", () => {
 describe("saveSpec", () => {
   const edited = () => ({ ...demoSpec(), recipient: { name: "Edited", age: 9 } });
   const nameOf = async (ownerId: string, id: string) =>
-    (await listCards(ctx.db, ownerId)).find((c) => c.id === id)!.spec.recipient.name;
+    (await listCards(ctx.db, ownerId)).find((c) => c.id === id)!.spec!.recipient.name;
 
   test("a draft is editable at any time", async () => {
     const { owner, card } = await setup();

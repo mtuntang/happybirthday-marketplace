@@ -1,10 +1,20 @@
 import { z } from "zod";
-import { assetPolicy, parseAssetPath } from "./assets";
+import { assetPolicy, parseAssetPath, type AssetKey } from "./assets";
 import { packIds } from "./catalog";
 import { fontSupports } from "./font";
 import { MAX_ANSWER_LENGTH } from "./hash";
 
 const codePoints = (s: string) => [...s].length;
+
+/**
+ * Free text a sender types or pastes. Postgres cannot store a NUL or half of an emoji (a paste or a cut-off at the length
+ * limit can leave either), so they are dropped. The limits apply to what is left, which is what is stored.
+ */
+const text = (min: number, max: number) =>
+  z
+    .string()
+    .transform((s) => s.replace(/\0|\p{Surrogate}/gu, ""))
+    .pipe(z.string().min(min).max(max));
 
 /** A real calendar day, `YYYY-MM-DD`. */
 const localDate = z
@@ -17,7 +27,7 @@ const localDate = z
   }, "not a real date");
 
 const uint32 = z.number().int().min(0).max(0xffffffff);
-const hint = z.string().min(1).max(80);
+const hint = text(1, 80);
 
 const password = z.discriminatedUnion("match", [
   z.strictObject({ match: z.literal("exact"), hint, hash: uint32 }),
@@ -33,8 +43,8 @@ const assetSrc = z
 const reward = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("letter"),
-    paragraphs: z.array(z.string().min(1).max(500)).min(1).max(10),
-    sign: z.string().max(40),
+    paragraphs: z.array(text(1, 500)).min(1).max(10),
+    sign: text(0, 40),
   }),
   z.strictObject({
     kind: z.literal("collage"),
@@ -42,7 +52,7 @@ const reward = z.discriminatedUnion("kind", [
       .array(
         z.strictObject({
           src: assetSrc,
-          alt: z.string().max(200),
+          alt: text(0, 200),
           wide: z.boolean().optional(),
         }),
       )
@@ -64,8 +74,8 @@ export const CardSpec = z.strictObject({
     age: z.number().int().min(1).max(120).nullable(),
   }),
   message: z.strictObject({
-    body: z.string().max(240),
-    from: z.string().max(24),
+    body: text(0, 240),
+    from: text(0, 24),
     /** What the pet says as the party starts. Optional: cards saved before it existed read as empty. */
     line: z
       .string()
@@ -81,3 +91,9 @@ export type CardSpec = z.infer<typeof CardSpec>;
 
 /** Parse untrusted JSON. Throws a `ZodError` that names the bad field. */
 export const parseCardSpec = (input: unknown): CardSpec => CardSpec.parse(input);
+
+/** The bucket keys a spec's collage items point at, in order. A letter has none. Items passed the schema, so every `src` parses. */
+export function collageKeys(spec: CardSpec): AssetKey[] {
+  if (spec.reward.kind !== "collage") return [];
+  return spec.reward.items.flatMap((item) => parseAssetPath(item.src) ?? []);
+}

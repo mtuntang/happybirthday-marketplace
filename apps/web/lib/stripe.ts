@@ -17,7 +17,7 @@ export function createStripeClient(secretKey: string, apiBase?: string): Stripe 
   const base = apiBase ? new URL(apiBase) : null;
   return new Stripe(secretKey, {
     maxNetworkRetries: 1,
-    timeout: 20_000,
+    timeout: 8_000, // per attempt
     ...(base ? { host: base.hostname, port: base.port || (base.protocol === "https:" ? "443" : "80"), protocol: base.protocol === "https:" ? "https" : "http" } : {}),
   });
 }
@@ -91,7 +91,7 @@ export function stripeGateway(stripe: Stripe, now: () => number = Date.now): Pay
         // While a request with this key is still running, Stripe answers 409 `idempotency_key_in_use` and says to wait and retry with
         // the same key. The SDK does that, with backoff, but the client's one retry (0.5 s) is shorter than a refund can take, so webhook
         // retries and the success page that overlap the first caller would fail. Four retries wait about 2.5 to 4 s in all (measured), then give up and Stripe's webhook retry takes over.
-        await stripe.refunds.create({ payment_intent: paymentIntentId, reason: "duplicate" }, { idempotencyKey, maxNetworkRetries: REFUND_RETRIES });
+        await stripe.refunds.create({ payment_intent: paymentIntentId }, { idempotencyKey, maxNetworkRetries: REFUND_RETRIES });
       } catch (error) {
         // The key only remembers a refund for a day. A later retry finds the payment already refunded, which is the goal.
         if (error instanceof Stripe.errors.StripeInvalidRequestError && error.code === "charge_already_refunded") return;
@@ -111,6 +111,8 @@ export function factsOf(session: Stripe.Checkout.Session): SessionFacts {
     paid: session.payment_status === "paid",
     orderId: session.metadata?.orderId ?? null,
     paymentIntentId: intent?.id ?? (typeof session.payment_intent === "string" ? session.payment_intent : null),
+    amountCents: session.amount_total,
+    currency: session.currency,
     paidAt: new Date((charge?.created ?? session.created) * 1000),
     receiptUrl: charge?.receipt_url ?? null,
     fullyRefunded: charge?.refunded === true,

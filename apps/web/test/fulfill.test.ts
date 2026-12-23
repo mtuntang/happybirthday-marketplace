@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { getLiveCard, markOrderDuplicateRefunded } from "@hbm/db";
+import { getLiveCard, markUnusedPaymentRefunded } from "@hbm/db";
 import { fulfill } from "../lib/fulfill";
 import type { LogFields } from "../lib/log";
 import { DAY, FakeGateway, buy, orderOf, useTestDb, withOrderUpdateRace } from "./support";
@@ -105,7 +105,7 @@ describe("fulfill", () => {
 
     const raced = withOrderUpdateRace(ctx.db, async () => {
       await gateway.refundPayment(intent, `duplicate-${second.sessionId}`);
-      await markOrderDuplicateRefunded(ctx.db, { stripeSessionId: second.sessionId, paymentIntentId: intent, receiptUrl: null });
+      await markUnusedPaymentRefunded(ctx.db, { stripeSessionId: second.sessionId, paymentIntentId: intent, receiptUrl: null });
     });
     const outcome = await fulfill({ db: raced, gateway, log: (l) => lines.push(l) }, second.sessionId);
 
@@ -165,7 +165,7 @@ describe("fulfill", () => {
     const { gateway, run } = setup();
     expect(await run("cs_test_nope")).toEqual({ kind: "ignored", reason: "unknown_session" });
 
-    gateway.sessions.set("cs_test_foreign", { id: "cs_test_foreign", status: "complete", paid: true, orderId: null, paymentIntentId: "pi_x", paidAt: new Date(), receiptUrl: null, fullyRefunded: false });
+    gateway.sessions.set("cs_test_foreign", { id: "cs_test_foreign", status: "complete", paid: true, orderId: null, paymentIntentId: "pi_x", amountCents: 500, currency: "cad", paidAt: new Date(), receiptUrl: null, fullyRefunded: false });
     expect(await run("cs_test_foreign")).toEqual({ kind: "ignored", reason: "not_ours" });
 
     const { sessionId } = await buy(ctx.db, gateway);
@@ -182,12 +182,14 @@ describe("fulfill", () => {
     expect(await run(session.id)).toEqual({ kind: "order_missing" });
   });
 
-  test("an expired order is not revived by a late payment report", async () => {
+  test("an expired order is not revived by a late payment: the money goes back, once", async () => {
     const { gateway, run } = setup();
     const { sessionId } = await buy(ctx.db, gateway);
     await ctx.db.order.update({ where: { stripeSessionId: sessionId }, data: { status: "expired" } });
     gateway.pay(sessionId);
-    expect(await run(sessionId)).toMatchObject({ kind: "settled", orderStatus: "expired", changed: false });
+    expect(await run(sessionId)).toMatchObject({ kind: "rejected_refunded", reason: "late" });
+    expect(await run(sessionId)).toMatchObject({ kind: "settled", orderStatus: "refunded", changed: false });
+    expect(gateway.refunds.map((r) => r.key)).toEqual([`late-${sessionId}`]);
   });
 
   test("it writes one structured line per run, with no card contents or email", async () => {

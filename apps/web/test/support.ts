@@ -20,7 +20,7 @@ export class FakeGateway implements PaymentGateway {
 
   async createSession(request: CheckoutRequest) {
     const id = `cs_test_fake${++this.n}_${crypto.randomUUID().replaceAll("-", "")}`;
-    this.sessions.set(id, { id, status: "open", paid: false, orderId: request.orderId, paymentIntentId: null, paidAt: new Date(), receiptUrl: null, fullyRefunded: false });
+    this.sessions.set(id, { id, status: "open", paid: false, orderId: request.orderId, paymentIntentId: null, amountCents: request.amountCents, currency: request.currency, paidAt: new Date(), receiptUrl: null, fullyRefunded: false });
     this.created.push(request);
     await this.onCreate(id, request);
     return { id, url: `https://checkout.stripe.test/${id}` };

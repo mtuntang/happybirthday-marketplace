@@ -1,11 +1,11 @@
 // The collage image rules the routes apply, with the database and the bucket passed in. The route
 // files only read the request and turn the result into a response, so `bun test` runs this with a
 // fake bucket.
-import { canReadCardAssets, getOwnedCard, readableCardSpec, reserveUpload, type PrismaClient } from "@hbm/db";
-import { assetPath, checkUpload, newAssetKey, parseAssetKey, parseAssetPath, type AssetKey, type CardSpec } from "@hbm/spec";
+import { canReadCardAssets, getOwnedCard, giveUpAsset, readableCardSpec, reserveUpload, type PrismaClient } from "@hbm/db";
+import { assetPath, checkUpload, collageKeys, newAssetKey, parseAssetKey, parseAssetPath, type AssetKey, type CardSpec } from "@hbm/spec";
 import type { Storage } from "@hbm/storage";
 import type { ApiFailure } from "./api";
-import { collageKeys, collageKeyProblems, type AssetProblem } from "./collage";
+import { collageKeyProblems, type AssetProblem } from "./collage";
 import { downloadItems, saveName, zipName } from "./download";
 
 export type AssetStorage = Pick<Storage, "presignUpload" | "presignRead" | "headAsset" | "deleteAsset">;
@@ -13,6 +13,8 @@ export type Deps = { db: PrismaClient; storage: AssetStorage; now: Date };
 
 /** How long a redirect to an image may be used. The browser follows it at once, so a short life costs nothing. */
 export const READ_REDIRECT_SECONDS = 60;
+/** How long an upload URL may be used, or until the card's edit window ends if that is sooner: the URL writes to the bucket without asking us again. */
+const UPLOAD_SECONDS = 10 * 60;
 
 /** The card, if it is this user's and its edit window is not over. Otherwise the failure to report. */
 async function editableCard({ db, now }: Deps, userId: string, cardId: string) {
@@ -32,13 +34,15 @@ export async function issueUpload(deps: Deps, userId: string, cardId: string, bo
   const found = await editableCard(deps, userId, cardId);
   if (!found.ok) return found;
 
-  const spec = found.card.spec;
+  const { spec, editState } = found.card;
+  const expiresIn = editState.kind === "open" ? Math.min(UPLOAD_SECONDS, Math.floor((editState.until.getTime() - deps.now.getTime()) / 1000)) : UPLOAD_SECONDS;
+  if (expiresIn < 1) return { ok: false, failure: { kind: "closed" } };
   const check = checkUpload({ contentType, bytes, currentCount: spec.reward.kind === "collage" ? spec.reward.items.length : 0 });
   if (!check.ok) return { ok: false, failure: { kind: "upload_refused", reason: check.reason } };
   if (!(await reserveUpload(deps.db, { ownerId: userId, cardId, bytes }))) return { ok: false, failure: { kind: "upload_refused", reason: "quota" } };
 
   const key = newAssetKey(cardId, contentType);
-  const uploadUrl = await deps.storage.presignUpload(key, { contentType, contentLength: bytes });
+  const uploadUrl = await deps.storage.presignUpload(key, { contentType, contentLength: bytes, expiresIn });
   return { ok: true, upload: { key, src: assetPath(key), uploadUrl } };
 }
 
@@ -85,7 +89,7 @@ export async function discardAsset(deps: Deps, userId: string, cardId: string, f
   if (!found.ok) return found;
   const key = parseAssetKey(`cards/${cardId}/${file}`);
   if (key === null) return { ok: false, failure: { kind: "not_found" } };
-  if (collageKeys(found.card.spec).includes(key)) return { ok: false, failure: { kind: "in_use" } };
+  if (!(await giveUpAsset(deps.db, { cardId, key }))) return { ok: false, failure: { kind: "in_use" } };
   await deps.storage.deleteAsset(key);
   return { ok: true };
 }

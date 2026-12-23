@@ -36,6 +36,8 @@ export type Storage = {
 
 export const UPLOAD_URL_SECONDS = 10 * 60;
 export const READ_URL_SECONDS = 5 * 60;
+/** How long one call to the bucket may take, retries included. Presigning makes no call. */
+export const BUCKET_MS = 10_000;
 const DELETE_BATCH = 1000; // S3's DeleteObjects limit
 
 export function createStorage(config: StorageConfig): Storage {
@@ -49,6 +51,7 @@ export function createStorage(config: StorageConfig): Storage {
     responseChecksumValidation: "WHEN_REQUIRED",
   });
   const Bucket = config.bucket;
+  const limit = () => ({ abortSignal: AbortSignal.timeout(BUCKET_MS) });
 
   return {
     presignUpload(key, { contentType, contentLength, expiresIn = UPLOAD_URL_SECONDS }) {
@@ -66,7 +69,7 @@ export function createStorage(config: StorageConfig): Storage {
 
     async headAsset(key) {
       try {
-        const head = await client.send(new HeadObjectCommand({ Bucket, Key: key }));
+        const head = await client.send(new HeadObjectCommand({ Bucket, Key: key }), limit());
         return { bytes: head.ContentLength ?? 0, contentType: head.ContentType ?? "application/octet-stream" };
       } catch (e) {
         if (e instanceof NotFound) return null;
@@ -77,7 +80,7 @@ export function createStorage(config: StorageConfig): Storage {
     async deleteAsset(key) {
       // The type is a brand and not a check, so a cast cannot be told apart from a key. Look at the string.
       if (parseAssetKey(key) === null) throw new Error(`refusing to delete a key that is not an asset key: ${key}`);
-      await client.send(new DeleteObjectCommand({ Bucket, Key: key }));
+      await client.send(new DeleteObjectCommand({ Bucket, Key: key }), limit());
     },
 
     async deleteAssets(prefix) {
@@ -87,10 +90,11 @@ export function createStorage(config: StorageConfig): Storage {
       do {
         const page = await client.send(
           new ListObjectsV2Command({ Bucket, Prefix: prefix, ContinuationToken, MaxKeys: DELETE_BATCH }),
+          limit(),
         );
         const Objects = (page.Contents ?? []).map(({ Key }) => ({ Key }));
         if (Objects.length) {
-          const res = await client.send(new DeleteObjectsCommand({ Bucket, Delete: { Objects, Quiet: true } }));
+          const res = await client.send(new DeleteObjectsCommand({ Bucket, Delete: { Objects, Quiet: true } }), limit());
           if (res.Errors?.length) throw new Error(`delete failed for ${res.Errors.length} objects: ${res.Errors[0].Message}`);
           deleted += Objects.length;
         }

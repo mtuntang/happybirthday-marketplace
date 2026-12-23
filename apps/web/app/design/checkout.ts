@@ -19,6 +19,7 @@ export function checkoutOutcome(status: number, body: unknown): CheckoutOutcome 
   if (status === 409 && data.error === "payment_in_progress") return { kind: "failed", message: "An earlier payment for this card is still being confirmed. Check your cards in a minute." };
   if (status === 401) return { kind: "signed_out" };
   if (status === 404) return { kind: "failed", message: "This card is no longer in your account." };
+  if (status === 429) return { kind: "failed", message: "That is a lot of checkouts in a row. Wait ten minutes, then try again." };
   if (status === 503) return { kind: "failed", message: "Payments are not available right now." };
   return { kind: "failed", message: GENERIC };
 }
