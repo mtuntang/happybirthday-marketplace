@@ -379,7 +379,7 @@ whose `editState` is `closed` opens read-only. If the window closes while the bu
 
 The route handler `apps/web/app/c/[slug]/route.ts` is the only place a card reaches the public. It
 calls `getLiveCard`, which is `null` unless the card has a paid order, so a refund takes the link down
-on the next request. The engine page is `public/play/index.html` with `<base href="/play/">` added at
+on the next request. The engine page is the engine's `index.html` with `<base href=ENGINE_BASE>` added at
 the top of `<head>` and `window.CARD_SPEC` set before `boot.js`. `boot.js` prefers `CARD_SPEC` over
 `?spec=`, so a query string cannot swap the card. `jsonForScript` escapes `<`, `>`, `&`, U+2028 and
 U+2029, which keeps the spec from ending its own `<script>`. Responses are `private, no-store`,
