@@ -64,8 +64,8 @@ function zeroPerformanceOffset() {
 export async function openDeterministic(page: Page, url: string, { seed = SEED, start = START }: Options = {}) {
   await page.addInitScript(seedMathRandom, seed);
   await page.addInitScript(pinAudioSampleRate, AUDIO_SAMPLE_RATE);
-  // Offline-safe: the engine asks Google Fonts for a face the canvas never uses.
-  await page.route((u) => !["127.0.0.1", "localhost"].includes(u.hostname), (route) => route.abort());
+  // The canvas never uses the pixel font, but its arrival resizes the page, and so the canvas, at a random moment.
+  await page.route((u) => !["127.0.0.1", "localhost"].includes(u.hostname) || u.pathname.startsWith("/play/fonts/"), (route) => route.abort());
   await page.clock.install({ time: new Date(start.getTime() - 1000) });
   await page.clock.pauseAt(start);
   await page.addInitScript(zeroPerformanceOffset);

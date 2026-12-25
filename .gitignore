@@ -12,5 +12,8 @@ playwright-report/
 next-env.d.ts
 *.tsbuildinfo
 
+# the engine as production serves it (scripts/build-engine.ts)
+apps/web/public/engine/
+
 # local preview fixtures
 apps/web/public/play/fixtures/_tmp-*.json

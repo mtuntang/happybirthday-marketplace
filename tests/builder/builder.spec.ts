@@ -189,8 +189,8 @@ test("a password, the lock-screen preview and its hint", async ({ page }) => {
 test("the preview loads exactly the picked pack files", async ({ page }) => {
   const loaded: string[] = [];
   page.on("request", (r) => {
-    const m = new URL(r.url()).pathname.match(/\/play\/js\/packs\/([^/]+)\/([^/]+)\.js$/);
-    if (m) loaded.push(`${m[1]}/${m[2]}`);
+    const m = new URL(r.url()).pathname.match(/\/engine\/[^/]+\/js\/packs\/([^/]+)\/([^/]+)\.js$/);
+    if (m && r.frame() !== page.mainFrame()) loaded.push(`${m[1]}/${m[2]}`);
   });
   await openDesign(page);
   const p = defaultPicks();
@@ -206,8 +206,8 @@ for (const kind of KINDS) {
     test.skip(!alt, `the catalog has one active ${kind} pack`);
     const loaded: string[] = [];
     page.on("request", (r) => {
-      const m = new URL(r.url()).pathname.match(/\/play\/js\/packs\/([^/]+)\/([^/]+)\.js$/);
-      if (m) loaded.push(`${m[1]}/${m[2]}`);
+      const m = new URL(r.url()).pathname.match(/\/engine\/[^/]+\/js\/packs\/([^/]+)\/([^/]+)\.js$/);
+      if (m && r.frame() !== page.mainFrame()) loaded.push(`${m[1]}/${m[2]}`);
     });
     await openDesign(page);
     await expect.poll(() => loaded.length).toBe(KINDS.length + 1); // the three packs and the combo's moment

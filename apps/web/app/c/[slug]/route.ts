@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { injectSpec, isSlug, notFoundHtml } from "../../../lib/card-page";
 import { db } from "../../../lib/db";
+import { ENGINE_BASE } from "../../../lib/engine";
 
 // A refund must take a card down at once, and the slug is the card's only secret: nothing may cache
 // the page or index it, and the engine's third-party requests must not receive the URL as `Referer`.
@@ -13,7 +14,7 @@ const HEADERS = {
   "referrer-policy": "no-referrer",
 };
 
-const ENGINE_PAGE = join(process.cwd(), "public/play/index.html");
+const ENGINE_PAGE = join(process.cwd(), "public", ENGINE_BASE, "index.html");
 let cached: Promise<string> | undefined;
 // Cached in production. In `next dev`, read it each time so an engine edit shows up.
 const enginePage = () => (process.env.NODE_ENV === "production" ? (cached ??= readFile(ENGINE_PAGE, "utf8")) : readFile(ENGINE_PAGE, "utf8"));

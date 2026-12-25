@@ -1,6 +1,7 @@
 // What `/c/<slug>` serves: the engine's index.html with the card's spec embedded. Pure string
 // functions, so `bun test` can throw hostile specs at them.
 import type { CardSpec } from "@hbm/spec";
+import { ENGINE_BASE, packScripts, preloadTags } from "./engine";
 
 /** A slug is 22 base62 characters (see `generateSlug` in @hbm/db). Anything else cannot be a card, so it never reaches the database. */
 export const isSlug = (value: string): boolean => /^[0-9A-Za-z]{22}$/.test(value);
@@ -19,15 +20,15 @@ const BOOT = '<script src="js/boot.js"></script>';
 
 /**
  * The engine page for one card. `<base>` goes first in `<head>`, so the engine's relative URLs
- * (`style.css`, `js/*.js`) resolve under `/play/` although the page is served from `/c/<slug>`.
+ * (`js/*.js`, fonts) resolve under `ENGINE_BASE` although the page is served from `/c/<slug>`.
  * `boot.js` prefers `window.CARD_SPEC` over `?spec=`, so the stored card wins.
  * Replacement strings are functions, because a `$&` in the spec would otherwise be expanded.
  */
 export function injectSpec(html: string, spec: CardSpec): string {
   if (!html.includes(HEAD) || !html.includes(BOOT)) throw new Error("public/play/index.html changed: injectSpec needs <head> and the boot.js script tag");
   return html
-    .replace(HEAD, () => `${HEAD}\n  <base href="/play/" />`)
-    .replace(BOOT, () => `<script>window.CARD_SPEC = ${jsonForScript(spec)};</script>\n  ${BOOT}`);
+    .replace(HEAD, () => `${HEAD}\n  <base href="${ENGINE_BASE}" />`)
+    .replace(BOOT, () => `${preloadTags(packScripts(spec))}\n  <script>window.CARD_SPEC = ${jsonForScript(spec)};</script>\n  ${BOOT}`);
 }
 
 /** The page for a slug that is not a live card. It does not say whether the card exists, is unpaid or was refunded. */
@@ -38,8 +39,7 @@ export const notFoundHtml = (): string => `<!DOCTYPE html>
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="robots" content="noindex" />
   <title>Card not found</title>
-  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="/play/style.css" />
+  <link rel="stylesheet" href="${ENGINE_BASE}style.css" />
   <style>
     .nf { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; font-size: 11px; line-height: 1.8; }
     .nf h1 { font-size: clamp(22px, 8vw, 48px); color: var(--cream); text-shadow: 3px 3px 0 var(--ink); }

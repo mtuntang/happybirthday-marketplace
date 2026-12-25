@@ -544,6 +544,17 @@ never paid, the cleanup job below takes them after 90 days. On a paid card they 
 limit: `reserveUpload` charges every presigned URL to the account when it is issued, up to `assetPolicy.accountUploadBytes`
 plus as much again per live card, and an account can ask for 120 an hour.
 
+## How the engine is served
+
+`next dev` serves `public/play` as it is. `bun run build` first runs `scripts/build-engine.ts`, which writes a minified copy to `public/engine/<version>/`, where `<version>` is a hash of its contents. Browsers keep those files for a year, because any change gets a new address.
+
+- `ENGINE_BASE` (`apps/web/lib/engine.ts`) is where the engine lives: `/play/` in dev, `/engine/<version>/` in production.
+- The scripts every card needs are joined into two files, one that runs before the packs and one after. `BUNDLES` lists them. A script added to `boot.js` must be added there too.
+- The card page announces its packs in the HTML, so they download together instead of after `boot.js`.
+- The homepage answers its demo's `hb:ready` from a small inline script, so the demo starts before React does.
+- The page itself is never cached, so a refund still takes a card down at once.
+- An address from an earlier build is answered with the current files and is not kept.
+
 ## Laws
 
 What must hold in every state the app can reach. `apps/web/test/laws.test.ts` pins the moment each one used to break.

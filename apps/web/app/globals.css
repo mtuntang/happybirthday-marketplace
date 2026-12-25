@@ -1,15 +1,5 @@
 /* App styles. The palette, .btn, .sr-only and the page background come from /play/style.css (see layout.tsx). */
 
-/* Pixelify Sans draws a 5 that reads as an S and a 7 that reads as a 1. Digits alone come from
-   Press Start 2P, the display face, scaled down to sit on Pixelify's line. */
-@font-face {
-  font-family: "Pixel Digits";
-  src: url("../node_modules/@fontsource/press-start-2p/files/press-start-2p-latin-400-normal.woff2") format("woff2");
-  unicode-range: U+0030-0039;
-  size-adjust: 64%;
-  font-display: swap;
-}
-
 :root {
   /* Secondary text. The engine's --mauve reads 2.3:1 on the pink page; this keeps its hue at 4.7:1 on every app surface. */
   --ink-soft: #6e4d7a;

@@ -45,11 +45,17 @@ test("/c/<slug> is a 404 while unpaid, serves the stored card once paid, and ign
   expect(await view.evaluate(() => (window as any).HB.spec.recipient.name)).toBe("Zed");
   expect(await view.evaluate(() => (window as any).HB.spec.recipient.age)).toBe(7);
 
-  // The engine's files come from /play/ although the page is /c/<slug> (the <base> tag), and only the three packs the card names load.
   await view.waitForFunction(() => Boolean((window as any).HB?.game));
-  for (const file of ["style.css", "js/boot.js", "js/packs/characters/pup.js", "js/packs/occasions/birthday.js", "js/packs/sceneries/meadow.js", "js/party.js"]) {
-    expect(requested, file).toContain(`/play/${file}`);
-  }
+  const engineFiles = requested.filter((path) => path.startsWith("/engine/")).map((path) => path.replace(/^\/engine\/[0-9a-f]{12}\//, ""));
+  expect(engineFiles.filter((file) => file.endsWith(".js")).sort()).toEqual([
+    "js/after-packs.js",
+    "js/before-packs.js",
+    "js/boot.js",
+    "js/packs/characters/pup.js",
+    "js/packs/moments/birthday-meadow-pup.js",
+    "js/packs/occasions/birthday.js",
+    "js/packs/sceneries/meadow.js",
+  ]);
   expect(requested.filter((p) => p.startsWith("/play/fixtures/"))).toEqual([]); // ?spec= was never fetched
   expect(problems).toEqual([]);
 
