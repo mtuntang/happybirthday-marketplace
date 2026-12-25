@@ -1,5 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
-import { E2E_STRIPE_PORT, E2E_STRIPE_SECRET_KEY, E2E_STRIPE_URL, E2E_WEBHOOK_SECRET, e2eDatabaseUrl } from "./scripts/e2e-env";
+import { E2E_STRIPE_PORT, E2E_STRIPE_URL, e2eAppEnv, e2eDatabaseUrl } from "./scripts/e2e-env";
 
 const PORT = Number(process.env.PORT ?? 4173); // engine: static server, tests/e2e
 const APP_PORT = Number(process.env.APP_PORT ?? 3100); // builder: `next start`, tests/builder
@@ -55,23 +55,7 @@ export default defineConfig({
       url: `http://127.0.0.1:${APP_PORT}/play/`,
       reuseExistingServer: REUSE_SERVER,
       timeout: 180_000,
-      env: {
-        NEXT_TELEMETRY_DISABLED: "1",
-        DATABASE_URL: e2eDatabaseUrl(),
-        BETTER_AUTH_URL: APP_ORIGIN,
-        BETTER_AUTH_SECRET: "e2e-fake-secret-not-for-real-use-0000000000",
-        STRIPE_SECRET_KEY: E2E_STRIPE_SECRET_KEY,
-        STRIPE_WEBHOOK_SECRET: E2E_WEBHOOK_SECRET,
-        STRIPE_API_BASE: E2E_STRIPE_URL,
-        RESEND_API_KEY: "re_e2e_fake",
-        EMAIL_FROM: "Pixel Party <e2e@example.test>",
-        EMAIL_API_BASE: E2E_STRIPE_URL, // the same fake keeps the emails
-        // Each test sends its own x-forwarded-for to get its own rate-limit bucket (tests/builder/accounts.ts).
-        // Production leaves this unset, so no header is trusted.
-        TRUSTED_IP_HEADER: "x-forwarded-for",
-        // The specs say where a visitor is with this header (tests/builder/checkout.spec.ts). Production names its host's header.
-        COUNTRY_HEADER: "x-test-country",
-      },
+      env: e2eAppEnv(APP_ORIGIN),
     },
   ],
 });

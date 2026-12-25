@@ -109,7 +109,7 @@ describe("retrieveSession", () => {
   test("an open session is unpaid", async () => {
     const req = request();
     const { id } = await gateway().createSession(req);
-    expect(await gateway().retrieveSession(id)).toEqual({ id, status: "open", paid: false, orderId: req.orderId, paymentIntentId: null, paidAt: expect.any(Date), receiptUrl: null, fullyRefunded: false });
+    expect(await gateway().retrieveSession(id)).toEqual({ id, status: "open", paid: false, orderId: req.orderId, paymentIntentId: null, amountCents: req.amountCents, currency: req.currency, paidAt: expect.any(Date), receiptUrl: null, fullyRefunded: false });
   });
 
   test("a paid session carries the payment intent, the receipt and the charge's own time", async () => {

@@ -74,15 +74,15 @@ export async function markOrderRefunded(db: Db, stripeSessionId: string): Promis
 }
 
 /**
- * A payment for a card that was already live, refunded in full. The order never became paid, so it
- * goes from `pending` straight to `refunded` and keeps no dates: it never opened an edit window.
+ * A payment that could not buy its card, refunded in full: the card was already live, the order had expired, or the
+ * amount was wrong. The order never became paid, so it keeps no dates: it never opened an edit window.
  */
-export async function markOrderDuplicateRefunded(
+export async function markUnusedPaymentRefunded(
   db: Db,
   input: { stripeSessionId: string; paymentIntentId: string; receiptUrl: string | null },
 ): Promise<Changed> {
   const { count } = await db.order.updateMany({
-    where: { stripeSessionId: input.stripeSessionId, status: "pending" },
+    where: { stripeSessionId: input.stripeSessionId, status: { in: ["pending", "expired"] } },
     data: { status: "refunded", paymentIntentId: input.paymentIntentId, receiptUrl: input.receiptUrl },
   });
   return { changed: count === 1 };
@@ -97,9 +97,9 @@ export async function markOrderExpired(db: Db, stripeSessionId: string): Promise
   return { changed: count === 1 };
 }
 
-export type OrderRef = { id: string; cardId: string; userId: string; stripeSessionId: string; status: Prisma.OrderGetPayload<object>["status"] };
+export type OrderRef = Pick<Prisma.OrderGetPayload<object>, "id" | "cardId" | "userId" | "stripeSessionId" | "status" | "amountCents" | "currency">;
 
-const ref = { id: true, cardId: true, userId: true, stripeSessionId: true, status: true } as const;
+const ref = { id: true, cardId: true, userId: true, stripeSessionId: true, status: true, amountCents: true, currency: true } as const;
 
 export const findOrderBySession = (db: Db, stripeSessionId: string): Promise<OrderRef | null> =>
   db.order.findUnique({ where: { stripeSessionId }, select: ref });

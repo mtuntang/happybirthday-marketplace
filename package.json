@@ -22,12 +22,15 @@
     "test:db": "bun test packages/db",
     "storage:up": "docker compose up -d --wait minio minio-init",
     "test:storage": "bun test packages/storage",
+    "check:payments": "bun --env-file=.env scripts/check-payments.ts",
+    "clean:photos": "bun --env-file=.env scripts/clean-photos.ts",
     "db:migrate:dev": "bun --env-file=.env run --filter @hbm/db migrate:dev"
   },
   "devDependencies": {
     "@playwright/test": "1.65.2",
     "@types/bun": "^1.4.5",
     "@types/pngjs": "6.0.5",
+    "fast-check": "^5.0.1",
     "pngjs": "7.0.0",
     "stripe": "23.3.0",
     "typescript": "^7.0.2"

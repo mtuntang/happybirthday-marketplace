@@ -15,6 +15,7 @@ export function outcomeOf(status: number): SaveOutcome {
   if (status === 409) return { kind: "closed" };
   if (status === 401) return { kind: "signed_out" };
   if (status === 404) return { kind: "failed", message: "This card is no longer in your account." };
+  if (status === 429) return { kind: "failed", message: "You have made a lot of cards in the last hour. Try again a little later." };
   if (status === 422) return { kind: "failed", message: "The card has a field the server rejected." };
   return NETWORK_FAILURE;
 }

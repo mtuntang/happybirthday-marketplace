@@ -31,8 +31,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           {cards.map((card) => (
             <li key={card.id} className="card-row" data-state={card.editState.kind} data-just-paid={paid === card.id && isLive(card.editState) ? "" : undefined}>
               <div className="card-main">
-                <strong className="card-name">{card.spec.recipient.name || "(no name)"}</strong>
-                <span className="card-occasion">{occasionName(card.spec.occasion)}</span>
+                <strong className="card-name">{card.spec ? card.spec.recipient.name || "(no name)" : "This card can't be shown right now"}</strong>
+                {card.spec && <span className="card-occasion">{occasionName(card.spec.occasion)}</span>}
                 <span className="card-state">
                   {stateLabel(card.editState)}
                   {card.editState.kind === "open" && <> <LocalTime iso={card.editState.until.toISOString()} time /></>}
@@ -65,9 +65,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 </ul>
               )}
               <div className="card-actions">
-                <Link href={`/design?card=${encodeURIComponent(card.id)}`} className="btn">
-                  Edit
-                </Link>
+                {card.spec && (
+                  <Link href={`/design?card=${encodeURIComponent(card.id)}`} className="btn">
+                    Edit
+                  </Link>
+                )}
                 {isLive(card.editState) && (
                   <>
                     <a href={`/c/${card.slug}`} className="card-link">

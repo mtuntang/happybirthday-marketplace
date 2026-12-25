@@ -26,6 +26,8 @@ export type ApiFailure =
   | { kind: "payments_unavailable" }
   /** `checkUpload` or the account's allowance refused the file. `reason` says why, so the builder can tell the buyer. */
   | { kind: "upload_refused"; reason: UploadRefusal }
+  /** Too many of these from one account or visitor (`lib/limits.ts`). */
+  | { kind: "rate_limited"; retryAfterSeconds: number }
   /** The saved card still shows this image, so deleting it would break the card. */
   | { kind: "in_use" };
 
@@ -43,6 +45,7 @@ const STATUS: Record<ApiFailure["kind"], number> = {
   payment_in_progress: 409,
   payments_unavailable: 503,
   upload_refused: 422,
+  rate_limited: 429,
   in_use: 409,
 };
 
@@ -52,7 +55,7 @@ export function failureResponse(failure: ApiFailure): Response {
     failure.kind === "closed"
       ? { error: "closed", reason: "closed" }
       : { error: failure.kind, ...("issues" in failure ? { issues: failure.issues } : {}), ...("link" in failure ? { link: failure.link } : {}), ...("reason" in failure ? { reason: failure.reason } : {}) };
-  return Response.json(body, { status: STATUS[failure.kind] });
+  return Response.json(body, { status: STATUS[failure.kind], headers: failure.kind === "rate_limited" ? { "retry-after": String(failure.retryAfterSeconds) } : undefined });
 }
 
 /** `EditState` as JSON: a `Date` becomes an ISO string. The builder and the dashboard read this shape. */

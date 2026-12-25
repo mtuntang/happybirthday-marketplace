@@ -1,4 +1,4 @@
-import { findOrderBySession, markOrderDuplicateRefunded, markOrderPaid, markOrderRefunded, type Db } from "@hbm/db";
+import { findOrderBySession, markOrderPaid, markOrderRefunded, markUnusedPaymentRefunded, type Db } from "@hbm/db";
 import type { OrderStatus } from "@hbm/spec";
 import type { PaymentGateway } from "./gateway";
 import { logEvent, type Logger } from "./log";
@@ -13,7 +13,9 @@ export type FulfillOutcome =
   /** Paid. `changed` is true for the one call that made the order paid. */
   | { kind: "settled"; cardId: string; orderStatus: OrderStatus; changed: boolean }
   /** Paid for a card that another payment already made live. This payment was refunded. */
-  | { kind: "duplicate_refunded"; cardId: string };
+  | { kind: "duplicate_refunded"; cardId: string }
+  /** Paid, but the order had expired (`late`) or the amount was not the order's (`amount`). This payment was refunded and the card is not live. */
+  | { kind: "rejected_refunded"; cardId: string; reason: "late" | "amount" };
 
 export type FulfillDeps = { db: Db; gateway: PaymentGateway; log?: Logger };
 
@@ -31,7 +33,7 @@ export async function fulfill(deps: FulfillDeps, sessionId: string): Promise<Ful
 }
 
 const detail = (o: FulfillOutcome) =>
-  o.kind === "settled" ? { changed: o.changed, orderStatus: o.orderStatus } : o.kind === "ignored" ? { reason: o.reason } : o.kind === "unpaid" ? { orderStatus: o.orderStatus, sessionStatus: o.sessionStatus } : {};
+  o.kind === "settled" ? { changed: o.changed, orderStatus: o.orderStatus } : o.kind === "ignored" || o.kind === "rejected_refunded" ? { reason: o.reason } : o.kind === "unpaid" ? { orderStatus: o.orderStatus, sessionStatus: o.sessionStatus } : {};
 
 async function settle({ db, gateway }: FulfillDeps, sessionId: string): Promise<FulfillOutcome> {
   const session = await gateway.retrieveSession(sessionId);
@@ -44,27 +46,39 @@ async function settle({ db, gateway }: FulfillDeps, sessionId: string): Promise<
 
   if (!session.paid) return { kind: "unpaid", cardId, orderStatus: order.status, sessionStatus: session.status };
 
+  /** The payment cannot buy the card, so it goes back. The key makes every run of this ask for the same one refund. */
+  const giveBack = async (why: "duplicate" | "late" | "amount") => {
+    if (!session.paymentIntentId) throw new Error(`paid session ${sessionId} has no payment intent to refund`);
+    await gateway.refundPayment(session.paymentIntentId, `${why}-${sessionId}`);
+    await markUnusedPaymentRefunded(db, { stripeSessionId: sessionId, paymentIntentId: session.paymentIntentId, receiptUrl: session.receiptUrl });
+  };
+
+  const rightAmount = session.amountCents === order.amountCents && session.currency === order.currency;
+  if (!rightAmount && (order.status === "pending" || order.status === "expired")) {
+    await giveBack("amount");
+    return { kind: "rejected_refunded", cardId, reason: "amount" };
+  }
+
   const paid = await markOrderPaid(db, {
     stripeSessionId: sessionId,
     paidAt: session.paidAt,
     receiptUrl: session.receiptUrl,
     paymentIntentId: session.paymentIntentId,
   });
-
-  if (paid.changed) {
-    // A `charge.refunded` event can arrive before the completion that this call handles. The refund
-    // has nothing to act on then, so apply it now.
-    if (session.fullyRefunded) await markOrderRefunded(db, sessionId);
-    return { kind: "settled", cardId, orderStatus: session.fullyRefunded ? "refunded" : "paid", changed: true };
-  }
-
-  if (paid.reason === "double_payment") {
-    if (!session.paymentIntentId) throw new Error(`paid session ${sessionId} has no payment intent to refund`);
-    await gateway.refundPayment(session.paymentIntentId, `duplicate-${sessionId}`);
-    await markOrderDuplicateRefunded(db, { stripeSessionId: sessionId, paymentIntentId: session.paymentIntentId, receiptUrl: session.receiptUrl });
+  if (!paid.changed && paid.reason === "double_payment") {
+    await giveBack("duplicate");
     return { kind: "duplicate_refunded", cardId };
   }
 
-  const current = await findOrderBySession(db, sessionId); // another call may have moved it since the read above
-  return { kind: "settled", cardId, orderStatus: current?.status ?? order.status, changed: false };
+  const status = paid.changed ? "paid" : ((await findOrderBySession(db, sessionId))?.status ?? order.status); // another call may have moved it since the read above
+  if (status === "expired") {
+    await giveBack("late");
+    return { kind: "rejected_refunded", cardId, reason: "late" };
+  }
+
+  // `charge.refunded` finds its order by the payment intent, which `markOrderPaid` has only just stored. A refund before
+  // that moment was announced to nobody, so ask Stripe once more. One after it finds the order.
+  const refunded = status === "paid" && (session.fullyRefunded || (paid.changed && (await gateway.retrieveSession(sessionId))?.fullyRefunded === true));
+  if (refunded) await markOrderRefunded(db, sessionId);
+  return { kind: "settled", cardId, orderStatus: refunded ? "refunded" : status, changed: paid.changed };
 }

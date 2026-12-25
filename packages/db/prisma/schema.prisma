@@ -87,6 +87,13 @@ model RateLimit {
   @@map("rateLimit")
 }
 
+/// Our own rate limits (`takeTurn`): how many times `key` was used since `windowStart` (ms since 1970).
+model Throttle {
+  key         String @id
+  windowStart BigInt
+  count       Int
+}
+
 /// There is no status column. A card is live when it has a paid Order.
 model Card {
   id          String   @id @default(uuid())
@@ -97,6 +104,8 @@ model Card {
   specVersion Int
   /// KB of uploads issued for this card, ever. `reserveUpload` adds to it. It never goes down, because an issued URL can be used again after a delete.
   uploadedKb  Int      @default(0)
+  /// Asset keys whose object was deleted or is about to be. `saveSpec` refuses them, so a save that checked the bucket a moment earlier cannot bring one back.
+  discardedKeys String[] @default([])
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   orders      Order[]
@@ -113,7 +122,8 @@ enum OrderStatus {
 
 /// Migration 0001 adds two things Prisma cannot express: a partial unique index
 /// that allows one `paid` order per card, and a check that a paid order has
-/// `paidAt` and `editableUntil`.
+/// `paidAt` and `editableUntil`. A later one adds a trigger that lets a status only move forward:
+/// pending to anything, and paid or expired to refunded.
 model Order {
   id              String      @id @default(uuid())
   cardId          String

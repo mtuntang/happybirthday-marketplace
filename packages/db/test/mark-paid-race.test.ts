@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { createDraft, createPendingOrder, markOrderDuplicateRefunded, markOrderPaid, markOrderRefunded } from "../src";
+import { createDraft, createPendingOrder, markUnusedPaymentRefunded, markOrderPaid, markOrderRefunded } from "../src";
 import type { Db } from "../src";
 import { demoSpec, makeUser, useTestDb, withOrderUpdateRace } from "./helpers";
 
@@ -27,7 +27,7 @@ async function doublePaid() {
 }
 
 const refundAsSibling = (stripeSessionId: string) => async () => {
-  await markOrderDuplicateRefunded(ctx.db, { stripeSessionId, paymentIntentId: `pi_${stripeSessionId}`, receiptUrl: null });
+  await markUnusedPaymentRefunded(ctx.db, { stripeSessionId, paymentIntentId: `pi_${stripeSessionId}`, receiptUrl: null });
 };
 
 describe("markOrderPaid when the card already has a paid order", () => {

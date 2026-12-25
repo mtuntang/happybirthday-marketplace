@@ -421,16 +421,21 @@ If two pending orders exist for one card and both get paid, the partial unique
 index makes the second `markOrderPaid` return `{changed: false, reason: "double_payment"}`.
 `fulfill` then refunds that payment intent (idempotency key `duplicate-<sessionId>`, so a retry
 gets the same refund) and moves the order from `pending` to `refunded`
-(`markOrderDuplicateRefunded`). Checkout makes this rare by expiring the buyer's earlier
+(`markUnusedPaymentRefunded`). Checkout makes this rare by expiring the buyer's earlier
 sessions first, but two requests at once can still get past it, so the refund is the backstop.
 `createPendingOrder` refuses a card the buyer does not own (`not_owner`, also for a missing card).
 
+A payment that lands on an expired order, or whose amount or currency is not the order's, goes back the same way
+(keys `late-<sessionId>` and `amount-<sessionId>`), and the success page says so, whichever of it and the webhook came first.
+
 `Order.paymentIntentId` (unique) is saved when the payment lands, so `charge.refunded` can find its
-order. A partial refund leaves the card live. Only a full refund takes it down.
+order. A refund made before that moment finds no order, so `fulfill` asks Stripe once more right after it marks
+an order paid. A partial refund leaves the card live. Only a full refund takes it down. During a dispute the card
+stays live, and `charge.dispute.closed` with status `lost` takes it down.
 
 The webhook handles `checkout.session.completed`, `checkout.session.async_payment_succeeded`,
 `checkout.session.async_payment_failed` (which expires the order, so the buyer can try again),
-`checkout.session.expired` and `charge.refunded`, and answers 200 for any other event. It verifies the
+`checkout.session.expired`, `charge.refunded` and `charge.dispute.closed`, and answers 200 for any other event. It verifies the
 signature on the raw body with the SDK's async verifier (the sync one throws under Web Crypto
 runtimes such as Bun). It answers 2xx only after the database write, so any failure is retried by Stripe.
 Request bodies are capped before parsing: 64 KB for our own API, 1 MB for the webhook.
@@ -499,7 +504,8 @@ The rules live in `apps/web/lib/uploads.ts`, which takes the database and the bu
   (a paid order, open to anyone with the path, as `/c/<slug>` is) or the requester owns it. Every other case
   is the same 404, and a refund closes the images with the card. The redirect is `private, no-store`.
 - **Deleting.** `DELETE` refuses a photo the saved card still shows (`in_use`), so a live card never has a
-  hole. The builder therefore queues a removed photo and deletes it after the first save that no longer
+  hole. It first writes the key to `Card.discardedKeys` under the lock that `saveSpec` also takes, and `saveSpec` refuses
+  those keys, so a save in another tab cannot bring the photo back. The builder therefore queues a removed photo and deletes it after the first save that no longer
   shows it (`useAssetCleanup`).
 - **In the browser.** `app/design/images.ts` redraws JPEG, PNG and WebP on a canvas at 1600 px at most (JPEG
   at quality 0.85), which drops EXIF, and keeps a GIF of 5 MB or less byte for byte. Larger GIFs, SVG and
@@ -533,11 +539,62 @@ The rules live in `apps/web/lib/uploads.ts`, which takes the database and the bu
   The pets hold their spots meanwhile (`HB.game.pose()`), and the party's one jump back to its start is under a camera flash.
   "Save print" draws the set on screen at about 2,048 px wide as a PNG in the browser, a clip as the frame on screen. Nothing is stored.
 
-Known leaks, left for a cleanup job: a photo uploaded and then never saved (tab closed, or the card is
-saved as a letter and never reopened), a photo queued for deletion when the tab closes, and the photos of
-a card that is deleted (there is no card delete yet). They cannot grow without
+Some uploads are never shown: the tab closed before the save, or before a removed photo was deleted. On a card that was
+never paid, the cleanup job below takes them after 90 days. On a paid card they stay. They cannot grow without
 limit: `reserveUpload` charges every presigned URL to the account when it is issued, up to `assetPolicy.accountUploadBytes`
-plus as much again per live card. Accounts themselves are free, so sign-up's rate limit is what bounds many accounts.
+plus as much again per live card, and an account can ask for 120 an hour.
+
+## Laws
+
+What must hold in every state the app can reach. `apps/web/test/laws.test.ts` pins the moment each one used to break.
+
+| Id | Law | Held by |
+| --- | --- | --- |
+| M1 | A payment ends as one live card or a full refund | `fulfill` |
+| M2 | At most one paid order per card | index `Order_cardId_paid_key` |
+| M3 | The server sets the price, and the amount paid is the order's | `priceFor`, `fulfill` |
+| M4 | Only Stripe can confirm a payment | webhook signature, `fulfill` asks Stripe |
+| M5 | A full refund takes the card down | `fulfill`, webhook |
+| S1 | An order never moves backwards | trigger `Order_status_moves_forward` |
+| S2 | A paid card is frozen when its edit window ends | `saveSpec`, and an upload URL never outlives the window |
+| S3 | A link never changes, and one unreadable card harms only itself | `listCards` |
+| S4 | A saved card never points at a missing photo | `saveSpec` and `giveUpAsset`, under one lock |
+| P1 | Only its owner can see or edit an unpaid card | ownership checks |
+| P2 | Photos are private unless the card is live | `assetReadUrl`. A read URL already issued lasts 60 s more |
+| P3 | A sender's text never runs as code | `jsonForScript` |
+| P4 | No email, name or card text in the logs | `LogFields`, checked by `tests/builder/outages.spec.ts` |
+| P5 | Upload allowances hold under simultaneous requests | `reserveUpload` |
+
+The password lock is not on the list: it is checked in the browser, so it is a game and not a secret.
+
+How they are checked, beyond single cases:
+
+- `payment-orders.test.ts` runs the real code and database through every order of the calls that two concurrent events
+  make, for six pairs of events, and with a crash before any one call. It covers two payments on one card, no more.
+- `random-lives.test.ts` plays random users and checks the laws after every step. It can find a violation and cannot prove there is none.
+- `outages.spec.ts` runs the built app while Stripe, storage or email hangs.
+- `LAWS_RUNS=10000` and `LAWS_FULL=1` make the first two run longer than CI does.
+
+## Limits and timeouts
+
+`lib/limits.ts` holds the limits: per account 30 new cards an hour, 10 checkouts in 10 minutes and 120 uploads an hour,
+and per visitor 10 "Download all" an hour (by hashed IP when `TRUSTED_IP_HEADER` is set, else per card). Counts are
+in the `Throttle` table, so all servers share them. Over the limit is a 429 with `Retry-After`.
+
+A Stripe call is given up on after 8 s and tried once more, a database query after 5 s, a bucket call and an email after 10 s.
+
+When the database restarts, requests fail for up to 15 s after it is back, because Prisma does not check a connection it used
+in the last 15 s. It then recovers by itself. Stripe repeats any webhook that failed meanwhile. Do not shorten this by calling
+`$disconnect` on an error: two requests doing that at once can leave the client unusable until the server restarts.
+
+## Scheduled jobs
+
+Nothing schedules these yet. The host should run both once a day.
+
+- `bun run check:payments` compares the last 3 days of Stripe sessions with the orders. It only reads. It exits 1 and prints a
+  line per mismatch, so the scheduler must alert on a failure.
+- `bun run clean:photos --delete` deletes the photos of cards that were never paid, have no open or refunded order, and that nobody
+  touched for 90 days. The card stays, with the starter letter in place of its photos. Without `--delete` it only lists them.
 
 ## Build stages
 

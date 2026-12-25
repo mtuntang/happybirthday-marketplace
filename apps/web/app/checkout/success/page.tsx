@@ -32,7 +32,15 @@ export default async function CheckoutSuccess({ searchParams }: { searchParams: 
   } catch {
     // Stripe or the database is briefly unreachable. The webhook still settles the order, so wait and ask again.
   }
-  if (outcome?.kind === "settled" && outcome.orderStatus !== "expired") redirect(`/dashboard?paid=${encodeURIComponent(outcome.cardId)}`);
+  // Said by the outcome and not only by this call's own refund: the webhook has usually made it before the buyer is back.
+  if (outcome?.kind === "rejected_refunded" || (outcome?.kind === "settled" && outcome.orderStatus === "refunded")) {
+    return (
+      <Message title="This payment was refunded">
+        Your money is on its way back. <Link href="/dashboard">My cards</Link> shows whether your card is live. If it is not, open it from there to try again.
+      </Message>
+    );
+  }
+  if (outcome?.kind === "settled") redirect(`/dashboard?paid=${encodeURIComponent(outcome.cardId)}`);
   if (outcome?.kind === "duplicate_refunded") redirect(`/dashboard?paid=${encodeURIComponent(outcome.cardId)}`);
 
   if (outcome?.kind === "ignored") {
@@ -42,10 +50,10 @@ export default async function CheckoutSuccess({ searchParams }: { searchParams: 
       </Message>
     );
   }
-  if (outcome?.kind === "settled" || (outcome?.kind === "unpaid" && (outcome.sessionStatus === "expired" || outcome.orderStatus === "expired"))) {
+  if (outcome?.kind === "unpaid" && (outcome.sessionStatus === "expired" || outcome.orderStatus === "expired")) {
     return (
       <Message title="This checkout expired">
-        Nothing was charged. <Link href={outcome.cardId ? `/design?card=${encodeURIComponent(outcome.cardId)}` : "/design"}>Go back to your card</Link> to start again.
+        Nothing was charged. <Link href={`/design?card=${encodeURIComponent(outcome.cardId)}`}>Go back to your card</Link> to start again.
       </Message>
     );
   }

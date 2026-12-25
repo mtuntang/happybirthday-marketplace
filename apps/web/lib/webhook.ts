@@ -71,6 +71,16 @@ async function handle(event: Stripe.Event, { db, gateway, log }: WebhookDeps): P
       const { changed } = await markOrderRefunded(db, order.stripeSessionId);
       return { orderId: order.id, outcome: changed ? "refunded" : "unchanged" };
     }
+    case "charge.dispute.closed": {
+      // While a dispute is open the card stays up. Losing it returns the money to the buyer, so it ends like a full refund.
+      const dispute = event.data.object;
+      if (dispute.status !== "lost") return { outcome: "dispute_not_lost" };
+      const intentId = typeof dispute.payment_intent === "string" ? dispute.payment_intent : dispute.payment_intent?.id;
+      const order = intentId ? await findOrderByPaymentIntent(db, intentId) : null;
+      if (!order) return { outcome: "unknown_payment_intent" };
+      const { changed } = await markOrderRefunded(db, order.stripeSessionId);
+      return { orderId: order.id, outcome: changed ? "dispute_lost" : "unchanged" };
+    }
     default:
       return { outcome: "ignored_event" };
   }

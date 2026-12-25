@@ -12,6 +12,9 @@ export type SessionFacts = {
   /** `metadata.orderId`, set by `createSession`. Null for a session this app did not make. */
   orderId: string | null;
   paymentIntentId: string | null;
+  /** What the buyer was asked to pay in all, and in what currency (lower case). */
+  amountCents: number | null;
+  currency: string | null;
   /** When Stripe took the money (the charge's time), never the time we asked. */
   paidAt: Date;
   receiptUrl: string | null;
