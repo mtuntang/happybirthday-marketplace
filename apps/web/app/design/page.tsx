@@ -6,22 +6,36 @@ import { notFound, redirect } from "next/navigation";
 import { toEditStateDTO } from "../../lib/api";
 import { countryFromHeaders } from "../../lib/country";
 import { db } from "../../lib/db";
+import { scriptsFor } from "../../lib/engine";
 import { currentUser } from "../../lib/session";
 import { Builder, type BuilderCard } from "./Builder";
-import type { Draft } from "./draft";
+import { defaultPicks, type Draft, type Picks } from "./draft";
 
 export const metadata: Metadata = { title: "Design your card" };
+
+const FetchEngineEarly = ({ picks }: { picks: Picks }) => scriptsFor(picks).map((src) => <link key={src} rel="prefetch" as="script" href={src} />);
 
 export default async function DesignPage({ searchParams }: { searchParams: Promise<{ card?: string | string[] }> }) {
   const user = await currentUser();
   const price = priceFor(countryFromHeaders(await headers(), process.env));
   const id = (await searchParams).card;
-  if (typeof id !== "string") return <Builder signedIn={user !== null} card={null} price={price} />;
+  if (typeof id !== "string")
+    return (
+      <>
+        <FetchEngineEarly picks={defaultPicks()} />
+        <Builder signedIn={user !== null} card={null} price={price} />
+      </>
+    );
 
   // /design?card=<id> opens a saved card. Only its owner can, and everyone else sees the same 404 as for a missing id.
   if (!user) redirect(`/sign-in?next=${encodeURIComponent(`/design?card=${id}`)}`);
   const owned = await getOwnedCard(db, user.id, id);
   if (!owned) notFound();
   const card: BuilderCard = { id: owned.id, spec: owned.spec as Draft, editState: toEditStateDTO(owned.editState) };
-  return <Builder signedIn card={card} price={price} />;
+  return (
+    <>
+      <FetchEngineEarly picks={card.spec} />
+      <Builder signedIn card={card} price={price} />
+    </>
+  );
 }

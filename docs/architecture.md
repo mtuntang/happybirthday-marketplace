@@ -379,7 +379,7 @@ whose `editState` is `closed` opens read-only. If the window closes while the bu
 
 The route handler `apps/web/app/c/[slug]/route.ts` is the only place a card reaches the public. It
 calls `getLiveCard`, which is `null` unless the card has a paid order, so a refund takes the link down
-on the next request. The engine page is `public/play/index.html` with `<base href="/play/">` added at
+on the next request. The engine page is the engine's `index.html` with `<base href=ENGINE_BASE>` added at
 the top of `<head>` and `window.CARD_SPEC` set before `boot.js`. `boot.js` prefers `CARD_SPEC` over
 `?spec=`, so a query string cannot swap the card. `jsonForScript` escapes `<`, `>`, `&`, U+2028 and
 U+2029, which keeps the spec from ending its own `<script>`. Responses are `private, no-store`,
@@ -543,6 +543,17 @@ Some uploads are never shown: the tab closed before the save, or before a remove
 never paid, the cleanup job below takes them after 90 days. On a paid card they stay. They cannot grow without
 limit: `reserveUpload` charges every presigned URL to the account when it is issued, up to `assetPolicy.accountUploadBytes`
 plus as much again per live card, and an account can ask for 120 an hour.
+
+## How the engine is served
+
+`next dev` serves `public/play` as it is. `bun run build` first runs `scripts/build-engine.ts`, which writes a minified copy to `public/engine/<version>/`, where `<version>` is a hash of its contents. Browsers keep those files for a year, because any change gets a new address.
+
+- `ENGINE_BASE` (`apps/web/lib/engine.ts`) is where the engine lives: `/play/` in dev, `/engine/<version>/` in production.
+- The scripts every card needs are joined into two files, one that runs before the packs and one after. `BUNDLES` lists them. A script added to `boot.js` must be added there too.
+- The card page announces its packs in the HTML, so they download together instead of after `boot.js`.
+- The homepage answers its demo's `hb:ready` from a small inline script, so the demo starts before React does.
+- The page itself is never cached, so a refund still takes a card down at once.
+- An address from an earlier build is answered with the current files and is not kept.
 
 ## Laws
 

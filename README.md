@@ -116,14 +116,14 @@ change a card, and anyone else gets a 404, the same as for an id that does not e
 ## Serving a paid card
 
 `/c/<slug>` is a route handler (`apps/web/app/c/[slug]/route.ts`), not a static file. It looks the
-slug up with `getLiveCard`, then returns `public/play/index.html` with two changes: a
-`<base href="/play/">` at the top of `<head>`, so the engine's relative URLs still resolve, and a
-`<script>window.CARD_SPEC = ...</script>` before `boot.js`. The spec is JSON-escaped (`<`, `>`, `&`
+slug up with `getLiveCard`, then returns the engine's `index.html` with three changes: a
+`<base>` at the top of `<head>`, so the engine's relative URLs still resolve, a preload for each of the
+card's packs, and a `<script>window.CARD_SPEC = ...</script>` before `boot.js`. The spec is JSON-escaped (`<`, `>`, `&`
 and the two Unicode line separators become `\u` escapes), so no field can close the script tag. A card
 with no paid order, a refunded one, and a slug that is not 22 base62 characters all get the same 404
 page. Every response sends `Cache-Control: private, no-store` (a refund takes effect on the next
-request), `X-Robots-Tag: noindex` and `Referrer-Policy: no-referrer` (the slug is the secret, so the
-engine's font request must not carry it).
+request), `X-Robots-Tag: noindex` and `Referrer-Policy: no-referrer` (the slug is the secret, so no
+request may carry it).
 
 ## Payment
 

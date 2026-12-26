@@ -25,10 +25,12 @@ window.HB = window.HB || {};
 
   // Each file needs the ones before it. Only the three packs the spec names load, plus the combo's moment if it has one.
   const OPTIONAL = (name) => name.startsWith("packs/moments/");
+  const BEFORE_PACKS = HB.bundled ? ["before-packs"] : ["sprites", "font"];
+  const AFTER_PACKS = HB.bundled ? ["after-packs"] : ["packs", "audio", "lock", "print", "ui", "party"];
   function scripts(spec) {
     const packs = Object.entries(PACK_DIRS).map(([kind, dir]) => `packs/${dir}/${spec[kind]}`);
     const moment = `packs/moments/${spec.occasion}-${spec.scenery}-${spec.character}`;
-    return ["sprites", "font", ...packs, moment, "packs", "audio", "lock", "print", "ui", "party"];
+    return [...BEFORE_PACKS, ...packs, moment, ...AFTER_PACKS];
   }
 
   function start(spec) {
@@ -55,7 +57,7 @@ window.HB = window.HB || {};
     start(window.CARD_SPEC);
   } else if (params.has("spec")) {
     const spec = params.get("spec");
-    if (/^fixtures\/[\w-]+\.json$/.test(spec)) loadJson(spec).then(start, fail);
+    if (/^fixtures\/[\w-]+\.json$/.test(spec)) loadJson(`/play/${spec}`).then(start, fail);
     else fail(new Error("?spec= only takes fixtures/<name>.json"));
   } else if (params.has("preview") && window.parent !== window) {
     window.addEventListener("message", function onSpec(e) {
@@ -68,6 +70,6 @@ window.HB = window.HB || {};
     // the engine has no teardown, so the parent reloads the iframe per spec
     window.parent.postMessage({ type: "hb:ready" }, location.origin);
   } else {
-    loadJson("fixtures/demo.json").then(start, fail);
+    loadJson("/play/fixtures/demo.json").then(start, fail);
   }
 })(window.HB);

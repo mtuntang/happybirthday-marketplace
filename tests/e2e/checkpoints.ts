@@ -41,8 +41,8 @@ export const goldenName = (v: Variant, vp: ViewportName, step: Step) => `${v.nam
 /**
  * party.js sizes the canvas from the height of `.stage-frame`, which is what is
  * left of the window after the header, toolbar and hint. Their heights depend
- * on the host's fallback fonts (the page asks Google for a pixel font the tests
- * block), so the same page makes a taller canvas on one OS than another. Pin the
+ * on the host's fallback fonts (the tests block
+ * the pixel font), so the same page makes a taller canvas on one OS than another. Pin the
  * frame so the canvas size depends on the viewport alone.
  */
 function pinStageFrame() {

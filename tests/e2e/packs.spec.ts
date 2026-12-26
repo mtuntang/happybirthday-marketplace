@@ -36,12 +36,12 @@ async function openCombo(page: Page, combo: Combo, recipient?: { name: string; a
   await openCard(page, "fixtures/inline.json");
 }
 
-/** Everything that went wrong on the page, except the Google Font the tests block on purpose. */
+/** Everything that went wrong on the page, except the pixel font the tests block on purpose. */
 function watchErrors(page: Page) {
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
   page.on("console", (m) => {
-    if (m.type() === "error" && !/fonts\.g|packs\/moments\//.test(m.location().url)) errors.push(`console: ${m.text()}`);
+    if (m.type() === "error" && !/\/fonts\/|packs\/moments\//.test(m.location().url)) errors.push(`console: ${m.text()}`);
   });
   return errors;
 }
