@@ -65,6 +65,23 @@ describe("the schema derives from the catalog", () => {
   });
 });
 
+describe("cards already sent keep opening", () => {
+  const SHIPPED: Record<PackKind, string[]> = {
+    occasion: ["birthday", "christmas", "anniversary"],
+    scenery: ["meadow", "snowy-night", "beach-sunset"],
+    character: ["pup", "cat", "bunny"],
+  };
+
+  test("a card made with any pack we ever shipped still parses", () => {
+    for (const kind of KINDS)
+      for (const id of SHIPPED[kind]) expect(CardSpec.safeParse({ ...demo(), [kind]: id }).success, `${kind} "${id}" was removed: mark it retired instead`).toBe(true);
+  });
+
+  test("every pack in the catalog is on the shipped list", () => {
+    for (const kind of KINDS) for (const id of packIds(kind)) expect(SHIPPED[kind], `add ${kind} "${id}" to SHIPPED`).toContain(id);
+  });
+});
+
 describe("packs.js resolves the spec's packs", () => {
   const spec = { character: "pup", occasion: "birthday", scenery: "meadow" };
   const files = ["sprites.js", "packs/characters/pup.js", "packs/occasions/birthday.js", "packs/sceneries/meadow.js", "packs.js"];
