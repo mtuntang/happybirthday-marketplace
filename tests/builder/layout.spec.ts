@@ -32,7 +32,8 @@ test.describe("phone", () => {
 
     await name.scrollIntoViewIfNeeded();
     const field = (await name.boundingBox())!;
-    expect(field.y).toBeGreaterThanOrEqual(frame.y + frame.height); // the field is not hidden under the preview
+    const pinned = (await page.getByRole("region", { name: "Live preview" }).boundingBox())!;
+    expect(field.y).toBeGreaterThanOrEqual(pinned.y + pinned.height); // the field is not hidden under the preview or its border
     await name.fill("Pip");
     await expect(preview(page).locator("#greeting")).toContainText(/pip/i);
   });
