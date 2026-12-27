@@ -48,6 +48,7 @@ const FORBIDDEN: [string, RegExp][] = [
   ["rooftop", /roof-?top/i],
   ["raccoon", /raccoon|racoon/i],
   ["ferris", /ferris/i],
+  ["alien", /\baliens?\b/i],
 ];
 
 describe("core engine files stay free of pack content", () => {

@@ -336,6 +336,26 @@ window.HB = window.HB || {};
 
   const up = (s) => s.toUpperCase();
 
+  const JET = {
+    sprite: F14, w: 40, h: 15,
+    tow: { y: 9, bannerY: 4, rope: "D" },
+    nozzle: { y: 8 },
+    trail: ["p", "C", "Y", "L", "D"],
+    flame: ["W", "Y", "O", "O", "R"],
+    banner: { edge: "K", fill: "W", trim: "p", ink: "m" },
+    // the pass: a roar swept from `from` to `to` Hz, and one falling note (see sfx.flyer)
+    sound: {
+      noise: { from: 2400, to: 350, q: 0.7, peak: 0.5 },
+      tone: { freq: 1500, type: "sawtooth", vol: 0.035, slide: -1100 },
+    },
+    words: {
+      goal: { name: "TOP GUN", desc: "Make the Tomcat do a barrel roll" }, label: "An F-14 Tomcat flies by", button: "F-14 flyby",
+      hint: "Tap the F-14 for a barrel roll!", call: "J calls the jet",
+    },
+  };
+  // a scenery where a jet makes no sense brings a flyer of its own (scenery.flyers)
+  const flyer = () => HB.packs.sceneries[HB.spec.scenery]?.flyers?.birthday || JET;
+
   HB.packs.occasions.birthday = {
     id: "birthday",
     // the page around the card: soft gingham behind the canvas (style.css)
@@ -403,20 +423,7 @@ window.HB = window.HB || {};
     /* Towed across the sky after the wish. `tow.y` is where the rope leaves
        the sprite and `tow.bannerY` where the banner's top sits, both from the
        sprite's top. `nozzle.y` is the exhaust row. */
-    flyer: {
-      sprite: F14, w: 40, h: 15,
-      tow: { y: 9, bannerY: 4, rope: "D" },
-      nozzle: { y: 8 },
-      trail: ["p", "C", "Y", "L", "D"],
-      flame: ["W", "Y", "O", "O", "R"],
-      banner: { edge: "K", fill: "W", trim: "p", ink: "m" },
-      // the pass: a roar swept from `from` to `to` Hz, and one falling note (see sfx.flyer)
-      sound: {
-        noise: { from: 2400, to: 350, q: 0.7, peak: 0.5 },
-        tone: { freq: 1500, type: "sawtooth", vol: 0.035, slide: -1100 },
-      },
-    },
-
+    get flyer() { return flyer(); },
     /* "Happy Birthday to You" (public domain melody), 3/4 at ~100bpm */
     song: {
       beat: 0.55,
@@ -452,7 +459,7 @@ window.HB = window.HB || {};
         pet:    { name: `GOOD ${up(c.noun)}`, desc: `Pet the ${c.noun} ${n.pet} times` },
         gifts:  { name: "UNWRAPPED",   desc: "Open every present" },
         fetch:  { name: "FETCH!",      desc: `Throw the ${ballName} for the ${c.noun} ${n.fetch} times` },
-        topgun: { name: "TOP GUN",     desc: "Make the Tomcat do a barrel roll" },
+        topgun: flyer().words.goal,
       }),
 
       // around the party
@@ -460,8 +467,8 @@ window.HB = window.HB || {};
       // `c` is the character pack, `s` the scenery pack
       stageLabel: (c, s) =>
         `Pixel-art birthday party: ${c.look} in a party hat, a strawberry shortcake with candles, presents, balloons and ${s.label}. ` +
-        `An F-14 Tomcat flies by towing a birthday banner. Click things to interact; arrow keys walk the ${c.noun}, space jumps.`,
-      flyerButton: "F-14 flyby",
+        `${flyer().words.label} towing a birthday banner. Click things to interact; arrow keys walk the ${c.noun}, space jumps.`,
+      get flyerButton() { return flyer().words.button; },
       goalsIntro: "Finish <b>all</b> the party goals to unlock a special birthday reward!",
       title: (name) => (name ? `Happy Birthday, ${name}!` : "Happy Birthday!"),
       subtitle: (age) => (age ? `${age} looks good on you!` : "a tiny pixel party, just for you"),
@@ -480,10 +487,10 @@ window.HB = window.HB || {};
         "Blow out the candles!",
         "Poke around: this party is full of surprises!",
         "Tap the sky for sparkles. Three quick taps bring a pinata!",
-        "Tap the F-14 for a barrel roll!",
+        flyer().words.hint,
         ...(coarse
           ? ["Tap high in the sky: three quick taps bring a pinata"]
-          : [`Arrow keys walk the ${c.noun}, space jumps, J calls the jet`]),
+          : [`Arrow keys walk the ${c.noun}, space jumps, ${flyer().words.call}`]),
         `The ${c.noun} naps if you go quiet...`,
         ...(sceneryHint ? [sceneryHint] : []),
         "Finish every party goal for a special reward",

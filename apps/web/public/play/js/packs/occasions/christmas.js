@@ -346,7 +346,11 @@ window.HB = window.HB || {};
     ornament: SHELL, decorations: "shells", topper: STARFISH, star: "starfish",
     replies: ["HI!", "SURF'S UP!", "HEE HEE", "SANDY TOES!"],
   };
-  const festival = (ground) => ground === "sand" ? TROPICAL : WINTER;
+  const LUNAR = {
+    ...WINTER, name: "moon pal", colors: ["g", "W", "D"], swaps: { W: "g", C: "D", g: "P" },
+    replies: ["HI!", "BEEP BOOP!", "HEE HEE", "SO LIGHT!"],
+  };
+  const festival = (ground) => ({ sand: TROPICAL, moondust: LUNAR })[ground] || WINTER;
   const buildHint = (ground) => `Tap the ${ground === "grass" ? "snow patch" : ground} by the presents three times`;
   const treeHint = (ground) => {
     const { decorations, star } = festival(ground);
@@ -780,7 +784,7 @@ window.HB = window.HB || {};
       wishes: (c, name, ground) =>
         [
           "HO HO HO!", ground === "sand" ? "COCONUTS!" : "MORE COCOA?", "SO COZY", "WARM HUGS", c.voice.cheer,
-          "PEACE & JOY", "STAY AWHILE", "GLOW GLOW", "WISH BIG", ground === "sand" ? "SEA BREEZE" : "SOFT SNOW",
+          "PEACE & JOY", "STAY AWHILE", "GLOW GLOW", "WISH BIG", ground === "sand" ? "SEA BREEZE" : ground === "moondust" ? "STARRY NIGHT" : "SOFT SNOW",
           "JINGLE BELLS", "♥ ♥ ♥", "NICE LIST!",
         ].concat(name ? [`HI ${name}!`, `MERRY ${name}!`] : []),
       // `n` holds the thresholds the engine counts to, so copy and rule cannot drift

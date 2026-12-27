@@ -281,6 +281,13 @@ window.HB = window.HB || {};
       name: "BUBBLE CHASE", target: "sea bubble", colors: ["W", "C", "S", "p"],
       frames: [["..KKK..", ".KCWSK.", "KCW..SK", "KW...BK", "KS..SpK", ".KBpWK.", "..KKK.."]],
     },
+    moondust: {
+      name: "COMET CHASE", target: "comet", colors: ["Y", "O", "W", "C"],
+      frames: [
+        ["S....KKK.", ".CS.KYYYK", "S.CKYKYKY", ".CWKYYYYK", "S..CKOOK.", ".S..KKK.."],
+        [".S...KKK.", "S.C.KYYYK", ".CSKYKYKY", "S.WKYYYYK", ".C.SKOOK.", "S...KKK.."],
+      ],
+    },
   };
   const chase = (ground) => ground === "grass" && HB.spec.occasion === "christmas" ? CHASE.frost : CHASE[ground] || CHASE.grass;
   const trickHint = (ground) => `Tap the ${ground} to make a ${chase(ground).target} appear!`;

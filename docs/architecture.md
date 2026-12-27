@@ -135,6 +135,9 @@ The pup's trick is the built-in `fetch`; the cat brings `pounce` and the bunny `
   ambient effects (clouds, bunting, butterflies), the sun and its click gag, the
   ground shadow and tap-spark colors, and extra palette colors. A scenery or an occasion can add `palette` keys but never redefine one,
   so sprites keep their colors. `packs.js` throws at load on a redefinition.
+  Two optional members fit the party to an unusual place. `costume(ctx, actor)` repaints each pet's buffer
+  (`actor`: `id`, `poses`, the `body` grid drawn, `partner`, `ox`, `oy`, `dy`, `legY`) and returns how many rows a hat moves up.
+  `flyers[<occasion>]` replaces that occasion's flyer; it has the flyer's shape plus the `words` that name it, which the occasion's copy reads.
 
 The engine keeps the mechanics: the character's state machine, balloons,
 particles, the built-in fetch game, input, the render loop, layout, the table, present and goal
@@ -259,9 +262,9 @@ The catalog today:
 
 | Kind      | Id            | Name        | What it is                                                         |
 | --------- | ------------- | ----------- | ------------------------------------------------------------------ |
-| character | `pup`         | Pup         | A peach puppy with droopy ears. It fetches a ball, a snowball or a beach ball.                     |
-| character | `cat`         | Cat         | A lilac cat that stalks a butterfly, a jingle bell at Christmas in the meadow, a snowflake or a sea bubble. |
-| character | `bunny`       | Bunny       | A white bunny with a bent ear and gold bell. Plant carrots in grass, pot them on a rooftop, or dig them out of snow or dry sand. Every third carrot earns a binky. |
+| character | `pup`         | Pup         | A peach puppy with droopy ears. It fetches a ball, a snowball, a beach ball or a little star.                     |
+| character | `cat`         | Cat         | A lilac cat that stalks a butterfly, a jingle bell at Christmas in the meadow, a snowflake, a sea bubble or a comet. |
+| character | `bunny`       | Bunny       | A white bunny with a bent ear and gold bell. Plant carrots in grass, pot them on a rooftop, or dig them out of snow, dry sand or moondust. Every third carrot earns a binky. |
 | occasion  | `birthday`    | Birthday    | A strawberry shortcake with candles, a party hat, the F-14 flyby, "Happy Birthday". |
 | occasion  | `christmas`   | Christmas   | A snow-dusted Yule log. Decorate a tree and build a snowman. At the beach, use shells and a starfish on the tree and build a sand pal. |
 | occasion  | `anniversary` | Anniversary | A three-tier heart cake with candles for the years together, a gold heart tiara, five paper lanterns and a milkshake with two straws. |
@@ -270,11 +273,12 @@ The catalog today:
 | scenery   | `snowy-night` | Snowy night | An indigo sky with stars, falling snow, mountain ridges and an ivory crescent moon. |
 | scenery   | `beach-sunset` | Beach sunset | A peach-to-violet sky, a shy sun on the horizon, a shimmering sea, palms, gulls and waves. Tap the sun three times: it sets and a dolphin leaps. |
 | scenery   | `city-rooftop` | City rooftop | A wooden deck at dusk with animal neighbors in their windows, a ferris wheel, a train, a sleepy water tower and a whale blimp. No sun or moon. Greet all six neighbors and the tall tower lights up. |
+| scenery   | `moon`        | The Moon    | A turning Earth over a violet moonscape with a gold lander, a waving flag, a rover and two aliens in craters. The pets wear space suits, and a rocket replaces the jet and the biplane. Greet all four residents and stars fall. |
 
-Every combination shares the reward flow and has its own hidden moment. Game instructions and sprites use the selected scenery’s ground material. `tests/e2e/packs.spec.ts` plays all 48 of
-them and freezes the party and flyby of 47 (parity pins the other), and one lock per occasion and scenery.
-`bun scripts/contact-sheet.ts` tiles combinations for review. One sheet of all 48
-would be about 23,000 px tall, so `PACK=<id>` tiles only those that use one pack.
+Every combination shares the reward flow, and every one but the 12 on the Moon has its own hidden moment. Game instructions and sprites use the selected scenery’s ground material. `tests/e2e/packs.spec.ts` plays all 60 of
+them and freezes the party and flyby of 59 (parity pins the other), and one lock per occasion and scenery.
+`bun scripts/contact-sheet.ts` tiles combinations for review. One sheet of all 60
+would be about 29,000 px tall, so `PACK=<id>` tiles only those that use one pack.
 `tests/e2e/surprises.spec.ts` plays the 12 Valentine's moments and the nine city-rooftop moments of the birthday, Christmas and anniversary cards to the end. The sheets
 for the third pack of each kind are `docs/screens/contact-sheet-<id>.png`, and
 `docs/screens/contact-sheet.png` shows the original two packs of each kind.

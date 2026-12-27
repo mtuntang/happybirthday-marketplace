@@ -15,7 +15,7 @@
               the hop from how the bunny moves and squashes it on landing (the ear tips
               lag a frame), stretches it at take-off, and blinks slowly at rest;
               all of it stops under env.REDUCED
-     trick    CARROT PATCH: plant a carrot in grass, pot one on a rooftop, or uncover one in snow or
+     trick    CARROT PATCH: plant a carrot in grass, pot one on a rooftop, or uncover one in snow, moondust or
               sand. The bunny hops over, pulls it up and munches it. Every third carrot
               ends in a BINKY (a leap with a twist in the air and a sparkle)
      onPet    nose wiggle, ears flop, a contented tooth-purr, and a hind-foot
@@ -29,7 +29,7 @@
      presents it nibbles through the ribbon (bits drop)
      flyby    it freezes, ears up, then thumps
      pet      snow: flops and leaves a bunny-shaped print; sand: hops in place shaking sand off;
-              grass: flops into the clover; rooftop: flops on the boards in a puff of dust
+              grass: flops into the clover; rooftop and moondust: flops down in a puff of dust
      partner  a bubblegum-pink bunny with cream inner ears and its own lines (partnerCoat, voice.partner)
    ========================================================================== */
 window.HB = window.HB || {};
@@ -258,12 +258,13 @@ window.HB = window.HB || {};
     snow:  { bits: ["W", "C", "S"], mound: { a: "W", b: "C", c: "S" }, fx: [{ noise: true, freq: 420, dur: 0.1, vol: 0.07, q: 0.6 }], line: ["FLUMP!", "♥"] },
     sand:  { bits: ["Y", "O", "W"], mound: { a: "Y", b: "O", c: "R" }, fx: [{ noise: true, freq: 3200, dur: 0.07, vol: 0.05, q: 0.6 }], line: ["SHAKE SHAKE", "PTOO!"] },
     grass: { bits: ["L", "G", "T"], mound: { a: "D", b: "P", c: "P" }, fx: [{ noise: true, freq: 2200, dur: 0.06, vol: 0.04, q: 0.8 }], line: ["FLOP!", "CLOVER!"] },
+    moondust: { bits: ["W", "g", "D"], mound: { a: "W", b: "g", c: "D" }, fx: [{ noise: true, freq: 1500, dur: 0.09, vol: 0.05, q: 0.5 }], line: ["FLOAT!", "SO LIGHT!"] },
     rooftop: { bits: ["H", "W", "g"], fx: [{ noise: true, freq: 800, dur: 0.05, vol: 0.06, q: 1.2 }, { freq: 150, dur: 0.05, slide: -50, vol: 0.07, type: "triangle" }], line: ["FLOP!", "COZY!"] },
   };
   // Treat a scenery without a material as grass.
   const groundKind = (env) => {
     const id = String((env.ground && env.ground.material && env.ground.material.id) || "");
-    return /snow/i.test(id) ? "snow" : /sand|beach/i.test(id) ? "sand" : /deck/i.test(id) ? "rooftop" : "grass";
+    return /snow/i.test(id) ? "snow" : /sand|beach/i.test(id) ? "sand" : /deck/i.test(id) ? "rooftop" : /moondust/i.test(id) ? "moondust" : "grass";
   };
   // the body with its bottom rows hidden in the ground, k px deep (ears go last)
   const sunk = (k) => variant(`sunk${k}`, () => {
@@ -329,6 +330,7 @@ window.HB = window.HB || {};
     grass: { name: "CARROT PATCH", hint: "Tap the grass to plant a carrot", stages: [SPROUT, LEAVES, RIPE] },
     sand: { name: "BEACH DIG", hint: "Tap the dry sand at the bottom to uncover a carrot", stages: [MOUND, BURIED, RIPE], swaps: { D: "Y", P: "O" } },
     snow: { name: "FROSTY FINDS", hint: "Tap the snow to uncover a carrot", stages: [MOUND, BURIED, RIPE], swaps: { D: "W", P: "S" } },
+    moondust: { name: "SPACE CARROTS", hint: "Tap the moondust to dig up a carrot", stages: [MOUND, BURIED, RIPE], swaps: { D: "g", P: "D" } },
     rooftop: { name: "POTTED CARROTS", hint: "Tap the rooftop to pot a carrot", stages: POTTED, empty: POT },
   };
   const patchFor = (ground) => PATCH[ground] || PATCH.grass;
@@ -831,7 +833,7 @@ window.HB = window.HB || {};
           if (kind === "snow") {
             B.petT = 2; landPuff(cx(), true);
             printAt(Math.round(cx()) - 10);
-          } else if (kind === "rooftop") {
+          } else if (kind === "rooftop" || kind === "moondust") {
             B.petT = 2; landPuff(cx(), true);
           } else {
             B.petT = 2.2; // into the clover
