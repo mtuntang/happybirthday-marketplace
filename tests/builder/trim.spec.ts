@@ -28,7 +28,7 @@ const range = (page: Page) => panel(page).locator(".trim-range");
 const slider = (page: Page) => panel(page).getByRole("slider");
 const photos = (page: Page) => page.locator(".photos .photo");
 
-test("a picked video opens the panel in the editor: muted loop of the first 10 s, one sound button, 10 s recommended", async ({ page, baseURL }) => {
+test("a picked video opens the panel in the editor: muted loop of the first 10 s, one sound button, 10 s recommended", { tag: "@safari" }, async ({ page, baseURL }) => {
   await startCollage(page, baseURL);
   await pick(page, "dance.webm", clipFile("clip-20s.webm"));
 

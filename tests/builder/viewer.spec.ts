@@ -18,7 +18,7 @@ function watch(page: import("@playwright/test").Page) {
   return problems;
 }
 
-test("/c/<slug> is a 404 while unpaid, serves the stored card once paid, and ignores ?spec=", async ({ page, browser, baseURL }) => {
+test("/c/<slug> is a 404 while unpaid, serves the stored card once paid, and ignores ?spec=", { tag: "@safari" }, async ({ page, browser, baseURL }) => {
   await signUpViaApi(page.request, baseURL);
   const card = await createCard(page.request, baseURL, specFor("Zed"));
 

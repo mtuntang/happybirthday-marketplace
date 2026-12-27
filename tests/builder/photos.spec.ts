@@ -48,7 +48,7 @@ const loadedInPreview = (page: Page) =>
     null,
   );
 
-test("pick a PNG, a JPEG and an animated GIF: they are shrunk, previewed, saved and still there after a reload", async ({ page, baseURL }) => {
+test("pick a PNG, a JPEG and an animated GIF: they are shrunk, previewed, saved and still there after a reload", { tag: "@safari" }, async ({ page, baseURL }) => {
   const card = await startCollage(page, baseURL);
   await expect(page.getByText("Hide photos and short clips behind the party")).toBeVisible();
   await expect(page.locator(".beats li")).toHaveText([/^1Add photos and clips, and pick the best moment of a video, up to 15 seconds\.$/, /^2They play the party\.$/, /^3It all unlocks at the end, and they can keep it\.$/]);
