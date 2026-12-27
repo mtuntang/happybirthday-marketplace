@@ -1,10 +1,18 @@
-// The Moon: what its residents do when tapped.
-import { expect, test } from "@playwright/test";
-import { clickWorld } from "./card";
+// The Moon: what its residents do when tapped, and the space suits.
+import { expect, test, type Page } from "@playwright/test";
+import { clickWorld, debug } from "./card";
 import { COMBOS, openCombo, startParty, watchErrors } from "./combos";
 import { advance } from "./determinism";
 
 const combo = (id: string) => COMBOS.find((c) => c.id === id)!;
+const hue = (page: Page, box: [number, number, number, number]) =>
+  page.locator("#stage").evaluate((el, [x, y, w, h]) => {
+    const c = el as HTMLCanvasElement, px = c.getContext("2d")!.getImageData(x, y + c.height - 120, w, h).data;
+    const seen = new Set<string>();
+    for (let i = 0; i < px.length; i += 4) seen.add(`${px[i]},${px[i + 1]},${px[i + 2]}`);
+    return [...seen];
+  }, box);
+
 for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 }])
   test(`greeting all four residents brings a shower of falling stars, ${viewport.width} px wide`, async ({ page }) => {
     await page.setViewportSize(viewport);
@@ -22,4 +30,16 @@ for (const viewport of [{ width: 1280, height: 800 }, { width: 390, height: 844 
     await advance(page, 8000);
     expect(await shower(), "it ends by itself").toBe(false);
     expect(errors).toEqual([]);
+  });
+
+const SUIT = "226,218,243";
+for (const pet of ["pup", "cat", "bunny"])
+  test(`the ${pet} wears a suit on the Moon and nowhere else`, async ({ page }) => {
+    const around = async () => { const x = await debug(page, (d) => Math.round(d.hero.x)); return hue(page, [Math.max(0, x), 88, 24, 18]); };
+    await openCombo(page, combo(`birthday-moon-${pet}`));
+    await startParty(page);
+    expect(await around()).toContain(SUIT);
+    await openCombo(page, combo(`birthday-meadow-${pet}`));
+    await startParty(page);
+    expect(await around()).not.toContain(SUIT);
   });

@@ -1,8 +1,8 @@
 /* ==========================================================================
    SCENERY PACK: moon
    The Moon at night: a big turning Earth, a gold lander, a waving flag, aliens
-   that peek out of craters and a little rover on the horizon. A rocket
-   flies past where the occasion would use a plane.
+   that peek out of craters and a little rover on the horizon. The pets wear
+   space suits here, and a rocket flies past where the occasion would use a plane.
 
    Everything still (sky bands, ridges, craters, ground) is painted once per
    layout into `still`, which covers the extra sky of a tall screen too. What
@@ -131,6 +131,74 @@ window.HB = window.HB || {};
     words,
   });
 
+  /* ------------------------------------------------------- THE SPACE SUITS --
+     costume(ctx, a) runs right after an actor is drawn into its buffer. Outside the helmet its fur becomes cloth in three
+     tones, with boots, a stripe and buttons; a glass bowl goes round the head. It returns how far a hat moves up to sit on
+     the glass. HEADS is in body pixels. `neck` is the first row of cloth: a pose with its head elsewhere has none and gives
+     the test for its cloth instead. */
+  const HEADS = {
+    pup: { cx: 14, cy: 4.5, rx: 10.4, ry: 8.4, pow: 2, neck: 9, stripe: 4, from: 0, lift: 3 },
+    cat: { cx: 14.5, cy: 5, rx: 10.4, ry: 8.4, pow: 2, neck: 10, stripe: 4, from: 0, lift: 6 },
+    bunny: { cx: 13.5, cy: 9.5, rx: 11.4, ry: 11.4, pow: 2.5, neck: 18, stripe: -9, from: 7, lift: 0, clip: true }, // a tall dome with room for the ears
+  };
+  /** The pup's poses that move its head, by the grid they draw. */
+  function headFor(actor) {
+    const base = HEADS[actor.id], poses = actor.poses, body = actor.body;
+    if (!base || !poses || !body) return base;
+    const f = (list) => (list || []).indexOf(body);
+    if (f(poses.back) >= 0) return { ...base, cx: 19, cy: 12.5, neck: null, cloth: (x) => x < 11 };
+    if (f(poses.sniff) >= 0) return { ...base, cx: 17 + f(poses.sniff), cy: 12.5, neck: null, cloth: (x, y) => x < 9 && y >= 9 };
+    if (f(poses.turned) >= 0) return { ...base, cx: 9, stripe: 21 };
+    return base;
+  }
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const [INK, LIGHT, GLASS, RED, BLUE, YELLOW, GREEN] = ["#241c3a", "#fff9eb", "#8fd8ff", "#fa5954", "#3fa4f5", "#ffda52", "#53d886"].map(rgb);
+  const [CLOTH, SHADE] = ["#e2daf3", "#aa9cd4"].map(rgb);
+
+  function costume(ctx, actor) {
+    const head = headFor(actor);
+    if (!head) return 0;
+    const { cx, cy, rx, ry, pow, neck, stripe, from, lift, cloth, clip } = head, { ox, dy } = actor, { width: w, height: h } = ctx.canvas;
+    const oy = actor.oy + dy, accent = actor.partner ? BLUE : RED, bootRow = actor.oy + actor.legY + 1;
+    const img = ctx.getImageData(0, 0, w, h), D = img.data, at = (x, y) => (y * w + x) * 4;
+    const put = (x, y, c, a = 255) => { if (x < 0 || y < 0 || x >= w || y >= h) return; const i = at(x, y); D[i] = c[0]; D[i + 1] = c[1]; D[i + 2] = c[2]; D[i + 3] = a; };
+    const solid = (x, y) => x >= 0 && y >= 0 && x < w && y < h && D[at(x, y) + 3] > 0;
+    const ink = (x, y) => { const i = at(x, y); return D[i] === INK[0] && D[i + 1] === INK[1] && D[i + 2] === INK[2]; };
+    const fur = (x, y) => solid(x, y) && !ink(x, y);
+    const inBowl = (x, y, k) => Math.abs((x - cx) / (rx - k)) ** pow + Math.abs((y - cy) / (ry - k)) ** pow <= 1;
+
+    if (clip) for (let y = 0; y < oy + neck; y++) for (let x = 0; x < w; x++) if (solid(x, y) && !inBowl(x - ox, y - oy, 1)) put(x, y, INK, 0);
+    const painted = [];
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const bx = x - ox, by = y - oy;
+      if (!fur(x, y) || !(neck === null ? cloth(bx, by) : by >= neck && bx >= from)) continue;
+      let a = x, b = x;
+      while (fur(a - 1, y)) a--;
+      while (fur(b + 1, y)) b++;
+      const i = at(x, y), luma = D[i] * 0.3 + D[i + 1] * 0.59 + D[i + 2] * 0.11, boot = y >= bootRow;
+      const color = bx === stripe || bx === stripe + 1 || (boot && b - a < 4) ? accent : luma < 145 || boot ? SHADE : by === neck + 1 || !fur(x, y - 1) ? LIGHT : CLOTH;
+      painted.push([x, y, color]);
+    }
+    for (const p of painted) put(...p);
+
+    // a body sunk into the ground shows less of the helmet, and no collar
+    const shown = actor.body ? actor.body.length : h, last = Math.min(neck === null ? h : neck, shown);
+    if (neck !== null && shown > neck) for (const [x, c] of [[9, YELLOW], [11, GREEN], [13, accent]]) if (fur(ox + x, oy + neck + 3)) put(ox + x, oy + neck + 3, c);
+    for (let y = Math.floor(cy - ry); y < Math.min(last, Math.ceil(cy + ry) + 1); y++) for (let x = Math.floor(cx - rx); x <= Math.ceil(cx + rx); x++) {
+      if (!inBowl(x, y, 0) || solid(ox + x, oy + y)) continue;
+      put(ox + x, oy + y, !inBowl(x, y, 1) ? INK : GLASS, inBowl(x, y, 2) ? 70 : 255);
+    }
+    const glint = pow > 2 ? [[-9, 0], [-9, 1], [-9, 2], [-9, 3], [-9, 5], [0, -9], [1, -9]] : [[-6, -5], [-5, -6], [-7, -4], [-7, -3], [-4, -6]];
+    for (const [x, y] of glint) { const gx = Math.round(cx + x), gy = Math.round(cy + y); if (gy < last && inBowl(gx, gy, 1)) put(ox + gx, oy + gy, LIGHT); }
+    if (neck !== null && shown > neck) for (let x = Math.round(cx - 7), x1 = Math.round(cx + 7), x0 = x; x <= x1; x++) {
+      const end = x === x0 || x === x1;
+      put(ox + x, oy + neck - 1, end ? INK : accent); put(ox + x, oy + neck, end ? INK : SHADE);
+      if (!end) put(ox + x, oy + neck + 1, INK);
+    }
+    ctx.putImageData(img, 0, 0);
+    return lift;
+  }
+
   /* -------------------------------------------------------------- THE EARTH --
      Land as ellipses on the globe: [longitude in turns, latitude, half width, half height], latitude -1 (north) to 1. */
   const LAND = [
@@ -138,7 +206,6 @@ window.HB = window.HB || {};
     [0.27, -0.42, 0.13, 0.26], [0.3, -0.06, 0.035, 0.18], [0.44, 0.42, 0.055, 0.16], [-0.17, -0.74, 0.05, 0.1],
   ];
   const CLOUDS = [[-0.13, 0.04, 0.09], [0.06, -0.56, 0.1], [0.05, 0.6, 0.11], [0.24, 0.2, 0.08], [0.42, -0.2, 0.1], [0.4, 0.66, 0.08]];
-  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
   const OCEAN = ["#2c4fc0", "#3fa4f5", "#8fe6ff"].map(rgb), LANDS = ["#1f8a78", "#53d886", "#a6ee72"].map(rgb), WHITES = ["#9fb4ea", "#fff9eb", "#fff9eb"].map(rgb);
   const wrap = (v) => v - Math.round(v); // a longitude difference, the short way round
 
@@ -167,7 +234,7 @@ window.HB = window.HB || {};
     palette: PALETTE,
     get lockColors() { const c = (MOODS[HB.spec.occasion] || MOODS.default).colors; return [c.sky0, c.sky1, c.sky2, c.dust]; },
     skyTop: key("default", "sky0"),
-    label: "the Moon under a turning Earth, with a gold lander, a waving flag, a little rover and friendly aliens peeking out of craters",
+    label: "the Moon under a turning Earth, with a gold lander, a waving flag, a little rover and friendly aliens peeking out of craters. Everyone wears a space suit",
     ground: "moondust",
     shadow: key("default", "hole"),
     tapSpark: key("default", "lit"),
@@ -177,6 +244,7 @@ window.HB = window.HB || {};
       smoke: { kind: "smoke", colors: ["g", "W"] }, colors: ["W", "g", "D"],
       dig(env) { const { sprite, name, sound } = env.pick(LOOT); return { sprite, name, sound }; },
     },
+    costume,
 
     // what tows the banner here instead of the occasion's own flyer, with the words that name it
     flyers: {

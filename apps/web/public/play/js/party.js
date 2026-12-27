@@ -944,7 +944,7 @@
   const { ox: HOX, oy: HOY, h: BUF_H } = character.buffer, BUF_W = HERO_W + HOX * 2;
   const heroBuf = document.createElement("canvas");
   heroBuf.width = BUF_W; heroBuf.height = BUF_H;
-  const hctx = heroBuf.getContext("2d");
+  const hctx = heroBuf.getContext("2d", { willReadFrequently: !!sceneryPack.costume }); // a costume reads the pixels back every frame
 
   // Draws the hero, or the partner (`d` is the partner: same layers, its coat swapped, none of the hero's costume or poses).
   function renderActor(d) {
@@ -997,10 +997,12 @@
     if (d.mouthT > 0 && eyes !== "skip") {
       for (const x of fm.xs) { dot(hctx, HOX + x, HOY + fm.y + dy, col(fm.open[0])); dot(hctx, HOX + x, HOY + fm.y + 1 + dy, col(fm.open[1])); }
     }
+    // A scenery may dress whoever stands in it: costume() repaints the buffer and returns how far up a hat moves to clear it.
+    const lift = sceneryPack.costume ? sceneryPack.costume(hctx, { id: character.id, poses: CS.poses, body: own ? own.body : CS.body, partner: isPartner, ox: HOX, oy: HOY, dy, legY: A.legs.y }) : 0;
     if (!isPartner && state.partyT > 0 && state.legend) draw(hctx, CS.shades, HOX + A.shades.x, HOY + A.shades.y + dy);
     if (d.hat) {
       const hat = A[d.hat.anchor];
-      if (!(own && own.hat === false)) draw(hctx, d.hat.sprite, HOX + hat.x + (d.hat.dx || 0), HOY + hat.y + dy);
+      if (!(own && own.hat === false)) draw(hctx, d.hat.sprite, HOX + hat.x + (d.hat.dx || 0), HOY + hat.y + dy - (d.hat.anchor === "shades" ? 0 : lift));
     }
 
     const bx = Math.round(d.x) - HOX, by = Math.round(heroY(d)) - HOY;

@@ -135,7 +135,8 @@ The pup's trick is the built-in `fetch`; the cat brings `pounce` and the bunny `
   ambient effects (clouds, bunting, butterflies), the sun and its click gag, the
   ground shadow and tap-spark colors, and extra palette colors. A scenery or an occasion can add `palette` keys but never redefine one,
   so sprites keep their colors. `packs.js` throws at load on a redefinition.
-  An optional member fits the party to an unusual place:
+  Two optional members fit the party to an unusual place. `costume(ctx, actor)` repaints each pet's buffer
+  (`actor`: `id`, `poses`, the `body` grid drawn, `partner`, `ox`, `oy`, `dy`, `legY`) and returns how many rows a hat moves up.
   `flyers[<occasion>]` replaces that occasion's flyer; it has the flyer's shape plus the `words` that name it, which the occasion's copy reads.
 
 The engine keeps the mechanics: the character's state machine, balloons,
@@ -272,7 +273,7 @@ The catalog today:
 | scenery   | `snowy-night` | Snowy night | An indigo sky with stars, falling snow, mountain ridges and an ivory crescent moon. |
 | scenery   | `beach-sunset` | Beach sunset | A peach-to-violet sky, a shy sun on the horizon, a shimmering sea, palms, gulls and waves. Tap the sun three times: it sets and a dolphin leaps. |
 | scenery   | `city-rooftop` | City rooftop | A wooden deck at dusk with animal neighbors in their windows, a ferris wheel, a train, a sleepy water tower and a whale blimp. No sun or moon. Greet all six neighbors and the tall tower lights up. |
-| scenery   | `moon`        | The Moon    | A turning Earth over a violet moonscape with a gold lander, a waving flag, a rover and two aliens in craters. A rocket replaces the jet and the biplane. Greet all four residents and stars fall. |
+| scenery   | `moon`        | The Moon    | A turning Earth over a violet moonscape with a gold lander, a waving flag, a rover and two aliens in craters. The pets wear space suits, and a rocket replaces the jet and the biplane. Greet all four residents and stars fall. |
 
 Every combination shares the reward flow, and every one but the 12 on the Moon has its own hidden moment. Game instructions and sprites use the selected scenery’s ground material. `tests/e2e/packs.spec.ts` plays all 60 of
 them and freezes the party and flyby of 59 (parity pins the other), and one lock per occasion and scenery.
