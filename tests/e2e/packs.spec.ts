@@ -14,11 +14,14 @@ import { advance, distinctColors, readCanvas } from "./determinism";
 import { unlock } from "./unlock";
 
 /** The greeting each occasion puts on the page for the recipient "Mia". */
-const GREETING: Record<string, string> = { birthday: "Happy Birthday, Mia!", christmas: "Merry Christmas, Mia!", anniversary: "Happy Anniversary, Mia!" };
+const GREETING: Record<string, string> = { birthday: "Happy Birthday, Mia!", christmas: "Merry Christmas, Mia!", anniversary: "Happy Anniversary, Mia!", valentines: "Happy Valentine's Day, Mia!" };
+/** What each occasion's stage label calls the party. */
+const STAGE_LABEL: Record<string, RegExp> = { valentines: /Valentine's party/ };
 /** Where each scenery keeps its sun or moon, in world pixels, for a canvas `lw` wide. */
 const CELESTIAL: Record<string, (lw: number) => [number, number]> = {
   meadow: (lw) => [Math.round(lw * 0.12) + 6, 28],
   "anniversary-meadow": (lw) => [Math.round(lw * 0.12) + 6, 50],
+  "valentines-meadow": (lw) => [Math.round(lw * 0.12) + 6, 52],
   "snowy-night": (lw) => [Math.round(lw * 0.8) + 6, 30],
   "beach-sunset": (lw) => [Math.round(lw * 0.4) + 6, 59],
   // no sun or moon: the ferris wheel takes the tap, and its hub is where the scenery lays it out
@@ -32,9 +35,9 @@ const celestial = (scenery: string, lw: number) => {
   return at(lw);
 };
 
-/** Open a card that exists only in this test. */
-async function openCombo(page: Page, combo: Combo, recipient?: { name: string; age: number | null }) {
-  await page.route("**/play/fixtures/inline.json", (route) => route.fulfill({ json: comboSpec(combo, recipient) }));
+/** Open a card that exists only in this test. `extra` adds top-level card fields, such as `wording`. */
+async function openCombo(page: Page, combo: Combo, recipient?: { name: string; age: number | null }, extra: Record<string, unknown> = {}) {
+  await page.route("**/play/fixtures/inline.json", (route) => route.fulfill({ json: { ...comboSpec(combo, recipient), ...extra } }));
   await openCard(page, "fixtures/inline.json");
 }
 
@@ -87,7 +90,7 @@ function playCombo(combo: Combo) {
     await unlock(page, PASSWORD);
     await advance(page, 1000);
     await expect(page.locator("#greeting")).toHaveText(GREETING[combo.occasion]);
-    await expect(page.locator("#stage")).toHaveAttribute("aria-label", new RegExp(`${combo.occasion}`, "i"));
+    await expect(page.locator("#stage")).toHaveAttribute("aria-label", STAGE_LABEL[combo.occasion] ?? new RegExp(combo.occasion, "i"));
     expect(await distinctColors(page, "#stage")).toBeGreaterThan(10);
     const before = await readCanvas(page, "#stage");
     await advance(page, 500);
@@ -159,7 +162,7 @@ for (const combo of COMBOS) playCombo(combo);
 test.describe("portrait", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
   for (const combo of COMBOS) {
-    if (["birthday-beach-sunset-bunny", "anniversary-snowy-night-cat", "christmas-beach-sunset-pup", "anniversary-city-rooftop-bunny"].includes(combo.id)) playCombo(combo);
+    if (["birthday-beach-sunset-bunny", "anniversary-snowy-night-cat", "christmas-beach-sunset-pup", "valentines-snowy-night-pup", "anniversary-city-rooftop-bunny"].includes(combo.id)) playCombo(combo);
   }
 });
 
@@ -187,18 +190,36 @@ test("fixtures/anniversary-bunny-beach.json opens and is worded by the anniversa
   expect(await debug(page, (d) => d.candles().map((c: any) => c.ch))).toEqual(["1", "0"]); // 10 years: one number candle per digit
 });
 
-/** The age rule: 1-7 stick candles, 8 or more one number candle per digit, none given 5. */
+/** The age rule: 1-7 stick candles, 8 or more one number candle per digit, none given 5. An occasion may own its candles. */
+const FOUR_STICKS = new Set(["valentines"]);
 for (const occasion of [...new Set(COMBOS.map((c) => c.occasion))]) {
   const combo = COMBOS.find((c) => c.occasion === occasion)!;
   for (const [age, kind, count] of [[1, "stick", 1], [3, "stick", 3], [7, "stick", 7], [8, "digit", 1], [12, "digit", 2], [120, "digit", 3], [null, "stick", 5]] as const) {
     test(`candles: ${occasion} age ${age}`, async ({ page }) => {
       await openCombo(page, combo, { name: "Mia", age });
       const candles = (await debug(page, (d) => d.candles())) as { kind: string; lit: boolean }[];
-      expect(candles.map((c) => c.kind)).toEqual(Array(count).fill(kind));
+      if (FOUR_STICKS.has(occasion)) expect(candles.map((c) => c.kind)).toEqual(Array(4).fill("stick"));
+      else expect(candles.map((c) => c.kind)).toEqual(Array(count).fill(kind));
       expect(candles.every((c) => c.lit)).toBe(true);
     });
   }
 }
+
+test.describe("valentines: the wording choice", () => {
+  const VAL = COMBOS.find((c) => c.id === "valentines-meadow-pup")!;
+  for (const [wording, name, title] of [
+    [undefined, "Mia", "Happy Valentine's Day, Mia!"],
+    ["happy", "Mia", "Happy Valentine's Day, Mia!"],
+    ["happy", "", "Happy Valentine's Day!"],
+    ["ask", "Mia", "Be my Valentine, Mia!"],
+    ["ask", "", "Be my Valentine!"],
+  ] as const) {
+    test(`wording ${wording ?? "missing"}, name "${name}"`, async ({ page }) => {
+      await openCombo(page, VAL, { name, age: null }, wording ? { wording } : {});
+      await expect(page.locator("#greeting")).toHaveText(title);
+    });
+  }
+});
 
 /** Sky pixels in the top 60 rows. Nothing but the scenery draws there once the flyby has passed. */
 const sky = (page: Page) =>

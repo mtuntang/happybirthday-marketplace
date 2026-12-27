@@ -348,6 +348,21 @@ window.HB = window.HB || {};
         seeds: { n: 7 },
       },
     },
+
+    valentines: {
+      label: "fairy lights in a blue dusk",
+      colors: { mwVt: "#20276e", mwVm: "#5a56b8", mwVl: "#ffab7c", mwFv: "#3a4394", mwNv: "#1f5f78", mwEv: "#7fe0a0", mwGv: "#3aa57c", mwG2v: "#27826c", mwSv: "#164a52", mwCv: "#fffaf0", mwCvs: "#ffb3c4" },
+      sky: [[0, "mwVt"], [30, "mwVm"], [58, "mwVl"]],
+      far: "mwFv", farCap: null, near: "mwNv", nearEdge: "mwEv",
+      ground: "mwGv", ground2: "mwG2v", groundEdge: "L", shadow: "mwSv",
+      tuft: "L", flowers: ["R", "W", "p"],
+      cloud: { body: "mwCv", shade: "mwCvs", heart: true }, sun: { y: 46 },
+      roofs: ["R", "m", "R"], walls: ["W", "mwCv", "W"], lit: true, pines: 0,
+      deco: { kind: "fairy", cord: "K", bulbs: ["W", "Y", "p"] },
+      ambient: [{ kind: "petal", n: 11, colors: ["R", "W", "m"] }],
+      stars: null, bloom: ["R", "p", "W"],
+      life: { haze: { body: "mwVl", under: "mwFv" }, lovebirds: { birds: [{ b: "W", w: "g", h: "W" }, { b: "p", w: "m", h: "p" }], heart: "R" } },
+    },
   };
   MOODS.default = Object.assign({}, MOODS.birthday, { label: "a sunny meadow" });
 

@@ -7,12 +7,20 @@
  * Never delete an entry.
  */
 export type PackStatus = "active" | "retired";
+/** One way an occasion can be worded: the buyer picks it in the builder, the pack words the whole card to match. */
+export interface Wording {
+  id: string;
+  name: string;
+  hint: string;
+}
 export interface PackEntry {
   id: string;
   name: string;
   status: PackStatus;
-  /** Occasions only: what the age field means, when "Age" would read oddly (an anniversary counts years together). */
-  ageLabel?: string;
+  /** Occasions only: what the age field means, when "Age" would read oddly (an anniversary counts years together). `null`: the occasion has no age field. */
+  ageLabel?: string | null;
+  /** Occasions only: the wordings a buyer can choose between. The first is the default. */
+  wordings?: readonly Wording[];
 }
 
 export const CATALOG = {
@@ -20,6 +28,16 @@ export const CATALOG = {
     { id: "birthday", name: "Birthday", status: "active" },
     { id: "christmas", name: "Christmas", status: "active" },
     { id: "anniversary", name: "Anniversary", status: "active", ageLabel: "Years together (optional)" },
+    {
+      id: "valentines",
+      name: "Valentine's",
+      status: "active",
+      ageLabel: null,
+      wordings: [
+        { id: "happy", name: "Happy Valentine's Day", hint: "For a partner, a friend or family." },
+        { id: "ask", name: "Be my Valentine", hint: "For a crush, or someone you're asking out." },
+      ],
+    },
   ],
   scenery: [
     { id: "meadow", name: "Meadow", status: "active" },
@@ -39,13 +57,24 @@ export type PackId<K extends PackKind> = (typeof CATALOG)[K][number]["id"];
 export type OccasionId = PackId<"occasion">;
 export type SceneryId = PackId<"scenery">;
 export type CharacterId = PackId<"character">;
+export type WordingId = Extract<(typeof CATALOG.occasion)[number], { wordings: readonly unknown[] }>["wordings"][number]["id"];
 
 /** Folder under `js/packs/` that holds each kind's files (and its key in `HB.packs`). */
 export const PACK_DIRS = { occasion: "occasions", scenery: "sceneries", character: "characters" } as const satisfies Record<PackKind, string>;
 
-/** The builder's label for the age field, which the occasion may rename. */
-export const ageLabelFor = (occasion: OccasionId): string =>
-  (CATALOG.occasion as readonly PackEntry[]).find((o) => o.id === occasion)?.ageLabel ?? "Age (optional)";
+const occasionEntry = (occasion: OccasionId): PackEntry | undefined => (CATALOG.occasion as readonly PackEntry[]).find((o) => o.id === occasion);
+
+/** The builder's label for the age field, which the occasion may rename. `null`: the occasion has no age field. */
+export const ageLabelFor = (occasion: OccasionId): string | null => {
+  const label = occasionEntry(occasion)?.ageLabel;
+  return label === undefined ? "Age (optional)" : label;
+};
+
+/** The wordings the occasion offers, the default first. Empty for an occasion with one wording only. */
+export const wordingsFor = (occasion: OccasionId): readonly Wording[] => occasionEntry(occasion)?.wordings ?? [];
+
+/** Every wording id of every occasion, shaped for `z.enum`. */
+export const wordingIds = [...new Set(CATALOG.occasion.flatMap((o) => ("wordings" in o ? o.wordings.map((w) => w.id) : [])))] as unknown as [WordingId, ...WordingId[]];
 
 /** Every id of a kind, shaped for `z.enum`. */
 export const packIds = <K extends PackKind>(kind: K) => CATALOG[kind].map((p) => p.id) as unknown as [PackId<K>, ...PackId<K>[]];

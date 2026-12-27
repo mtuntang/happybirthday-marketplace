@@ -1,6 +1,6 @@
 // The builder's state: one CardSpec, changed by a reducer. Everything here is pure, so it
 // runs under `bun test`. The React components in this folder only dispatch actions.
-import { CATALOG, CardSpec, assetPolicy, fontSupports, type PackEntry, type PackId, type PackKind, type PasswordHash } from "@hbm/spec";
+import { CATALOG, CardSpec, assetPolicy, ageLabelFor, fontSupports, wordingsFor, type PackEntry, type PackId, type PackKind, type PasswordHash } from "@hbm/spec";
 
 /** `localStorage` key. The `v1` is the draft format, so a later format can ignore old drafts. */
 export const DRAFT_KEY = "hbm:draft:v1";
@@ -103,6 +103,8 @@ export function defaultDraft(picks: Picks = defaultPicks()): Draft {
 export type Action =
   /** `id` comes from the DOM or a URL, so the reducer checks it against the catalog. */
   | { type: "pick"; kind: PackKind; id: string }
+  /** `id` comes from the DOM, so the reducer checks it against the occasion's wordings. */
+  | { type: "wording"; id: string }
   | { type: "replace"; draft: Draft }
   | { type: "name"; name: string }
   | { type: "age"; age: number | null }
@@ -140,10 +142,25 @@ const mapItem = (src: string, change: (item: CollageItem) => CollageItem) => (it
 /** The same letter after `change`. A collage has no text, so an action for the letter does nothing to it. */
 const withLetter = (draft: Draft, change: (letter: LetterReward) => LetterReward): Draft => (draft.reward.kind === "letter" ? { ...draft, reward: change(draft.reward) } : draft);
 
+const validAge = (age: number | null) => CardSpec.shape.recipient.shape.age.safeParse(age).success;
+
+/** An occasion change that leaves the age field or the wordings behind drops what nobody can see or fix: an invalid age, a wording the occasion lacks. */
+function afterOccasionPick(draft: Draft): Draft {
+  const { wording, ...rest } = draft;
+  const kept = wording && wordingsFor(draft.occasion).some((w) => w.id === wording) ? draft : (rest as Draft);
+  if (ageLabelFor(kept.occasion) !== null || validAge(kept.recipient.age)) return kept;
+  return { ...kept, recipient: { ...kept.recipient, age: null } };
+}
+
 export function draftReducer(draft: Draft, action: Action): Draft {
   switch (action.type) {
-    case "pick":
-      return isActive(action.kind, action.id) ? ({ ...draft, [action.kind]: action.id } as Draft) : draft;
+    case "pick": {
+      if (!isActive(action.kind, action.id)) return draft;
+      const next = { ...draft, [action.kind]: action.id } as Draft;
+      return action.kind === "occasion" ? afterOccasionPick(next) : next;
+    }
+    case "wording":
+      return wordingsFor(draft.occasion).some((w) => w.id === action.id) ? ({ ...draft, wording: action.id } as Draft) : draft;
     case "replace":
       return action.draft;
     case "name":

@@ -33,6 +33,7 @@ const OWN: Record<string, string[]> = {
   birthday: ["wish", "pop", "pet", "gifts", "pinata", "fetch", "topgun"],
   anniversary: ["wish", "pet", "gifts", "lanterns", "shake", "fetch", "topgun"],
   christmas: ["wish", "deck", "snowman", "pet", "gifts", "fetch", "topgun"],
+  valentines: ["wish", "pet", "gifts", "mail", "cupid", "fetch", "topgun"],
 };
 const game = (over: Pack = {}) => ({ goal: () => ({ name: "X", desc: "y" }), create: () => ({ next: () => null }), ...over });
 

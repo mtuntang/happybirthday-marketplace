@@ -45,6 +45,7 @@ the engine trusts the spec it is handed and does no validation of its own.
 	occasion:  OccasionId     birthday | christmas | ...
 	scenery:   SceneryId      meadow | snowy-night | ...
 	character: CharacterId    pup | cat | ...
+	wording?:  WordingId      happy | ask
 	recipient: { name: FontSafe<20>, age: 1..120 | null }
 	message:   { body: Text<240>, from: Text<24>, line: FontSafe<30> = "" }
 	lock: {
@@ -56,6 +57,9 @@ the engine trusts the spec it is handed and does no validation of its own.
 	reward: { kind: letter, paragraphs: string[], sign: string }
 	      | { kind: collage, items: { src: AssetPath, alt, wide? }[] }   1..24 items
 
+- `wording` picks one of the occasion's catalog `wordings`. Missing means the first one, and an
+  occasion without `wordings` ignores it. It is optional with no default, so a card of another
+  occasion never carries it.
 - `lock` is a product type. The date and the password vary independently.
   The date changes only the lock-screen copy. The password opens the card.
 - `reward` is a tagged union because each kind carries different data. A
@@ -95,8 +99,8 @@ goals moved into them, their own goals and mini games too. The engine keeps the
 shared mechanics (the character's state machine, balloons, particles, input,
 presents, candles). An occasion decides which goals the card has and in what
 order; a character decides its signature goal (`trick`), how it walks and how it
-reacts. Today's three occasions list the same seven goals and the three
-characters all use `trick: "fetch"`.
+reacts. Each occasion lists its own seven goals, some of them games it brings.
+The pup's trick is the built-in `fetch`; the cat brings `pounce` and the bunny `patch`.
 
 - **Character** (`js/packs/characters/<id>.js`): body sprites, leg poses, tail
   frames, width and height, `anchors` (head, mouth, hat, crown, shades, tail,
@@ -242,21 +246,25 @@ The catalog today:
 | occasion  | `birthday`    | Birthday    | A strawberry shortcake with candles, a party hat, the F-14 flyby, "Happy Birthday". |
 | occasion  | `christmas`   | Christmas   | A snow-dusted Yule log. Decorate a tree and build a snowman. At the beach, use shells and a starfish on the tree and build a sand pal. |
 | occasion  | `anniversary` | Anniversary | A three-tier heart cake with candles for the years together, a gold heart tiara, five paper lanterns and a milkshake with two straws. |
+| occasion  | `valentines`  | Valentine's | A heart-shaped chocolate box with four candles at any age, a mailbox of love letters, Cupid's bow and a flying letter. Worded as a greeting or as a question. |
 | scenery   | `meadow`      | Meadow      | A bright day with clouds, bunting, butterflies and a ticklish sun. |
 | scenery   | `snowy-night` | Snowy night | An indigo sky with stars, falling snow, mountain ridges and an ivory crescent moon. |
 | scenery   | `beach-sunset` | Beach sunset | A peach-to-violet sky, a shy sun on the horizon, a shimmering sea, palms, gulls and waves. Tap the sun three times: it sets and a dolphin leaps. |
 | scenery   | `city-rooftop` | City rooftop | A wooden deck at dusk with animal neighbors in their windows, a ferris wheel, a train, a sleepy water tower and a whale blimp. No sun or moon. Greet all six neighbors and the tall tower lights up. |
 
-Every combination shares the reward flow. The nine rooftop cards have no moment yet; every other combination has its own. Game instructions and sprites use the selected scenery’s ground material. `tests/e2e/packs.spec.ts` plays all 36 of
-them and freezes the lock, party and flyby of 35 (parity pins the other).
-`bun scripts/contact-sheet.ts` tiles combinations for review. One sheet of all 36
-would be about 17,000 px tall, so `PACK=<id>` tiles only those that use one pack. The sheets
+Every combination shares the reward flow. The rooftop and Valentine's cards have no moment yet; every other combination has its own. Game instructions and sprites use the selected scenery’s ground material. `tests/e2e/packs.spec.ts` plays all 48 of
+them and freezes the lock, party and flyby of 47 (parity pins the other).
+`bun scripts/contact-sheet.ts` tiles combinations for review. One sheet of all 48
+would be about 23,000 px tall, so `PACK=<id>` tiles only those that use one pack.
+The sheets
 for the third pack of each kind are `docs/screens/contact-sheet-<id>.png`, and
 `docs/screens/contact-sheet.png` shows the original two packs of each kind.
 
 An occasion's age field counts what the occasion counts: candles on a birthday, years
 together on an anniversary. A catalog entry may carry `ageLabel` for the builder's label
-when "Age" reads oddly.
+when "Age" reads oddly, or `ageLabel: null` when the occasion has no use for an age, and the
+builder then hides the field. An entry may also list `wordings` (`{ id, name, hint }`, the
+default first), which the builder offers as a choice and the pack reads from `HB.spec.wording`.
 
 A pack is `active` or `retired`. A retired pack leaves the builder but keeps
 rendering. Old links depend on that rule, so packs are never deleted.

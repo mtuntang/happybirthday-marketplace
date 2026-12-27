@@ -193,6 +193,12 @@ window.HB = window.HB || {};
       life: { shooting: { every: [10, 20], tail: ["star", "starDim", "halo"], pair: true, tail2: ["W", "heart", "starLine"] }, clouds: ["starLine", "near", "sky3"],
         smoke: { puffs: 4, rise: 12, colors: ["u", "v"] }, heartChase: true },
     },
+    valentines: {
+      colors: { ...winter, heart: "#ff5a5f", starLine: "#ffb0c0", sky0: "#0f1848", sky1: "#1f3180", sky2: "#4560b8", sky3: "#ff9f8a", far: "#2a3a88", near: "#4a68b4", gnd: "#c2dcff", gnd2: "#98bcf2", shadow: "#47629e" },
+      decor: "fairy", bulbs: ["R", "W", "p", "W"], glow: true, pineStar: false, hearts: 2, constellation: true,
+      ambient: [{ kind: "snow", colors: ["snow", "W"], per: 16, nearPer: 60 }],
+      life: { shooting: { every: [8, 16], tail: ["star", "starDim", "halo"], pair: true, tail2: ["W", "heart", "starLine"] }, clouds: ["farRim", "near", "far"], smoke: { puffs: 4, rise: 12, colors: ["u", "v"] }, heartChase: true },
+    },
   };
 
   const key = (mood, name) => `sn-${mood}-${name}`;
