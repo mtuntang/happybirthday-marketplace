@@ -230,7 +230,7 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .card-link { color: var(--ink); font-size: var(--t-small); overflow-wrap: anywhere; min-width: 0; }
 
 /* ---- preview ---- */
-.preview { display: grid; gap: 10px; min-width: 0; }
+.preview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
 .preview-bar { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
 .preview-modes { display: flex; gap: 10px; }
 .preview-bar .btn { font-size: 9px; padding: 9px 10px; }
@@ -330,6 +330,25 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 @keyframes device-in-a { from { transform: translateY(8px); } to { transform: none; } }
 @keyframes device-in-b { from { transform: translateY(8px); } to { transform: none; } }
 
+/* Full screen, where the preview is pinned above the choices: a button in the corner of the preview, in the room beside the device.
+   `data-full` makes the preview cover the window, with its Party switch and the way out in a bar on top. */
+.device-slot > .full-btn { display: none; align-items: center; justify-content: center; gap: 8px; min-width: 44px; min-height: 44px; }
+.overworld .full-btn, .builder .full-btn { font-size: 9px; padding: 8px 10px; }
+.device-slot { position: relative; }
+.device-slot > .full-btn { position: absolute; right: 0; bottom: 0; z-index: 1; }
+@media (max-width: 999px) { .level-window .full-btn { display: inline-flex; } }
+@media (max-width: 899px) { .builder .full-btn { display: inline-flex; } }
+html:has(.preview[data-full]) { overflow: hidden; }
+:is(.overworld, .builder) .preview[data-full] { position: fixed; inset: 0; z-index: 50; height: 100dvh; margin: 0; padding: 0; gap: 0; grid-template-rows: auto minmax(0, 1fr); background: var(--ink); box-shadow: none; }
+.preview[data-full]::after { content: none; }
+.preview[data-full] > :is(.level-bar, .preview-bar) { justify-content: flex-start; min-height: 60px; padding: 8px 100px 8px 12px; }
+.preview[data-full] > :is(.level-bar, .preview-bar) > :is(span, .device-switch:last-child), .preview[data-full] > .note { display: none; }
+:is(.overworld, .builder) .preview[data-full][data-device] .device-slot { position: static; height: auto; }
+.preview[data-full] .full-btn { display: inline-flex; top: 8px; right: 12px; bottom: auto; }
+.preview[data-full] .device[data-device] { margin: 0; background: none; box-shadow: none; }
+.preview[data-full] .device[data-device]::before, .preview[data-full] .device[data-device]::after { content: none; }
+.preview[data-full] .preview-stage { box-shadow: none; }
+
 /* the map: water, a pixel shoreline dithered out of the sky, and the trail */
 .map {
   position: relative;
@@ -415,6 +434,12 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
   .pack-name, .demo-picks .pack-name { font-size: clamp(12px, 3.6vw, 15px); }
   .overworld .btn-big { min-height: 48px; display: inline-flex; align-items: center; }
   .overworld .device-switch .btn, .overworld .theirs-wish .btn { min-height: 44px; min-width: 44px; display: inline-flex; align-items: center; justify-content: center; }
+}
+
+/* The smallest phones: the demo's four switches and its label fit in one row. */
+@media (max-width: 374px) {
+  .level-bar, .level-bar .device-switch { gap: 6px; }
+  .overworld .level-bar .device-switch .btn { font-size: 7px; padding: 6px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

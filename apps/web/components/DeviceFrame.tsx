@@ -15,31 +15,33 @@ export type Device = keyof typeof DEVICES;
 /**
  * A bezel around the card that scales the engine's viewport to fit the slot it sits in. Only the iframe's CSS box
  * and transform change, so the engine reflows through its own ResizeObserver and the card keeps playing.
+ *
+ * `full` drops the bezel and gives the engine the whole slot at its real size. `corner` is a control that sits in the slot.
  */
-export function DeviceFrame({ device, children }: { device: Device; children: ReactNode }) {
-  const { w, h, pad, stand } = DEVICES[device];
+export function DeviceFrame({ device, full, corner, children }: { device: Device; full: boolean; corner: ReactNode; children: ReactNode }) {
   const slot = useRef<HTMLDivElement>(null);
-  const [scale, setScale] = useState(0.5);
+  const [room, setRoom] = useState<{ w: number; h: number } | null>(null); // the slot's size, unknown on the server
 
   useLayoutEffect(() => {
     const el = slot.current;
     if (!el) return;
-    const fit = () => {
-      const fitted = Math.min(1, (el.clientWidth - 2 * pad) / w, (el.clientHeight - 2 * pad - stand) / h);
-      if (fitted > 0) setScale(Math.floor(fitted * 1000) / 1000);
-    };
-    fit();
-    const observer = new ResizeObserver(fit);
+    const measure = () => setRoom({ w: el.clientWidth, h: el.clientHeight });
+    measure();
+    const observer = new ResizeObserver(measure);
     observer.observe(el);
     return () => observer.disconnect();
-  }, [w, h, pad, stand]);
+  }, []);
 
+  const { w, h, pad, stand } = full && room ? { ...room, pad: 0, stand: 0 } : DEVICES[device];
+  const fitted = room ? Math.min(1, (room.w - 2 * pad) / w, (room.h - 2 * pad - stand) / h) : 0.5;
+  const scale = Math.max(0.05, Math.floor(fitted * 1000) / 1000);
   const vars = { "--vw": `${w}px`, "--vh": `${h}px`, "--pad": `${pad}px`, "--stand": `${stand}px`, "--s": scale } as CSSProperties;
   return (
     <div className="device-slot" ref={slot}>
       <div className="device" data-device={device} style={vars}>
         {children}
       </div>
+      {corner}
     </div>
   );
 }

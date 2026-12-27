@@ -36,6 +36,46 @@ test.describe("phone", () => {
     await name.fill("Pip");
     await expect(preview(page).locator("#greeting")).toContainText(/pip/i);
   });
+
+  for (const path of ["/", "/design"])
+    test(`${path}: the demo goes full screen and back, on the same card and at the same place on the page`, async ({ page }) => {
+      await page.goto(path);
+      await expect(preview(page).locator("#greeting")).toBeAttached();
+      await page.getByText("Character", { exact: true }).evaluate((e) => e.scrollIntoView({ block: "end" }));
+      const before = await page.evaluate(() => scrollY);
+      const frame = page.locator("iframe[title='Live card preview']");
+      await frame.evaluate((f: HTMLIFrameElement) => Object.assign(f.contentWindow!, { sameCard: true })); // gone if the card restarts
+      await page.locator(".device").evaluate((d) => Promise.all(d.getAnimations().map((a) => a.finished))); // it slides in as the page loads
+      const place = async () => Object.values((await frame.boundingBox())!).map(Math.round);
+      const small = await place();
+
+      const open = page.getByRole("button", { name: "Full screen", exact: true });
+      const exit = page.getByRole("button", { name: "Exit full screen" });
+      for (const close of [() => exit.tap(), () => page.evaluate(() => history.back()), () => page.keyboard.press("Escape")]) {
+        await open.tap();
+        await expect(exit).toBeInViewport();
+        await expect.poll(async () => (await frame.boundingBox())!.width).toBe(390);
+        const full = (await frame.boundingBox())!;
+        expect(full.y + full.height).toBe(844);
+        expect(full.y).toBeLessThan(80); // only the bar is above it
+
+        await close();
+        await expect(open).toBeInViewport();
+        await expect.poll(place).toEqual(small);
+        expect(await page.evaluate(() => scrollY)).toBe(before);
+        expect(new URL(page.url()).pathname).toBe(path);
+      }
+      expect(await frame.evaluate((f: HTMLIFrameElement) => (f.contentWindow as unknown as { sameCard?: boolean }).sameCard)).toBe(true);
+    });
+
+  test("on the smallest phones every switch of the demo is on screen", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto("/");
+    for (const name of ["Party", "Reward", "Phone", "Desktop", "Full screen"]) {
+      const box = (await page.getByRole("region", { name: "Live preview" }).getByRole("button", { name, exact: true }).boundingBox())!;
+      expect(box.x + box.width, name).toBeLessThanOrEqual(320);
+    }
+  });
 });
 
 test("on desktop the preview sits beside the form", async ({ page }) => {
@@ -43,6 +83,7 @@ test("on desktop the preview sits beside the form", async ({ page }) => {
   const frame = await page.locator("iframe[title='Live card preview']").boundingBox();
   const title = await page.getByRole("heading", { name: "Design your card" }).boundingBox();
   expect(frame && title && frame.x >= title.x + title.width / 2).toBe(true);
+  await expect(page.getByRole("button", { name: "Full screen" })).toBeHidden(); // the preview is already large
   expect(await noHorizontalScroll(page)).toBe(true);
 });
 

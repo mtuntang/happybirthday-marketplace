@@ -1,6 +1,6 @@
 "use client";
 import type { CardSpec } from "@hbm/spec";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { DeviceFrame, DeviceSwitch, type Device } from "../../components/DeviceFrame";
 import { previewSpec, type PreviewMode } from "./draft";
 
@@ -54,6 +54,47 @@ function dither(): string[] {
 }
 
 /**
+ * Full screen on a phone: the preview covers the window. It is not the browser's own full screen, which an iPhone gives only
+ * to videos, and the iframe stays where it is, so the card keeps playing. Opening adds a history entry, so the phone's back
+ * button closes it and does not leave the page.
+ */
+function useFullScreen() {
+  const [full, setFull] = useState(false);
+  const section = useRef<HTMLElement>(null);
+  const scrolledTo = useRef<number | null>(null);
+  const toggle = () => {
+    if (full) return history.back(); // `popstate` closes it
+    scrolledTo.current = scrollY;
+    history.pushState(null, "");
+    setFull(true);
+  };
+  useEffect(() => {
+    if (!full) return;
+    const onBack = () => setFull(false);
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && history.back();
+    window.addEventListener("popstate", onBack);
+    window.addEventListener("keydown", onKey);
+    // The page behind it takes no focus and is not read out.
+    const behind: HTMLElement[] = [];
+    for (let el: HTMLElement | null = section.current; el && el !== document.body; el = el.parentElement)
+      for (const other of el.parentElement?.children ?? []) if (other !== el && other instanceof HTMLElement && !other.inert) behind.push(other);
+    for (const el of behind) el.inert = true;
+    return () => {
+      window.removeEventListener("popstate", onBack);
+      window.removeEventListener("keydown", onKey);
+      for (const el of behind) el.inert = false;
+    };
+  }, [full]);
+  // The page is shorter while the preview is out of it, so the browser may have moved it.
+  useLayoutEffect(() => {
+    if (full || scrolledTo.current === null) return;
+    scrollTo({ top: scrolledTo.current, behavior: "instant" });
+    scrolledTo.current = null;
+  }, [full]);
+  return { full, section, toggle };
+}
+
+/**
  * The real engine in an iframe. `spec` must already pass parseCardSpec. The engine has no teardown, so a
  * changed spec boots a fresh iframe (`key` is the payload), and the engine's `hb:ready` message is answered
  * with `hb:spec` (see apps/web/public/play/js/boot.js). The card on screen stays put while the next one
@@ -69,6 +110,8 @@ export function Preview({ spec, mode, onMode, bare = false, request = NO_REQUEST
   useEffect(() => {
     if (matchMedia("(max-width: 560px)").matches) setDevice("phone");
   }, []);
+
+  const { full, section, toggle: toggleFull } = useFullScreen();
 
   const src = bare ? "/play/?preview&attract" : "/play/?preview";
   const canLock = spec.lock.password !== null;
@@ -202,7 +245,7 @@ export function Preview({ spec, mode, onMode, bare = false, request = NO_REQUEST
   }, []);
 
   return (
-    <section className={bare ? "preview level-window" : "preview"} data-device={device} aria-label="Live preview">
+    <section className={bare ? "preview level-window" : "preview"} data-device={device} data-full={full ? "" : undefined} ref={section} aria-label="Live preview">
       <div className={bare ? "level-bar" : "preview-bar"}>
         {bare ? (
           <>
@@ -228,7 +271,18 @@ export function Preview({ spec, mode, onMode, bare = false, request = NO_REQUEST
         )}
         <DeviceSwitch device={device} onChange={setDevice} />
       </div>
-      <DeviceFrame device={device}>
+      <DeviceFrame
+        device={device}
+        full={full}
+        corner={
+          <button type="button" className="btn full-btn" aria-label={full ? "Exit full screen" : "Full screen"} onClick={toggleFull}>
+            <svg viewBox="0 0 9 9" width="18" height="18" shapeRendering="crispEdges" aria-hidden>
+              <path fill="currentColor" d={full ? "M2 0h1v3H0V2h2zM6 0h1v2h2v1H6zM0 6h3v3H2V7H0zM6 6h3v1H7v2H6z" : "M0 0h3v1H1v2H0zM6 0h3v3H8V1H6zM0 6h1v2h2v1H0zM8 6h1v3H6V8h2z"} />
+            </svg>
+            {full && "Exit"}
+          </button>
+        }
+      >
         <div className="preview-stage" ref={stage}>
           {[onScreen, next].map((p) =>
             p === null ? null : p === next ? (
