@@ -138,19 +138,20 @@ window.HB = window.HB || {};
     twinkle(){ [1568, 2093, 2637].forEach((f, i) => tone(f, 0.08, { type: "triangle", at: 0.05 * i, vol: 0.1 })); },
   };
 
-  /* --- the occasion's song (HB.pack.occasion.song: note table, melody, beat) --- */
+  /* --- the occasion's song (HB.pack.occasion.song: note table, melody, beat, optional voices) --- */
   let songTimer = null;
 
   function playSong(onEnd) {
     if (!ensure()) return 0;
     stopSong();
-    const { beat, notes, melody } = HB.pack.occasion.song;
-    let at = 0.05;
-    for (const [n, b] of melody) {
-      const f = notes[n];
-      tone(f, b * beat * 0.9, { type: "square", vol: 0.16, at });
-      tone(f / 2, b * beat * 0.9, { type: "triangle", vol: 0.22, at });
-      at += b * beat;
+    const { beat, notes, melody, voices = [{ type: "square", vol: 0.16 }, { type: "triangle", vol: 0.22, pitch: 0.5 }] } = HB.pack.occasion.song;
+    let at = 0;
+    for (const { line = melody, type, vol, pitch = 1 } of voices) {
+      at = 0.05;
+      for (const [chord, b] of line) {
+        for (const n of [chord].flat()) if (n) tone(notes[n] * pitch, b * beat * 0.9, { type, vol, at });
+        at += b * beat;
+      }
     }
     songTimer = setTimeout(() => { songTimer = null; onEnd && onEnd(); }, at * 1000);
     return at;

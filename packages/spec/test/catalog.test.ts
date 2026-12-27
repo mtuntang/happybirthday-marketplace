@@ -111,6 +111,38 @@ describe("packs.js resolves the spec's packs", () => {
   });
 });
 
+describe("songs", () => {
+  test("every voice uses notes the song lists and lasts as long as the melody", () => {
+    for (const { id } of CATALOG.occasion) {
+      const { notes, melody, voices = [] } = loadEngine(["sprites.js", `packs/occasions/${id}.js`], {}).packs.occasions[id].song;
+      const beats = (line: [string | string[] | null, number][]) => line.reduce((sum, [, b]) => sum + b, 0);
+      for (const line of [melody, ...voices.map((v: any) => v.line ?? melody)]) {
+        expect(beats(line), id).toBe(beats(melody));
+        for (const [chord] of line) for (const n of [chord].flat()) if (n) expect(notes[n], `${id} ${n}`).toBeGreaterThan(0);
+      }
+    }
+  });
+});
+
+describe("an occasion's own colours", () => {
+  const files = ["sprites.js", "packs/characters/pup.js", "packs/occasions/birthday.js", "packs/sceneries/meadow.js"];
+  const bootWith = (palette: Record<string, string>) => {
+    const win: any = { HB: { spec: { character: "pup", occasion: "birthday", scenery: "meadow" }, packs: { characters: {}, occasions: {}, sceneries: {}, moments: {} } } };
+    for (const f of files) new Function("window", readFileSync(join(PLAY, "js", f), "utf8"))(win);
+    win.HB.packs.occasions.birthday.palette = palette;
+    new Function("window", readFileSync(join(PLAY, "js/packs.js"), "utf8"))(win);
+    return win.HB;
+  };
+
+  test("an occasion may add palette keys", () => {
+    expect(bootWith({ z: "#123456" }).PALETTE.z).toBe("#123456");
+  });
+
+  test("an occasion that redefines a base key throws at load", () => {
+    expect(() => bootWith({ R: "#000000" })).toThrow(/occasion "birthday" redefines palette key "R"/);
+  });
+});
+
 describe("ageLabelFor", () => {
   test("an anniversary counts years together, other occasions count age", () => {
     expect(ageLabelFor("anniversary")).toBe("Years together (optional)");

@@ -107,12 +107,12 @@ characters all use `trick: "fetch"`.
 - **Occasion** (`js/packs/occasions/<id>.js`): the centerpiece with its candle
   slots (the age rule lives here), the hat the character wears, the three
   presents and what they hold, the flyer, its banner and the sound of its pass,
-  the song, and all copy, including the lock screen's and the page's own text
+  the song (a melody, and optional `voices` for bass, chords and harmony), and all copy, including the lock screen's and the page's own text
   (title screen, goals intro, the stage's screen-reader label). Copy that names the character takes it as
   an argument, so one occasion works with every character.
 - **Scenery** (`js/packs/sceneries/<id>.js`): the background bake function,
   ambient effects (clouds, bunting, butterflies), the sun and its click gag, the
-  ground shadow and tap-spark colors, and extra palette colors. A scenery can add palette keys but never redefine one,
+  ground shadow and tap-spark colors, and extra palette colors. A scenery or an occasion can add `palette` keys but never redefine one,
   so sprites keep their colors. `packs.js` throws at load on a redefinition.
 
 The engine keeps the mechanics: the character's state machine, balloons,

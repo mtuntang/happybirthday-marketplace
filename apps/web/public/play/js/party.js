@@ -993,7 +993,7 @@
     if (!isPartner && state.partyT > 0 && state.legend) draw(hctx, CS.shades, HOX + A.shades.x, HOY + A.shades.y + dy);
     if (d.hat) {
       const hat = A[d.hat.anchor];
-      if (!(own && own.hat === false)) draw(hctx, d.hat.sprite, HOX + hat.x, HOY + hat.y + dy);
+      if (!(own && own.hat === false)) draw(hctx, d.hat.sprite, HOX + hat.x + (d.hat.dx || 0), HOY + hat.y + dy);
     }
 
     const bx = Math.round(d.x) - HOX, by = Math.round(heroY(d)) - HOY;
