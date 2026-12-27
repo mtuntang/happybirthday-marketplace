@@ -188,7 +188,7 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
 
           <fieldset className="group">
             <legend>For</legend>
-            <Field id="name" label="Name" error={errors["recipient.name"]} note="Drawn in the pixel font: letters, digits and . , ! ? ' - + : / & * ♥">
+            <Field id="name" label="Name" error={errors["recipient.name"]} note="Drawn in the pixel font, in capitals: letters (accents such as José, Zoë and Łukasz are fine), digits and . , ! ? ' - + : / & * ♥">
               {(props) => <input {...props} type="text" autoComplete="off" value={recipient.name} onChange={(e) => dispatch({ type: "name", name: e.target.value })} />}
             </Field>
             {ageLabel !== null && (
