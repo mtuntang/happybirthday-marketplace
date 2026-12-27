@@ -241,9 +241,12 @@ The engine suite serves `apps/web/public` with `scripts/serve.ts`, which can ser
 directory (`bun run serve <dir> [port] [/prefix=dir ...]`). The `/prefix=dir` arguments mount another directory under a URL
 prefix. The suite mounts `/assets` on `fixtures/assets`, so the site card's collage `src` paths resolve. The builder suite (`tests/builder`) runs against
 `next start` on port 3100. Locally Playwright builds the app before it starts the server, and CI
-builds in a separate step. Run one suite with `bunx playwright test --project=chromium` (engine)
-or `--project=builder`. The builder suite saves screenshots of `/` and `/design` at desktop and
+builds in a separate step. Run one suite with `E2E_ENGINE_ONLY=1 bunx playwright test`
+(engine, which then needs no build, database or bucket) or `bunx playwright test --project=builder`. The builder suite saves screenshots of `/` and `/design` at desktop and
 phone size to `test-results/screenshots/`.
+
+CI runs these suites in parallel jobs (`.github/workflows/ci.yml`). `main` accepts a commit only when the
+`all-checks` job has passed on it, and that job passes only when every other job succeeded.
 
 The harness compares the canvas's logical pixels, read with `toDataURL`, not
 viewport screenshots. The canvas is integer pixel art, so it renders the same

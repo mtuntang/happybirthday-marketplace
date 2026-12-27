@@ -4,7 +4,7 @@
 # MinIO stands in for Cloudflare R2. Its credentials are dev-only and public: never reuse them anywhere real.
 # The official minio/minio image is no longer published, so this pins a frozen Bitnami build of the same server.
 # Images are pinned by digest, with the tag in a comment. To bump one: pull the new tag, run
-# `docker buildx imagetools inspect <image>:<tag>`, and update the digest in both this file and .github/workflows/ci.yml.
+# `docker buildx imagetools inspect <image>:<tag>`, and update the digest here. CI starts these same services.
 services:
   db:
     image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9 # postgres:17
