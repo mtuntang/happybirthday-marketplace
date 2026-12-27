@@ -89,3 +89,13 @@ describe("what a pack may declare resolves", () => {
     expect(hb.pack.goals.map((g: Pack) => `${g.id}:${g.kind}`)).toEqual(["wish:builtin", "hoops:game", "pop:builtin", "pet:builtin", "gifts:builtin", "pinata:game", "dig:trick", "topgun:builtin"]);
   });
 });
+
+test("every pet has its own trick on moondust, and christmas its own pal", () => {
+  const goals = (character: string) => {
+    const { packs } = boot({ ...spec, occasion: "christmas", character }), c = packs.characters[character];
+    return [c.trickHint("moondust"), c.trick === "fetch" ? c.fetchName("moondust") : c.trick.goal(3, "moondust").name, packs.occasions.christmas.games.snowman.goal(c, {}, "moondust").name];
+  };
+  expect(goals("pup")).toEqual(["Tap the little star to play fetch!", "little star", "BUILD A MOON PAL"]);
+  expect(goals("cat")).toEqual(["Tap the moondust to make a comet appear!", "COMET CHASE", "BUILD A MOON PAL"]);
+  expect(goals("bunny")).toEqual(["Tap the moondust to dig up a carrot!", "SPACE CARROTS", "BUILD A MOON PAL"]);
+});
