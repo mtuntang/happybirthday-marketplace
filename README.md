@@ -65,7 +65,16 @@ production. Start MinIO, which also creates the `hbm-assets` bucket:
 The `S3_*` variables in `.env.example` point at it. They are MinIO's dev-only credentials. If port 9000 or
 9001 is taken, set `HBM_S3_PORT` or `HBM_S3_CONSOLE_PORT` for `docker compose` and match `S3_ENDPOINT`.
 The browser PUTs photos straight to the bucket, so `S3_ENDPOINT` must be an address the browser can reach.
-MinIO allows any origin. On R2, add a CORS rule that allows `PUT` and `GET` and the `Content-Type` header from the site.
+MinIO allows any origin. R2 allows none until you tell it to, so run this once for the live site, with `BETTER_AUTH_URL`
+set to its address and the `S3_*` variables set to the R2 bucket:
+
+    bun run storage:cors --set    # without --set it only checks
+
+It replaces the bucket's CORS rules with one that allows `PUT` and `GET` and the `Content-Type` header from the site, then
+asks the bucket the way a browser would. Changing the rule needs an R2 key with [Admin Read & Write](https://developers.cloudflare.com/r2/api/tokens/#permissions).
+Use that key for this command only, and give the site itself an Object Read & Write key for this one bucket. If the
+bucket refuses the rule, the command prints it for you to paste into the R2 dashboard.
+
 The official `minio/minio` image is no longer published, so `docker-compose.yml` pins a frozen Bitnami build.
 
 ## Accounts
