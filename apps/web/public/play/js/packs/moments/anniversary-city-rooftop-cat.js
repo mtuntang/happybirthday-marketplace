@@ -33,7 +33,7 @@ window.HB = window.HB || {};
       const { busy, winAt, tank } = HB.packs.sceneries["city-rooftop"].stage;
       const C = () => Math.round(env.LW * 0.5) + 22;
       const CHASE = 3.4;
-      let phase = "ready", resend = 0, T = 0, spot = null, heart = 0, bonked = false;
+      let phase = "ready", resend = 0, T = 0, heart = 0;
 
       const dotX = () => C() + (REDUCED ? 0 : Math.sin(T * 3.4) * 30 * Math.max(0, 1 - T / CHASE));
       const goal = (who) => (who ? C() - 1 : C() - 20);
@@ -46,7 +46,7 @@ window.HB = window.HB || {};
         hero.say("!", 1); pn().say("!", 1);
       }
       function bonk() {
-        phase = "bonk"; bonked = true;
+        phase = "bonk";
         const p = pn();
         hero.jump(); p.jump();
         sfx.play([{ freq: 160, dur: 0.14, type: "square", vol: 0.12, slide: -70 }, { freq: 1200, dur: 0.1, type: "triangle", vol: 0.06, at: 0.1 }]);
@@ -66,7 +66,7 @@ window.HB = window.HB || {};
         hearts(C(), hero.y - 6, 6);
         sfx.play(PURR.map((freq, i) => ({ freq, dur: 0.18, type: "sawtooth", vol: 0.03, at: 0.5 + i * 0.2 })));
         after(1.4, () => { hero.say("PURRR", 2); pn().say("PURRR", 2); });
-        after(5.4, () => { hero.busy(0); pn().busy(0); phase = "ready"; heart = 0; bonked = false; });
+        after(5.4, () => { hero.busy(0); pn().busy(0); phase = "ready"; heart = 0; });
       }
 
       return {

@@ -11,7 +11,6 @@ window.HB = window.HB || {};
   "use strict";
 
   const BAG = ["..KKK..", ".KZZZK.", "KZHZZZK", "KZZZZZK", ".KKKKK."];
-  const WIRE_Y = 9;
   const RAMPS = ["pink", "yellow", "mint", "blue", "coral"];
   const SPREAD = [[-9, 4], [-4, -3], [1, -6], [6, -2], [11, 5]];
   const POPS = [0.9, 1.6, 2.3, 3.0];
@@ -26,7 +25,7 @@ window.HB = window.HB || {};
       const TX = 56, SPOT = TX - 14;
       const timers = [];
       const after = (s, fn) => timers.push({ s, fn });
-      let phase = "ready", resend = 0, x0 = 0, y0 = 0, y = 0, T = 0, alive = [], last = true, rising = 0;
+      let phase = "ready", resend = 0, x0 = 0, y0 = 0, y = 0, T = 0, alive = [], last = true;
       const ytop = () => 36;
 
       const pet = (ctx, x, top) => {
@@ -44,7 +43,7 @@ window.HB = window.HB || {};
         sfx.play([{ freq: 300, dur: 0.5, type: "sine", vol: 0.09, slide: 700 }]);
         floatText("WHOA!", x0 + 14, y0 - 10, "Y");
         [0.6, 1.4, 2.2].forEach((s, i) => after(s, () => { const w = winAt([4, 3, 1][i]); floatText(["HOO!", "BYE!", "WAVE!"][i], w.x + 5, w.y - 6, "W"); busy[[4, 3, 1][i]] = 3; }));
-        after(REDUCED ? 0.4 : 3.2, () => { phase = "pop"; rising = 0; if (REDUCED) y = ytop(); POPS.forEach((s, i) => after(s, () => popOne(i))); after(POPS[3] + 0.5, () => { phase = "down"; }); });
+        after(REDUCED ? 0.4 : 3.2, () => { phase = "pop"; if (REDUCED) y = ytop(); POPS.forEach((s, i) => after(s, () => popOne(i))); after(POPS[3] + 0.5, () => { phase = "down"; }); });
       }
       function popOne(i) {
         const [bx, by] = balloonAt(alive[0]);

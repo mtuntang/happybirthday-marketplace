@@ -25,7 +25,7 @@ window.HB = window.HB || {};
       const { BOX, plink, hero, pn, after, tick } = HB.anniversaryKit(env);
       const { busy, tank } = HB.packs.sceneries["city-rooftop"].stage;
       const VX = () => Math.max(40, tank.x + 4), WALL = 90, SPOUT = WALL + 9, BASE = FEET - 4;
-      let phase = "ready", resend = 0, T = 0, wheel = 0, stream = false, drops = 0, rain = 0, bow = 0;
+      let phase = "ready", resend = 0, wheel = 0, stream = false, drops = 0, bow = 0;
 
       const spotH = () => VX() - 18 + 1.3, spotP = () => VX() + 10 + 1.3;
       const near = () => { const p = pn(); return Math.abs(hero.x - spotH()) < 3 && Math.abs(p.x - spotP()) < 3 && hero.state === "idle" && p.state === "idle"; };
@@ -39,7 +39,7 @@ window.HB = window.HB || {};
         tank.wake = 7;
         after(0.5, () => { wheel = 1; });
         after(REDUCED ? 0.3 : 0.9, () => {
-          phase = "soak"; stream = true; T = 0;
+          phase = "soak"; stream = true;
           floatText("HUH?", tank.x + 10, tank.y - 4, "W");
           sfx.play([{ noise: true, freq: 2200, dur: 1.8, vol: 0.11, q: 0.3 }]);
           after(0.4, () => { hero.say("BRR!", 1.2); pn().say("BRR!", 1.2); });
@@ -75,7 +75,7 @@ window.HB = window.HB || {};
           return true;
         },
         update(dt) {
-          tick(dt); T += dt;
+          tick(dt);
           if (bow < 1 && phase === "bow") bow = Math.min(1, bow + dt / 1.6);
           const p = pn();
           if (phase === "ready" || !p) return;
