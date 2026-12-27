@@ -44,6 +44,7 @@ export const CATALOG = {
     { id: "snowy-night", name: "Snowy night", status: "active" },
     { id: "beach-sunset", name: "Beach sunset", status: "active" },
     { id: "city-rooftop", name: "City rooftop", status: "active" },
+    { id: "moon", name: "The Moon", status: "active" },
   ],
   character: [
     { id: "pup", name: "Pup", status: "active" },
