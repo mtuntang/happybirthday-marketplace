@@ -17,8 +17,8 @@ import { unlock } from "./unlock";
 const GREETING: Record<string, string> = { birthday: "Happy Birthday, Mia!", christmas: "Merry Christmas, Mia!", anniversary: "Happy Anniversary, Mia!", valentines: "Happy Valentine's Day, Mia!" };
 /** What each occasion's stage label calls the party. */
 const STAGE_LABEL: Record<string, RegExp> = { valentines: /Valentine's party/ };
-/** Where each scenery keeps its sun or moon, in world pixels, for a canvas `lw` wide. */
-const CELESTIAL: Record<string, (lw: number) => [number, number]> = {
+/** Where each scenery keeps its sun or moon, in world pixels, for a canvas `lw` wide with `sky` rows above the world. */
+const CELESTIAL: Record<string, (lw: number, sky: number) => [number, number]> = {
   meadow: (lw) => [Math.round(lw * 0.12) + 6, 28],
   "anniversary-meadow": (lw) => [Math.round(lw * 0.12) + 6, 50],
   "valentines-meadow": (lw) => [Math.round(lw * 0.12) + 6, 52],
@@ -26,13 +26,15 @@ const CELESTIAL: Record<string, (lw: number) => [number, number]> = {
   "beach-sunset": (lw) => [Math.round(lw * 0.4) + 6, 59],
   // no sun or moon: the ferris wheel takes the tap, and its hub is where the scenery lays it out
   "city-rooftop": (lw) => [Math.round(lw * (lw < 200 ? 0.13 : 0.14)), 57],
+  // the Earth, higher up on a tall screen
+  moon: (lw, sky) => (lw < 200 ? [Math.round(lw * 0.7), Math.round(26 - sky * 0.38)] : [Math.round(lw * 0.6), 28]),
 };
 
 /** Where `scenery` keeps its sun or moon. A new scenery adds its own row to CELESTIAL above. */
-const celestial = (scenery: string, lw: number) => {
+const celestial = (scenery: string, lw: number, sky = 0) => {
   const at = CELESTIAL[scenery];
   if (!at) throw new Error(`add "${scenery}" to CELESTIAL in packs.spec.ts: the plays test taps its sun or moon`);
-  return at(lw);
+  return at(lw, sky);
 };
 
 /** The sky tests look for the scenery's own motion, so clear the balloons: their strings sway even under reduced motion. */
@@ -66,26 +68,29 @@ function playCombo(combo: Combo) {
     expect((await readCanvas(page, "#stage")).png.equals(before.png), "the party canvas animates").toBe(false);
     await advance(page, 1700);
     const goals = await page.locator("#goal-list").innerText();
-    const beach = combo.scenery === "beach-sunset", snow = combo.scenery === "snowy-night", roof = combo.scenery === "city-rooftop";
+    const beach = combo.scenery === "beach-sunset", snow = combo.scenery === "snowy-night", roof = combo.scenery === "city-rooftop", moon = combo.scenery === "moon";
     const target = {
-      pup: beach ? "beach ball" : snow ? "snowball" : "the ball",
-      cat: beach ? "sea bubble" : snow ? "snowflake" : roof ? "butterfly" : combo.occasion === "christmas" ? "jingle bell" : "butterfly",
-      bunny: beach ? "dry sand" : snow ? "snow to uncover" : roof ? "pot a carrot" : "grass to plant",
+      pup: beach ? "beach ball" : snow ? "snowball" : moon ? "little star" : "the ball",
+      cat: beach ? "sea bubble" : snow ? "snowflake" : moon ? "comet" : roof ? "butterfly" : combo.occasion === "christmas" ? "jingle bell" : "butterfly",
+      bunny: beach ? "dry sand" : snow ? "snow to uncover" : roof ? "pot a carrot" : moon ? "dig up a carrot" : "grass to plant",
     };
     expect(goals).toContain(target[combo.character as keyof typeof target]);
     if (combo.occasion === "christmas") {
-      expect(goals).toContain(beach ? "BUILD A SAND PAL" : "BUILD A SNOWMAN");
+      expect(goals).toContain(beach ? "BUILD A SAND PAL" : moon ? "BUILD A MOON PAL" : "BUILD A SNOWMAN");
       if (beach) expect(goals).toContain("starfish");
     }
     if (snow) await expect(page.locator("#stage")).toHaveAttribute("aria-label", /crescent moon/);
     if (roof) await expect(page.locator("#stage")).toHaveAttribute("aria-label", /rooftop garden/);
+    if (moon) {
+      await expect(page.locator("#stage")).toHaveAttribute("aria-label", /turning Earth/);
+    }
     await closeGoals(page);
     await advance(page, 500);
 
     // the sun or the moon takes the tap, so it is not a sky sparkle; a plain sky tap is
-    const lw = await page.evaluate(() => (document.getElementById("stage") as HTMLCanvasElement).width);
+    const [lw, tall] = await page.evaluate(() => { const c = document.getElementById("stage") as HTMLCanvasElement; return [c.width, c.height - 120] as const; });
     const skyKey = `${combo.occasion}-${combo.scenery}`;
-    const [sx, sy] = celestial(skyKey in CELESTIAL ? skyKey : combo.scenery, lw);
+    const [sx, sy] = celestial(skyKey in CELESTIAL ? skyKey : combo.scenery, lw, tall);
     for (let i = 0; i < 3; i++) { await clickWorld(page, sx, sy); await advance(page, 300); }
     expect(await debug(page, (d) => d.state.fireworks), "celestial clicks are not sparkles").toBe(0);
 
@@ -130,7 +135,7 @@ for (const combo of COMBOS) playCombo(combo);
 test.describe("portrait", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
   for (const combo of COMBOS) {
-    if (["birthday-beach-sunset-bunny", "anniversary-snowy-night-cat", "christmas-beach-sunset-pup", "valentines-snowy-night-pup", "anniversary-city-rooftop-bunny"].includes(combo.id)) playCombo(combo);
+    if (["birthday-beach-sunset-bunny", "anniversary-snowy-night-cat", "christmas-beach-sunset-pup", "valentines-snowy-night-pup", "anniversary-city-rooftop-bunny", "christmas-moon-bunny"].includes(combo.id)) playCombo(combo);
   }
 });
 

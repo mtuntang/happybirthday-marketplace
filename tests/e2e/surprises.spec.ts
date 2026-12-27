@@ -6,7 +6,7 @@ import { clickWorld, debug } from "./card";
 import { COMBOS, openCombo, ROOFTOP_SURPRISES, startParty, until, watchErrors, type Combo } from "./combos";
 import { advance } from "./determinism";
 
-const SURPRISES = COMBOS.filter((c) => c.occasion === "valentines" || ROOFTOP_SURPRISES.includes(c.id));
+const SURPRISES = COMBOS.filter((c) => (c.occasion === "valentines" && c.scenery !== "moon") || ROOFTOP_SURPRISES.includes(c.id));
 /** Taps a surprise needs to run through once: the pearl in the beach clam opens on the third knock. */
 const KNOCKS: Record<string, number> = { "valentines-beach-sunset-cat": 3 };
 const HIDES = [

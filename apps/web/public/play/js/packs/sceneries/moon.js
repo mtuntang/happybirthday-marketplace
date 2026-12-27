@@ -1,0 +1,372 @@
+/* ==========================================================================
+   SCENERY PACK: moon
+   The Moon at night: a big turning Earth, a gold lander, a waving flag, aliens
+   that peek out of craters and a little rover on the horizon.
+
+   Everything still (sky bands, ridges, craters, ground) is painted once per
+   layout into `still`, which covers the extra sky of a tall screen too. What
+   moves is drawn over it from the clock and seeded pools, so goldens stay
+   deterministic. REDUCED gives a still frame.
+
+   MOODS holds what an occasion changes: colours, the flag, the lander's bulbs,
+   what the aliens wear, and where the aliens live when a prop or the partner stands in front of them (`home`, `home2`).
+   ========================================================================== */
+window.HB = window.HB || {};
+
+(function (HB) {
+  "use strict";
+
+  const pad = (sprite) => { const w = Math.max(...sprite.map((r) => r.length)); return sprite.map((r) => r.padEnd(w, ".")); };
+
+  /* a = skin, b = blush; swapped per alien */
+  const ALIEN = [
+    "..K.....K..",
+    ".KYK...KYK.",
+    "..K.KKK.K..",
+    "..KKaaaKK..",
+    ".KaaaaaaaK.",
+    "KaaKKaKKaaK",
+    "KaaKWaKWaaK",
+    "KabaaaaabaK",
+    ".KaaKKKaaK.",
+    ".KaaaaaaaK.",
+    ".KaaaaaaaK.",
+  ];
+  /* worn on an alien's head, centred on its antennae */
+  const ALIEN_HATS = {
+    cone: ["..Y..", "..K..", ".KpK.", ".KSK.", "KpppK"],
+    santa: [".KKK...", "KRRRKW.", "KRRRRK.", "KWWWWWK"],
+    bow: ["KK.KK", "KpKpK", "KK.KK"],
+    heart: [".R.R.", "RRRRR", ".RRR.", "..R.."],
+  };
+  const ROVER = pad([
+    "....KK",
+    "...KCWK....K",
+    "...KCCK...KRK",
+    "....KK.....K",
+    "..KKKKKKKKKKK",
+    ".KWWWWggYgRgK",
+    ".KggggggggggK",
+    "..KKKKKKKKKKK",
+    ".KDK..KDK.KDK",
+    "..K....K...K",
+  ]);
+  const SATELLITE = ["SCSC..gWg..SCSC", "CSCSggWYWggCSCS", "BSBS..gWg..BSBS", ".......g......."]; // no outline: ink would vanish on the night sky
+  const FLAG_ICONS = {
+    heart: [".##.##.", "#######", "#######", ".#####.", "..###..", "...#..."],
+    star: ["...#...", "...#...", "#######", ".#####.", ".##.##.", ".#...#."],
+    tree: ["...#...", "..###..", ".#####.", "..###..", "#######", "...#..."],
+  };
+  const EARTH_STICKER = ["..KKKK..", ".KSSGSK.", "KSGGGSSK", "KSGGSSGK", "KSSGSGGK", "KSSSSGSK", ".KSWWSK.", "..KKKK.."];
+  const ROCKET_STICKER = ["...K...", "..KRK..", ".KRRRK.", ".KWWWK.", ".KWSWK.", ".KWWWK.", "KRWWWRK", "KRKKKRK", "K.KYK.K"];
+
+  /* what a dig turns up */
+  const CHEESE = pad(["....KKK", "..KKYYYK", "KKYYYOYYK", "KOOOOOOOK", "KYYOYYYYK", "KYYYYYOYK", "KKKKKKKKK"]);
+  const STAR = pad(["...K", "..KYK", "KKKYKKK", "KYYWYYK", ".KYYYK", ".KYKYK", ".KK.KK"]);
+  const BOLT = pad([".KKKKK", "KWgggDK", ".KKKKK", "..KgK", "..KDK", "..KgK", "...K"]);
+  const LOOT = [
+    { sprite: CHEESE, name: "MOON CHEESE", sound: [{ freq: 330, dur: 0.07, type: "triangle", vol: 0.08, slide: 160 }, { freq: 494, dur: 0.1, type: "triangle", vol: 0.08, at: 0.08 }] },
+    { sprite: STAR, name: "FALLEN STAR", sound: [1319, 1760, 2093].map((freq, i) => ({ freq, dur: 0.12, type: "triangle", vol: 0.06, at: i * 0.07 })) },
+    { sprite: BOLT, name: "LOST BOLT", sound: [{ freq: 1900, dur: 0.05, type: "square", vol: 0.03, slide: -700 }, { freq: 2300, dur: 0.05, type: "square", vol: 0.03, slide: -900, at: 0.08 }] },
+  ];
+
+  const night = {
+    sky0: "#070b2c", sky1: "#111a56", sky2: "#2a2f8a", sky3: "#5a4fb5", haze: "#6a5fd8", haze2: "#a08cf0",
+    far: "#4a4392", farLit: "#8d84d8", farDark: "#3a3478", near: "#6a62ad", nearLit: "#b3abe6", nearDark: "#5a529a", plain: "#8a82bd", plainLit: "#cfc8ef",
+    lit: "#d9d3f2", dust: "#9c94c9", dust2: "#8780b6", dust3: "#6a639c", hole: "#4b4580", print: "#5f5892",
+  };
+  const MOODS = {
+    default: { colors: night, stars: ["W", "W", "C", "Y"], flag: "m", icon: "heart", bulbs: null, hat: null, shower: ["W", "C", "Y"] },
+    birthday: { colors: night, stars: ["W", "W", "C", "Y"], flag: "m", icon: "star", bulbs: null, hat: "cone", shower: ["W", "p", "Y", "S"] },
+    christmas: {
+      colors: { sky0: "#04142e", sky1: "#0a2c52", sky2: "#14506e", sky3: "#2b8288", haze: "#2f9a98", haze2: "#8fe0d0",
+        far: "#2c5a80", farLit: "#8cc4dc", farDark: "#21486a", near: "#5285a8", nearLit: "#c4e6f0", nearDark: "#437394", plain: "#84aac8", plainLit: "#eaf7fb",
+        lit: "#f4fbff", dust: "#a3bfd8", dust2: "#8caac8", dust3: "#6b8bb0", hole: "#3d5880", print: "#5d7ca4" },
+      stars: ["W", "W", "C"], flag: "T", icon: "tree", bulbs: ["R", "Y", "G", "S"], hat: "santa", shower: ["W", "C", "Y"], home: 0.46,
+    },
+    anniversary: {
+      colors: { sky0: "#160a35", sky1: "#33165c", sky2: "#6a2d84", sky3: "#b8609c", haze: "#c868b8", haze2: "#ffb0c8",
+        far: "#5c3580", farLit: "#b884cc", farDark: "#4a2a6c", near: "#825299", nearLit: "#dcb0dc", nearDark: "#704688", plain: "#a37fb4", plainLit: "#f3d8e6",
+        lit: "#ffe6dc", dust: "#b698c4", dust2: "#a184b2", dust3: "#7f6396", hole: "#55406f", print: "#755a8c" },
+      stars: ["W", "Y", "Y", "p"], flag: "Y", icon: "heart", iconColor: "m", bulbs: ["Y", "W"], hat: "bow", shower: ["Y", "W", "p"], home2: 0.565,
+    },
+    valentines: {
+      colors: { ...night, sky0: "#0b0a33", sky1: "#1f1759", sky2: "#4a2f8f", sky3: "#c9668f", haze: "#8a55c8", haze2: "#e88ac0" },
+      stars: ["W", "W", "p"], flag: "W", icon: "heart", iconColor: "m", bulbs: null, hat: "heart", shower: ["W", "p", "m"], home2: 0.565,
+    },
+  };
+  const key = (mood, name) => `mn-${mood}-${name}`;
+  const PALETTE = {};
+  for (const [id, m] of Object.entries(MOODS)) for (const [name, hex] of Object.entries(m.colors)) PALETTE[key(id, name)] = hex;
+
+  /* -------------------------------------------------------------- THE EARTH --
+     Land as ellipses on the globe: [longitude in turns, latitude, half width, half height], latitude -1 (north) to 1. */
+  const LAND = [
+    [-0.1, -0.44, 0.09, 0.27], [-0.05, -0.18, 0.045, 0.14], [-0.02, 0.36, 0.045, 0.34], [0.13, -0.42, 0.06, 0.2], [0.14, 0.08, 0.055, 0.34],
+    [0.27, -0.42, 0.13, 0.26], [0.3, -0.06, 0.035, 0.18], [0.44, 0.42, 0.055, 0.16], [-0.17, -0.74, 0.05, 0.1],
+  ];
+  const CLOUDS = [[-0.13, 0.04, 0.09], [0.06, -0.56, 0.1], [0.05, 0.6, 0.11], [0.24, 0.2, 0.08], [0.42, -0.2, 0.1], [0.4, 0.66, 0.08]];
+  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const OCEAN = ["#2c4fc0", "#3fa4f5", "#8fe6ff"].map(rgb), LANDS = ["#1f8a78", "#53d886", "#a6ee72"].map(rgb), WHITES = ["#9fb4ea", "#fff9eb", "#fff9eb"].map(rgb);
+  const wrap = (v) => v - Math.round(v); // a longitude difference, the short way round
+
+  function paintEarth(canvas, r, turn) {
+    const size = r * 2 + 3, c = r + 1;
+    if (canvas.width !== size) { canvas.width = size; canvas.height = size; }
+    const g = canvas.getContext("2d"), img = g.createImageData(size, size);
+    for (let y = -r; y <= r; y++) for (let x = -r; x <= r; x++) {
+      if (x * x + y * y > r * r + r * 0.6) continue;
+      const u = x / r, v = y / r, lon = Math.asin(Math.max(-1, Math.min(1, u / Math.sqrt(Math.max(0.02, 1 - v * v))))) / (Math.PI * 2) + turn;
+      const wobble = 1 + (Math.sin(lon * 82) + Math.cos(v * 17)) * 0.2 + Math.sin(lon * 145 + v * 9) * 0.22;
+      const land = LAND.some(([a, b, lw, lh]) => (wrap(lon - a) / lw) ** 2 + ((v - b) / lh) ** 2 < wobble);
+      const white = Math.abs(v) > 0.88 || CLOUDS.some(([a, b, half]) => Math.abs(v - b) < 0.055 && Math.abs(wrap(lon - a) + (y & 1) * 0.016) < half);
+      const far = Math.hypot(u - 0.42, v + 0.42), tone = far > 1.16 || (far > 1.08 && (x + y) % 2 === 0) ? 0 : far < 0.26 || (far < 0.36 && (x + y) % 2 === 0) ? 2 : 1; // the night side is round
+      const color = (white ? WHITES : land ? LANDS : OCEAN)[tone], i = ((y + c) * size + x + c) * 4;
+      img.data[i] = color[0]; img.data[i + 1] = color[1]; img.data[i + 2] = color[2]; img.data[i + 3] = 255;
+    }
+    g.putImageData(img, 0, 0);
+  }
+
+  HB.packs.sceneries.moon = {
+    id: "moon",
+    sprites: { alien: ALIEN, rover: ROVER, satellite: SATELLITE },
+    print: { stickers: [{ sprite: EARTH_STICKER }, { sprite: ROCKET_STICKER }] },
+    moods: MOODS,
+    palette: PALETTE,
+    get lockColors() { const c = (MOODS[HB.spec.occasion] || MOODS.default).colors; return [c.sky0, c.sky1, c.sky2, c.dust]; },
+    skyTop: key("default", "sky0"),
+    label: "the Moon under a turning Earth, with a gold lander, a waving flag, a little rover and friendly aliens peeking out of craters",
+    ground: "moondust",
+    shadow: key("default", "hole"),
+    tapSpark: key("default", "lit"),
+    hint: "Psst... say hi to everyone who lives on the Moon",
+    material: {
+      id: "moondust", prints: "keep", get printColor() { return key(MOODS[HB.spec.occasion] ? HB.spec.occasion : "default", "print"); }, printFadeS: 40, fall: "bounce", sound: { lowpass: 6000, gain: 0.95 },
+      smoke: { kind: "smoke", colors: ["g", "W"] }, colors: ["W", "g", "D"],
+      dig(env) { const { sprite, name, sound } = env.pick(LOOT); return { sprite, name, sound }; },
+    },
+
+    create(env) {
+      const self = HB.packs.sceneries.moon;
+      const { draw, dot, seeded, REDUCED, state, sfx, inBox, hearts, burst, floatText, GROUND, LH } = env;
+      const mood = MOODS[env.occasion] ? env.occasion : "default", M = MOODS[mood], C = (name) => key(mood, name);
+      self.skyTop = C("sky0"); self.shadow = C("hole"); self.tapSpark = C("lit");
+
+      const still = document.createElement("canvas"), globe = document.createElement("canvas"), craft = document.createElement("canvas");
+      const earth = { x: 0, y: 0, r: 27, turn: 0, spin: 0, smile: 0, taps: 0, drawn: "" };
+      const lander = { x: 0, y: 94, hop: -1, taps: 0 }, flag = { x: 0, y: 91 }, rover = { x: 0, a: 0, b: 1, hop: 0 };
+      const aliens = [{ x: 0, y: 94, skin: "G", blush: "p", off: 0, hi: 0, line: "GREETINGS!" }, { x: 0, y: 93, skin: "p", blush: "m", off: 4.6, hi: 0, line: "BLEEP BLOOP" }];
+      const met = new Set();
+      let stars = [], showerT = -1;
+      const tones = (list, vol = 0.07, type = "triangle") => sfx.play(list.map(([freq, at, dur = 0.12]) => ({ freq, at, dur, type, vol })));
+
+      self.stage = { earth, lander, rover, aliens, met, showering: () => showerT >= 0 };
+
+      function layout() {
+        const { LW, SKY } = env, phone = LW < 200, X = (f) => Math.round(LW * f);
+        earth.x = X(phone ? 0.7 : 0.6); earth.r = phone ? 25 : 27; earth.y = phone ? Math.round(26 - SKY * 0.38) : 28; earth.drawn = "";
+        lander.x = X(phone ? 0.31 : 0.26); flag.x = X(phone ? 0.5 : 0.4);
+        aliens[0].x = X(M.home || 0.1); aliens[1].x = X(phone ? 0.645 : M.home2 || 0.68);
+        rover.a = X(phone ? 0.52 : 0.46); rover.b = X(phone ? 0.78 : 0.76) - 13;
+        const r = seeded(41);
+        stars = Array.from({ length: Math.round((LW * (SKY + 62)) / 150) }, () => ({ x: Math.floor(r() * LW), y: Math.floor(r() * (SKY + 62)) - SKY, color: M.stars[Math.floor(r() * M.stars.length)], big: r() < 0.12, ph: r() * 9 }))
+          .filter((s) => Math.hypot(s.x - earth.x, s.y - earth.y) > earth.r + 3);
+        buildCraft();
+      }
+
+      /* the lander on its own small canvas, so it can hop: its feet are at row 40, its middle at column 16 */
+      function buildCraft() {
+        craft.width = 33; craft.height = 42;
+        const g = craft.getContext("2d"), box = (x, y, w, h, c) => { g.fillStyle = env.P[c] || c; g.fillRect(16 + x, 40 + y, w, h); };
+        for (const s of [-1, 1]) { for (let i = 0; i <= 11; i++) { box(s * (7 + Math.round(i * 0.55)), -12 + i, 1, 1, "K"); box(s * (8 + Math.round(i * 0.55)), -12 + i, 1, 1, "Y"); } box(s * 13 - 2, -1, 5, 2, "K"); }
+        box(-9, -17, 19, 11, "K"); box(-8, -16, 17, 9, "#ffb03a"); box(-8, -16, 17, 2, "#ffe58a"); for (let i = -6; i < 8; i += 4) box(i, -13, 1, 6, "#d07a28");
+        box(-3, -6, 7, 3, "K"); box(-7, -29, 15, 13, "K"); box(-6, -28, 13, 11, "g"); box(-6, -28, 13, 2, "W"); box(5, -26, 2, 9, "#a99cd0");
+        for (let y = -3; y <= 3; y++) for (let x = -3; x <= 3; x++) { const d = x * x + y * y; if (d <= 11) box(-1 + x, -22 + y, 1, 1, d > 5 ? "K" : "S"); }
+        box(-2, -23, 1, 1, "W"); for (let y = -36; y <= -30; y++) box(4, y, 1, 1, "K"); box(3, -38, 3, 2, "R");
+      }
+
+      function bake() {
+        const { LW, SKY } = env;
+        still.width = LW; still.height = SKY + LH;
+        const g = still.getContext("2d"), box = (x, y, w, h, c) => { g.fillStyle = env.P[c] || c; g.fillRect(Math.round(x), Math.round(y) + SKY, w, h); }, px = (x, y, c) => box(x, y, 1, 1, c);
+        const faint = (a, fn) => { g.save(); g.globalAlpha = a; fn(); g.restore(); };
+        const disc = (cx, cy, r, c) => { for (let y = -r; y <= r; y++) { const half = Math.floor(Math.sqrt(r * r + r * 0.6 - y * y)); box(cx - half, cy + y, half * 2 + 1, 1, c); } };
+
+        // the sky in flat bands, dithered only where two meet
+        const edge = [0.36, 0.62, 0.82].map((f) => Math.round(-SKY + (SKY + 88) * f));
+        for (let y = -SKY; y < GROUND; y++) for (let x = 0; x < LW; x++) {
+          let i = edge.filter((e) => y >= e).length;
+          if (i < 3 && ((edge[i] - y === 1 && (x + y) % 2 === 0) || (edge[i] - y === 3 && x % 4 === 0))) i++;
+          px(x, y, C("sky" + i));
+        }
+        // the milky way: two flat streaks, each pixel painted once
+        const streak = (y0, color, alpha, size, seed) => {
+          const r = seeded(seed), seen = new Set();
+          for (let cx = -10; cx < LW + 10; cx += 9) {
+            const cy = y0 - cx * 0.1 + Math.sin(cx * 0.05) * 5 + r() * 5, h = size + Math.floor(r() * 3);
+            for (let y = -h; y <= h; y++) for (let x = -h * 2; x <= h * 2; x++) if ((x * x) / 4 + y * y <= h * h) seen.add(Math.round(cy + y) * 1000 + Math.round(cx + x) + 500);
+          }
+          faint(alpha, () => seen.forEach((k) => { const y = Math.floor(k / 1000), x = k - y * 1000 - 500; if (x >= 0 && x < LW && y < GROUND) px(x, y, color); }));
+        };
+        streak(20 - SKY * 0.75, C("haze"), 0.2, 6, 3); streak(18 - SKY * 0.75, C("haze2"), 0.16, 3, 4);
+        faint(0.12, () => disc(earth.x, earth.y, earth.r + 9, "#8fd8ff")); faint(0.18, () => disc(earth.x, earth.y, earth.r + 4, "#8fd8ff"));
+
+        const ridge = (top, amp, step, seed, name) => {
+          const r = seeded(seed), pts = [];
+          for (let x = -step; x < LW + step * 2; x += step) pts.push([x + r() * step * 0.4, top - r() * amp]);
+          for (let x = 0; x < LW; x++) {
+            const i = pts.findIndex((q) => q[0] > x), [x0, y0] = pts[i - 1], [x1, y1] = pts[i], u = (x - x0) / (x1 - x0), y = Math.round(y0 + (y1 - y0) * (u * u * (3 - 2 * u))), rise = y1 < y0;
+            box(x, y, 1, GROUND - y, C(name)); box(x, y, 1, rise ? 1 : 2, C(name + "Lit"));
+            if (rise) for (let k = 3; k < 12 && y + k < GROUND; k++) if ((x + k) % 2 === 0) px(x, y + k, C(name + "Dark"));
+          }
+        };
+        ridge(74, 17, 21, 6, "far"); ridge(84, 12, 27, 14, "near");
+        for (let x = 0; x < LW; x++) { const y = Math.round(87 + Math.sin(x * 0.045 + 1) * 1.6); box(x, y, 1, GROUND - y, C("plain")); px(x, y, C("plainLit")); }
+
+        const crater = (cx, cy, rx, ry, dark) => {
+          for (let y = -ry - 1; y <= ry + 1; y++) for (let x = -rx - 2; x <= rx + 2; x++) {
+            if ((x / rx) ** 2 + (y / ry) ** 2 <= 1) px(cx + x, cy + y, dark);
+            else if ((x / (rx + 2)) ** 2 + (y / (ry + 1)) ** 2 <= 1.02) px(cx + x, cy + y, C("lit"));
+          }
+        };
+        for (const a of aliens) crater(a.x, a.y, 11, 3, C("hole"));
+        if (!M.home && !M.home2) crater(Math.round(LW * 0.47), 93, 8, 2, C("hole"));
+
+        const r = seeded(9);
+        for (let y = GROUND; y < LH; y++) for (let x = 0; x < LW; x++) {
+          const d = y - GROUND;
+          px(x, y, d === 0 ? C("lit") : d < 8 || (d === 8 && x % 2) ? C("dust") : d < 15 || (d === 15 && x % 2) || (x + y) % 9 ? C("dust2") : C("dust3"));
+        }
+        for (let i = 0; i < LW / 5; i++) { const x = Math.floor(r() * LW), y = GROUND + 3 + Math.floor(r() * 15); box(x, y, 2, 1, C("dust3")); px(x, y - 1, C("lit")); }
+        for (const [f, y, rx, ry] of [[0.16, 111, 9, 2], [0.62, 114, 12, 2], [0.86, 107, 6, 1]]) crater(Math.round(LW * f), y, rx, ry, C("dust3"));
+      }
+
+      /** How far an alien is out of its crater, 0 to 1: up for a while, down for a while, and up at once when greeted. */
+      function peek(a, t) {
+        if (REDUCED || a.hi > 0) return 1;
+        const at = (t + a.off + 1) % 9;
+        return Math.max(0, Math.min(1, Math.min(at, 6.6 - at) * 5));
+      }
+      const roverX = () => { if (REDUCED) return rover.a + 8; const span = rover.b - rover.a, u = (state.t * 5) % (span * 2); return Math.round(rover.a + (u < span ? u : span * 2 - u)); };
+      const roverBack = () => !REDUCED && (state.t * 5) % ((rover.b - rover.a) * 2) >= rover.b - rover.a;
+      const landerLift = () => (lander.hop < 0 ? 0 : Math.round(Math.sin(Math.min(1, lander.hop / 1.8) * Math.PI) * 13));
+
+      function update(dt) {
+        earth.spin = Math.max(0, earth.spin - dt); earth.smile = Math.max(0, earth.smile - dt);
+        if (!REDUCED) earth.turn = (earth.turn + dt * (1 / 70 + Math.min(1, earth.spin) * 0.9)) % 1;
+        if (lander.hop >= 0 && (lander.hop += dt) > 1.8) lander.hop = -1;
+        rover.hop = Math.max(0, rover.hop - dt);
+        for (const a of aliens) a.hi = Math.max(0, a.hi - dt);
+        if (showerT >= 0 && state.t - showerT > 7) showerT = -1;
+      }
+
+      function drawEarth(ctx) {
+        const step = Math.floor(earth.turn * 160) / 160, want = `${earth.r}:${step}`;
+        if (earth.drawn !== want) { paintEarth(globe, earth.r, step); earth.drawn = want; }
+        ctx.drawImage(globe, earth.x - earth.r - 1, earth.y - earth.r - 1);
+        if (earth.smile <= 0) return;
+        for (const s of [-1, 1]) { for (let i = -2; i <= 2; i++) for (let j = 0; j < 2; j++) dot(ctx, earth.x + s * 9 + i, earth.y - 1 + Math.abs(i) + j, "K"); for (let i = -1; i <= 1; i++) for (let j = 0; j < 2; j++) dot(ctx, earth.x + s * 14 + i, earth.y + 5 + j, "p"); }
+        for (let i = -4; i <= 4; i++) { const y = earth.y + 8 - Math.floor((i * i) / 6); dot(ctx, earth.x + i, y, "K"); dot(ctx, earth.x + i, y - 1, "K"); }
+      }
+
+      /* one falling star: a bright head and a tail that thins out. `u` runs 0 to 1 */
+      function meteor(ctx, x0, y0, u, color) {
+        const x = x0 - u * 62, y = y0 + u * 31;
+        if (y > 66) return;
+        for (let k = 0; k < 14; k++) if (k < 9 || k % 2) dot(ctx, x + k, y - k / 2, k < 4 ? "W" : color);
+        for (let k = 0; k < 4; k++) dot(ctx, x + k, y - k / 2 + 1, k < 2 ? "W" : color);
+      }
+
+      function drawBack(ctx, t) {
+        const { LW, SKY } = env;
+        ctx.drawImage(still, 0, -SKY);
+        for (const s of stars) {
+          if (!REDUCED && Math.floor(t * 0.7 + s.ph) % 6 === 0) continue;
+          dot(ctx, s.x, s.y, s.color);
+          if (s.big) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) dot(ctx, s.x + i, s.y + j, s.color);
+        }
+        if (!REDUCED) {
+          const n = Math.floor(t / 11), u = (t - n * 11) / 0.9, r = seeded(300 + n);
+          if (u < 1) meteor(ctx, LW * (0.45 + r() * 0.6), -SKY + r() * (SKY + 12), u, M.shower[0]);
+          if (showerT >= 0) for (let k = 0; k < 26; k++) {
+            const q = seeded(900 + k), v = (t - showerT - q() * 5.4) / 1.1;
+            if (v >= 0 && v < 1) meteor(ctx, LW * (0.15 + q() * 1.05), -SKY + q() * (SKY + 26) - 6, v, M.shower[k % M.shower.length]);
+          }
+          const sx = Math.round(((t * 9) % (LW + 90)) - 14);
+          if (sx < LW) draw(ctx, SATELLITE, sx, Math.round(3 - SKY * 0.92));
+        }
+        drawEarth(ctx);
+
+        // the rover drives along the horizon, then what stands nearer covers it
+        const rx = roverX(), ry = 78 - (rover.hop > 0 ? Math.round(Math.sin((rover.hop / 0.5) * Math.PI) * 5) : 0);
+        draw(ctx, roverBack() ? ROVER.map((row) => [...row].reverse().join("")) : ROVER, rx, ry);
+        aliens.forEach((a) => {
+          const show = Math.round(peek(a, t) * ALIEN.length), hop = a.hi > 0 && !REDUCED ? Math.round(Math.abs(Math.sin(a.hi * 7)) * 3) : 0;
+          if (!show) return;
+          const top = a.y + 2 - show - hop;
+          draw(ctx, ALIEN.slice(0, show), a.x - 5, top, { swaps: { a: a.skin, b: a.blush } });
+          for (let k = 0; k < hop; k++) for (let x = -3; x <= 3; x++) dot(ctx, a.x + x, a.y + 1 - k, Math.abs(x) === 3 ? "K" : a.skin);
+          const hat = M.hat && ALIEN_HATS[M.hat];
+          if (hat) draw(ctx, hat, a.x - (hat[0].length >> 1), top + 3 - hat.length);
+        });
+
+        // the flag: its cloth ripples away from the pole
+        for (let y = -20; y <= 0; y++) dot(ctx, flag.x, flag.y + y, y === -20 ? "Y" : "W");
+        const icon = FLAG_ICONS[M.icon];
+        const ripple = (x) => (REDUCED ? 0 : Math.round(Math.sin(t * 3 - x * 0.4) * Math.min(1, x / 6)));
+        for (let x = 0; x < 15; x++) for (let y = 0; y < 11; y++) dot(ctx, flag.x + 1 + x, flag.y - 19 + y + ripple(x), y === 10 ? "K" : M.flag);
+        icon.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === "#") dot(ctx, flag.x + 4 + x, flag.y - 17 + y + ripple(7), M.iconColor || "W"); }));
+
+        // the lander, its engine when it hops, and its bulbs
+        const up = landerLift(), ly = lander.y - up;
+        if (up > 0) for (let k = 0; k < 9; k++) { const w = Math.max(0, 3 - (k >> 2)); for (let x = -w; x <= w; x++) if ((k + x + Math.floor(t * 20)) % 3) dot(ctx, lander.x + x, ly - 3 + k, k < 3 ? "W" : k < 6 ? "Y" : "O"); }
+        ctx.drawImage(craft, lander.x - 16, ly - 40);
+        if (M.bulbs) for (let i = 0; i < 7; i++) {
+          const color = REDUCED || (Math.floor(t * 2) + i) % 3 ? M.bulbs[i % M.bulbs.length] : "D", x = lander.x - 10 + i * 3, y = ly - 19 + (i % 2);
+          for (let k = 0; k < 4; k++) dot(ctx, x + (k & 1), y + (k >> 1), color);
+        }
+
+        const heart = (x, y) => { for (const [a, b] of [[0, 0], [2, 0], [0, 1], [1, 1], [2, 1], [1, 2]]) dot(ctx, x + a, y + b, "R"); };
+        if (met.has("rover")) heart(rx + 5, ry - 5);
+        if (met.has("lander")) heart(lander.x + 11, ly - 32);
+        aliens.forEach((a, i) => { if (met.has(i) && peek(a, t) === 1) heart(a.x + 7, a.y - 10); });
+      }
+
+      function greet(who, x, y, text) {
+        met.add(who);
+        floatText(text, x, y, "W");
+        if (met.size < 4 || showerT >= 0) return;
+        met.clear(); showerT = state.t; sfx.twinkle();
+        floatText("ONE GIANT PARTY!", env.LW / 2, 44, "Y");
+        burst(env.LW / 2, 40, 30, { colors: M.shower });
+      }
+
+      function click(x, y) {
+        for (const [i, a] of aliens.entries()) if (inBox(x, y, a.x - 8, a.y - 11, 17, 15)) {
+          a.hi = 2.2; tones(i ? [[1047, 0, 0.06], [1319, 0.08, 0.06], [880, 0.16, 0.06], [1568, 0.24, 0.1]] : [[523, 0], [784, 0.12], [659, 0.24, 0.2]], 0.06, i ? "square" : "triangle");
+          hearts(a.x, a.y - 14, 2); greet(i, a.x, a.y - 19, a.line);
+          return true;
+        }
+        if (inBox(x, y, lander.x - 9, lander.y - 30, 19, 26)) {
+          const line = ["LIFTOFF!", "WHOOSH!", "THE EAGLE HAS LANDED"][lander.taps++ % 3];
+          if (lander.hop < 0) { lander.hop = REDUCED ? -1 : 0; sfx.play([{ noise: true, freq: 420, dur: 1.2, vol: 0.12, q: 0.5 }, { freq: 110, dur: 0.9, slide: 120, type: "triangle", vol: 0.08 }]); }
+          greet("lander", Math.max(lander.x, 42), lander.y - 48, line);
+          return true;
+        }
+        const rx = roverX();
+        if (inBox(x, y, rx, 77, 13, 11)) { rover.hop = 0.5; tones([[1200, 0, 0.05], [1600, 0.08, 0.05], [1200, 0.16, 0.05]], 0.04, "square"); greet("rover", rx + 6, 70, "BEEP BEEP!"); return true; }
+        if (Math.hypot(x - earth.x, y - earth.y) < earth.r * 0.55) { // its middle only: it fills much of the sky, and sky taps are a game of the birthday's
+          earth.taps++; earth.smile = 3;
+          const spin = earth.taps % 3 === 0;
+          if (spin) { earth.spin = 2.6; burst(earth.x, earth.y, 24, { colors: ["S", "G", "W"] }); }
+          floatText(["HELLO, EARTH!", "HI, MOON!", "WHEEE!"][(earth.taps - 1) % 3], earth.x, earth.y + earth.r + 3, spin ? "Y" : "C", { vy: 4 });
+          tones(spin ? [[523, 0], [659, 0.1], [784, 0.2], [1047, 0.3, 0.25]] : [[392, 0, 0.2], [523, 0.16, 0.25]], 0.07);
+          return true;
+        }
+        return false;
+      }
+
+      return { layout, bake, update, drawBack, drawMid() {}, drawFront() {}, click };
+    },
+  };
+})(window.HB);
