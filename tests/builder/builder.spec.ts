@@ -90,7 +90,7 @@ test("an edit never blanks the preview: the card on screen stays until the next 
   expect(blanks).toBe(0);
 });
 
-test("typing a name updates the preview", async ({ page }) => {
+test("typing a name updates the preview", { tag: "@safari" }, async ({ page }) => {
   await openDesign(page);
   const greeting = preview(page).locator("#greeting");
   await expect(greeting).not.toContainText(/zed/i);

@@ -104,11 +104,32 @@ jobs:
           path: playwright-report/
           retention-days: 7
 
+  # The tests tagged @safari, in WebKit: one card played to the end, and the way from the builder to a paid card.
+  safari:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      E2E_SAFARI: "1"
+    steps:
+      - *checkout
+      - *bun
+      - *install
+      - run: bunx playwright install --with-deps webkit
+      - *services
+      - run: bun run build
+      - run: bunx playwright test
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-safari
+          path: playwright-report/
+          retention-days: 7
+
   # The one check that main requires. `always()` matters: GitHub counts a skipped check as passed, and without it
   # this job would be skipped when another job fails. A job stopped by its time limit is not a success either.
   all-checks:
     if: always()
-    needs: [checks, builder, engine]
+    needs: [checks, builder, engine, safari]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

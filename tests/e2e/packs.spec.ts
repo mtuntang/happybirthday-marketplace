@@ -41,10 +41,13 @@ const clearBalloons = async (page: Page) => {
   await advance(page, 50); // the canvas shows the last frame drawn, so draw one without them
 };
 
+/** Played in WebKit too. WebKit keeps fractions in tap positions, and this card's tree and ferris wheel are close together. */
+const SAFARI = new Set(["christmas-city-rooftop-pup"]);
+
 const goalCount = (page: Page) => debug(page, (_d, game) => game.goals().size);
 
 function playCombo(combo: Combo) {
-  test(`plays: ${combo.id}`, async ({ page }) => {
+  test(`plays: ${combo.id}`, { tag: SAFARI.has(combo.id) ? "@safari" : [] }, async ({ page }) => {
     test.setTimeout(90_000);
     const errors = watchErrors(page);
     await openCombo(page, combo);

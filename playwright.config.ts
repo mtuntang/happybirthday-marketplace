@@ -9,6 +9,10 @@ const ROOT = process.env.SERVE_ROOT ?? "apps/web/public";
 const REUSE_SERVER = process.env.PW_REUSE === "1";
 // E2E_ENGINE_ONLY=1 leaves out the builder suite and its servers, so the engine tests need no build, database or bucket.
 const ENGINE_ONLY = process.env.E2E_ENGINE_ONLY === "1";
+// E2E_SAFARI=1 runs only the tests tagged @safari, in WebKit, the engine of Safari and of every iPhone browser.
+// Trust it on Linux only: Playwright's WebKit for Windows plays no video and draws at half speed.
+const SAFARI = process.env.E2E_SAFARI === "1";
+const BROWSER = SAFARI ? { browserName: "webkit" as const, userAgent: devices["Desktop Safari"].userAgent } : { browserName: "chromium" as const };
 
 // The builder suite signs users in, so the app needs a database and a Better Auth secret. The data
 // goes in its own schema (see scripts/e2e-env.ts), and the secret is a fixed fake: it protects nothing.
@@ -21,6 +25,7 @@ export default defineConfig({
   // The harness compares canvas pixels, which do not depend on the OS.
   snapshotPathTemplate: "{testDir}/__screenshots__/{testFilePath}/{arg}{ext}",
   fullyParallel: true,
+  grep: SAFARI ? /@safari/ : undefined,
   forbidOnly: !!process.env.CI,
   retries: 0, // a retry would hide the flakiness this harness exists to rule out
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
@@ -33,8 +38,8 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   projects: [
-    { name: "chromium", testDir: "tests/e2e", use: { browserName: "chromium", baseURL: `http://127.0.0.1:${PORT}` } },
-    ...(ENGINE_ONLY ? [] : [{ name: "builder", testDir: "tests/builder", use: { browserName: "chromium" as const, baseURL: `http://127.0.0.1:${APP_PORT}` } }]),
+    { name: "chromium", testDir: "tests/e2e", use: { ...BROWSER, baseURL: `http://127.0.0.1:${PORT}` } },
+    ...(ENGINE_ONLY ? [] : [{ name: "builder", testDir: "tests/builder", use: { ...BROWSER, baseURL: `http://127.0.0.1:${APP_PORT}` } }]),
   ],
   webServer: [
     {
