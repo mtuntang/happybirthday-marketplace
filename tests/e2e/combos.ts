@@ -23,6 +23,9 @@ export const COMBOS: Combo[] = CATALOG.occasion.flatMap((o) =>
   ),
 );
 
+/** The nine city-rooftop cards of birthday, Christmas and anniversary: each has a hidden surprise of its own. */
+export const ROOFTOP_SURPRISES = ["birthday", "christmas", "anniversary"].flatMap((o) => ["pup", "cat", "bunny"].map((c) => `${o}-city-rooftop-${c}`));
+
 /** The combination parity.spec.ts already pins for both legacy cards. */
 export const ORIGINAL = "birthday-meadow-pup";
 

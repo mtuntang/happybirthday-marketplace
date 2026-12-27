@@ -1,20 +1,27 @@
-// Every Valentine's surprise plays to its end: one tap starts it, it runs by itself, both pets are on
-// stage again afterwards and the player can start it once more.
-// The three that send the pets off the stage also come back when the reward opens in the middle of the ride.
+// Every Valentine's surprise and every city-rooftop surprise (birthday, Christmas, anniversary) plays to its end:
+// one tap starts it, it runs by itself, the pets are on stage again afterwards and the player can start it once more.
+// The ones that send a pet off the stage also bring it back when the reward opens in the middle of the act.
 import { expect, test, type Page } from "@playwright/test";
 import { clickWorld, debug } from "./card";
-import { COMBOS, openCombo, startParty, until, watchErrors, type Combo } from "./combos";
+import { COMBOS, openCombo, ROOFTOP_SURPRISES, startParty, until, watchErrors, type Combo } from "./combos";
 import { advance } from "./determinism";
 
-const SURPRISES = COMBOS.filter((c) => c.occasion === "valentines");
+const SURPRISES = COMBOS.filter((c) => c.occasion === "valentines" || ROOFTOP_SURPRISES.includes(c.id));
 /** Taps a surprise needs to run through once: the pearl in the beach clam opens on the third knock. */
 const KNOCKS: Record<string, number> = { "valentines-beach-sunset-cat": 3 };
-const HIDES = ["valentines-snowy-night-bunny", "valentines-beach-sunset-bunny", "valentines-city-rooftop-bunny"];
+const HIDES = [
+  "valentines-snowy-night-bunny", "valentines-beach-sunset-bunny", "valentines-city-rooftop-bunny",
+  "birthday-city-rooftop-cat", "birthday-city-rooftop-bunny", "christmas-city-rooftop-bunny",
+];
 /** One surprise per scenery, played on a phone as well. */
-const ON_PHONE = ["valentines-meadow-pup", "valentines-snowy-night-bunny", "valentines-beach-sunset-cat", "valentines-city-rooftop-bunny"];
+const ON_PHONE = [
+  "valentines-meadow-pup", "valentines-snowy-night-bunny", "valentines-beach-sunset-cat", "valentines-city-rooftop-bunny",
+  "birthday-city-rooftop-bunny", "christmas-city-rooftop-pup", "anniversary-city-rooftop-bunny",
+];
 
 const spot = (page: Page) => debug(page, (_d, game) => game.moment.next() as [number, number] | null);
-const stage = (page: Page) => debug(page, (d) => ({ hero: !d.hero.away, partner: !!d.partner && !d.partner.away }));
+/** Who is on stage. A card with one pet has no partner to lose, so it always counts as on stage. */
+const stage = (page: Page) => debug(page, (d) => ({ hero: !d.hero.away, partner: !d.partner || !d.partner.away }));
 
 /** Open the card and play it to the point where a surprise can be tapped. */
 async function arrive(page: Page, combo: Combo) {
@@ -71,13 +78,14 @@ test.describe("phone", () => {
 
 test.describe("the reward opens in the middle of the ride", () => {
   for (const combo of SURPRISES.filter((c) => HIDES.includes(c.id))) {
-    test(`both pets come back: ${combo.id}`, async ({ page }) => {
+    test(`the pets come back: ${combo.id}`, async ({ page }) => {
       test.setTimeout(90_000);
       const errors = await arrive(page, combo);
       await start(page);
       await until(page, "the pets to leave the stage", async () => !(await stage(page)).hero, 20_000, 100);
       await advance(page, 700);
-      expect(await stage(page), "the ride has taken them away").toEqual({ hero: false, partner: false });
+      const lonely = await debug(page, (d) => !d.partner);
+      expect(await stage(page), "the act has taken them away").toEqual({ hero: false, partner: lonely });
 
       await page.evaluate(() => (window as any).HB.ui.unlockReward());
       await until(page, "the reward", () => page.locator("#collage").evaluate((d: HTMLDialogElement) => d.open), 5000, 100);
