@@ -1,0 +1,32 @@
+# Fly.io. See "Put it online" in the README for the accounts and secrets it needs.
+app = "pixel-party"
+primary_region = "iad" # next to Neon's AWS us-east-1
+
+[build]
+
+[deploy]
+  # A failed migration stops the deploy, and the old version keeps running.
+  release_command = "bun run --filter @hbm/db migrate"
+
+[env]
+  TRUSTED_IP_HEADER = "cf-connecting-ip"
+  COUNTRY_HEADER = "cf-ipcountry"
+  S3_REGION = "auto"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  # Always on: a card that takes seconds to wake up spoils the surprise.
+  auto_stop_machines = "off"
+  auto_start_machines = false
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/healthz"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "20s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

@@ -55,7 +55,8 @@ export function probeClip(file: Blob): Promise<Probe> {
     video.preload = "auto";
     video.muted = true;
     video.onerror = () => finish({ ok: false, message: CANNOT_PLAY });
-    video.onloadeddata = () => finish(video.videoWidth === 0 || !Number.isFinite(video.duration) ? { ok: false, message: CANNOT_PLAY } : { ok: true, duration: video.duration });
+    // Not `loadeddata`: an iPhone may load no frame of a picked file until it plays (https://bugs.webkit.org/show_bug.cgi?id=270772).
+    video.onloadedmetadata = () => finish(video.videoWidth === 0 || !Number.isFinite(video.duration) ? { ok: false, message: CANNOT_PLAY } : { ok: true, duration: video.duration });
     video.src = url;
   });
 }

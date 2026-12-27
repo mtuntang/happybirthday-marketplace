@@ -65,7 +65,16 @@ production. Start MinIO, which also creates the `hbm-assets` bucket:
 The `S3_*` variables in `.env.example` point at it. They are MinIO's dev-only credentials. If port 9000 or
 9001 is taken, set `HBM_S3_PORT` or `HBM_S3_CONSOLE_PORT` for `docker compose` and match `S3_ENDPOINT`.
 The browser PUTs photos straight to the bucket, so `S3_ENDPOINT` must be an address the browser can reach.
-MinIO allows any origin. On R2, add a CORS rule that allows `PUT` and `GET` and the `Content-Type` header from the site.
+MinIO allows any origin. R2 allows none until you tell it to, so run this once for the live site, with `BETTER_AUTH_URL`
+set to its address and the `S3_*` variables set to the R2 bucket:
+
+    bun run storage:cors --set    # without --set it only checks
+
+It replaces the bucket's CORS rules with one that allows `PUT` and `GET` and the `Content-Type` header from the site, then
+asks the bucket the way a browser would. Changing the rule needs an R2 key with [Admin Read & Write](https://developers.cloudflare.com/r2/api/tokens/#permissions).
+Use that key for this command only, and give the site itself an Object Read & Write key for this one bucket. If the
+bucket refuses the rule, the command prints it for you to paste into the R2 dashboard.
+
 The official `minio/minio` image is no longer published, so `docker-compose.yml` pins a frozen Bitnami build.
 
 ## Accounts
@@ -199,6 +208,28 @@ For a deployed site, add a webhook endpoint at `https://<host>/api/stripe/webhoo
 `STRIPE_WEBHOOK_SECRET`. The redirect goes to a stand-in page on the fake. It has no pay button: mark a session
 paid with `curl -X POST http://127.0.0.1:12112/__fake/pay/<session id>`, then open `/checkout/success?session_id=<session id>`.
 
+### Put it online
+
+`Dockerfile` and `fly.toml` run the site on [Fly.io](https://fly.io), with Neon for Postgres, R2 for photos and Cloudflare in front.
+Before the first deploy you need a domain on Cloudflare, a Neon database in AWS us-east-1, and a private R2 bucket.
+
+1. Create the app: `fly apps create pixel-party`. If the name is taken, choose another and change `app` in `fly.toml`.
+2. Set the secrets with `fly secrets set NAME=value`:
+   - `DATABASE_URL`: Neon's direct connection string, not the pooled one. Migrations need a direct connection.
+   - `BETTER_AUTH_SECRET` and `ORIGIN_SECRET`: two different values from `openssl rand -base64 32`.
+   - `BETTER_AUTH_URL`: the site's address, such as `https://cards.example`.
+   - `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`: from R2.
+   - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY` and `EMAIL_FROM`: when you have them. Checkout and password reset are off without them.
+3. Run `fly deploy`. It builds the image, runs the migrations, then starts the new version. If a migration fails, the old version keeps running.
+4. Point the domain at the app: run `fly certs add <domain>` and add the DNS records it prints in Cloudflare, with the proxy on.
+5. In Cloudflare, turn IP geolocation on. Then add a request header Transform Rule for all requests that sets
+   `x-origin-secret` to the value of `ORIGIN_SECRET`.
+6. Let the site upload to the bucket: run `bun run storage:cors --set` once, as described in [Asset storage](#asset-storage).
+7. Check it: `https://<domain>/` answers 200, and `https://<app>.fly.dev/` answers 403.
+
+Step 5 matters. Fly gives the app an address of its own, and a request sent there could fake its IP address and its
+country. With `ORIGIN_SECRET` set, the app refuses every request that did not come through Cloudflare, except `/healthz`.
+
 ### Daily jobs
 
     bun run check:payments             # compare the last 3 days of payments with Stripe. Read-only, exits 1 on a mismatch
@@ -264,8 +295,8 @@ catalog. Each session checks the goal text, clicks through every
 mini-game, blows out the candles and reaches the reward. Three portrait sessions
 cover overlapping targets on narrow screens. The suite also checks the
 candle age rule per occasion, that every scenery's sky moves and then stops under
-`prefers-reduced-motion`, the moon's and the beach sun's gags, and the lock, party and
-flyby of the 26 combinations that parity does not pin, against
+`prefers-reduced-motion`, the moon's and the beach sun's gags, the party and
+flyby of every combination that parity does not pin, and one lock per occasion and scenery, against
 `tests/e2e/__screenshots__/packs.spec.ts/`. A scenery with a sun or moon needs a row in
 `CELESTIAL` in that file, and the test says so when it is missing.
 Those goldens freeze the art. Re-record them after a deliberate art change:
