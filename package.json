@@ -21,6 +21,7 @@
     "db:migrate": "bun --env-file=.env run --filter @hbm/db migrate",
     "test:db": "bun test packages/db",
     "storage:up": "docker compose up -d --wait minio minio-init",
+    "storage:cors": "bun --env-file=.env scripts/bucket-cors.ts",
     "test:storage": "bun test packages/storage",
     "check:payments": "bun --env-file=.env scripts/check-payments.ts",
     "clean:photos": "bun --env-file=.env scripts/clean-photos.ts",

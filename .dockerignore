@@ -1,0 +1,14 @@
+# Secrets and local settings never go into the image
+.env
+.env.*
+.git
+.github
+node_modules
+**/node_modules
+**/.next
+apps/web/public/engine
+tests
+test-results
+playwright-report
+docs
+**/*.local.*
