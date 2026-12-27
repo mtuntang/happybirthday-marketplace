@@ -4,10 +4,13 @@ import { test as base, expect, type Page } from "@playwright/test";
 export { expect };
 export const DRAFT_KEY = "hbm:draft:v1";
 
+/** An address on another website. Not a `blob:` one: it has no host, and WebKit asks the route about it, so a picked video would not load. */
+export const isOutside = (u: URL) => u.protocol.startsWith("http") && !["127.0.0.1", "localhost"].includes(u.hostname);
+
 /** Block every host but the app's own, so a missing font or analytics call cannot slow a test. */
 export const test = base.extend({
   page: async ({ page }, use) => {
-    await page.route((u) => !["127.0.0.1", "localhost"].includes(u.hostname), (route) => route.abort());
+    await page.route(isOutside, (route) => route.abort());
     await use(page);
   },
 });

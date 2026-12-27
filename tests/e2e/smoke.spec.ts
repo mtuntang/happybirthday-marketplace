@@ -22,7 +22,7 @@ test("wrong password shows the error and stays locked", async ({ page }) => {
   await expect(page.locator("#lock")).toBeVisible();
 });
 
-test("COCONUT reaches the party", async ({ page }) => {
+test("COCONUT reaches the party", { tag: "@safari" }, async ({ page }) => {
   await openCard(page, SITE);
   await unlock(page);
   await advance(page, 1000);
