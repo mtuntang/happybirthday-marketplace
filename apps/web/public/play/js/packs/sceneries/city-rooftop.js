@@ -422,7 +422,9 @@ window.HB = window.HB || {};
           return true;
         }
         if (!REDUCED && inBox(x, y, whale.x, whale.y - 2, 30, 17)) { whale.spout = 0; floatText("WOOOO!", whale.x + 16, whale.y - 9, "C"); tones([[220, 0, 0.35], [330, 0.25, 0.4]], 0.08, "sine"); return true; }
-        if (Math.hypot(x - wheel.x, y - wheel.y) < 13) { wheel.spin = 4; floatText("WHEEE!", wheel.x, wheel.y - 24, "Y"); tones([[523, 0], [587, 0.08], [659, 0.16], [784, 0.24], [1047, 0.32, 0.2]]); return true; }
+        // the wheel's circle reaches over the top of the christmas tree, and the tree wins there
+        const xt = HB.christmasTree, tr = xt && xt.tree();
+        if (Math.hypot(x - wheel.x, y - wheel.y) < 13 && !(tr && inBox(x, y, tr.x - 1, tr.y + 3, xt.TREE_W + 2, xt.TREE_H - 3))) { wheel.spin = 4; floatText("WHEEE!", wheel.x, wheel.y - 24, "Y"); tones([[523, 0], [587, 0.08], [659, 0.16], [784, 0.24], [1047, 0.32, 0.2]]); return true; }
         return false;
       }
 
