@@ -254,11 +254,11 @@ The catalog today:
 | scenery   | `beach-sunset` | Beach sunset | A peach-to-violet sky, a shy sun on the horizon, a shimmering sea, palms, gulls and waves. Tap the sun three times: it sets and a dolphin leaps. |
 | scenery   | `city-rooftop` | City rooftop | A wooden deck at dusk with animal neighbors in their windows, a ferris wheel, a train, a sleepy water tower and a whale blimp. No sun or moon. Greet all six neighbors and the tall tower lights up. |
 
-Every combination shares the reward flow. The nine rooftop cards for a birthday, Christmas or an anniversary have no moment yet; every other combination has its own. Game instructions and sprites use the selected scenery’s ground material. `tests/e2e/packs.spec.ts` plays all 48 of
+Every combination shares the reward flow and has its own hidden moment. Game instructions and sprites use the selected scenery’s ground material. `tests/e2e/packs.spec.ts` plays all 48 of
 them and freezes the lock, party and flyby of 47 (parity pins the other).
 `bun scripts/contact-sheet.ts` tiles combinations for review. One sheet of all 48
 would be about 23,000 px tall, so `PACK=<id>` tiles only those that use one pack.
-`tests/e2e/surprises.spec.ts` plays the 12 Valentine's moments to the end. The sheets
+`tests/e2e/surprises.spec.ts` plays the 12 Valentine's moments and the nine city-rooftop moments of the birthday, Christmas and anniversary cards to the end. The sheets
 for the third pack of each kind are `docs/screens/contact-sheet-<id>.png`, and
 `docs/screens/contact-sheet.png` shows the original two packs of each kind.
 
