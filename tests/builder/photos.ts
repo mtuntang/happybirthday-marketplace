@@ -87,6 +87,25 @@ export const clipFile = (name: "clip-3s.webm" | "clip-12s.webm" | "clip-20s.webm
 /** Make the page behave like a browser with no WebCodecs encoder (Firefox before 130, an insecure origin): a clip cannot be cut there. Call it before the page loads. */
 export const withoutEncoder = (page: Page) => page.addInitScript(() => delete (window as unknown as { VideoEncoder?: unknown }).VideoEncoder);
 
+/**
+ * Make videos behave as on an iPhone with iOS 17.4 (https://bugs.webkit.org/show_bug.cgi?id=270772): a picked file reports its
+ * length and size, but `loadeddata` does not come until the video plays. Call it before the page loads.
+ */
+export const holdDataUntilPlay = (page: Page) =>
+  page.addInitScript(() => {
+    const listen = EventTarget.prototype.addEventListener;
+    const played = new WeakSet<EventTarget>();
+    const create = document.createElement.bind(document);
+    document.createElement = ((tag: string, options?: ElementCreationOptions) => {
+      const el = create(tag, options);
+      if (tag.toLowerCase() === "video") {
+        listen.call(el, "play", () => void played.add(el));
+        listen.call(el, "loadeddata", (e) => void (played.has(el) || e.stopImmediatePropagation()));
+      }
+      return el;
+    }) as typeof document.createElement;
+  });
+
 /** The entries of a zip, read from its central directory the way `unzip` does, with the bytes of each. */
 export function zipEntries(zip: Buffer): { name: string; data: Buffer; crc: number }[] {
   const end = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
