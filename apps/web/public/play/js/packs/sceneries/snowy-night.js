@@ -202,7 +202,7 @@ window.HB = window.HB || {};
   };
 
   const key = (mood, name) => `sn-${mood}-${name}`;
-  const PALETTE = { u: "#dfe2f6", v: "#aab0e0", e: "#21627a", "sn-print": "#4a68ad", "sn-wonder": "#ffe590" }; // sprite keys; the ramps below are per mood
+  const PALETTE = { u: "#dfe2f6", v: "#aab0e0", e: "#21627a", "sn-print": "#4a68ad", "sn-wonder": "#ffe590", "sn-cocoa": "#8a5240" }; // sprite keys; the ramps below are per mood
   for (const [id, m] of Object.entries(MOODS)) for (const [name, hex] of Object.entries(m.colors)) PALETTE[key(id, name)] = hex;
 
   /* ---- THE SKY ABOVE THE VILLAGE: the night is never a still picture. Thin clouds drift past the moon, a

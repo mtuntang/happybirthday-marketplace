@@ -262,6 +262,48 @@ window.HB = window.HB || {};
     };
   }
 
+  HB.valentinesKit = (env) => {
+    const { hero, clamp, REDUCED, state, draw, dot } = env;
+    let timers = [], spots = null, run = true, nudge = 0;
+    const pn = () => (env.partner && env.partner.present ? env.partner : null);
+    const fit = (x) => clamp(x, 2, env.LW - hero.width - 2);
+    const at = (pet, x) => pet.state === "idle" && Math.abs(pet.x - x) < 3;
+    const { sprites, anchors, partnerCoat } = HB.pack.character, coat = { ...HB.DEFAULT_PARTNER_COAT, ...partnerCoat };
+    const wears = (hat) => (hat ? [[hat.sprite, anchors[hat.anchor].x, anchors[hat.anchor].y]] : []);
+    return {
+      pn,
+      outline: (sprite) => rows(outline(sprite.map((r) => [...r]))),
+      glint(ctx, x, y) { if (REDUCED || Math.floor(state.t * 1.5) % 3 === 0) { dot(ctx, x, y, "Y"); dot(ctx, x - 1, y, "W"); dot(ctx, x + 1, y, "W"); dot(ctx, x, y - 1, "W"); dot(ctx, x, y + 1, "W"); } },
+      drawPet(ctx, isPartner, x, feet, facing) {
+        const pack = HB.pack.occasion, top = feet - HB.pack.character.height, swaps = isPartner ? coat : undefined;
+        for (const [sprite, dx, dy] of [[sprites.body, 0, 0], [sprites.legs.stand, 0, anchors.legs.y], [sprites.tail[0], anchors.tail.x, anchors.tail.y]])
+          draw(ctx, sprite, x + (facing < 0 ? hero.width - dx - sprite[0].length : dx), top + dy, { swaps, flip: facing < 0 });
+        for (const [sprite, dx, dy] of wears(isPartner ? pack.partnerHat : pack.hat)) draw(ctx, sprite, x + (facing < 0 ? hero.width - dx - sprite[0].length : dx), top + dy, { flip: facing < 0 });
+      },
+      after: (seconds, fn) => timers.push({ seconds, fn }),
+      tune: (notes, { gap = 0.16, type = "triangle", vol = 0.09, dur = 0.22 } = {}) => env.sfx.play(notes.map((freq, i) => ({ freq, dur, type, vol, at: i * gap })).filter((n) => n.freq)),
+      seat(heroX, partnerX, fast = true) { spots = [fit(heroX), fit(partnerX)]; run = fast; nudge = 0; },
+      seated() { const p = pn(); return !!(spots && p && at(hero, spots[0]) && at(p, spots[1])); },
+      release() { spots = null; timers = []; hero.busy(0); const p = pn(); if (p) p.busy(0); },
+      tick(dt) {
+        const due = timers.filter((t) => (t.seconds -= dt) <= 0);
+        timers = timers.filter((t) => !due.includes(t));
+        for (const t of due) t.fn();
+        const p = pn();
+        if (!spots || !p) return;
+        hero.busy(2); p.busy(2);
+        nudge -= dt;
+        const send = nudge <= 0;
+        if (send) nudge = 0.3;
+        [hero, p].forEach((pet, i) => {
+          if (at(pet, spots[i])) pet.face(i ? -1 : 1);
+          else if (send && pet === hero && pet.state === "sleep") pet.jump();
+          else if (send && pet.state !== "jump") pet.walkTo(spots[i], run);
+        });
+      },
+    };
+  };
+
   const up = (s) => s.toUpperCase();
 
   const SCALE = ["C", "Cs", "D", "Eb", "E", "F", "Fs", "G", "Ab", "A", "Bb", "B"];

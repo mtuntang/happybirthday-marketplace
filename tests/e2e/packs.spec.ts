@@ -9,7 +9,7 @@
 import { expect, test, type Page } from "@playwright/test";
 import { capture } from "./checkpoints";
 import { clickWorld, debug, openCard } from "./card";
-import { COMBOS, ORIGINAL, PASSWORD, comboSpec, comboVariant, type Combo } from "./combos";
+import { COMBOS, ORIGINAL, PASSWORD, comboSpec, comboVariant, openCombo, startParty, until, watchErrors, type Combo } from "./combos";
 import { advance, distinctColors, readCanvas } from "./determinism";
 import { unlock } from "./unlock";
 
@@ -34,40 +34,6 @@ const celestial = (scenery: string, lw: number) => {
   if (!at) throw new Error(`add "${scenery}" to CELESTIAL in packs.spec.ts: the plays test taps its sun or moon`);
   return at(lw);
 };
-
-/** Open a card that exists only in this test. `extra` adds top-level card fields, such as `wording`. */
-async function openCombo(page: Page, combo: Combo, recipient?: { name: string; age: number | null }, extra: Record<string, unknown> = {}) {
-  await page.route("**/play/fixtures/inline.json", (route) => route.fulfill({ json: { ...comboSpec(combo, recipient), ...extra } }));
-  await openCard(page, "fixtures/inline.json");
-}
-
-/** Everything that went wrong on the page, except the pixel font the tests block on purpose. */
-function watchErrors(page: Page) {
-  const errors: string[] = [];
-  page.on("pageerror", (e) => errors.push(`pageerror: ${e.message}`));
-  page.on("console", (m) => {
-    if (m.type() === "error" && !/\/fonts\/|packs\/moments\//.test(m.location().url)) errors.push(`console: ${m.text()}`);
-  });
-  return errors;
-}
-
-/** Run the fake clock in 100 ms steps until `done` holds. */
-async function until(page: Page, what: string, done: () => Promise<boolean>, maxMs = 20_000) {
-  for (let waited = 0; waited < maxMs; waited += 100) {
-    if (await done()) return;
-    await advance(page, 100);
-  }
-  throw new Error(`gave up waiting for ${what}`);
-}
-
-/** Unlock, sit through the goals popup, close it, and let the welcome flyby pass. */
-async function startParty(page: Page) {
-  await unlock(page, PASSWORD);
-  await advance(page, 3100); // the goals popup opens 3 s after the party starts
-  await page.locator("#goals [data-close]").click();
-  await page.waitForTimeout(150); // the dialog's close event is a real-time task
-  await advance(page, 9000); // closing it schedules the welcome flyby 1.5 s out; let it cross
-}
 
 /** The sky tests look for the scenery's own motion, so clear the balloons: their strings sway even under reduced motion. */
 const clearBalloons = async (page: Page) => {
