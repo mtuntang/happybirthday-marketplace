@@ -2,7 +2,7 @@
 // and says it again once that popup is closed. A card without one shows no bubble at all.
 import { expect, test, type Page } from "@playwright/test";
 import demo from "../../apps/web/public/play/fixtures/demo.json" with { type: "json" };
-import { clickWorld, debug, openCard } from "./card";
+import { clickWorld, closeGoals, debug, openCard } from "./card";
 import { advance } from "./determinism";
 
 const LINE = "Remember the lake? Best day ev"; // 30 characters, the most the card takes
@@ -34,7 +34,7 @@ for (const reducedMotion of ["no-preference", "reduce"] as const) {
       await expect(page.locator("#goals")).toBeVisible();
       expect(await bubble(page)).toBeNull();
 
-      await page.locator("#goals [data-close]").first().click();
+      await closeGoals(page);
       await advance(page, 300);
       expect(await bubble(page)).toBe(LINE);
       await advance(page, 3000);
@@ -50,7 +50,7 @@ test("the line does not move the popup or the flyby", async ({ page }) => {
   await expect(page.locator("#goals")).toBeHidden();
   await advance(page, 200);
   await expect(page.locator("#goals")).toBeVisible();
-  await page.locator("#goals [data-close]").first().click();
+  await closeGoals(page);
   await advance(page, 1400);
   expect(await debug(page, (d) => d.jet() !== null)).toBe(false);
   await advance(page, 300); // 1.5 s after the popup closed, with the line still up

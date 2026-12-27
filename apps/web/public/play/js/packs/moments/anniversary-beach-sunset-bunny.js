@@ -21,7 +21,7 @@ window.HB = window.HB || {};
 
   /* what the scroll says: the card's message, cleaned to the font's glyphs, cut to a short read */
   function wrap(text, width, maxLines) {
-    const clean = [...String(text).toUpperCase()].map((c) => (HB.font.glyphs[c] ? c : c === "\n" ? " " : /["“”;()]/.test(c) ? "" : " ")).join("").replace(/\s+/g, " ").trim();
+    const clean = [...HB.font.fold(text)].map((c) => (HB.font.glyphs[c] ? c : c === "\n" ? " " : /["“”;()]/.test(c) ? "" : " ")).join("").replace(/\s+/g, " ").trim();
     const words = clean.split(" "), lines = [];
     let cur = "", cut = false;
     for (let i = 0; i < words.length; i++) {

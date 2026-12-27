@@ -30,8 +30,8 @@ test("the line saves with the card, survives a reload, and the pet says it in th
 
 test("a line the font cannot draw or that is too long shows an error, like the name", async ({ page }) => {
   await openDesign(page);
-  await field(page).fill("Zoë");
-  await expect(page.locator("#line-error")).toHaveText('The pixel font cannot draw "ë"');
+  await field(page).fill("Zoë~");
+  await expect(page.locator("#line-error")).toHaveText('The pixel font cannot draw "~"');
   await field(page).fill("A".repeat(31));
   await expect(page.locator("#line-error")).toHaveText("At most 30 characters");
   await expect(page.getByText("31/30")).toBeVisible();

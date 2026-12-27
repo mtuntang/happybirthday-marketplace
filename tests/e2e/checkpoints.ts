@@ -2,7 +2,7 @@
 // scripts/contact-sheet.ts, so they all get identical inputs.
 import type { Browser } from "@playwright/test";
 import { advance, openDeterministic, readCanvas, type CanvasShot } from "./determinism";
-import { engineReady } from "./card";
+import { closeGoals, engineReady } from "./card";
 import { unlock } from "./unlock";
 
 export interface Variant {
@@ -90,7 +90,7 @@ export async function capture(
     if (step === "flyby") {
       await unlock(page, variant.password);
       await advance(page, 3100); // the goals popup opens 3 s after the party starts
-      await page.locator("#goals [data-close]").click(); // closing it schedules the welcome flyby 1.5 s out
+      await closeGoals(page); // closing it schedules the welcome flyby 1.5 s out
       await advance(page, 4000);
       return await readCanvas(page, "#stage");
     }

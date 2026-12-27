@@ -173,16 +173,28 @@ describe("validate", () => {
   const base = defaultDraft();
 
   test("names the bad character in a name the pixel font cannot draw", () => {
-    const result = validate(run(base, { type: "name", name: "Zoë~" }));
+    const result = validate(run(base, { type: "name", name: "Zoë~Ω" }));
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.errors["recipient.name"]).toBe('The pixel font cannot draw "ë", "~"');
+    if (!result.ok) expect(result.errors["recipient.name"]).toBe('The pixel font cannot draw "~", "Ω"');
+  });
+
+  test.each(["José", "Zoë", "François", "Łukasz", "Nuñez", "Şirin"])("a name with accents is valid: %s", (name) => {
+    const result = validate(run(base, { type: "name", name }));
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.draft.recipient.name).toBe(name);
+  });
+
+  test("a name typed with a combining accent is valid and comes out composed", () => {
+    const result = validate(run(base, { type: "name", name: "Jose\u0301" }));
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.draft.recipient.name).toBe("José");
   });
 
   test("the opening line is checked like the name: its length, and the glyph the font cannot draw", () => {
     const long = validate(run(base, { type: "message", field: "line", text: "A".repeat(31) }));
     expect(!long.ok && long.errors["message.line"]).toBe("At most 30 characters");
     const bad = validate(run(base, { type: "message", field: "line", text: "Zoë~" }));
-    expect(!bad.ok && bad.errors["message.line"]).toBe('The pixel font cannot draw "ë", "~"');
+    expect(!bad.ok && bad.errors["message.line"]).toBe('The pixel font cannot draw "~"');
     expect(validate(run(base, { type: "message", field: "line", text: "Remember the lake?" })).ok).toBe(true);
   });
 
@@ -207,6 +219,10 @@ describe("validate", () => {
 
   test("unsupportedChars lists each character once", () => {
     expect(unsupportedChars("a~b~%")).toEqual(["~", "%"]);
+  });
+
+  test("unsupportedChars checks composed letters, so an accent typed as two code points is not reported", () => {
+    expect(unsupportedChars("Jose\u0301~")).toEqual(["~"]);
   });
 });
 

@@ -313,6 +313,19 @@ window.HB = window.HB || {};
   }
 
   /* ------------------------------------------------------------ frame --- */
+  // The landscape echoed behind the gift never changes: about 6,000 one-pixel
+  // fills, so paint it once and copy it each frame.
+  const backdrop = document.createElement("canvas");
+  backdrop.width = LW; backdrop.height = LH;
+  rect(0, 0, LW, LH, sky);
+  for (let y = 0; y < LH; y++)
+    for (let x = (y % 2); x < LW; x += 2) {
+      const d = Math.hypot((x - 60) / 1.2, y - 62);
+      if (d < 46) dot(x, y, d < 32 ? light : halo);
+    }
+  rect(0, 92, LW, LH - 92, floor);
+  backdrop.getContext("2d").drawImage(canvas, 0, 0);
+
   function render(dt) {
     t += dt;
     shake = Math.max(0, shake - dt);
@@ -320,14 +333,7 @@ window.HB = window.HB || {};
     bubbleT = Math.max(0, bubbleT - dt);
     kbShake = Math.max(0, kbShake - dt);
 
-    // Echo the selected landscape behind the gift.
-    rect(0, 0, LW, LH, sky);
-    for (let y = 0; y < LH; y++)
-      for (let x = (y % 2); x < LW; x += 2) {
-        const d = Math.hypot((x - 60) / 1.2, y - 62);
-        if (d < 46) dot(x, y, d < 32 ? light : halo);
-      }
-    rect(0, 92, LW, LH - 92, floor);
+    ctx.drawImage(backdrop, 0, 0);
 
     // idle "it wants out" hop every ~3s, big rattle when clicked
     let ox = 0, oy = 0;
