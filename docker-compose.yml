@@ -32,8 +32,10 @@ services:
       - "${HBM_S3_CONSOLE_PORT:-9001}:9001"
     volumes:
       - hbm-minio:/bitnami/minio/data
+    # This image first runs a temporary server for its setup, stops it, then starts the real one as process 1.
+    # Both answer the health URL, so check process 1 too.
     healthcheck:
-      test: ["CMD-SHELL", "curl -fs http://localhost:9000/minio/health/ready"]
+      test: ["CMD-SHELL", "grep -qx minio /proc/1/comm && curl -fs http://localhost:9000/minio/health/ready"]
       interval: 2s
       timeout: 3s
       retries: 30
