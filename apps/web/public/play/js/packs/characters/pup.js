@@ -571,7 +571,7 @@ window.HB = window.HB || {};
               act.dust -= dt;
               if (hero.state === "walk" && act.dust <= 0) {
                 act.dust = 0.07;
-                puff(hero.x + (hero.facing > 0 ? 2 : hero.width - 2), FEET, 1, ["W", "g", "G"]);
+                puff(hero.x + (hero.facing > 0 ? 2 : hero.width - 2), FEET, 1, matId() === "deck" ? ["W", "g"] : ["W", "g", "G"]);
               }
             } else if (hero.state === "idle" && act.t - act.last > 0.06) {
               act.last = act.t;
