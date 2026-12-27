@@ -7,6 +7,8 @@ const ROOT = process.env.SERVE_ROOT ?? "apps/web/public";
 // Off unless PW_REUSE=1. Reuse tests whatever already answers on the port, which may be another checkout's
 // server and not this one, so a busy port must fail the run instead of passing against the wrong app.
 const REUSE_SERVER = process.env.PW_REUSE === "1";
+// E2E_ENGINE_ONLY=1 leaves out the builder suite and its servers, so the engine tests need no build, database or bucket.
+const ENGINE_ONLY = process.env.E2E_ENGINE_ONLY === "1";
 
 // The builder suite signs users in, so the app needs a database and a Better Auth secret. The data
 // goes in its own schema (see scripts/e2e-env.ts), and the secret is a fixed fake: it protects nothing.
@@ -32,7 +34,7 @@ export default defineConfig({
   },
   projects: [
     { name: "chromium", testDir: "tests/e2e", use: { browserName: "chromium", baseURL: `http://127.0.0.1:${PORT}` } },
-    { name: "builder", testDir: "tests/builder", use: { browserName: "chromium", baseURL: `http://127.0.0.1:${APP_PORT}` } },
+    ...(ENGINE_ONLY ? [] : [{ name: "builder", testDir: "tests/builder", use: { browserName: "chromium" as const, baseURL: `http://127.0.0.1:${APP_PORT}` } }]),
   ],
   webServer: [
     {
@@ -41,21 +43,23 @@ export default defineConfig({
       url: `http://127.0.0.1:${PORT}/play/`,
       reuseExistingServer: REUSE_SERVER,
     },
-    {
-      // A stand-in for Stripe's API. The app reaches it through STRIPE_API_BASE, so no test needs a key.
-      command: "bun scripts/fake-stripe.ts",
-      url: `${E2E_STRIPE_URL}/__fake/requests`,
-      reuseExistingServer: REUSE_SERVER,
-      env: { STRIPE_PORT: String(E2E_STRIPE_PORT) },
-    },
-    {
-      // CI builds in its own step. Locally, build first so the tests never run against a stale build.
-      // `e2e-db.ts` gives the suite an empty, migrated schema each time the server starts.
-      command: `bun scripts/e2e-db.ts && ${process.env.CI ? "" : "bun run build && "}bun run --cwd apps/web start -p ${APP_PORT}`,
-      url: `http://127.0.0.1:${APP_PORT}/play/`,
-      reuseExistingServer: REUSE_SERVER,
-      timeout: 180_000,
-      env: e2eAppEnv(APP_ORIGIN),
-    },
+    ...(ENGINE_ONLY ? [] : [
+      {
+        // A stand-in for Stripe's API. The app reaches it through STRIPE_API_BASE, so no test needs a key.
+        command: "bun scripts/fake-stripe.ts",
+        url: `${E2E_STRIPE_URL}/__fake/requests`,
+        reuseExistingServer: REUSE_SERVER,
+        env: { STRIPE_PORT: String(E2E_STRIPE_PORT) },
+      },
+      {
+        // CI builds in its own step. Locally, build first so the tests never run against a stale build.
+        // `e2e-db.ts` gives the suite an empty, migrated schema each time the server starts.
+        command: `bun scripts/e2e-db.ts && ${process.env.CI ? "" : "bun run build && "}bun run --cwd apps/web start -p ${APP_PORT}`,
+        url: `http://127.0.0.1:${APP_PORT}/play/`,
+        reuseExistingServer: REUSE_SERVER,
+        timeout: 180_000,
+        env: e2eAppEnv(APP_ORIGIN),
+      },
+    ]),
   ],
 });

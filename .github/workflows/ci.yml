@@ -3,64 +3,68 @@ on:
   push:
     branches: [main]
   pull_request:
+
+# A new push to a PR cancels that PR's older run. Every commit on main keeps its own run.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+env:
+  # MinIO dev-only credentials, the same as docker-compose.yml. Not secrets.
+  S3_ENDPOINT: http://localhost:9000
+  S3_REGION: us-east-1
+  S3_BUCKET: hbm-assets
+  S3_ACCESS_KEY_ID: hbmdev
+  S3_SECRET_ACCESS_KEY: hbmdev-not-a-secret
+  DATABASE_URL: postgresql://hbm:hbm@localhost:5432/hbm
+  # Fixed and fake: it signs sessions on a throwaway database and protects nothing.
+  BETTER_AUTH_SECRET: ci-only-fake-secret-not-for-real-use-0000
+  BETTER_AUTH_URL: http://127.0.0.1:3100
+
 jobs:
-  e2e:
+  checks:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    services:
-      postgres:
-        image: postgres@sha256:97fb53376be3e4fb1a8a61421daa69dcc3bf2fa39bda3259f5245f9a455af1a9 # postgres:17
-        env:
-          POSTGRES_USER: hbm
-          POSTGRES_PASSWORD: hbm
-          POSTGRES_DB: hbm
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U hbm -d hbm"
-          --health-interval 2s
-          --health-timeout 3s
-          --health-retries 30
-    env:
-      # MinIO dev-only credentials, the same as docker-compose.yml. Not secrets.
-      S3_ENDPOINT: http://localhost:9000
-      S3_REGION: us-east-1
-      S3_BUCKET: hbm-assets
-      S3_ACCESS_KEY_ID: hbmdev
-      S3_SECRET_ACCESS_KEY: hbmdev-not-a-secret
-      DATABASE_URL: postgresql://hbm:hbm@localhost:5432/hbm
-      # Fixed and fake: it signs sessions on a throwaway database and protects nothing.
-      BETTER_AUTH_SECRET: ci-only-fake-secret-not-for-real-use-0000
-      BETTER_AUTH_URL: http://127.0.0.1:3100
+    timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-      # A job service cannot take a command, and MinIO needs `server /data`, so run it here. The storage tests create the bucket.
-      - name: Start MinIO
-        run: |
-          docker run -d --name minio -p 9000:9000 \
-            -e MINIO_ROOT_USER="$S3_ACCESS_KEY_ID" \
-            -e MINIO_ROOT_PASSWORD="$S3_SECRET_ACCESS_KEY" \
-            bitnamilegacy/minio@sha256:953d489a81cc4de7975f90e07202189c4325da39b0b92470b6a13c7ea99e36cd # bitnamilegacy/minio:2025.7.23-debian-12-r3
-          for i in $(seq 30); do curl -fs "$S3_ENDPOINT/minio/health/ready" && exit 0; sleep 1; done
-          docker logs minio
-          exit 1
-      - uses: oven-sh/setup-bun@v2
+      - &checkout
+        uses: actions/checkout@v4
+      - &bun
+        uses: oven-sh/setup-bun@v2
         with:
           bun-version-file: package.json
-      - run: bun install --frozen-lockfile
-      - run: bunx playwright install --with-deps chromium
+      - &install
+        run: bun install --frozen-lockfile
+      - &chromium
+        run: bunx playwright install --with-deps chromium
+      - &services
+        name: Start Postgres and MinIO, and create the bucket
+        run: docker compose up -d --wait db && docker compose run --rm minio-init
+      - run: bun run typecheck
+      # The checks below run even when an earlier one failed, so one failure cannot hide another.
       # Thumbnails are committed output of the engine's art. Regenerate them and fail if any byte differs, so an
       # engine or pack change cannot leave them stale. The output is the same on Windows and Linux (checked), so a diff means drift.
       - name: Thumbnails match the engine
+        if: ${{ !cancelled() }}
         run: bun run thumbs && git diff --exit-code apps/web/public/thumbs
-      - run: bun test # unit tests, the @hbm/db tests (each migrates its own schema in the postgres service) and the @hbm/storage tests (against MinIO)
-      - run: bun run typecheck
+      - run: bun test # unit tests, the @hbm/db tests (each migrates its own schema) and the @hbm/storage tests (against MinIO)
+        if: ${{ !cancelled() }}
+
+  # tests/builder: the app, with its database, its bucket and the fake Stripe
+  builder:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - *checkout
+      - *bun
+      - *install
+      - *chromium
+      - *services
       - run: bun run build
-      - run: bun run test:e2e
+      - run: bunx playwright test --project=builder
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-builder
           path: playwright-report/
           retention-days: 7
       - uses: actions/upload-artifact@v4
@@ -70,3 +74,47 @@ jobs:
           path: test-results/screenshots/
           if-no-files-found: ignore
           retention-days: 7
+
+  # tests/e2e: the engine. Playing every card takes over half the time, so those tests are split on their own.
+  # `--grep` and `--grep-invert` take the same pattern, so every test is in exactly one group.
+  # When a new occasion or scenery makes this slow, add a part to `part` and raise the total in `--shard`.
+  engine:
+    name: engine (${{ matrix.group.name }} ${{ matrix.part }}/2)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        group:
+          - { name: plays, filter: "--grep plays:" }
+          - { name: rest, filter: "--grep-invert plays:" }
+        part: [1, 2]
+    env:
+      E2E_ENGINE_ONLY: "1"
+    steps:
+      - *checkout
+      - *bun
+      - *install
+      - *chromium
+      - run: bunx playwright test ${{ matrix.group.filter }} --shard=${{ matrix.part }}/2
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-engine-${{ matrix.group.name }}-${{ matrix.part }}
+          path: playwright-report/
+          retention-days: 7
+
+  # The one check that main requires. `always()` matters: GitHub counts a skipped check as passed, and without it
+  # this job would be skipped when another job fails. A job stopped by its time limit is not a success either.
+  all-checks:
+    if: always()
+    needs: [checks, builder, engine]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every job succeeded
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'length > 0 and all(.result == "success")' <<< "$NEEDS"
