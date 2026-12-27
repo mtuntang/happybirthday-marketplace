@@ -1,6 +1,6 @@
 name: backup
 # Copy the live database to a private bucket once a day. See "Backups" in the README.
-# GitHub emails a failure to whoever last changed the schedule. It also switches a schedule off after 60 days without a commit.
+# GitHub emails a failure to whoever last changed the schedule. It switches a schedule off after 60 days without activity in the repo.
 on:
   schedule:
     - cron: "17 9 * * *" # 09:17 UTC, the middle of the night in North America

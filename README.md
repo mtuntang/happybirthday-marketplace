@@ -244,7 +244,7 @@ To turn it on:
 3. On the same page, add the variable `BACKUPS` with the value `on`.
 4. Under Actions, open **backup** and choose **Run workflow**. Check that the run passes.
 
-GitHub emails you when a run fails. In a public repo it also switches the schedule off after 60 days without a commit, and says so by email.
+GitHub emails you when a run fails. In a public repo it also [switches the schedule off](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows#schedule) after 60 days without activity, so look at the last run now and then.
 
 To restore, make a new empty database. Set `RESTORE_DATABASE_URL` to its direct connection string and set the four `BACKUP_S3_*` variables. Then run:
 
