@@ -208,6 +208,28 @@ For a deployed site, add a webhook endpoint at `https://<host>/api/stripe/webhoo
 `STRIPE_WEBHOOK_SECRET`. The redirect goes to a stand-in page on the fake. It has no pay button: mark a session
 paid with `curl -X POST http://127.0.0.1:12112/__fake/pay/<session id>`, then open `/checkout/success?session_id=<session id>`.
 
+### Put it online
+
+`Dockerfile` and `fly.toml` run the site on [Fly.io](https://fly.io), with Neon for Postgres, R2 for photos and Cloudflare in front.
+Before the first deploy you need a domain on Cloudflare, a Neon database in AWS us-east-1, and a private R2 bucket.
+
+1. Create the app: `fly apps create pixel-party`. If the name is taken, choose another and change `app` in `fly.toml`.
+2. Set the secrets with `fly secrets set NAME=value`:
+   - `DATABASE_URL`: Neon's direct connection string, not the pooled one. Migrations need a direct connection.
+   - `BETTER_AUTH_SECRET` and `ORIGIN_SECRET`: two different values from `openssl rand -base64 32`.
+   - `BETTER_AUTH_URL`: the site's address, such as `https://cards.example`.
+   - `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY`: from R2.
+   - `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY` and `EMAIL_FROM`: when you have them. Checkout and password reset are off without them.
+3. Run `fly deploy`. It builds the image, runs the migrations, then starts the new version. If a migration fails, the old version keeps running.
+4. Point the domain at the app: run `fly certs add <domain>` and add the DNS records it prints in Cloudflare, with the proxy on.
+5. In Cloudflare, turn IP geolocation on. Then add a request header Transform Rule for all requests that sets
+   `x-origin-secret` to the value of `ORIGIN_SECRET`.
+6. Let the site upload to the bucket: run `bun run storage:cors --set` once, as described in [Asset storage](#asset-storage).
+7. Check it: `https://<domain>/` answers 200, and `https://<app>.fly.dev/` answers 403.
+
+Step 5 matters. Fly gives the app an address of its own, and a request sent there could fake its IP address and its
+country. With `ORIGIN_SECRET` set, the app refuses every request that did not come through Cloudflare, except `/healthz`.
+
 ### Daily jobs
 
     bun run check:payments             # compare the last 3 days of payments with Stripe. Read-only, exits 1 on a mismatch
