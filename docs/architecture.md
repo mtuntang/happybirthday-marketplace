@@ -80,7 +80,24 @@ the engine trusts the spec it is handed and does no validation of its own.
   has no lock screen.
 - `FontSafe` names contain only glyphs that the 3x5 bitmap font can draw. The
   engine drops a name that fails `font.supports`, so the builder rejects it as
-  the buyer types.
+  the buyer types. The font is capitals only and folds lowercase to them. It
+  draws A-Z, digits, some punctuation and the letters of the Western, Central
+  and Northern European languages and Turkish (Latin-1 Supplement, Latin
+  Extended-A, and Romanian S and T with comma). It does not draw Greek,
+  Cyrillic or emoji. `FONT_CHARS` in `packages/spec/src/font.ts` is the spec's
+  list, and a test in `spec.test.ts` proves it matches `font.js`.
+- Text is composed (NFC) and upper-cased one letter at a time before it is
+  checked, measured or drawn: `HB.font.fold` in the engine, `foldForFont` in the
+  spec. A letter whose capital is not one letter stays as it is (`ß`, not `SS`),
+  so a count of characters is a count of glyphs. `ı` and `i` both draw `I`; type
+  `İ` for the Turkish dotted capital. The schema stores names and opening lines
+  composed. `hashAnswer` is unchanged.
+- A glyph is 3 wide and 5 rows. An accent is 2 rows over the capital with one
+  clear row between, and a hook (cedilla, comma, ogonek) is 1 row under it. The
+  capital stays on rows 0-4 at the `y` you pass, so text with no accent is drawn
+  as before. `font.extent(str, scale)` gives the rows above and below that a
+  caller must leave free. The flyby banner, the speech bubble and the print
+  title grow by these rows.
 - `LocalDate` is a `YYYY-MM-DD` string. The card opens at local midnight for
   the recipient.
 
@@ -255,7 +272,7 @@ The catalog today:
 | scenery   | `city-rooftop` | City rooftop | A wooden deck at dusk with animal neighbors in their windows, a ferris wheel, a train, a sleepy water tower and a whale blimp. No sun or moon. Greet all six neighbors and the tall tower lights up. |
 
 Every combination shares the reward flow. The nine rooftop cards for a birthday, Christmas or an anniversary have no moment yet; every other combination has its own. Game instructions and sprites use the selected scenery’s ground material. `tests/e2e/packs.spec.ts` plays all 48 of
-them and freezes the lock, party and flyby of 47 (parity pins the other).
+them and freezes the party and flyby of 47 (parity pins the other), and one lock per occasion and scenery.
 `bun scripts/contact-sheet.ts` tiles combinations for review. One sheet of all 48
 would be about 23,000 px tall, so `PACK=<id>` tiles only those that use one pack.
 `tests/e2e/surprises.spec.ts` plays the 12 Valentine's moments to the end. The sheets
@@ -538,7 +555,7 @@ The rules live in `apps/web/lib/uploads.ts`, which takes the database and the bu
   without its tags when it can be copied, and anything else is told what to do.
 - **CORS.** The browser PUTs to the bucket's origin, so the bucket must allow the site's origin to `PUT`
   with a `Content-Type` header. "Save print" also fetches the photos back to draw them, so allow `GET` too.
-  MinIO allows every origin by default. On R2 add a CORS rule for the site.
+  MinIO allows every origin by default. On R2, `bun run storage:cors --set` adds the rule for the site and checks it.
 - **The reward ends with "Make one for someone"**, a link to `/design?occasion=<this card's>` in a new tab. It carries
   nothing else about the card, and a preview hides it.
 - **The reward is a photobooth print** (`play/js/print.js`). The live stage is copied behind the photos or the

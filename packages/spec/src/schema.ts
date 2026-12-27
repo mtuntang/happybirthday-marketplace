@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { assetPolicy, parseAssetPath, type AssetKey } from "./assets";
 import { packIds, wordingIds } from "./catalog";
-import { fontSupports } from "./font";
+import { fontSupports, toNfc } from "./font";
 import { MAX_ANSWER_LENGTH } from "./hash";
 
 const codePoints = (s: string) => [...s].length;
@@ -71,6 +71,7 @@ export const CardSpec = z.strictObject({
   recipient: z.strictObject({
     name: z
       .string()
+      .transform(toNfc)
       .refine((s) => codePoints(s) <= 20, "at most 20 characters")
       .refine(fontSupports, "contains a character the pixel font cannot draw"),
     age: z.number().int().min(1).max(120).nullable(),
@@ -81,6 +82,7 @@ export const CardSpec = z.strictObject({
     /** What the pet says as the party starts. Optional: cards saved before it existed read as empty. */
     line: z
       .string()
+      .transform(toNfc)
       .refine((s) => codePoints(s) <= 30, "at most 30 characters")
       .refine(fontSupports, "contains a character the pixel font cannot draw")
       .default(""),
