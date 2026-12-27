@@ -80,7 +80,24 @@ the engine trusts the spec it is handed and does no validation of its own.
   has no lock screen.
 - `FontSafe` names contain only glyphs that the 3x5 bitmap font can draw. The
   engine drops a name that fails `font.supports`, so the builder rejects it as
-  the buyer types.
+  the buyer types. The font is capitals only and folds lowercase to them. It
+  draws A-Z, digits, some punctuation and the letters of the Western, Central
+  and Northern European languages and Turkish (Latin-1 Supplement, Latin
+  Extended-A, and Romanian S and T with comma). It does not draw Greek,
+  Cyrillic or emoji. `FONT_CHARS` in `packages/spec/src/font.ts` is the spec's
+  list, and a test in `spec.test.ts` proves it matches `font.js`.
+- Text is composed (NFC) and upper-cased one letter at a time before it is
+  checked, measured or drawn: `HB.font.fold` in the engine, `foldForFont` in the
+  spec. A letter whose capital is not one letter stays as it is (`ß`, not `SS`),
+  so a count of characters is a count of glyphs. `ı` and `i` both draw `I`; type
+  `İ` for the Turkish dotted capital. The schema stores names and opening lines
+  composed. `hashAnswer` is unchanged.
+- A glyph is 3 wide and 5 rows. An accent is 2 rows over the capital with one
+  clear row between, and a hook (cedilla, comma, ogonek) is 1 row under it. The
+  capital stays on rows 0-4 at the `y` you pass, so text with no accent is drawn
+  as before. `font.extent(str, scale)` gives the rows above and below that a
+  caller must leave free. The flyby banner, the speech bubble and the print
+  title grow by these rows.
 - `LocalDate` is a `YYYY-MM-DD` string. The card opens at local midnight for
   the recipient.
 

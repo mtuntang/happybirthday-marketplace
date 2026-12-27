@@ -56,7 +56,9 @@ window.HB = window.HB || {};
       if (name) rows.push({ text: `${name} ♥`, scale: fits(`${name} ♥`, 2) ? 2 : 1 });
       return rows;
     }
-    const headHeight = () => HEAD_PAD + titleRows().reduce((sum, r) => sum + 5 * r.scale + 5, 0) + 3;
+    // a row with an accent over its letters (or a hook under them) is taller by those rows; one without is unchanged
+    const rowHeight = (r) => { const e = font.extent(r.text, r.scale); return e.up + 5 * r.scale + e.down + 5; };
+    const headHeight = () => HEAD_PAD + titleRows().reduce((sum, r) => sum + rowHeight(r), 0) + 3;
 
     /* ---- size: the largest at which the whole print is on the screen, in whole screen px per world px when that costs little ---- */
     function layout() {
@@ -137,9 +139,10 @@ window.HB = window.HB || {};
     function paintTitle(x) {
       let y = HEAD_PAD;
       for (const r of titleRows()) {
-        font.text(x, r.text, w / 2 + r.scale, y + r.scale, { color: "m", outline: "K", scale: r.scale, align: "center" });
-        font.text(x, r.text, w / 2, y, { color: "Y", outline: "K", scale: r.scale, align: "center" });
-        y += 5 * r.scale + 5;
+        const lift = font.extent(r.text, r.scale).up;
+        font.text(x, r.text, w / 2 + r.scale, y + lift + r.scale, { color: "m", outline: "K", scale: r.scale, align: "center" });
+        font.text(x, r.text, w / 2, y + lift, { color: "Y", outline: "K", scale: r.scale, align: "center" });
+        y += rowHeight(r);
       }
     }
     const scaled = (x, s, fn) => { x.setTransform(s, 0, 0, s, 0, 0); x.imageSmoothingEnabled = false; fn(x); x.setTransform(1, 0, 0, 1, 0, 0); };

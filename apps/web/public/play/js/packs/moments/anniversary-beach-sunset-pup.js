@@ -27,7 +27,7 @@ window.HB = window.HB || {};
     create(env) {
       const { REDUCED, draw, dot, inBox, burst, sfx, hearts, banner, FEET, clamp } = env;
       const { BOX, plink, hero, pn, cx, after, tick } = HB.anniversaryKit(env);
-      const raw = HB.params && HB.params.name && HB.font.supports(HB.params.name) ? String(HB.params.name).toUpperCase() : "US";
+      const raw = HB.params && HB.params.name && HB.font.supports(HB.params.name) ? HB.font.fold(HB.params.name) : "US";
       const NAME = [...raw].slice(0, 8).filter((c) => HB.font.glyphs[c]);
       const left = () => cx() - Math.round((NAME.length * CELL - 2) / 2);
       const letters = NAME.map((ch, i) => ({ ch, i, reveal: 0 }));
@@ -119,11 +119,15 @@ window.HB = window.HB || {};
           if (phase !== "idle" && !(shellT >= 0)) {
             for (const L of letters) {
               if (L.reveal <= 0) continue;
-              const g = HB.font.glyphs[L.ch], rows = Math.ceil(L.reveal * 5);
+              const m = HB.font.marks[L.ch] || {}, rows = Math.ceil(L.reveal * 5);
+              // the letter's rows, then its accent (2 rows, a clear row between it and the letter) or its hook (1 row under the foot)
+              const parts = [[HB.font.glyphs[L.ch], 0, rows]];
+              if (m.up) parts.push([m.up, -3, 2]);
+              if (m.down && rows === 5) parts.push([m.down, 5, 1]);
               const x0 = left() + L.i * CELL;
-              for (let r = 0; r < rows; r++) for (let c = 0; c < 3; c++) {
+              for (const [g, r0, n] of parts) for (let r = 0; r < n; r++) for (let c = 0; c < 3; c++) {
                 if (g[r][c] !== "#") continue;
-                const x = x0 + c * SCALE, y = TOP + r * SCALE;
+                const x = x0 + c * SCALE, y = TOP + (r0 + r) * SCALE;
                 if (waveOn && y < frontAt(x)) continue; // already under the foam
                 dot(ctx, x + 1, y + 2, LIT); dot(ctx, x + 2, y + 1, LIT);
                 for (let dy = 0; dy < SCALE; dy++) for (let dx = 0; dx < SCALE; dx++) dot(ctx, x + dx, y + dy, DENT);

@@ -2,7 +2,7 @@
 // them (birthday + meadow + pup is pinned pixel for pixel by parity.spec.ts), so each test also
 // checks that nothing has happened before the trigger.
 import { expect, test, type Page } from "@playwright/test";
-import { clickWorld, debug, openCard } from "./card";
+import { clickWorld, closeGoals, debug, openCard } from "./card";
 import { COMBOS, PASSWORD, comboSpec } from "./combos";
 import { advance } from "./determinism";
 import { unlock } from "./unlock";
@@ -17,8 +17,7 @@ async function openParty(page: Page) {
   await openCard(page, "fixtures/inline.json");
   await unlock(page, PASSWORD);
   await advance(page, 3100); // the goals popup opens 3 s after the party starts
-  await page.locator("#goals [data-close]").click();
-  await page.waitForTimeout(150);
+  await closeGoals(page);
   await advance(page, 9000); // the welcome flyby crosses
   await page.evaluate(() => (window as any).HB.game.debug.balloons.splice(0)); // a clear sky
   return errors;
