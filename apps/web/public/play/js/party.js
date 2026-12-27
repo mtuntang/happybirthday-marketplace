@@ -1452,7 +1452,8 @@
     acc += Math.min(0.25, (now - last) / 1000);
     last = now;
     while (acc >= STEP) { update(STEP); acc -= STEP; }
-    render();
+    // The lock screen covers the party until it opens: keep it running, but draw nothing nobody can see.
+    if (!(HB.lock && HB.lock.isLocked())) render();
     requestAnimationFrame(loop);
   }
 
