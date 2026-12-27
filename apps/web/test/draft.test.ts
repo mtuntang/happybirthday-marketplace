@@ -267,3 +267,58 @@ describe("previewSpec", () => {
     expect(withPassword.lock.password).not.toBeNull(); // the draft is untouched
   });
 });
+
+describe("wording and the age field", () => {
+  const valentines = run(defaultDraft(), { type: "pick", kind: "occasion", id: "valentines" });
+  const birthday = run(defaultDraft(), { type: "pick", kind: "occasion", id: "birthday" });
+
+  test("wording picks one of the occasion's wordings", () => {
+    expect(run(valentines, { type: "wording", id: "ask" }).wording).toBe("ask");
+    expect(run(valentines, { type: "wording", id: "ask" }, { type: "wording", id: "happy" }).wording).toBe("happy");
+  });
+
+  test("wording ignores an id the occasion does not have, and any wording on an occasion without wordings", () => {
+    expect(run(valentines, { type: "wording", id: "shout" })).toBe(valentines);
+    expect(run(birthday, { type: "wording", id: "ask" })).toBe(birthday);
+  });
+
+  test("a draft carries no wording until one is picked, and the card is valid either way", () => {
+    expect("wording" in valentines).toBe(false);
+    expect(validate(valentines).ok).toBe(true);
+    expect(validate(run(valentines, { type: "wording", id: "ask" })).ok).toBe(true);
+  });
+
+  test("moving to an occasion without wordings drops the wording from the card", () => {
+    const next = run(valentines, { type: "wording", id: "ask" }, { type: "pick", kind: "occasion", id: "birthday" });
+    expect("wording" in next).toBe(false);
+    expect("wording" in (validate(next).ok ? parseCardSpec(next) : {})).toBe(false);
+  });
+
+  test("an invalid age is dropped when the occasion has no age field, so the card stays valid", () => {
+    const typed = run(birthday, { type: "age", age: 200 });
+    expect(validate(typed).ok).toBe(false);
+    const next = run(typed, { type: "pick", kind: "occasion", id: "valentines" });
+    expect(next.recipient.age).toBeNull();
+    expect(validate(next).ok).toBe(true);
+    for (const age of [0, 121, 2.5, Number.NaN]) expect(run(birthday, { type: "age", age }, { type: "pick", kind: "occasion", id: "valentines" }).recipient.age, String(age)).toBeNull();
+  });
+
+  test("a valid age is kept, so switching back to Birthday still has it", () => {
+    const next = run(birthday, { type: "age", age: 30 }, { type: "pick", kind: "occasion", id: "valentines" }, { type: "pick", kind: "occasion", id: "birthday" });
+    expect(next.recipient.age).toBe(30);
+  });
+
+  test("an invalid age stays while the new occasion still has an age field, for the buyer to fix", () => {
+    expect(run(birthday, { type: "age", age: 200 }, { type: "pick", kind: "occasion", id: "christmas" }).recipient.age).toBe(200);
+  });
+
+  test("picking another kind leaves the wording and the age alone", () => {
+    const ask = run(valentines, { type: "wording", id: "ask" }, { type: "pick", kind: "scenery", id: "meadow" });
+    expect(ask.wording).toBe("ask");
+  });
+
+  test("a saved Valentine's draft keeps its wording through storage", () => {
+    const ask = run(valentines, { type: "wording", id: "ask" });
+    expect(loadDraft(serializeDraft(ask)).wording).toBe("ask");
+  });
+});

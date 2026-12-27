@@ -1,5 +1,5 @@
 "use client";
-import { CATALOG, CardSpec, ageLabelFor, assetPolicy, EDIT_WINDOW_DAYS, type Price } from "@hbm/spec";
+import { CATALOG, CardSpec, ageLabelFor, assetPolicy, wordingsFor, EDIT_WINDOW_DAYS, type PackKind, type Price } from "@hbm/spec";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { EditStateDTO } from "../../lib/api";
@@ -103,6 +103,20 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
   const petName = CATALOG.character.find((c) => c.id === draft.character)?.name.toLowerCase() ?? "pet";
   const discard = useAssetCleanup(save.cardId, save.savedBody);
 
+  // The draft holds a wording only while its occasion has wordings, so a card of another occasion never carries one. The pick waits here for the way back.
+  const wordings = wordingsFor(draft.occasion);
+  const ageLabel = ageLabelFor(draft.occasion);
+  const wordingPick = useRef<string | null>(null);
+  const chooseWording = (id: string) => {
+    wordingPick.current = id;
+    dispatch({ type: "wording", id });
+  };
+  const choosePack = (kind: PackKind, id: string) => {
+    wordingPick.current = draft.wording ?? wordingPick.current;
+    dispatch({ type: "pick", kind, id });
+    if (kind === "occasion" && wordingPick.current) dispatch({ type: "wording", id: wordingPick.current });
+  };
+
   // Switching the reward must not throw away what the buyer typed or uploaded, so the one switched out is kept for the way back.
   const stash = useRef<{ letter?: LetterReward; collage?: CollageReward }>({});
   const [uploading, setUploading] = useState(false);
@@ -149,26 +163,46 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
         <fieldset className="form-body" disabled={save.closed}>
           <div className="pickers">
             {KINDS.map((kind) => (
-              <PackPicker key={kind} kind={kind} group="design" value={draft[kind]} onChange={(id) => dispatch({ type: "pick", kind, id })} />
+              <PackPicker key={kind} kind={kind} group="design" value={draft[kind]} onChange={(id) => choosePack(kind, id)} />
             ))}
           </div>
+
+          {wordings.length > 0 && (
+            <fieldset className="group">
+              <legend>Greeting</legend>
+              <div className="choice" role="radiogroup" aria-label="Greeting">
+                {wordings.map((w) => (
+                  <div key={w.id} className="choice-option">
+                    <label>
+                      <input type="radio" name="wording" checked={(draft.wording ?? wordings[0]!.id) === w.id} aria-describedby={`wording-${w.id}-hint`} onChange={() => chooseWording(w.id)} /> {w.name}
+                    </label>
+                    <p id={`wording-${w.id}-hint`} className="choice-hint">
+                      {w.hint}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </fieldset>
+          )}
 
           <fieldset className="group">
             <legend>For</legend>
             <Field id="name" label="Name" error={errors["recipient.name"]} note="Drawn in the pixel font: letters, digits and . , ! ? ' - + : / & * ♥">
               {(props) => <input {...props} type="text" autoComplete="off" value={recipient.name} onChange={(e) => dispatch({ type: "name", name: e.target.value })} />}
             </Field>
-            <Field id="age" label={ageLabelFor(draft.occasion)} error={errors["recipient.age"]} note="Sets the number of candles.">
-              {(props) => (
-                <input
-                  {...props}
-                  type="number"
-                  inputMode="numeric"
-                  value={recipient.age ?? ""}
-                  onChange={(e) => dispatch({ type: "age", age: e.target.value === "" ? null : Number(e.target.value) })}
-                />
-              )}
-            </Field>
+            {ageLabel !== null && (
+              <Field id="age" label={ageLabel} error={errors["recipient.age"]} note="Sets the number of candles.">
+                {(props) => (
+                  <input
+                    {...props}
+                    type="number"
+                    inputMode="numeric"
+                    value={recipient.age ?? ""}
+                    onChange={(e) => dispatch({ type: "age", age: e.target.value === "" ? null : Number(e.target.value) })}
+                  />
+                )}
+              </Field>
+            )}
           </fieldset>
 
           <fieldset className="group">

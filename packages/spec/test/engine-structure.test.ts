@@ -43,6 +43,8 @@ const FORBIDDEN: [string, RegExp][] = [
   ["sea", /\bseas?\b/i],
   ["palm", /\bpalms?\b/i],
   ["biplane", /biplane/i],
+  ["valentine", /valentine/i],
+  ["cupid", /cupid/i],
   ["rooftop", /roof-?top/i],
   ["raccoon", /raccoon|racoon/i],
   ["ferris", /ferris/i],

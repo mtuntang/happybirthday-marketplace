@@ -272,3 +272,62 @@ test("the age field follows the occasion: an anniversary counts years together",
   await pick(page, "occasion", "Birthday");
   await expect(page.getByLabel("Age (optional)")).toBeVisible();
 });
+
+const greeting = (page: import("@playwright/test").Page) => page.getByRole("radiogroup", { name: "Greeting" });
+const checkout = (page: import("@playwright/test").Page) => page.getByRole("button", { name: "Continue to checkout" });
+
+test("Valentine's offers a Greeting with Happy selected, and no Age box", async ({ page }) => {
+  await openDesign(page);
+  await expect(greeting(page)).toHaveCount(0);
+  await pick(page, "occasion", "Valentine's");
+  await expect(greeting(page).getByRole("radio")).toHaveCount(2);
+  await expect(greeting(page).getByRole("radio", { name: "Happy Valentine's Day", checked: true })).toBeVisible();
+  await expect(greeting(page).getByRole("radio", { name: "Be my Valentine", checked: false })).toBeVisible();
+  await expect(greeting(page).getByRole("radio", { name: "Happy Valentine's Day" })).toHaveAccessibleDescription("For a partner, a friend or family.");
+  await expect(page.locator("#age")).toHaveCount(0);
+  await expect(preview(page).locator("#greeting")).toHaveText("Happy Valentine's Day!");
+});
+
+test("choosing Be my Valentine rewords the preview, and the choice survives a reload", async ({ page }) => {
+  await openDesign(page);
+  await pick(page, "occasion", "Valentine's");
+  await greeting(page).getByRole("radio", { name: "Be my Valentine" }).check();
+  await expect(preview(page).locator("#greeting")).toHaveText("Be my Valentine!");
+  await expect.poll(async () => JSON.parse((await page.evaluate((k) => localStorage.getItem(k), DRAFT_KEY)) ?? "{}").wording).toBe("ask");
+  await openDesign(page);
+  await expect(greeting(page).getByRole("radio", { name: "Be my Valentine", checked: true })).toBeVisible();
+  await expect(preview(page).locator("#greeting")).toHaveText("Be my Valentine!");
+  await pick(page, "occasion", "Birthday");
+  await pick(page, "occasion", "Valentine's");
+  await expect(greeting(page).getByRole("radio", { name: "Be my Valentine", checked: true })).toBeVisible();
+  await greeting(page).getByRole("radio", { name: "Happy Valentine's Day" }).check();
+  await expect(preview(page).locator("#greeting")).toHaveText("Happy Valentine's Day!");
+});
+
+test("Birthday hides Greeting and brings the Age back with its value; the pick waits for the way back", async ({ page }) => {
+  await openDesign(page);
+  await page.getByLabel("Age (optional)").fill("30");
+  await pick(page, "occasion", "Valentine's");
+  await greeting(page).getByRole("radio", { name: "Be my Valentine" }).check();
+  await pick(page, "occasion", "Birthday");
+  await expect(greeting(page)).toHaveCount(0);
+  await expect(page.getByLabel("Age (optional)")).toHaveValue("30");
+  await expect.poll(async () => "wording" in JSON.parse((await page.evaluate((k) => localStorage.getItem(k), DRAFT_KEY)) ?? "{}")).toBe(false);
+  await pick(page, "occasion", "Valentine's");
+  await expect(greeting(page).getByRole("radio", { name: "Be my Valentine", checked: true })).toBeVisible();
+});
+
+test("an invalid age typed for a birthday does not block a Valentine's card nobody can fix it on", async ({ page }) => {
+  await openDesign(page);
+  await page.getByLabel("Age (optional)").fill("200");
+  await expect(page.locator("#age-error")).not.toBeEmpty();
+  await expect(checkout(page)).toBeDisabled();
+  await pick(page, "occasion", "Valentine's");
+  await expect(page.locator("#age")).toHaveCount(0);
+  await expect(page.locator(".field-error:not(:empty)")).toHaveCount(0);
+  await expect(checkout(page)).toBeEnabled();
+  await expect(preview(page).locator("#greeting")).toHaveText("Happy Valentine's Day!");
+  await pick(page, "occasion", "Birthday");
+  await expect(page.getByLabel("Age (optional)")).toHaveValue("");
+  await expect(checkout(page)).toBeEnabled();
+});

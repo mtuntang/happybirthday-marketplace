@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { CATALOG, CardSpec, PACK_DIRS, ageLabelFor, packIds, type PackKind } from "../src";
+import { CATALOG, CardSpec, PACK_DIRS, ageLabelFor, packIds, wordingsFor, type PackKind } from "../src";
 
 const PLAY = join(import.meta.dir, "../../../apps/web/public/play");
 const PACKS = join(PLAY, "js/packs");
@@ -67,7 +67,7 @@ describe("the schema derives from the catalog", () => {
 
 describe("cards already sent keep opening", () => {
   const SHIPPED: Record<PackKind, string[]> = {
-    occasion: ["birthday", "christmas", "anniversary"],
+    occasion: ["birthday", "christmas", "anniversary", "valentines"],
     scenery: ["meadow", "snowy-night", "beach-sunset", "city-rooftop"],
     character: ["pup", "cat", "bunny"],
   };
@@ -148,5 +148,59 @@ describe("ageLabelFor", () => {
     expect(ageLabelFor("anniversary")).toBe("Years together (optional)");
     expect(ageLabelFor("birthday")).toBe("Age (optional)");
     expect(ageLabelFor("christmas")).toBe("Age (optional)");
+  });
+
+  test("Valentine's has no age field", () => {
+    expect(ageLabelFor("valentines")).toBeNull();
+  });
+});
+
+describe("wordings", () => {
+  test("Valentine's offers Happy first, then Be my Valentine", () => {
+    expect(wordingsFor("valentines").map((w) => [w.id, w.name])).toEqual([
+      ["happy", "Happy Valentine's Day"],
+      ["ask", "Be my Valentine"],
+    ]);
+  });
+
+  test("the other occasions have none", () => {
+    for (const id of ["birthday", "christmas", "anniversary"] as const) expect(wordingsFor(id)).toEqual([]);
+  });
+
+  test("every wording has a hint, and only occasions have wordings", () => {
+    for (const w of CATALOG.occasion.flatMap((o) => ("wordings" in o ? o.wordings : []))) expect(w.hint.length).toBeGreaterThan(0);
+    for (const kind of KINDS.filter((k) => k !== "occasion")) for (const p of CATALOG[kind]) expect("wordings" in p, `${kind} ${p.id}`).toBe(false);
+  });
+
+  const lines = (wording: string | undefined) => {
+    const spec = { character: "pup", occasion: "valentines", scenery: "meadow", ...(wording && { wording }) };
+    const HB = loadEngine(["sprites.js", "packs/characters/pup.js", "packs/occasions/valentines.js", "packs/sceneries/meadow.js", "packs.js"], spec);
+    const copy = HB.pack.occasion.copy;
+    return { copy, text: JSON.stringify([copy.title("Mia"), copy.flyerText("Mia"), copy.wishes({ voice: { cheer: "WOOF!" }, noun: "pup" }, "Mia"), copy.lock.bubbles("14 FEB"), copy.lock.msgs("14 FEB"), copy.lock.dayCount, copy.cardMessage({ noun: "pup" }), copy.celebrate]) };
+  };
+
+  test("a card with no wording reads as the happy one", () => {
+    expect(lines(undefined).text).toBe(lines("happy").text);
+    expect(lines("happy").copy.title("Mia")).toBe("Happy Valentine's Day, Mia!");
+    expect(lines("happy").copy.title("")).toBe("Happy Valentine's Day!");
+  });
+
+  test("the ask card is the question", () => {
+    expect(lines("ask").copy.title("Mia")).toBe("Be my Valentine, Mia!");
+    expect(lines("ask").copy.title("")).toBe("Be my Valentine!");
+    expect(lines("ask").copy.flyerText("MIA")).toBe("BE MY VALENTINE MIA!");
+  });
+
+  test("the happy card never asks or hints at a crush", () => {
+    expect(lines("happy").text).not.toMatch(/BE MINE|LIKES YOU|BE MY VALENTINE|CUTIE|U \+ ME|SMOOCH|WHO IS IT/i);
+  });
+
+  test("five love letters and a celebration banner of at most 20 characters, in both", () => {
+    for (const wording of ["happy", "ask"]) {
+      const HB = loadEngine(["sprites.js", "packs/characters/pup.js", "packs/occasions/valentines.js", "packs/sceneries/meadow.js", "packs.js"], { character: "pup", occasion: "valentines", scenery: "meadow", wording });
+      const copy = HB.pack.occasion.copy;
+      expect(copy.celebrate.length, wording).toBeLessThanOrEqual(20);
+      expect(HB.pack.occasion.games.mail.goal({ noun: "pup" }).desc, wording).toContain("opens 5 love letters");
+    }
   });
 });

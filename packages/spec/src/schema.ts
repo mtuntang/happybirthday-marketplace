@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { assetPolicy, parseAssetPath, type AssetKey } from "./assets";
-import { packIds } from "./catalog";
+import { packIds, wordingIds } from "./catalog";
 import { fontSupports } from "./font";
 import { MAX_ANSWER_LENGTH } from "./hash";
 
@@ -66,6 +66,8 @@ export const CardSpec = z.strictObject({
   occasion: z.enum(packIds("occasion")),
   scenery: z.enum(packIds("scenery")),
   character: z.enum(packIds("character")),
+  /** How the occasion words the card, one of its catalog `wordings`. Missing means the occasion's first. Ignored by an occasion without wordings. */
+  wording: z.enum(wordingIds).optional(),
   recipient: z.strictObject({
     name: z
       .string()

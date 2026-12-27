@@ -114,6 +114,8 @@ window.HB = window.HB || {};
       bulbs: ["R", "Y", "G", "S"], wheel: ["R", "G", "Y", "W"], train: ["G", "T"], whale: { S: "R", B: "m", C: "p" }, flowers: ["R", "W"], wash: ["R", "G", "Y", "R"], picture: "tree", pictureColor: "G", sign: "JOY", signColor: "R" },
     anniversary: { colors: { ...dusk, sky0: "#22154f", sky1: "#51308f", sky2: "#b9589f", sky3: "#ffb67c", far: "#6a3f98", mid: "#43286f", tower: "#34205f", towerEdge: "#b085e0", off: "#4c3180", deck: "#5a6fb0", deck2: "#475a9a", seam: "#374880", deckEdge: "#c5d2ff", shadow: "#27346a" },
       bulbs: ["Y", "W"], wheel: ["Y", "W", "p", "D"], train: ["D", "P"], whale: { S: "D", B: "P", C: "g" }, flowers: ["W", "p"], wash: ["D", "p", "W", "Y"], picture: "heart", pictureColor: "Y", sign: "US", signColor: "Y" },
+    valentines: { colors: { ...dusk },
+      bulbs: ["R", "W", "Y", "W"], wheel: ["E", "W", "p", "Y"], train: ["E", "A"], whale: null, flowers: ["E", "W"], wash: ["E", "p", "S", "W"], picture: "heart", pictureColor: "R", sign: "LOVE", signColor: "R" },
   };
   const key = (mood, name) => `cr-${mood}-${name}`;
   const PALETTE = { Z: "#8a5a48", H: "#e0b088" };

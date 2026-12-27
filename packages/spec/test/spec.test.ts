@@ -60,10 +60,23 @@ describe("invalid specs are rejected", () => {
   test("age out of range", () => reject((s) => (s.recipient.age = 121)));
   test("an unknown occasion", () => reject((s) => (s.occasion = "arbor-day")));
   test("a stray field", () => reject((s) => (s.recipient.nickname = "x")));
+  test("a wording that does not exist", () => reject((s) => (s.wording = "shout")));
   test("a forgiving password without a length", () =>
     reject((s) => (s.lock.password = { match: "forgiving", hint: "h", hash: 1 })));
   test("a hash that is not a uint32", () =>
     reject((s) => (s.lock.password = { match: "exact", hint: "h", hash: 2 ** 32 })));
+});
+
+describe("wording", () => {
+  const card = (extra: object) => ({ ...fixture("demo"), occasion: "valentines", ...extra });
+  test("both wordings parse and the field is optional", () => {
+    expect(parseCardSpec(card({ wording: "ask" })).wording).toBe("ask");
+    expect(parseCardSpec(card({ wording: "happy" })).wording).toBe("happy");
+    expect(parseCardSpec(card({})).wording).toBeUndefined();
+  });
+  test("a card without one stays without one: no default is added", () => {
+    expect("wording" in parseCardSpec(fixture("demo"))).toBe(false);
+  });
 });
 
 describe("hashAnswer", () => {

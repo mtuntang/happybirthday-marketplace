@@ -314,6 +314,15 @@ window.HB = window.HB || {};
       gulls: 2, stars: 12, hearts: 3, hat: false,
       life: { stars: 1, clouds: ["m", "p", "Y", "W"], kite: { sprite: KITES.heart, tail: ["p", "W", "Y", "p", "W", "Y"] } },
     },
+    valentines: {
+      sky: ["#1c2a78","#6048b0","#ff7468","#ffc862"], sea: ["#26449c","#1f74b4","#1caab0"], horizon: "#ffe690",
+      sand: { back: "#ffe2a0", dry: "#ffcf88", wet: "#c78a68", front: "#eda768", speck: ["#d08a5a", "#fff0c4"] },
+      halo: ["#ffe9a0", "#ffc48a"], path: ["#fff0b8", "#ffd09a"], far: "#2c2f74",
+      decor: "fairy", bulbs: ["#ff4b5c", "#fff6ea", "#ff9cc9", "#fff6ea"],
+      ambient: [["petals", ["#ff4b5c", "#ffd6e2", "#ff9cc9"], 9]],
+      gulls: 2, stars: 4, hearts: 4, hat: false,
+      life: { stars: 1, clouds: ["m", "p", "Y", "W"], kite: { sprite: KITES.heart, tail: ["R", "W", "p", "R", "W", "p"] } },
+    },
   };
   MOODS.default = { ...MOODS.birthday, decor: null, ambient: [] };
 

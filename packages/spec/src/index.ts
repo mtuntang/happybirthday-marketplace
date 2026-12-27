@@ -3,6 +3,8 @@ export {
   ageLabelFor,
   PACK_DIRS,
   packIds,
+  wordingIds,
+  wordingsFor,
   type CharacterId,
   type OccasionId,
   type PackEntry,
@@ -10,6 +12,8 @@ export {
   type PackKind,
   type PackStatus,
   type SceneryId,
+  type Wording,
+  type WordingId,
 } from "./catalog";
 export {
   assetPath,
