@@ -104,7 +104,7 @@
     anim: 0, idleT: 3, blinkT: 3, happyT: 0, mouthT: 0,
     target: null, run: false, eatT: 0, zT: 0,
     bubble: null, bubbleT: 0, hat: occasion.hat, manual: 0,
-    busyT: 0, stepFrame: -1, stepDist: 0, foot: 0, prevPace: 1,
+    busyT: 0, stepFrame: -1, stepDist: 0, foot: 0, prevPace: 1, away: false,
   };
   const HERO_W = character.width;
   const heroY = (d = hero) => FEET - character.height + d.jy;
@@ -118,7 +118,7 @@
     x: -character.width - 6, jy: 0, vy: 0, facing: 1, state: "idle", present: false,
     anim: 0, idleT: 2, blinkT: 2.4, happyT: 0, mouthT: 0, target: null, run: false, busyT: 0,
     bubble: null, bubbleT: 0, hat: occasion.partnerHat || null,
-    stepFrame: -1, stepDist: 0, foot: 0, prevPace: 1,
+    stepFrame: -1, stepDist: 0, foot: 0, prevPace: 1, away: false,
   };
 
   /* ---- engine events: env.on(name, fn). Handlers are notifications; the engine's own behaviour keeps running. ---- */
@@ -225,6 +225,8 @@
       width: HERO_W, walkTo, jump,
       say,                                                          // a speech bubble (no voice sound)
       face(dir) { if (hero.state !== "sleep") hero.facing = dir < 0 ? -1 : 1; },
+      get away() { return hero.away; },
+      hide(on) { hero.away = !!on; },                               // off the stage: not drawn, not tappable (the reward's print brings it back)
       busy(seconds) { hero.busyT = Math.max(0, seconds); },         // no idle wander or nap for this long: the pack is choreographing
     }),
     // events, the ground, who is here with the hero and what the occasion wants (docs/architecture.md, "Combos")
@@ -243,6 +245,8 @@
     say(text, dur = 1.2) { if (!openingShowing()) { pn.bubble = text; pn.bubbleT = dur; } },
     face(dir) { if (pn.state !== "sleep") pn.facing = dir < 0 ? -1 : 1; },
     busy(seconds) { pn.busyT = Math.max(0, seconds); },
+    get away() { return pn.away; },
+    hide(on) { pn.away = !!on; },
   });
   const scenery = sceneryPack.create(env);
 
@@ -694,7 +698,7 @@
   let posing = false;
   function holdPose() {
     const still = (d, x, facing) => {
-      d.x = x; d.facing = facing; d.target = null;
+      d.x = x; d.facing = facing; d.target = null; d.away = false;
       if (d.state === "walk" || d.state === "sleep") d.state = "idle";
     };
     still(hero, pn ? L.heroSpot : Math.round(LW * 0.3), 1);
@@ -762,7 +766,7 @@
     d.bubbleT = Math.max(0, d.bubbleT - dt);
     d.busyT = Math.max(0, d.busyT - dt);
 
-    const kdir = (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
+    const kdir = d.away ? 0 : (keys.ArrowRight ? 1 : 0) - (keys.ArrowLeft ? 1 : 0);
     if (kdir && d.state !== "eat") {
       if (d.state === "sleep") { pat(); return; }
       d.manual = kdir;
@@ -942,6 +946,7 @@
 
   // Draws the hero, or the partner (`d` is the partner: same layers, its coat swapped, none of the hero's costume or poses).
   function renderActor(d) {
+    if (d.away) return;
     const isPartner = d === pn, sw = isPartner ? partnerCoat : null;
     const opts = sw ? { swaps: sw } : undefined, col = (k) => (sw && sw[k]) || k;
     hctx.clearRect(0, 0, BUF_W, BUF_H);
@@ -1008,7 +1013,7 @@
   const renderHero = () => renderActor(hero);
 
   function renderBubble(d = hero) {
-    if (d.bubbleT <= 0 || !d.bubble) return;
+    if (d.away || d.bubbleT <= 0 || !d.bubble) return;
     const w = font.measure(d.bubble) + 6, h = 9;
     const hx = headX(d);
     let x = Math.round(clamp(hx + (d.facing > 0 ? A.speech.dx : -w - A.speech.dx), 1, LW - w - 1));
@@ -1354,7 +1359,7 @@
     if (HAS_FETCH && ball.state === "rest" && x >= ball.x && x < ball.x + 5 && y >= ball.y && y < ball.y + 5) { throwBall(); return "ball"; }
     // The pet stands in front of the scenery. Keep its face tappable even
     // when a pot or a lantern's touch margin reaches across it.
-    if (Math.abs(x - headX()) <= 4 && Math.abs(y - heroY() - character.face.eyes.y) <= 2) { pat(); return "hero"; }
+    if (!hero.away && Math.abs(x - headX()) <= 4 && Math.abs(y - heroY() - character.face.eyes.y) <= 2) { pat(); return "hero"; }
     // Gifts at the foot of the table share the ground with pet tricks.
     if (occasion.giftOffsetY) {
       const gift = gifts.find(g => !g.open && inBox(x, y, g.x, g.y, 11, 12));
@@ -1374,9 +1379,9 @@
     }
     if (HAS_FETCH && ball.state === "rest" && inBox(x, y, ball.x - 3, ball.y - 4, 11, 11)) { throwBall(); return "ball"; }
     const hit = A.hit;
-    if (inBox(x, y, hero.x + hit.x, heroY() + hit.y, hit.w, hit.h)) { pat(); return "hero"; }
+    if (!hero.away && inBox(x, y, hero.x + hit.x, heroY() + hit.y, hit.w, hit.h)) { pat(); return "hero"; }
     // the partner only gets what the hero did not take
-    if (pn && pn.present && inBox(x, y, pn.x + hit.x, heroY(pn) + hit.y, hit.w, hit.h)) { patPartner(); return "partner"; }
+    if (pn && pn.present && !pn.away && inBox(x, y, pn.x + hit.x, heroY(pn) + hit.y, hit.w, hit.h)) { patPartner(); return "partner"; }
     const cp = L.centerpiece.anchor, cph = occasion.centerpiece.hit;
     if (inBox(x, y, cp.x + cph.x, cp.y + cph.y, cph.w, cph.h)) { floatText(pick(copy.centerpiecePokes), cp.x + 12, cp.y - 12, "p"); return "centerpiece"; }
     if (y < GROUND - 8) {
