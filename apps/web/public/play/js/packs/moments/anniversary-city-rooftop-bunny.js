@@ -24,7 +24,7 @@ window.HB = window.HB || {};
       const { REDUCED, draw, dot, inBox, sfx, burst, banner, floatText, hearts, state, FEET } = env;
       const { BOX, plink, hero, pn, after, tick } = HB.anniversaryKit(env);
       const { busy, tank } = HB.packs.sceneries["city-rooftop"].stage;
-      const VX = () => Math.max(40, tank.x + 4), WALL = 90, SPOUT = WALL + 9, BASE = FEET - 4;
+      const VX = () => Math.max(40, tank.x + 4), WALL = 90, SPOUT = WALL + 9, BASE = FEET - 4, R = 26;
       let phase = "ready", resend = 0, wheel = 0, stream = false, drops = 0, bow = 0;
 
       const spotH = () => VX() - 18 + 1.3, spotP = () => VX() + 10 + 1.3;
@@ -65,6 +65,18 @@ window.HB = window.HB || {};
         after(6.6, () => { hero.busy(0); pn().busy(0); bow = 0; phase = "ready"; });
       }
 
+      const rainbowLit = () => phase === "bow" || (phase === "fade" && (REDUCED || Math.floor(state.t * 10) % 2 === 0));
+      /** Behind the bunnies, so it frames them. */
+      function rainbow(ctx) {
+        const cx = VX() + 4, end = Math.PI + Math.PI * bow;
+        ctx.save(); ctx.globalAlpha = 0.85;
+        BANDS.forEach((c, b) => {
+          const r = R - b * 2;
+          for (let i = 0; i <= r * 6; i++) { const a = Math.PI + (Math.PI * i) / (r * 6); if (a > end) break; dot(ctx, cx + Math.cos(a) * r, BASE + Math.sin(a) * r, c); dot(ctx, cx + Math.cos(a) * (r - 1), BASE + Math.sin(a) * (r - 1), c); }
+        });
+        ctx.restore();
+      }
+
       return {
         click(x, y) {
           if (phase !== "ready" || !pn() || !inBox(x, y, VX() - 3, WALL - 2, 15, 13)) return false;
@@ -94,19 +106,10 @@ window.HB = window.HB || {};
           for (let y = SPOUT; y < SPOUT + 2; y++) { dot(ctx, x + 3, y, "K"); dot(ctx, x + 4, y, "g"); dot(ctx, x + 5, y, "K"); }
           if (phase === "ready" && (REDUCED || Math.floor(state.t * 1.5) % 3 === 0)) for (const [i, j] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) dot(ctx, x + 10 + i, WALL + 1 + j, i || j ? "W" : "Y");
           if (stream) for (let y = SPOUT + 2; y < FEET; y++) { const on = REDUCED || (y + Math.floor(state.t * 30)) % 4 < 3; if (on) { dot(ctx, x + 4, y, "S"); dot(ctx, x + 5, y, y % 3 ? "C" : "W"); } }
+          if (bow > 0 && rainbowLit()) rainbow(ctx);
         },
         drawFront(ctx) {
-          if ((phase === "bow" || phase === "fade") && bow > 0) {
-            if (phase === "fade" && !REDUCED && Math.floor(state.t * 10) % 2) return;
-            const cx = VX() + 4, R = 26, end = Math.PI + Math.PI * bow;
-            ctx.save(); ctx.globalAlpha = 0.85;
-            BANDS.forEach((c, b) => {
-              const r = R - b * 2;
-              for (let i = 0; i <= r * 6; i++) { const a = Math.PI + (Math.PI * i) / (r * 6); if (a > end) break; dot(ctx, cx + Math.cos(a) * r, BASE + Math.sin(a) * r, c); dot(ctx, cx + Math.cos(a) * (r - 1), BASE + Math.sin(a) * (r - 1), c); }
-            });
-            ctx.restore();
-            if (bow >= 1) draw(ctx, HEART, cx - 3, BASE - R - 9 - (REDUCED ? 0 : Math.round(Math.sin(state.t * 3))));
-          }
+          if (bow >= 1 && rainbowLit()) draw(ctx, HEART, VX() + 1, BASE - R - 9 - (REDUCED ? 0 : Math.round(Math.sin(state.t * 3))));
         },
         next() { return phase === "ready" && pn() ? [VX() + 4, WALL + 4] : null; },
       };
