@@ -192,10 +192,12 @@ window.HB = window.HB || {};
   HB.pack.moment = HB.packs.moments[momentKey] || null;
   if (HB.pack.moment) checkMoment(HB.pack.moment, momentKey);
 
-  // A scenery may add palette keys but never redefine one: sprites keep their colours.
-  for (const [key, color] of Object.entries(HB.pack.scenery.palette)) {
-    if (key in HB.PALETTE) throw new Error(`scenery "${HB.pack.scenery.id}" redefines palette key "${key}"`);
-    HB.PALETTE[key] = color;
+  // A scenery or an occasion may add palette keys but never redefine one: sprites keep their colours.
+  for (const kind of ["scenery", "occasion"]) {
+    for (const [key, color] of Object.entries(HB.pack[kind].palette || {})) {
+      if (key in HB.PALETTE) throw new Error(`${kind} "${HB.pack[kind].id}" redefines palette key "${key}"`);
+      HB.PALETTE[key] = color;
+    }
   }
 
   // These name palette keys, so they run once the scenery's own keys are in.
