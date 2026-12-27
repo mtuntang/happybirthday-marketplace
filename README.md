@@ -230,6 +230,28 @@ Before the first deploy you need a domain on Cloudflare, a Neon database in AWS 
 Step 5 matters. Fly gives the app an address of its own, and a request sent there could fake its IP address and its
 country. With `ORIGIN_SECRET` set, the app refuses every request that did not come through Cloudflare, except `/healthz`.
 
+### Backups
+
+`.github/workflows/backup.yml` copies the live database to a private bucket once a day. Each run also restores the new
+copy into an empty Postgres, and stores it only if that works. The newest 30 copies stay. Neon's free plan can go back
+only 6 hours, so these copies are for damage that is found later. Photos are not in them.
+
+To turn it on:
+
+1. Create a second private R2 bucket, only for the copies, and an Object Read & Write key for that bucket alone. Do not give this key to the site.
+2. In GitHub, under Settings > Secrets and variables > Actions, add the secrets `BACKUP_DATABASE_URL` (Neon's direct connection
+   string), `BACKUP_S3_ENDPOINT`, `BACKUP_S3_BUCKET`, `BACKUP_S3_ACCESS_KEY_ID` and `BACKUP_S3_SECRET_ACCESS_KEY`.
+3. On the same page, add the variable `BACKUPS` with the value `on`.
+4. Under Actions, open **backup** and choose **Run workflow**. Check that the run passes.
+
+GitHub emails you when a run fails. In a public repo it also switches the schedule off after 60 days without a commit, and says so by email.
+
+To restore, make a new empty database. Set `RESTORE_DATABASE_URL` to its direct connection string and set the four `BACKUP_S3_*` variables. Then run:
+
+    bun scripts/backup-db.ts --restore latest    # or the name of one copy, such as db/2026-12-27T09-17-00.dump
+
+It refuses a database that already has the tables. Look at the restored data, then point the site's `DATABASE_URL` at the new database.
+
 ### Daily jobs
 
     bun run check:payments             # compare the last 3 days of payments with Stripe. Read-only, exits 1 on a mismatch
