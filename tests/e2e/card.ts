@@ -30,3 +30,13 @@ export async function clickWorld(page: Page, x: number, y: number) {
   if (p.touch) await page.touchscreen.tap(p.x, p.y);
   else await page.mouse.click(p.x, p.y);
 }
+
+/**
+ * Close the goals popup and wait until the page has handled it. The dialog's `close` event is a task in real time, and the page
+ * schedules the welcome flyby from it. If the fake clock moves first, the plane starts late and every later picture differs.
+ */
+export async function closeGoals(page: Page) {
+  const closed = await page.locator("#goals").evaluateHandle((d) => ({ event: new Promise<void>((done) => d.addEventListener("close", () => done(), { once: true })) }));
+  await page.locator("#goals [data-close]").first().click();
+  await closed.evaluate((c) => c.event);
+}

@@ -4,7 +4,7 @@
 import type { Page } from "@playwright/test";
 import { CATALOG } from "../../packages/spec/src/catalog";
 import { hashAnswer } from "../../packages/spec/src/hash";
-import { openCard } from "./card";
+import { closeGoals, openCard } from "./card";
 import type { Variant } from "./checkpoints";
 import { advance } from "./determinism";
 import { unlock } from "./unlock";
@@ -72,7 +72,6 @@ export async function until(page: Page, what: string, done: () => Promise<boolea
 export async function startParty(page: Page) {
   await unlock(page, PASSWORD);
   await advance(page, 3100); // the goals popup opens 3 s after the party starts
-  await page.locator("#goals [data-close]").click();
-  await page.waitForTimeout(150); // the dialog's close event is a real-time task
+  await closeGoals(page);
   await advance(page, 9000); // closing it schedules the welcome flyby 1.5 s out; let it cross
 }

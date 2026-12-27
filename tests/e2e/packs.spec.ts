@@ -8,7 +8,7 @@
 //    Re-record after a deliberate art change: bunx playwright test packs.spec.ts --update-snapshots
 import { expect, test, type Page } from "@playwright/test";
 import { capture } from "./checkpoints";
-import { clickWorld, debug, openCard } from "./card";
+import { clickWorld, closeGoals, debug, openCard } from "./card";
 import { COMBOS, ORIGINAL, PASSWORD, comboSpec, comboVariant, openCombo, startParty, until, watchErrors, type Combo } from "./combos";
 import { advance, distinctColors, readCanvas } from "./determinism";
 import { unlock } from "./unlock";
@@ -76,8 +76,7 @@ function playCombo(combo: Combo) {
     }
     if (snow) await expect(page.locator("#stage")).toHaveAttribute("aria-label", /crescent moon/);
     if (roof) await expect(page.locator("#stage")).toHaveAttribute("aria-label", /rooftop garden/);
-    await page.locator("#goals [data-close]").click();
-    await page.waitForTimeout(150);
+    await closeGoals(page);
     await advance(page, 500);
 
     // the sun or the moon takes the tap, so it is not a sky sparkle; a plain sky tap is
@@ -308,8 +307,7 @@ test("a built-in the occasion leaves out still plays and unlocks nothing", async
   await openCard(page, "fixtures/demo.json");
   await page.locator("#btn-start").click();
   await advance(page, 3500);
-  await page.locator("#goals [data-close]").click();
-  await page.waitForTimeout(150);
+  await closeGoals(page);
   await advance(page, 500);
   expect(await debug(page, (_d, game) => game.GOALS.map((g: any) => g.id))).toEqual(["wish", "pet", "gifts", "pinata", "fetch", "topgun"]);
 
