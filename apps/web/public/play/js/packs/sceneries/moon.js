@@ -226,6 +226,86 @@ window.HB = window.HB || {};
     g.putImageData(img, 0, 0);
   }
 
+  /* ---------------------------------------------------- WHAT THE SURPRISES SHARE --
+     js/packs/moments/<occasion>-moon-<pet>.js. One act at a time: `begin` sends the pets to their spots and calls
+     `then` once they stand there; `after` and `play` run on game time from the moment's own `tick(dt)`; `end` puts
+     everything back. While `out(true)` the pets are off the stage and the moment draws them itself, in their suits,
+     with `drawPet`. If the reward brings them back in the middle of an act, the act ends. */
+  const QUARTERS = [[1, 0, 0, 1], [0, 1, -1, 0], [-1, 0, 0, -1], [0, -1, 1, 0]];
+  HB.moonKit = (env, reset) => {
+    const { hero, clamp, REDUCED, state, draw, dot, FEET, sfx } = env, CH = HB.pack.character, OCC = HB.pack.occasion;
+    const { sprites, anchors } = CH, coat = { ...HB.DEFAULT_PARTNER_COAT, ...CH.partnerCoat }, images = [];
+    let timers = [], tweens = [], spots = null, arrive = null, run = false, nudge = 0, away = false, acting = false;
+    const pn = () => (env.partner && env.partner.present ? env.partner : null);
+    const cast = () => (pn() ? [hero, pn()] : [hero]);
+    const there = (pet, x) => pet.state === "idle" && Math.abs(pet.x - x) < 3;
+
+    /* one pet in its suit and hat, on its own canvas whose middle is the middle of the body */
+    function image(who) {
+      if (images[who]) return images[who];
+      const c = document.createElement("canvas"), ox = 12, oy = 18;
+      c.width = hero.width + ox * 2; c.height = CH.height + (CH.height % 2) + oy * 2;
+      const g = c.getContext("2d", { willReadFrequently: true }), swaps = who ? coat : undefined, hat = who ? OCC.partnerHat : OCC.hat;
+      for (const [sprite, x, y] of [[sprites.tail[0], anchors.tail.x, anchors.tail.y], [sprites.legs.stand, 0, anchors.legs.y], [sprites.body, 0, 0]]) draw(g, sprite, ox + x, oy + y, { swaps });
+      const lift = costume(g, { id: CH.id, poses: sprites.poses, body: sprites.body, partner: !!who, ox, oy, dy: 0, legY: anchors.legs.y });
+      if (hat) draw(g, hat.sprite, ox + anchors[hat.anchor].x + (hat.dx || 0), oy + anchors[hat.anchor].y - lift);
+      return (images[who] = c);
+    }
+
+    const kit = {
+      pn, cast,
+      get acting() { return acting; },
+      /** Where a pet's middle is when it stands on the ground. */
+      home: (who = 0) => [Math.round(cast()[who].x + hero.width / 2), FEET - CH.height / 2],
+      drawPet(ctx, who, x, y, { turn = 0, flip = false } = {}) {
+        const c = image(who), [a, b, d, e] = QUARTERS[((Math.round(turn) % 4) + 4) % 4], f = flip ? -1 : 1;
+        ctx.save();
+        ctx.imageSmoothingEnabled = false;
+        ctx.transform(a * f, b * f, d, e, Math.round(x), Math.round(y));
+        ctx.drawImage(c, -c.width / 2, -c.height / 2);
+        ctx.restore();
+      },
+      glint(ctx, x, y) { if (!REDUCED && Math.floor(state.t * 1.5) % 3) return; for (const [i, j] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) dot(ctx, x + i, y + j, i || j ? "W" : "Y"); },
+      tune: (notes, { gap = 0.12, type = "triangle", vol = 0.08, dur = 0.2 } = {}) => sfx.play(notes.map((freq, i) => ({ freq, dur, type, vol, at: i * gap })).filter((n) => n.freq)),
+      thud: (vol = 0.16) => sfx.play([{ noise: true, freq: 300, dur: 0.25, vol, q: 0.5 }, { freq: 110, dur: 0.22, type: "triangle", vol, slide: -50 }]),
+      after: (s, fn) => timers.push({ s, fn }),
+      /** Calls step(0..1) for `dur` seconds, then `then`. With reduced motion it goes straight to the last frame. */
+      play: (dur, step, then) => tweens.push({ t: 0, dur: REDUCED ? Math.min(dur, 0.5) : dur, step, then }),
+      begin(xs, then, fast = false) { acting = true; env.momentFound(); kit.go(xs, then, fast); },
+      go(xs, then, fast = false) { spots = xs.map((x) => clamp(x, 2, env.LW - hero.width - 2)); arrive = then; run = fast; nudge = 0; },
+      out(on) { away = on; cast().forEach((pet) => pet.hide(on)); },
+      end() {
+        timers = []; tweens = []; spots = null; arrive = null; acting = false;
+        if (away) kit.out(false);
+        cast().forEach((pet) => pet.busy(0));
+        reset();
+      },
+      tick(dt) {
+        if (!acting) return;
+        if (away && !hero.away) { away = false; kit.end(); return; }
+        for (const w of [...tweens]) {
+          w.t += dt / w.dur;
+          w.step(REDUCED ? 1 : Math.min(1, w.t));
+          if (w.t >= 1) { tweens.splice(tweens.indexOf(w), 1); w.then?.(); }
+        }
+        for (const q of timers.filter((k) => (k.s -= dt) <= 0)) { if (!timers.includes(q)) continue; timers.splice(timers.indexOf(q), 1); q.fn(); }
+        if (!acting) return;
+        const pets = cast();
+        pets.forEach((pet) => pet.busy(2));
+        if (!spots || away) return;
+        const send = (nudge -= dt) <= 0;
+        if (send) nudge = 0.3;
+        pets.forEach((pet, i) => {
+          if (there(pet, spots[i])) pet.face(i ? -1 : 1);
+          else if (send && pet.state === "sleep") pet.jump();
+          else if (send && pet.state !== "jump") pet.walkTo(spots[i] + 1.3 * Math.sign(spots[i] - pet.x), run);
+        });
+        if (arrive && pets.every((pet, i) => there(pet, spots[i]))) { const fn = arrive; arrive = null; fn(); }
+      },
+    };
+    return kit;
+  };
+
   HB.packs.sceneries.moon = {
     id: "moon",
     sprites: { alien: ALIEN, rover: ROVER, satellite: SATELLITE },

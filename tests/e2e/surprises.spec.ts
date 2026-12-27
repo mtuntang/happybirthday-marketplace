@@ -1,22 +1,24 @@
-// Every Valentine's surprise and every city-rooftop surprise (birthday, Christmas, anniversary) plays to its end:
+// Every Valentine's surprise and every city-rooftop and Moon surprise (birthday, Christmas, anniversary) plays to its end:
 // one tap starts it, it runs by itself, the pets are on stage again afterwards and the player can start it once more.
 // The ones that send a pet off the stage also bring it back when the reward opens in the middle of the act.
 import { expect, test, type Page } from "@playwright/test";
 import { clickWorld, debug } from "./card";
-import { COMBOS, openCombo, ROOFTOP_SURPRISES, startParty, until, watchErrors, type Combo } from "./combos";
+import { COMBOS, MOON_SURPRISES, openCombo, ROOFTOP_SURPRISES, startParty, until, watchErrors, type Combo } from "./combos";
 import { advance } from "./determinism";
 
-const SURPRISES = COMBOS.filter((c) => (c.occasion === "valentines" && c.scenery !== "moon") || ROOFTOP_SURPRISES.includes(c.id));
+const SURPRISES = COMBOS.filter((c) => c.occasion === "valentines" || ROOFTOP_SURPRISES.includes(c.id) || MOON_SURPRISES.includes(c.id));
 /** Taps a surprise needs to run through once: the pearl in the beach clam opens on the third knock. */
 const KNOCKS: Record<string, number> = { "valentines-beach-sunset-cat": 3 };
 const HIDES = [
   "valentines-snowy-night-bunny", "valentines-beach-sunset-bunny", "valentines-city-rooftop-bunny",
   "birthday-city-rooftop-cat", "birthday-city-rooftop-bunny", "christmas-city-rooftop-bunny",
+  "birthday-moon-cat", "birthday-moon-bunny", "christmas-moon-bunny", "anniversary-moon-cat", "valentines-moon-cat", "valentines-moon-bunny",
 ];
 /** One surprise per scenery, played on a phone as well. */
 const ON_PHONE = [
   "valentines-meadow-pup", "valentines-snowy-night-bunny", "valentines-beach-sunset-cat", "valentines-city-rooftop-bunny",
   "birthday-city-rooftop-bunny", "christmas-city-rooftop-pup", "anniversary-city-rooftop-bunny",
+  "birthday-moon-cat", "christmas-moon-cat", "anniversary-moon-bunny", "valentines-moon-pup",
 ];
 
 const spot = (page: Page) => debug(page, (_d, game) => game.moment.next() as [number, number] | null);
