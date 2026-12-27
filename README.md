@@ -273,8 +273,8 @@ catalog. Each session checks the goal text, clicks through every
 mini-game, blows out the candles and reaches the reward. Three portrait sessions
 cover overlapping targets on narrow screens. The suite also checks the
 candle age rule per occasion, that every scenery's sky moves and then stops under
-`prefers-reduced-motion`, the moon's and the beach sun's gags, and the lock, party and
-flyby of the 26 combinations that parity does not pin, against
+`prefers-reduced-motion`, the moon's and the beach sun's gags, the party and
+flyby of every combination that parity does not pin, and one lock per occasion and scenery, against
 `tests/e2e/__screenshots__/packs.spec.ts/`. A scenery with a sun or moon needs a row in
 `CELESTIAL` in that file, and the test says so when it is missing.
 Those goldens freeze the art. Re-record them after a deliberate art change:

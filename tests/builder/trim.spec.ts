@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
 import { cardPrefix } from "../../packages/spec/src";
 import { createCard as createAccountCard, expect, signUpViaApi, specFor, test } from "./accounts";
 import { openDesign } from "./helpers";
-import { bucket, clipFile, headOf, makePng, withoutEncoder } from "./photos";
+import { bucket, clipFile, headOf, holdDataUntilPlay, makePng, withoutEncoder } from "./photos";
 
 const made: string[] = [];
 test.afterAll(async () => {
@@ -53,6 +53,13 @@ test("a picked video opens the panel in the editor: muted loop of the first 10 s
 
   await expect(panel(page).getByRole("button", { name: "Use this clip" })).toBeVisible();
   await expect(panel(page).getByRole("button", { name: "Cancel" })).toBeVisible();
+});
+
+test("on an iPhone, which loads no frame before a video plays, a picked video still opens the panel", async ({ page, baseURL }) => {
+  await holdDataUntilPlay(page);
+  await startCollage(page, baseURL);
+  await pick(page, "dance.webm", clipFile("clip-20s.webm"));
+  await expect(range(page)).toHaveText("0:00 to 0:10");
 });
 
 test("a length button keeps the start, and the window is a keyboard slider that the preview follows", async ({ page, baseURL }) => {
