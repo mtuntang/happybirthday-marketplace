@@ -83,6 +83,7 @@ function playCombo(combo: Combo) {
     if (roof) await expect(page.locator("#stage")).toHaveAttribute("aria-label", /rooftop garden/);
     if (moon) {
       await expect(page.locator("#stage")).toHaveAttribute("aria-label", /turning Earth/);
+      if (["birthday", "anniversary"].includes(combo.occasion)) await expect(page.locator("#btn-jet")).toHaveText("Rocket flyby");
     }
     await closeGoals(page);
     await advance(page, 500);
