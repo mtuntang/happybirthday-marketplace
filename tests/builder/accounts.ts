@@ -2,7 +2,7 @@
 // and the seeding script that stands in for payment.
 import { execSync } from "node:child_process";
 import type { APIRequestContext, APIResponse, Browser, Page } from "@playwright/test";
-import { expect, test as base } from "./helpers";
+import { expect, isOutside, test as base } from "./helpers";
 import { e2eDatabaseUrl } from "../../scripts/e2e-env";
 
 export { expect };
@@ -92,7 +92,7 @@ export function seed(command: "pay" | "refund" | "legacy" | "corrupt", cardId: s
 export async function freshContext(browser: Browser, baseURL: string | undefined) {
   const n = () => Math.floor(Math.random() * 254) + 1;
   const context = await browser.newContext({ baseURL, extraHTTPHeaders: { "x-forwarded-for": `10.${n()}.${n()}.${n()}` } });
-  await context.route((u) => !["127.0.0.1", "localhost"].includes(u.hostname), (route) => route.abort()); // no outside network, as in `test`
+  await context.route(isOutside, (route) => route.abort()); // no outside network, as in `test`
   return context;
 }
 

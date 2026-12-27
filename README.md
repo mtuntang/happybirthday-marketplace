@@ -283,6 +283,10 @@ card paid with `scripts/e2e-seed.ts`, which calls `@hbm/db` directly. Set `PORT`
 to run the suite beside another one. If any of them is busy, Playwright stops with "is already used"
 instead of testing the process that holds it. `PW_REUSE=1` opts in to reusing a server you started yourself.
 
+`E2E_SAFARI=1` runs only the tests tagged `@safari`, in WebKit, the engine of Safari and of every iPhone browser. CI does this
+on Linux in its `safari` job. Do not trust it on Windows: Playwright's WebKit there plays no video and draws at half speed.
+To add a test to the set, give it `{ tag: "@safari" }`. Keep the set small, because every one of these also runs in Chromium.
+
 The `@hbm/db` tests give each test file its own Postgres schema, migrate it from
 `packages/db/prisma/migrations`, and drop it afterwards. They read `DATABASE_URL`
 and fall back to the one in `.env.example`.

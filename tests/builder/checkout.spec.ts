@@ -46,7 +46,7 @@ test("Save and then Checkout, before the save has answered, make one card", asyn
   expect(creates).toBe(1);
 });
 
-test("a buyer in Canada: design, pay 8 CAD at Stripe, and the webhook makes the card live", async ({ page, baseURL }) => {
+test("a buyer in Canada: design, pay 8 CAD at Stripe, and the webhook makes the card live", { tag: "@safari" }, async ({ page, baseURL }) => {
   await signUpViaApi(page.request, baseURL);
   await page.context().setExtraHTTPHeaders({ [COUNTRY]: "CA" }); // every page and fetch of this browser comes from Canada
   await page.goto("/");

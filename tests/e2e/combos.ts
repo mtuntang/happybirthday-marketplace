@@ -4,7 +4,7 @@
 import type { Page } from "@playwright/test";
 import { CATALOG } from "../../packages/spec/src/catalog";
 import { hashAnswer } from "../../packages/spec/src/hash";
-import { openCard } from "./card";
+import { closeGoals, openCard } from "./card";
 import type { Variant } from "./checkpoints";
 import { advance } from "./determinism";
 import { unlock } from "./unlock";
@@ -22,6 +22,9 @@ export const COMBOS: Combo[] = CATALOG.occasion.flatMap((o) =>
     CATALOG.character.map((c) => ({ id: `${o.id}-${s.id}-${c.id}`, occasion: o.id, scenery: s.id, character: c.id })),
   ),
 );
+
+/** The nine city-rooftop cards of birthday, Christmas and anniversary: each has a hidden surprise of its own. */
+export const ROOFTOP_SURPRISES = ["birthday", "christmas", "anniversary"].flatMap((o) => ["pup", "cat", "bunny"].map((c) => `${o}-city-rooftop-${c}`));
 
 /** The combination parity.spec.ts already pins for both legacy cards. */
 export const ORIGINAL = "birthday-meadow-pup";
@@ -72,7 +75,6 @@ export async function until(page: Page, what: string, done: () => Promise<boolea
 export async function startParty(page: Page) {
   await unlock(page, PASSWORD);
   await advance(page, 3100); // the goals popup opens 3 s after the party starts
-  await page.locator("#goals [data-close]").click();
-  await page.waitForTimeout(150); // the dialog's close event is a real-time task
+  await closeGoals(page);
   await advance(page, 9000); // closing it schedules the welcome flyby 1.5 s out; let it cross
 }
