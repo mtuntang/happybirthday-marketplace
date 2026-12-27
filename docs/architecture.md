@@ -238,18 +238,19 @@ The catalog today:
 | --------- | ------------- | ----------- | ------------------------------------------------------------------ |
 | character | `pup`         | Pup         | A peach puppy with droopy ears. It fetches a ball, a snowball or a beach ball.                     |
 | character | `cat`         | Cat         | A lilac cat that stalks a butterfly, a jingle bell at Christmas in the meadow, a snowflake or a sea bubble. |
-| character | `bunny`       | Bunny       | A white bunny with a bent ear and gold bell. Plant carrots in grass or dig them out of snow or dry sand. Every third carrot earns a binky. |
+| character | `bunny`       | Bunny       | A white bunny with a bent ear and gold bell. Plant carrots in grass, pot them on a rooftop, or dig them out of snow or dry sand. Every third carrot earns a binky. |
 | occasion  | `birthday`    | Birthday    | A strawberry shortcake with candles, a party hat, the F-14 flyby, "Happy Birthday". |
 | occasion  | `christmas`   | Christmas   | A snow-dusted Yule log. Decorate a tree and build a snowman. At the beach, use shells and a starfish on the tree and build a sand pal. |
 | occasion  | `anniversary` | Anniversary | A three-tier heart cake with candles for the years together, a gold heart tiara, five paper lanterns and a milkshake with two straws. |
 | scenery   | `meadow`      | Meadow      | A bright day with clouds, bunting, butterflies and a ticklish sun. |
 | scenery   | `snowy-night` | Snowy night | An indigo sky with stars, falling snow, mountain ridges and an ivory crescent moon. |
 | scenery   | `beach-sunset` | Beach sunset | A peach-to-violet sky, a shy sun on the horizon, a shimmering sea, palms, gulls and waves. Tap the sun three times: it sets and a dolphin leaps. |
+| scenery   | `city-rooftop` | City rooftop | A wooden deck at dusk with animal neighbors in their windows, a ferris wheel, a train, a sleepy water tower and a whale blimp. No sun or moon. Greet all six neighbors and the tall tower lights up. |
 
-Every combination shares the reward flow and has its own interactive moment. Game instructions and sprites use the selected scenery’s ground material. `tests/e2e/packs.spec.ts` plays all 27 of
-them and freezes the lock, party and flyby of 26 (parity pins the other).
-`bun scripts/contact-sheet.ts` tiles combinations for review. One sheet of all 27
-would be about 13,000 px tall, so `PACK=<id>` tiles the nine that use one pack. The sheets
+Every combination shares the reward flow. The nine rooftop cards have no moment yet; every other combination has its own. Game instructions and sprites use the selected scenery’s ground material. `tests/e2e/packs.spec.ts` plays all 36 of
+them and freezes the lock, party and flyby of 35 (parity pins the other).
+`bun scripts/contact-sheet.ts` tiles combinations for review. One sheet of all 36
+would be about 17,000 px tall, so `PACK=<id>` tiles only those that use one pack. The sheets
 for the third pack of each kind are `docs/screens/contact-sheet-<id>.png`, and
 `docs/screens/contact-sheet.png` shows the original two packs of each kind.
 

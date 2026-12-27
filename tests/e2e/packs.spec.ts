@@ -21,6 +21,8 @@ const CELESTIAL: Record<string, (lw: number) => [number, number]> = {
   "anniversary-meadow": (lw) => [Math.round(lw * 0.12) + 6, 50],
   "snowy-night": (lw) => [Math.round(lw * 0.8) + 6, 30],
   "beach-sunset": (lw) => [Math.round(lw * 0.4) + 6, 59],
+  // no sun or moon: the ferris wheel takes the tap, and its hub is where the scenery lays it out
+  "city-rooftop": (lw) => [Math.round(lw * (lw < 200 ? 0.13 : 0.14)), 57],
 };
 
 /** Where `scenery` keeps its sun or moon. A new scenery adds its own row to CELESTIAL above. */
@@ -92,11 +94,11 @@ function playCombo(combo: Combo) {
     expect((await readCanvas(page, "#stage")).png.equals(before.png), "the party canvas animates").toBe(false);
     await advance(page, 1700);
     const goals = await page.locator("#goal-list").innerText();
-    const beach = combo.scenery === "beach-sunset", snow = combo.scenery === "snowy-night";
+    const beach = combo.scenery === "beach-sunset", snow = combo.scenery === "snowy-night", roof = combo.scenery === "city-rooftop";
     const target = {
       pup: beach ? "beach ball" : snow ? "snowball" : "the ball",
-      cat: beach ? "sea bubble" : snow ? "snowflake" : combo.occasion === "christmas" ? "jingle bell" : "butterfly",
-      bunny: beach ? "dry sand" : snow ? "snow to uncover" : "grass to plant",
+      cat: beach ? "sea bubble" : snow ? "snowflake" : roof ? "butterfly" : combo.occasion === "christmas" ? "jingle bell" : "butterfly",
+      bunny: beach ? "dry sand" : snow ? "snow to uncover" : roof ? "pot a carrot" : "grass to plant",
     };
     expect(goals).toContain(target[combo.character as keyof typeof target]);
     if (combo.occasion === "christmas") {
@@ -104,6 +106,7 @@ function playCombo(combo: Combo) {
       if (beach) expect(goals).toContain("starfish");
     }
     if (snow) await expect(page.locator("#stage")).toHaveAttribute("aria-label", /crescent moon/);
+    if (roof) await expect(page.locator("#stage")).toHaveAttribute("aria-label", /rooftop garden/);
     await page.locator("#goals [data-close]").click();
     await page.waitForTimeout(150);
     await advance(page, 500);
@@ -156,7 +159,7 @@ for (const combo of COMBOS) playCombo(combo);
 test.describe("portrait", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
   for (const combo of COMBOS) {
-    if (["birthday-beach-sunset-bunny", "anniversary-snowy-night-cat", "christmas-beach-sunset-pup"].includes(combo.id)) playCombo(combo);
+    if (["birthday-beach-sunset-bunny", "anniversary-snowy-night-cat", "christmas-beach-sunset-pup", "anniversary-city-rooftop-bunny"].includes(combo.id)) playCombo(combo);
   }
 });
 

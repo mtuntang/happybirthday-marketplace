@@ -15,21 +15,21 @@
               the hop from how the bunny moves and squashes it on landing (the ear tips
               lag a frame), stretches it at take-off, and blinks slowly at rest;
               all of it stops under env.REDUCED
-     trick    CARROT PATCH: plant a carrot in grass or uncover one in snow or sand. The
-              bunny hops over, pulls it up and munches it. Every third carrot
+     trick    CARROT PATCH: plant a carrot in grass, pot one on a rooftop, or uncover one in snow or
+              sand. The bunny hops over, pulls it up and munches it. Every third carrot
               ends in a BINKY (a leap with a twist in the air and a sparkle)
      onPet    nose wiggle, ears flop, a contented tooth-purr, and a hind-foot
               thump (with a puff of dust) on every other pet
      onIdle   a sniff
    And how it meets the ground and the occasion (events, see docs/architecture.md, "Combos"):
-     burrow   tap the ground right next to it while it is idle and it digs in, sinks into a mound
+     burrow   (not on a rooftop) tap the ground right next to it while it is idle and it digs in, sinks into a mound
               that travels under the ground, and pops up elsewhere with whatever env.ground.dig turned up
      landings every hop kicks up the ground's own puff (snow, sand spray, grass blades)
      candles  it hops near the candle and wiggles its nose (a tiny sparkle snuffs the flame)
      presents it nibbles through the ribbon (bits drop)
      flyby    it freezes, ears up, then thumps
      pet      snow: flops and leaves a bunny-shaped print; sand: hops in place shaking sand off;
-              grass: flops into the clover
+              grass: flops into the clover; rooftop: flops on the boards in a puff of dust
      partner  a bubblegum-pink bunny with cream inner ears and its own lines (partnerCoat, voice.partner)
    ========================================================================== */
 window.HB = window.HB || {};
@@ -258,11 +258,12 @@ window.HB = window.HB || {};
     snow:  { bits: ["W", "C", "S"], mound: { a: "W", b: "C", c: "S" }, fx: [{ noise: true, freq: 420, dur: 0.1, vol: 0.07, q: 0.6 }], line: ["FLUMP!", "♥"] },
     sand:  { bits: ["Y", "O", "W"], mound: { a: "Y", b: "O", c: "R" }, fx: [{ noise: true, freq: 3200, dur: 0.07, vol: 0.05, q: 0.6 }], line: ["SHAKE SHAKE", "PTOO!"] },
     grass: { bits: ["L", "G", "T"], mound: { a: "D", b: "P", c: "P" }, fx: [{ noise: true, freq: 2200, dur: 0.06, vol: 0.04, q: 0.8 }], line: ["FLOP!", "CLOVER!"] },
+    rooftop: { bits: ["H", "W", "g"], fx: [{ noise: true, freq: 800, dur: 0.05, vol: 0.06, q: 1.2 }, { freq: 150, dur: 0.05, slide: -50, vol: 0.07, type: "triangle" }], line: ["FLOP!", "COZY!"] },
   };
   // Treat a scenery without a material as grass.
   const groundKind = (env) => {
     const id = String((env.ground && env.ground.material && env.ground.material.id) || "");
-    return /snow/i.test(id) ? "snow" : /sand|beach/i.test(id) ? "sand" : "grass";
+    return /snow/i.test(id) ? "snow" : /sand|beach/i.test(id) ? "sand" : /deck/i.test(id) ? "rooftop" : "grass";
   };
   // the body with its bottom rows hidden in the ground, k px deep (ears go last)
   const sunk = (k) => variant(`sunk${k}`, () => {
@@ -304,10 +305,31 @@ window.HB = window.HB || {};
   // A carrot in snow or sand is already there. Its orange tip shows
   // before the leaves come free. D and P are the earth in the patch.
   const BURIED = ["...KKK...", "..KYOOK..", ".KPOORDK.", "KDDDDDDPK", ".KKKKKKK."];
+  // a glazed blue pot on the boards: the carrot grows out of its soil; an empty one is left when it is pulled
+  const POT = [
+    "...KKKKK...",
+    "..KZHZZZK..",
+    ".KZZZZHZZK.",
+    "KKKKKKKKKKK",
+    "KSCCCCCCCSK",
+    "KBWBBWBBWBK",
+    ".KKKKKKKKK.",
+    ".KBBSSSBBK.",
+    "..KBBSBBK..",
+    "..KKKKKKK..",
+  ];
+  const POT_RIPE = ["...KOYOK...", "..KZOOOZK..", ".KZZOOOZZK.", ...POT.slice(3)];
+  const wide = (rows) => rows.map((r) => "." + r + ".");
+  const POTTED = [
+    [...wide(["...K.K...", "..KLKLK..", "...KGK..."]), ...POT],
+    [...wide(["K..K.K..K", "KLKKLKKLK", ".KGKGKGK.", "..KGGGK..", "...KGK..."]), ...POT],
+    [...wide(["K..K.K..K", "KLKKLKKLK", ".KGKGKGK.", "..KGGGK.."]), ...POT_RIPE],
+  ];
   const PATCH = {
     grass: { name: "CARROT PATCH", hint: "Tap the grass to plant a carrot", stages: [SPROUT, LEAVES, RIPE] },
     sand: { name: "BEACH DIG", hint: "Tap the dry sand at the bottom to uncover a carrot", stages: [MOUND, BURIED, RIPE], swaps: { D: "Y", P: "O" } },
     snow: { name: "FROSTY FINDS", hint: "Tap the snow to uncover a carrot", stages: [MOUND, BURIED, RIPE], swaps: { D: "W", P: "S" } },
+    rooftop: { name: "POTTED CARROTS", hint: "Tap the rooftop to pot a carrot", stages: POTTED, empty: POT },
   };
   const patchFor = (ground) => PATCH[ground] || PATCH.grass;
   const GROW = [0, 0.5, 1.1]; // seconds of age at which each stage begins
@@ -417,7 +439,7 @@ window.HB = window.HB || {};
       create(env) {
         reset();
         const { FEET, REDUCED, hero } = env;
-        const kind = groundKind(env), { stages, swaps } = patchFor(kind);
+        const kind = groundKind(env), { stages, swaps, empty = MOUND } = patchFor(kind);
         const bits = TERRAIN[kind].bits;
         const ground = (y) => y >= FEET + 3 && y <= env.LH - 1; // the strip in front of the bunny's feet
         const age = (p) => (REDUCED ? 9 : p.age);
@@ -478,9 +500,9 @@ window.HB = window.HB || {};
           click(x, y) {
             if (!ground(y)) return false;
             if (B.burrow) return true; // under the ground: nothing to plant for
-            // a tap right next to an idle bunny: it burrows instead of planting
+            // a tap right next to an idle bunny: it burrows instead of planting (never through a roof)
             const cx = hero.x + hero.width / 2;
-            if (Math.abs(x - cx) < 28 && hero.state === "idle" && !B.job && !B.munch && !B.binky && !B.patches.length && B.burrowCool <= 0 && !B.freeze) {
+            if (kind !== "rooftop" && Math.abs(x - cx) < 28 && hero.state === "idle" && !B.job && !B.munch && !B.binky && !B.patches.length && B.burrowCool <= 0 && !B.freeze) {
               G.startBurrow();
               return true;
             }
@@ -536,10 +558,10 @@ window.HB = window.HB || {};
           drawMid(ctx) {
             for (const p of B.patches) {
               if (p.state === "gone") continue;
-              const grid = p.state === "pulled" ? MOUND : stages[stage(p)];
+              const grid = p.state === "pulled" ? empty : stages[stage(p)];
               if (p.state === "pulled" && p.fade < 0.35 && Math.floor(p.fade * 20) % 2) continue; // blink out
               const sway = !REDUCED && stage(p) === 2 && p.state !== "pulled" && Math.floor(env.state.t * 2 + p.x) % 2 === 0; // the leaves flutter
-              env.draw(ctx, grid, p.x - 4, p.y - grid.length, { flip: sway, swaps });
+              env.draw(ctx, grid, p.x - (grid[0].length >> 1), p.y - grid.length, { flip: sway, swaps });
             }
           },
 
@@ -809,6 +831,8 @@ window.HB = window.HB || {};
           if (kind === "snow") {
             B.petT = 2; landPuff(cx(), true);
             printAt(Math.round(cx()) - 10);
+          } else if (kind === "rooftop") {
+            B.petT = 2; landPuff(cx(), true);
           } else {
             B.petT = 2.2; // into the clover
             for (let i = 0; i < 8; i++) bit(cx() + rand(-12, 12), env.FEET - rand(0, 4), rand(-12, 12), rand(-30, -12), pick(["L", "G", "T", "W"]), 60, rand(0.6, 0.95));

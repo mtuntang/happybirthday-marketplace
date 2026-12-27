@@ -68,7 +68,7 @@ describe("the schema derives from the catalog", () => {
 describe("cards already sent keep opening", () => {
   const SHIPPED: Record<PackKind, string[]> = {
     occasion: ["birthday", "christmas", "anniversary"],
-    scenery: ["meadow", "snowy-night", "beach-sunset"],
+    scenery: ["meadow", "snowy-night", "beach-sunset", "city-rooftop"],
     character: ["pup", "cat", "bunny"],
   };
 
