@@ -367,7 +367,7 @@ window.HB = window.HB || {};
     try {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(await make((done) => { btn.textContent = `Making ${Math.floor(done * 100)}%`; }));
-      a.download = `${copy.snapshotFile}${params.name ? "-" + params.name.replace(/[^\w-]+/g, "") : ""}-print.${ending}`;
+      a.download = `${copy.snapshotFile}${params.name ? "-" + HB.font.fileSafe(params.name) : ""}-print.${ending}`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
       printStatus.textContent = "saved! look in your downloads.";

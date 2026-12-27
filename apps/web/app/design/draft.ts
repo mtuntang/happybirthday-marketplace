@@ -1,6 +1,6 @@
 // The builder's state: one CardSpec, changed by a reducer. Everything here is pure, so it
 // runs under `bun test`. The React components in this folder only dispatch actions.
-import { CATALOG, CardSpec, assetPolicy, ageLabelFor, fontSupports, wordingsFor, type PackEntry, type PackId, type PackKind, type PasswordHash } from "@hbm/spec";
+import { CATALOG, CardSpec, assetPolicy, ageLabelFor, fontSupports, toNfc, wordingsFor, type PackEntry, type PackId, type PackKind, type PasswordHash } from "@hbm/spec";
 
 /** `localStorage` key. The `v1` is the draft format, so a later format can ignore old drafts. */
 export const DRAFT_KEY = "hbm:draft:v1";
@@ -219,9 +219,9 @@ export type FieldErrors = Record<string, string>;
 
 export type Validation = { ok: true; draft: Draft } | { ok: false; errors: FieldErrors };
 
-/** Characters of `name` the pixel font cannot draw, once each, in order. */
+/** Characters of `name` the pixel font cannot draw, once each, in order. Checked composed, so "e" + a combining accent is one "é". */
 export function unsupportedChars(name: string): string[] {
-  return [...new Set([...name].filter((ch) => !fontSupports(ch)))];
+  return [...new Set([...toNfc(name)].filter((ch) => !fontSupports(ch)))];
 }
 
 function describeIssue(issue: { code: string; message: string; origin?: string; minimum?: unknown; maximum?: unknown }): string {

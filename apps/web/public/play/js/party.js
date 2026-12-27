@@ -599,14 +599,16 @@
   function bannerBuf(text, w) {
     let c = bannerBufs.get(text);
     if (c) return c;
+    // a bar of 11 rows; accents over the letters (or a hook under them) make it taller, so the text stays at the same row
+    const { up, down } = font.extent(text), h = 11 + up + down;
     c = document.createElement("canvas");
-    c.width = w; c.height = 11;
+    c.width = w; c.height = h;
     const x = c.getContext("2d");
     const st = flyer.banner;
-    x.fillStyle = P[st.edge]; x.fillRect(0, 0, w, 11);
-    x.fillStyle = P[st.fill]; x.fillRect(1, 1, w - 2, 9);
-    x.fillStyle = P[st.trim]; x.fillRect(1, 1, w - 2, 1); x.fillRect(1, 9, w - 2, 1);
-    font.text(x, text, Math.floor(w / 2), 3, { color: st.ink, outline: null, align: "center" });
+    x.fillStyle = P[st.edge]; x.fillRect(0, 0, w, h);
+    x.fillStyle = P[st.fill]; x.fillRect(1, 1, w - 2, h - 2);
+    x.fillStyle = P[st.trim]; x.fillRect(1, 1, w - 2, 1); x.fillRect(1, h - 2, w - 2, 1);
+    font.text(x, text, Math.floor(w / 2), 3 + up, { color: st.ink, outline: null, align: "center" });
     bannerBufs.set(text, c);
     return c;
   }
@@ -626,11 +628,11 @@
       const k = i / gap;
       dot(ctx, rx0 + (rx1 - rx0) * k, y + flyer.tow.y + (by + 5 - (y + flyer.tow.y)) * k + Math.sin(k * Math.PI) * 1.5, flyer.tow.rope);
     }
-    const buf = bannerBuf(j.text, j.bw);
+    const buf = bannerBuf(j.text, j.bw), lift = font.extent(j.text).up;
     for (let i = 0; i < j.bw; i++) {
       const fromRope = j.dir > 0 ? j.bw - i : i; // wave grows away from the rope
       const off = REDUCED ? 0 : Math.round(Math.sin(t * 7 - fromRope * 0.3) * Math.min(1, fromRope / 20));
-      ctx.drawImage(buf, i, 0, 1, 11, bx + i, by + off, 1, 11);
+      ctx.drawImage(buf, i, 0, 1, buf.height, bx + i, by + off - lift, 1, buf.height);
     }
 
     // afterburner flicker behind the nozzles
@@ -1014,10 +1016,11 @@
 
   function renderBubble(d = hero) {
     if (d.away || d.bubbleT <= 0 || !d.bubble) return;
-    const w = font.measure(d.bubble) + 6, h = 9;
+    // 9 rows tall; an accent over the letters (or a hook under them) adds rows, growing the bubble away from the head
+    const { up, down } = font.extent(d.bubble), w = font.measure(d.bubble) + 6, h = 9 + up + down;
     const hx = headX(d);
     let x = Math.round(clamp(hx + (d.facing > 0 ? A.speech.dx : -w - A.speech.dx), 1, LW - w - 1));
-    const y = Math.round(heroY(d) + A.speech.y);
+    const y = Math.round(heroY(d) + A.speech.y) - up - down;
     ctx.fillStyle = P.K;
     ctx.fillRect(x + 1, y, w - 2, h);
     ctx.fillRect(x, y + 1, w, h - 2);
@@ -1027,7 +1030,7 @@
     const tx = clamp(Math.round(hx + d.facing * A.speech.dx), x + 2, x + w - 3);
     dot(ctx, tx, y + h - 1, "W"); dot(ctx, tx - 1, y + h - 1, "W");
     dot(ctx, tx, y + h, "K"); dot(ctx, tx - 1, y + h, "K"); dot(ctx, tx - 2, y + h - 1, "K"); dot(ctx, tx + 1, y + h - 1, "K");
-    font.text(ctx, d.bubble, x + 3, y + 2, { color: "K", outline: null });
+    font.text(ctx, d.bubble, x + 3, y + 2 + up, { color: "K", outline: null });
   }
 
   /* ------------------------------------------------------------------ 6 */
@@ -1437,7 +1440,7 @@
       if (!blob) return;
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `${copy.snapshotFile}${params.name ? "-" + params.name.replace(/[^\w-]+/g, "") : ""}.png`;
+      a.download = `${copy.snapshotFile}${params.name ? "-" + font.fileSafe(params.name) : ""}.png`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     });
