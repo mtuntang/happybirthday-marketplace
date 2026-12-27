@@ -224,7 +224,8 @@ Before the first deploy you need a domain on Cloudflare, a Neon database in AWS 
 4. Point the domain at the app: run `fly certs add <domain>` and add the DNS records it prints in Cloudflare, with the proxy on.
 5. In Cloudflare, turn IP geolocation on. Then add a request header Transform Rule for all requests that sets
    `x-origin-secret` to the value of `ORIGIN_SECRET`.
-6. Check it: `https://<domain>/` answers 200, and `https://<app>.fly.dev/` answers 403.
+6. Let the site upload to the bucket: run `bun run storage:cors --set` once, as described in [Asset storage](#asset-storage).
+7. Check it: `https://<domain>/` answers 200, and `https://<app>.fly.dev/` answers 403.
 
 Step 5 matters. Fly gives the app an address of its own, and a request sent there could fake its IP address and its
 country. With `ORIGIN_SECRET` set, the app refuses every request that did not come through Cloudflare, except `/healthz`.
