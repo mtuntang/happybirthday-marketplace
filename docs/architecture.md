@@ -259,9 +259,9 @@ The catalog today:
 
 | Kind      | Id            | Name        | What it is                                                         |
 | --------- | ------------- | ----------- | ------------------------------------------------------------------ |
-| character | `pup`         | Pup         | A peach puppy with droopy ears. It fetches a ball, a snowball or a beach ball.                     |
-| character | `cat`         | Cat         | A lilac cat that stalks a butterfly, a jingle bell at Christmas in the meadow, a snowflake or a sea bubble. |
-| character | `bunny`       | Bunny       | A white bunny with a bent ear and gold bell. Plant carrots in grass, pot them on a rooftop, or dig them out of snow or dry sand. Every third carrot earns a binky. |
+| character | `pup`         | Pup         | A peach puppy with droopy ears. It fetches a ball, a snowball, a beach ball or a little star.                     |
+| character | `cat`         | Cat         | A lilac cat that stalks a butterfly, a jingle bell at Christmas in the meadow, a snowflake, a sea bubble or a comet. |
+| character | `bunny`       | Bunny       | A white bunny with a bent ear and gold bell. Plant carrots in grass, pot them on a rooftop, or dig them out of snow, dry sand or moondust. Every third carrot earns a binky. |
 | occasion  | `birthday`    | Birthday    | A strawberry shortcake with candles, a party hat, the F-14 flyby, "Happy Birthday". |
 | occasion  | `christmas`   | Christmas   | A snow-dusted Yule log. Decorate a tree and build a snowman. At the beach, use shells and a starfish on the tree and build a sand pal. |
 | occasion  | `anniversary` | Anniversary | A three-tier heart cake with candles for the years together, a gold heart tiara, five paper lanterns and a milkshake with two straws. |

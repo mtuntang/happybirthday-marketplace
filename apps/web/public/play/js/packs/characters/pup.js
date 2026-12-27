@@ -295,6 +295,7 @@ window.HB = window.HB || {};
     grass: { name: "ball", sprite: HB.SPRITES.BALL },
     snow: { name: "snowball", sprite: [".KKK.", "KWWWK", "KWWCK", "KCSBK", ".KKK."] },
     sand: { name: "beach ball", sprite: [".KKK.", "KWRYK", "KRWWK", "KBSYK", ".KKK."] },
+    moondust: { name: "little star", sprite: ["..K..", ".KYK.", "KYWYK", ".KOK.", "..K.."] },
   };
   const ball = (ground) => BALLS[ground] || BALLS.grass;
 
@@ -571,7 +572,7 @@ window.HB = window.HB || {};
               act.dust -= dt;
               if (hero.state === "walk" && act.dust <= 0) {
                 act.dust = 0.07;
-                puff(hero.x + (hero.facing > 0 ? 2 : hero.width - 2), FEET, 1, matId() === "deck" ? ["W", "g"] : ["W", "g", "G"]);
+                puff(hero.x + (hero.facing > 0 ? 2 : hero.width - 2), FEET, 1, ["deck", "moondust"].includes(matId()) ? ["W", "g"] : ["W", "g", "G"]);
               }
             } else if (hero.state === "idle" && act.t - act.last > 0.06) {
               act.last = act.t;
