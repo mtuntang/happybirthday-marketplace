@@ -22,7 +22,7 @@ window.HB = window.HB || {};
       const { REDUCED, draw, dot, inBox, floatText, hearts, burst, state, FEET, sfx } = env;
       const { BOX, plink } = HB.anniversaryKit(env);
       const { earth } = HB.packs.sceneries.moon.stage;
-      const tx = () => (env.LW < 200 ? 38 : 68), BASE = FEET - 1, H = 30, HALF = 11, NIGHT = "#1b1240";
+      const tx = () => (env.LW < 200 ? 38 : 172), BASE = FEET - 1, H = 30, HALF = 11, NIGHT = "#1b1240";
       let grow = 0, carrot = 0, dome = 0, petals = false;
       const kit = HB.moonKit(env, () => { grow = 0; carrot = 0; dome = 0; petals = false; });
       const { pn, after, play } = kit;
