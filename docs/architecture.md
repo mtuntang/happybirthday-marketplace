@@ -135,9 +135,11 @@ The pup's trick is the built-in `fetch`; the cat brings `pounce` and the bunny `
   ambient effects (clouds, bunting, butterflies), the sun and its click gag, the
   ground shadow and tap-spark colors, and extra palette colors. A scenery or an occasion can add `palette` keys but never redefine one,
   so sprites keep their colors. `packs.js` throws at load on a redefinition.
-  Two optional members fit the party to an unusual place. `costume(ctx, actor)` repaints each pet's buffer
+  Three optional members fit the party to an unusual place. `costume(ctx, actor)` repaints each pet's buffer
   (`actor`: `id`, `poses`, the `body` grid drawn, `partner`, `ox`, `oy`, `dy`, `legY`) and returns how many rows a hat moves up.
   `flyers[<occasion>]` replaces that occasion's flyer; it has the flyer's shape plus the `words` that name it, which the occasion's copy reads.
+  `games[<occasion>][<goal id>]` replaces one of that occasion's games in the same way; it has the game's shape plus `prop` and `hints`.
+  The Moon swaps the paper lanterns for heart satellites and Cupid's bow for a ray gun.
 
 The engine keeps the mechanics: the character's state machine, balloons,
 particles, the built-in fetch game, input, the render loop, layout, the table, present and goal

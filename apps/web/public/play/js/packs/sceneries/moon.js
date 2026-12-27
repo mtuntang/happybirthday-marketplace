@@ -226,6 +226,177 @@ window.HB = window.HB || {};
     g.putImageData(img, 0, 0);
   }
 
+  const SAUCER = [
+    "...........KKKKKKK...........",
+    ".........KKCCCCCCCKK.........",
+    "........KCCKGGGKCCCCK........",
+    "........KCWKGGGGGKCCK........",
+    "........KCGKGKGKGKGCK........",
+    ".....KKKKKKKKKKKKKKKKKKK.....",
+    "..KKKgggWWWWWWWWWWWWWgggKKK..",
+    ".KggggggggggggggggggggggggK..",
+    "KgRggggYggggGggggRggggYgggGK.",
+    ".KKKKPPPPPPPPPPPPPPPPPPPKKK..",
+    ".....KKKKKKKKKKKKKKKKKKK.....",
+  ];
+  /* ------------------------------------------------------------ THE MOON'S OWN GAMES --
+     Two occasion games need air or belong on Earth, so the Moon brings its own (scenery.games). Each keeps the goal id
+     of the game it replaces and carries the words the occasion's copy reads: `prop` and `hints`. */
+  const HEART_SAT = [
+    "....K.....K....",
+    "...KRKK.KKRK...",
+    "KKKKpWpKpppKKKK",
+    "KSCKpWppppmKSCK",
+    "KCSKpppppmmKCSK",
+    "KKKKKpppmmKKKKK",
+    ".....KpmmK.....",
+    "......KmK......",
+    ".......K.......",
+  ];
+  const PAD = ["..KKKKKKKKKKK..", ".KYKYKYKYKYKYK.", "KgggggRgRgggggK", "KKKKKKKKKKKKKKK", ".KDK.......KDK."];
+  const ORBITERS = 5;
+
+  /** LOVE ORBIT: each tap on the pad launches a heart satellite. The fifth closes the ring round the Earth. */
+  function loveOrbit(env) {
+    const { REDUCED, draw, dot, inBox, burst, sfx, hearts, say, unlock, hero, state, FEET } = env;
+    const { earth } = HB.packs.sceneries.moon.stage;
+    const NOTES = [587, 740, 880, 988, 1175], FLY = 2.2, ROUND = 16; // seconds up, seconds for one trip round
+    const plink = (freq, at = 0, vol = 0.12) => sfx.play([{ freq, dur: 0.5, type: "sine", vol, at }, { freq: freq * 2.01, dur: 0.2, type: "triangle", vol: vol * 0.3, at }]);
+    const pad = () => ({ x: 4, y: FEET - 4 });
+    const sats = [];
+    let arrived = 0, ring = 0, cheerT = -1;
+    // a tilted ring; `back` is the half behind the Earth
+    const spot = (a) => ({ x: earth.x + Math.cos(a) * (earth.r + 13), y: earth.y + Math.sin(a) * 10 - Math.cos(a) * 7, back: Math.sin(a) < 0 });
+    const hidden = (p) => p.back && Math.hypot(p.x - earth.x, p.y - earth.y) < earth.r + 1;
+    const angle = (i) => (i / ORBITERS) * Math.PI * 2 + (REDUCED ? 0.4 : (state.t / ROUND) * Math.PI * 2);
+
+    return {
+      click(x, y) {
+        const b = pad();
+        if (sats.length >= ORBITERS || !inBox(x, y, b.x - 2, b.y - 13, 19, 20)) return false;
+        sats.push({ t: 0, up: false });
+        sfx.play([{ noise: true, freq: 500, dur: 0.7, vol: 0.09, q: 0.5 }, { freq: 260, dur: 0.8, type: "sine", vol: 0.06, slide: 500 }]);
+        plink(NOTES[sats.length - 1]);
+        burst(b.x + 7, b.y, 10, { colors: ["W", "g", "Y"], min: 8, max: 26, up: 10 });
+        return true;
+      },
+      update(dt) {
+        for (const s of sats) {
+          s.t += dt;
+          if (s.up || s.t < (REDUCED ? 0.1 : FLY)) continue;
+          s.up = true; arrived++;
+          plink(NOTES[(arrived + 1) % 5] * 2, 0, 0.06);
+          if (arrived < ORBITERS) continue;
+          [0, 2, 3, 4].forEach((n, i) => plink(NOTES[n], i * 0.12));
+          sfx.twinkle();
+          earth.smile = 6;
+          burst(earth.x, earth.y, 34, { colors: ["p", "W", "Y", "m"], min: 24, max: 58, up: 4 });
+          cheerT = 0.5;
+          unlock("lanterns");
+        }
+        if (arrived >= ORBITERS) ring = REDUCED ? 1 : Math.min(1, ring + dt * 0.7);
+        if (cheerT >= 0 && (cheerT -= dt) < 0) { hero.jump(); say("\u2665 \u2665 \u2665", 1.6); hearts(hero.headX, hero.y - 4, 5); }
+      },
+      drawBack(ctx) {
+        if (arrived) for (let i = 0; i < 96; i++) { // the path: faint dots, then a bright ring that closes
+          const p = spot((i / 96) * Math.PI * 2), bright = i / 96 < ring;
+          if (hidden(p) || (!bright && i % 4)) continue;
+          dot(ctx, p.x, p.y, bright ? (REDUCED || (i + Math.floor(state.t * 6)) % 8 ? "p" : "W") : "D");
+        }
+        sats.forEach((s, i) => {
+          const goal = spot(angle(i)), b = pad();
+          if (s.up) { if (!hidden(goal)) draw(ctx, HEART_SAT, goal.x - 7, goal.y - 4); return; }
+          const u = Math.min(1, s.t / FLY), k = u * u * (3 - 2 * u), x0 = b.x + 7, y0 = b.y - 6;
+          const x = x0 + (goal.x - x0) * k * k, y = y0 + (goal.y - y0) * k; // straight up first, then over
+          if (hidden({ x, y, back: goal.back && u > 0.8 })) return;
+          for (let n = 5; n < 16; n++) if ((n + Math.floor(state.t * 20)) % 3) dot(ctx, x - (n * k) / 2 + (n % 2), y + n, n < 8 ? "W" : n < 12 ? "Y" : "O");
+          draw(ctx, HEART_SAT, x - 7, y - 4);
+        });
+      },
+      drawMid(ctx) {
+        const b = pad();
+        draw(ctx, PAD, b.x, b.y);
+        if (sats.length >= ORBITERS) return;
+        draw(ctx, HEART_SAT, b.x, b.y - 9 - (REDUCED ? 0 : Math.floor(state.t * 2) & 1));
+        if (REDUCED || Math.floor(state.t * 2) % 2) { dot(ctx, b.x + 1, b.y - 11, "Y"); dot(ctx, b.x + 14, b.y - 12, "W"); }
+      },
+      next() { return sats.length < ORBITERS ? [pad().x + 7, pad().y - 4] : null; },
+    };
+  }
+
+  const RAY = [
+    "......KKKKK......",
+    ".....KpWppmK.....",
+    ".....KppppmK.....",
+    "......KpmmK......",
+    ".......KpK.......",
+    "....KKKKKKKKK....",
+    "....KpWppppmK....",
+    ".....KKKKKKK.....",
+    "...KKKKKKKKKKK...",
+    "...KEWEEEEEAAK...",
+    "...KEEWEWEEAAK...",
+    "...KEWWWWWEAAK...",
+    "...KEEWWWEEAAK...",
+    "...KEEEWEEEAAK...",
+    "....KKKKKKKKK....",
+    ".....KgK.KgK.....",
+    "....KgK...KgK....",
+    "...KKK.....KKK...",
+  ];
+  const ASTEROID = ["...KKKKK...", "..KgggggK..", ".KgWggDggK.", "KggggggDggK", "KgDDgggggDK", "KgDDggggDDK", "KgggggDgDDK", ".KgDgggDDK.", "..KDDDDDK..", "...KKKKK..."];
+  const LOVED = [".KKKK.KKKK.", "KEpppKEEEEK", "KEpEEEEEEEK", "KEEKEEEKEAK", "KEEKEEEKEAK", ".KEEKKKEAK.", "..KEEEEAK..", "...KEEAK...", "....KAK....", ".....K....."];
+  const ROCKS = 3;
+
+  /** HEART RAY: each tap fires at the next asteroid and turns it into a heart that stays in the sky. */
+  function heartRay(env) {
+    const { REDUCED, draw, dot, inBox, sfx, hearts, burst, unlock, state, hero, FEET } = env;
+    const { earth, aliens } = HB.packs.sceneries.moon.stage;
+    const gx = () => Math.round(env.LW / 2) - 8, gy = () => FEET - RAY.length + 1;
+    const PLACES = [[0.42, 30], [0.76, 22], [0.5, 56]], NOTES = [523, 659, 784, 1047, 1319], ZAP = 0.7;
+    const rock = (k) => { const [f, y] = PLACES[k]; return { x: Math.round(env.LW * f + (REDUCED ? 0 : Math.sin(state.t * 0.9 + k) * 5)), y: Math.round(y + (REDUCED ? 0 : Math.sin(state.t * 1.4 + k) * 2)) }; };
+    let hits = 0, zap = -1;
+    return {
+      click(x, y) {
+        if (zap >= 0 || hits >= ROCKS || !inBox(x, y, gx() - 1, gy() - 5, 19, 24)) return false;
+        zap = 0;
+        sfx.play([{ freq: 300, dur: 0.6, type: "sawtooth", vol: 0.045, slide: 1300 }, { freq: 900, dur: 0.6, type: "sine", vol: 0.07, slide: 700 }]);
+        return true;
+      },
+      update(dt) {
+        if (zap < 0 || (zap += dt) < ZAP) return;
+        const g = rock(hits);
+        zap = -1; hits++;
+        burst(g.x + 5, g.y + 5, 24, { colors: ["E", "p", "W", "g"], min: 14, max: 44, up: 8 });
+        hearts(g.x + 5, g.y, 3);
+        sfx.play([0, 1, 2].map((n) => ({ freq: NOTES[hits - 1 + n], dur: 0.28, type: "triangle", vol: 0.12, at: n * 0.08 })));
+        if (hits < ROCKS) return;
+        earth.smile = 5; aliens.forEach((a) => { a.hi = 3; });
+        hero.jump();
+        unlock("cupid");
+      },
+      drawBack(ctx) {
+        for (let k = 0; k < ROCKS; k++) {
+          const g = rock(k), hot = k === hits && zap >= 0, shake = hot && !REDUCED ? Math.round(Math.sin(zap * 70)) : 0;
+          if (k < hits) { draw(ctx, LOVED, g.x, g.y); if (REDUCED || Math.floor(state.t * 2 + k) % 3 === 0) { dot(ctx, g.x - 2, g.y + 1, "W"); dot(ctx, g.x + 12, g.y - 1, "p"); } }
+          else draw(ctx, ASTEROID, g.x + shake, g.y, hot && zap > ZAP * 0.35 ? { swaps: { g: "p", W: "W", D: "m" } } : undefined);
+        }
+        if (zap < 0) return;
+        const g = rock(hits), x0 = gx() + 8, y0 = gy(), x1 = g.x + 5, y1 = g.y + 9, n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)), reach = Math.min(1, zap / 0.15);
+        for (let i = 0; i < n * reach; i++) {
+          const x = x0 + ((x1 - x0) * i) / n, y = y0 + ((y1 - y0) * i) / n, wave = REDUCED ? 0 : Math.round(Math.sin(i * 0.5 - state.t * 30) * 2);
+          for (const q of [-1, 0, 1]) dot(ctx, x + q, y, q ? "p" : "W");
+          if (i % 2) dot(ctx, x + wave * 2, y, "m");
+        }
+      },
+      drawMid(ctx) {
+        draw(ctx, RAY, gx(), gy());
+        if (zap < 0 && hits < ROCKS && (REDUCED || Math.floor(state.t * 1.6) & 1)) for (const [i, j] of [[0, -3], [-4, -2], [4, -2], [-5, 2], [5, 2]]) dot(ctx, gx() + 8 + i, gy() + j, "p");
+      },
+      next() { return zap >= 0 || hits >= ROCKS ? null : [gx() + 8, gy() + 11]; },
+    };
+  }
+
   /* ---------------------------------------------------- WHAT THE SURPRISES SHARE --
      js/packs/moments/<occasion>-moon-<pet>.js. One act at a time: `begin` sends the pets to their spots and calls
      `then` once they stand there; `after` and `play` run on game time from the moment's own `tick(dt)`; `end` puts
@@ -308,7 +479,7 @@ window.HB = window.HB || {};
 
   HB.packs.sceneries.moon = {
     id: "moon",
-    sprites: { alien: ALIEN, rover: ROVER, satellite: SATELLITE },
+    sprites: { alien: ALIEN, rover: ROVER, satellite: SATELLITE, saucer: SAUCER },
     print: { stickers: [{ sprite: EARTH_STICKER }, { sprite: ROCKET_STICKER }] },
     moods: MOODS,
     palette: PALETTE,
@@ -336,6 +507,21 @@ window.HB = window.HB || {};
         goal: { name: "LOVE LOOP", desc: "Make the rocket do a loop-de-loop" }, label: "A rocket flies by", button: "Rocket flyby",
         hint: "Tap the rocket for a loop-de-loop!", call: "J calls the rocket",
       }),
+    },
+
+    games: {
+      anniversary: {
+        lanterns: {
+          goal: () => ({ name: "LOVE ORBIT", desc: `Launch ${ORBITERS} heart satellites into orbit round the Earth` }), create: loveOrbit,
+          prop: "a launch pad with heart satellites", hints: ["Tap the launch pad to send up a heart satellite", "Five satellites close the ring round the Earth"],
+        },
+      },
+      valentines: {
+        cupid: {
+          goal: () => ({ name: "HEART RAY", desc: `Zap ${ROCKS} asteroids and turn them into hearts` }), create: heartRay,
+          prop: "a ray gun that turns asteroids into hearts", hints: ["Tap the ray gun to turn an asteroid into a heart"],
+        },
+      },
     },
 
     create(env) {

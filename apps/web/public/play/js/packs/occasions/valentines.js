@@ -358,6 +358,13 @@ window.HB = window.HB || {};
     ],
   };
 
+  const CUPID = {
+    goal: () => ({ name: "CUPID'S BOW", desc: `Shoot ${SHOTS} hearts out of the sky` }), create: cupidsBow,
+    prop: "a golden bow with a heart arrow", hints: ["Tap the bow to shoot a heart"],
+  };
+  // a scenery where a bow makes no sense brings a game of its own (scenery.games)
+  const cupid = () => HB.packs.sceneries[HB.spec.scenery]?.games?.valentines?.cupid || CUPID;
+
   HB.packs.occasions.valentines = {
     id: "valentines",
     palette: { E: "#d92b45", A: "#971f47" },
@@ -369,7 +376,7 @@ window.HB = window.HB || {};
     goals: ["wish", "pet", "gifts", "mail", "cupid", "trick", "topgun"],
     games: {
       mail: { goal: (c) => ({ name: "LOVE MAIL", desc: `Tap the mailbox. The ${c.noun} opens ${WORDS.length} love letters` }), create: loveMail },
-      cupid: { goal: () => ({ name: "CUPID'S BOW", desc: `Shoot ${SHOTS} hearts out of the sky` }), create: cupidsBow },
+      get cupid() { return cupid(); },
     },
     sprites: { hat: BOPPERS, crown: HEART_GLASSES, candle: CANDLE, flame: FLAME, cake: HEART_BOX, plate: TRAY, flyer: WINGED_LETTER, table: HB.buildTable("E"), mailbox: MAILBOX, letter: LETTER },
     print: { stickers: [{ sprite: HEART }, { sprite: LETTER }, { sprite: HEART, swaps: { p: "E", m: "P" } }] },
@@ -428,7 +435,7 @@ window.HB = window.HB || {};
       }),
       startTitle: pick(["Be my", "Valentine!"], ["Happy", "Valentine's Day!"]),
       stageLabel: (c, s) =>
-        `Pixel-art Valentine's party: ${c.look} wearing bouncy heart antennae, a big red heart-shaped chocolate box that says I love you, with four candles, a red mailbox, a golden bow with a heart arrow, presents and ${s.label}. ` +
+        `Pixel-art Valentine's party: ${c.look} wearing bouncy heart antennae, a big red heart-shaped chocolate box that says I love you, with four candles, a red mailbox, ${cupid().prop}, presents and ${s.label}. ` +
         `A love letter with wings flies by towing a banner. Click things to interact; arrow keys walk the ${c.noun}, space jumps.`,
       flyerButton: "Airmail flyby",
       goalsIntro: "Finish <b>all</b> the party goals to unlock a special Valentine's reward!",
@@ -443,7 +450,7 @@ window.HB = window.HB || {};
       cardFrom: (c) => `with love & ${c.sendoff}`,
       hints: (c, { coarse, ground, sceneryHint }) => [
         "Tap the mailbox to send a love letter",
-        "Tap the bow to shoot a heart",
+        ...cupid().hints,
         `Tap the ${c.noun} for pets`,
         `Tap the ${ground} and the ${c.noun} ${c.moveVerb}`,
         c.trickHint(ground),
