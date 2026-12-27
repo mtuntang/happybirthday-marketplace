@@ -254,6 +254,28 @@ for (const [label, value] of [
   });
 }
 
+const slowScripts = (page: import("@playwright/test").Page) =>
+  page.route("**/_next/static/**/*.js*", async (route) => {
+    await new Promise((done) => setTimeout(done, 1000));
+    await route.continue();
+  });
+
+test("on a slow connection, a name typed on the landing page as soon as the field takes it reaches the builder link", async ({ page }) => {
+  await slowScripts(page);
+  await page.goto("/", { waitUntil: "commit" });
+  await page.getByLabel("Their name").fill("Maya"); // waits until the field is enabled
+  await expect(page.getByRole("link", { name: "Continue with this card" })).toHaveAttribute("href", /#name=Maya$/);
+});
+
+test("on a slow connection, a name typed as soon as the form takes it is kept", async ({ page }) => {
+  await slowScripts(page);
+  await page.goto("/design", { waitUntil: "commit" });
+  const name = page.getByLabel("Name", { exact: true });
+  await name.fill("Maya"); // waits until the field is enabled
+  await expect(preview(page).locator("#greeting")).toBeAttached();
+  await expect(name).toHaveValue("Maya");
+});
+
 test("typing slowly keeps focus in the field while the preview reloads", async ({ page }) => {
   await openDesign(page);
   const name = page.getByLabel("Name", { exact: true });

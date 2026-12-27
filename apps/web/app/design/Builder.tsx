@@ -160,7 +160,8 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
         <h1 className="form-title">Design your card</h1>
         <AccountBar signedIn={signedIn} card={card} cardId={save.cardId} status={save.status} canSave={loaded && result.ok} onSave={save.saveNew} />
 
-        <fieldset className="form-body" disabled={save.closed}>
+        {/* Off until the draft is in: loading it replaces the form, so anything typed before that would be lost. */}
+        <fieldset className="form-body" disabled={!loaded || save.closed}>
           <div className="pickers">
             {KINDS.map((kind) => (
               <PackPicker key={kind} kind={kind} group="design" value={draft[kind]} onChange={(id) => choosePack(kind, id)} />
