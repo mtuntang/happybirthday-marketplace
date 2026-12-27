@@ -274,9 +274,13 @@ test.describe("prefers-reduced-motion", () => {
   });
 });
 
-// goldens: the art of every combination the parity goldens do not cover
+// goldens: the art of every combination the parity goldens do not cover. The lock does not show the pet, so one per occasion and scenery is enough.
+const locked = new Set<string>();
 for (const combo of COMBOS.filter((c) => c.id !== ORIGINAL)) {
-  for (const step of ["lock", "party", "flyby"] as const) {
+  const place = `${combo.occasion}-${combo.scenery}`;
+  const steps = locked.has(place) ? (["party", "flyby"] as const) : (["lock", "party", "flyby"] as const);
+  locked.add(place);
+  for (const step of steps) {
     test(`golden: ${combo.id} ${step}`, async ({ browser, baseURL }) => {
       test.setTimeout(60_000); // a whole session in a fresh context; a busy machine can stretch it past 30 s
       const shot = await capture(browser, {
@@ -295,17 +299,13 @@ for (const combo of COMBOS.filter((c) => c.id !== ORIGINAL)) {
 // sparkles) but reaching its target unlocks nothing, and a pack's own unlock of an unknown id fails loudly.
 test("a built-in the occasion leaves out still plays and unlocks nothing", async ({ page }) => {
   test.setTimeout(90_000);
-  let patched = false;
   await page.route(/\/js\/packs\/occasions\/birthday\.js(\?.*)?$/, async (route) => {
-    const res = await route.fetch();
-    const text = await res.text();
-    const body = text.replace(/goals: \["wish", "pop", "pet", "gifts", "pinata", "trick", "topgun"\]/, 'goals: ["wish", "pet", "gifts", "pinata", "trick", "topgun"]');
-    patched = body !== text;
-    await route.fulfill({ response: res, body });
+    const response = await route.fetch();
+    const leaveOutPop = `;HB.packs.occasions.birthday.goals = HB.packs.occasions.birthday.goals.filter((id) => id !== "pop");`;
+    await route.fulfill({ response, body: `${await response.text()}\n${leaveOutPop}` });
   });
   const errors = watchErrors(page);
   await openCard(page, "fixtures/demo.json");
-  expect(patched, "the test served its own goal list").toBe(true);
   await page.locator("#btn-start").click();
   await advance(page, 3500);
   await page.locator("#goals [data-close]").click();
