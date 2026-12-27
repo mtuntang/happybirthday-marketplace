@@ -1,7 +1,8 @@
 /* ==========================================================================
    SCENERY PACK: moon
    The Moon at night: a big turning Earth, a gold lander, a waving flag, aliens
-   that peek out of craters and a little rover on the horizon.
+   that peek out of craters and a little rover on the horizon. A rocket
+   flies past where the occasion would use a plane.
 
    Everything still (sky bands, ridges, craters, ground) is painted once per
    layout into `still`, which covers the extra sky of a tall screen too. What
@@ -99,6 +100,37 @@ window.HB = window.HB || {};
   const PALETTE = {};
   for (const [id, m] of Object.entries(MOODS)) for (const [name, hex] of Object.entries(m.colors)) PALETTE[key(id, name)] = hex;
 
+  /* ------------------------------------------------------------ THE ROCKET --
+     40 x 15, facing right like every flyer. `main` paints the nose and fins. */
+  function buildRocket(main) {
+    const W = 40, H = 15, g = Array.from({ length: H }, () => Array(W).fill(".")), put = (x, y, ch) => { if (g[y] && x >= 0 && x < W) g[y][x] = ch; };
+    for (let x = 6; x < W; x++) {
+      const half = x < 27 ? 4 : Math.round(4 * Math.sqrt(Math.max(0, 1 - ((x - 27) / 12) ** 2)));
+      for (let d = -half; d <= half; d++) {
+        const rim = Math.abs(d) === half || x === 6;
+        put(x, 7 + d, rim ? "K" : x > 27 || x === 10 || x === 11 ? main : d < -1 ? "W" : d < 2 ? "W" : "g");
+      }
+    }
+    for (let i = 0; i < 9; i++) for (let d = 0; d <= 3 - (i >> 1) + 1; d++) for (const s of [-1, 1]) { // the fins
+      const edge = d === 3 - (i >> 1) + 1 || i === 0;
+      put(7 + i - Math.min(3, 0), 7 + s * (4 + d), edge || i === 8 ? "K" : main);
+    }
+    for (let y = 5; y <= 9; y++) { put(3, y, "K"); put(4, y, y === 5 || y === 9 ? "K" : "D"); put(5, y, y === 5 || y === 9 ? "K" : "D"); } // the nozzle
+    for (const cx of [16, 23]) for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) if (Math.abs(x) + Math.abs(y) < 4) put(cx + x, 7 + y, Math.max(Math.abs(x), Math.abs(y)) === 2 ? "K" : x < 0 && y < 0 ? "W" : "S");
+    return g.map((r) => r.join(""));
+  }
+  const rocket = (main, trail, words) => ({
+    sprite: buildRocket(main), w: 40, h: 15,
+    tow: { y: 7, bannerY: 2, rope: "g" },
+    nozzle: { y: 7 },
+    trail,
+    flame: ["W", "Y", "O", "O", "R"],
+    banner: { edge: "K", fill: "W", trim: "p", ink: "m" },
+    // a low rumble that fades, and one rising note (see sfx.flyer)
+    sound: { noise: { from: 900, to: 220, q: 0.6, peak: 0.5 }, tone: { freq: 260, type: "triangle", vol: 0.04, slide: 520 } },
+    words,
+  });
+
   /* -------------------------------------------------------------- THE EARTH --
      Land as ellipses on the globe: [longitude in turns, latitude, half width, half height], latitude -1 (north) to 1. */
   const LAND = [
@@ -144,6 +176,18 @@ window.HB = window.HB || {};
       id: "moondust", prints: "keep", get printColor() { return key(MOODS[HB.spec.occasion] ? HB.spec.occasion : "default", "print"); }, printFadeS: 40, fall: "bounce", sound: { lowpass: 6000, gain: 0.95 },
       smoke: { kind: "smoke", colors: ["g", "W"] }, colors: ["W", "g", "D"],
       dig(env) { const { sprite, name, sound } = env.pick(LOOT); return { sprite, name, sound }; },
+    },
+
+    // what tows the banner here instead of the occasion's own flyer, with the words that name it
+    flyers: {
+      birthday: rocket("R", ["W", "g", "Y", "O", "p"], {
+        goal: { name: "BLAST OFF", desc: "Make the rocket do a barrel roll" }, label: "A rocket flies by", button: "Rocket flyby",
+        hint: "Tap the rocket for a barrel roll!", call: "J calls the rocket",
+      }),
+      anniversary: rocket("m", ["W", "p", "g", "Y", "p"], {
+        goal: { name: "LOVE LOOP", desc: "Make the rocket do a loop-de-loop" }, label: "A rocket flies by", button: "Rocket flyby",
+        hint: "Tap the rocket for a loop-de-loop!", call: "J calls the rocket",
+      }),
     },
 
     create(env) {

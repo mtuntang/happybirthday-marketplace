@@ -543,6 +543,26 @@ window.HB = window.HB || {};
 
   const up = (s) => s.toUpperCase();
 
+  const PLANE = {
+    sprite: BIPLANE, w: 40, h: 15,
+    tow: { y: 8, bannerY: 3, rope: "D" },
+    nozzle: { y: 8 },
+    trail: ["W", "p", "g", "C", "p"],
+    flame: ["W", "g", "g", "C", "S"],
+    banner: { edge: "K", fill: "W", trim: "p", ink: "m" },
+    // the pass: a low prop drone that swells and fades, and one sliding note (see sfx.flyer)
+    sound: {
+      noise: { from: 1400, to: 450, q: 0.9, peak: 0.25 },
+      tone: { freq: 230, type: "sawtooth", vol: 0.03, slide: -90 },
+    },
+    words: {
+      goal: { name: "LOVE LOOP", desc: "Make the biplane do a loop-de-loop" }, label: "A biplane flies by", button: "Biplane flyby",
+      hint: "Tap the biplane for a loop-de-loop!", call: "J calls the biplane",
+    },
+  };
+  // a scenery where a plane makes no sense brings a flyer of its own (scenery.flyers)
+  const flyer = () => HB.packs.sceneries[HB.spec.scenery]?.flyers?.anniversary || PLANE;
+
   HB.packs.occasions.anniversary = {
     id: "anniversary",
     // the page around the card: soft gingham behind the canvas (style.css)
@@ -630,20 +650,7 @@ window.HB = window.HB || {};
     /* A biplane tows the banner. `tow.y` is where the rope leaves the sprite and
        `tow.bannerY` where the banner's top sits, both from the sprite's top.
        `nozzle.y` is the row the exhaust puffs leave from. */
-    flyer: {
-      sprite: BIPLANE, w: 40, h: 15,
-      tow: { y: 8, bannerY: 3, rope: "D" },
-      nozzle: { y: 8 },
-      trail: ["W", "p", "g", "C", "p"],
-      flame: ["W", "g", "g", "C", "S"],
-      banner: { edge: "K", fill: "W", trim: "p", ink: "m" },
-      // the pass: a low prop drone that swells and fades, and one sliding note (see sfx.flyer)
-      sound: {
-        noise: { from: 1400, to: 450, q: 0.9, peak: 0.25 },
-        tone: { freq: 230, type: "sawtooth", vol: 0.03, slide: -90 },
-      },
-    },
-
+    get flyer() { return flyer(); },
     /* The ground-bass tune of Pachelbel's Canon in D (c. 1680, public domain), at
        half-note pace: the walk down and up, then down again, and a slow close. */
     song: {
@@ -680,7 +687,7 @@ window.HB = window.HB || {};
         gifts:  { name: "UNWRAPPED",   desc: "Open every present" },
         fw:     { name: "SKY PAINTER", desc: `Launch ${n.fw} sky sparkles` },
         fetch:  { name: "FETCH!",      desc: `Throw the ${ballName} for the ${c.noun} ${n.fetch} times` },
-        topgun: { name: "LOVE LOOP",   desc: "Make the biplane do a loop-de-loop" },
+        topgun: flyer().words.goal,
       }),
 
       // around the party
@@ -688,8 +695,8 @@ window.HB = window.HB || {};
       // `c` is the character pack, `s` the scenery pack
       stageLabel: (c, s) =>
         `Pixel-art anniversary party: ${c.look} wearing a gold heart tiara, a tall wedding cake with a heart on top, a basket of paper lanterns, a milkshake with two straws, presents, balloons and ${s.label}. ` +
-        `A biplane flies by towing an anniversary banner. Click things to interact; arrow keys walk the ${c.noun}, space jumps.`,
-      flyerButton: "Biplane flyby",
+        `${flyer().words.label} towing an anniversary banner. Click things to interact; arrow keys walk the ${c.noun}, space jumps.`,
+      get flyerButton() { return flyer().words.button; },
       goalsIntro: "Finish <b>all</b> the party goals to unlock a special anniversary reward!",
       title: (name) => (name ? `Happy Anniversary, ${name}!` : "Happy Anniversary!"),
       subtitle: (years) => (years ? `${years} ${years === 1 ? "year" : "years"} together, and counting!` : "a little pixel party, made with love"),
@@ -711,10 +718,10 @@ window.HB = window.HB || {};
         "Open the presents!",
         "Blow out the candles and make a wish!",
         "Tap the sky for sparkle bursts",
-        "Tap the biplane for a loop-de-loop!",
+        flyer().words.hint,
         ...(coarse
           ? ["Tap high in the sky for sparkles"]
-          : [`Arrow keys walk the ${c.noun}, space jumps, J calls the biplane`]),
+          : [`Arrow keys walk the ${c.noun}, space jumps, ${flyer().words.call}`]),
         `The ${c.noun} naps if you go quiet...`,
         ...(sceneryHint ? [sceneryHint] : []),
         "Finish every party goal for a special reward",
