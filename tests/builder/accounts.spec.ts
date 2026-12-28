@@ -4,6 +4,13 @@ import { PASSWORD, api, bodyOf, createCard, expect, freshContext, nextAutosave, 
 
 const nameField = (page: import("@playwright/test").Page) => page.getByLabel("Name", { exact: true });
 
+test("a sign-up with a huge name is refused, and no account is made", async ({ request, baseURL }) => {
+  const email = uniqueEmail();
+  const signUp = (name: string) => request.post("/api/auth/sign-up/email", { headers: { origin: new URL(baseURL!).origin }, data: { email, password: PASSWORD, name } });
+  expect((await signUp("x".repeat(5000))).status()).toBe(413);
+  expect((await signUp("Ada")).status()).toBe(200); // the address was still free
+});
+
 test("sign up, sign out, and sign in again", async ({ page }) => {
   const { email } = await signUpViaUi(page, "Ada");
   const nav = page.getByRole("navigation", { name: "Account" });
