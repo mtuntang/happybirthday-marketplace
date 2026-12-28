@@ -396,10 +396,13 @@ body.relocking .scene { opacity: 0; transition: opacity 400ms steps(4); }
 }
 .polaroid.wide { width: calc(var(--cell, 150px) * 2 + var(--gap, 10px)); }
 .polaroid img, .polaroid video { display: block; width: 100%; height: var(--photo-h, 200px); object-fit: cover; background: var(--ink); }
-/* More than four photos: each of the four frames holds a stack that takes turns. */
+/* a clip's last picture, over the clip while it starts again (ui.js, goRound) */
+.clip-last { position: absolute; top: calc(var(--px) * 2); left: calc(var(--px) * 2); width: calc(100% - var(--px) * 4); height: var(--photo-h, 200px); object-fit: cover; pointer-events: none; }
+/* More than four photos: each of the four frames holds a stack that takes turns. The new one fades in over the old one,
+   which stays whole until it is covered, so the party never shows through. */
 .print-stack { display: grid; flex: none; width: var(--cell, 150px); }
-.print-stack > .polaroid { grid-area: 1 / 1; width: 100%; transition: opacity 280ms steps(4), visibility 0s; }
-.print-stack > [data-away] { opacity: 0; visibility: hidden; transition: opacity 280ms steps(4), visibility 0s 280ms; }
+.print-stack > .polaroid { grid-area: 1 / 1; z-index: 1; width: 100%; transition: opacity 280ms steps(4), visibility 0s; }
+.print-stack > [data-away] { z-index: 0; opacity: 0; visibility: hidden; transition: opacity 0s 280ms, visibility 0s 280ms; }
 .print-sets { display: flex; align-items: center; gap: 10px; font-size: 10px; color: var(--cream); }
 .print-sets .btn { min-width: 44px; }
 .print-shapes { display: flex; gap: 8px; }
