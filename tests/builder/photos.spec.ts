@@ -314,8 +314,11 @@ test("the reward plays a clip in its polaroid, with a Save on each item and a Do
   await expect(video).toHaveCount(1);
   await expect(view.locator("#collage-grid img")).toHaveCount(2);
   await expect(view.locator("#collage-grid .polaroid").nth(1)).toHaveClass(/is-clip/);
-  expect(await video.evaluate((v: HTMLVideoElement) => [v.muted, v.loop, v.autoplay, v.controls, v.playsInline, v.getAttribute("aria-label")])).toEqual([true, true, true, false, true, "Photo 2"]);
+  expect(await video.evaluate((v: HTMLVideoElement) => [v.muted, v.loop, v.autoplay, v.controls, v.playsInline, v.getAttribute("aria-label")])).toEqual([true, false, true, false, true, "Photo 2"]); // it goes round by itself, see below
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => (v.videoWidth > 0 && !v.paused && v.currentTime > 0 ? "playing" : `waiting ${v.readyState}`)), { timeout: 20_000 }).toBe("playing");
+
+  const again = video.evaluate((v: HTMLVideoElement) => new Promise<number>((resolve) => v.addEventListener("ended", () => v.addEventListener("playing", () => resolve(v.currentTime), { once: true }), { once: true })));
+  expect(await again, "the clip starts again when it ends").toBeLessThan(1);
 
   // Each item saves under its own name, and one link takes the lot.
   const saves = view.locator("#collage-grid .polaroid-save");
