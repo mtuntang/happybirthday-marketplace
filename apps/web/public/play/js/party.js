@@ -503,7 +503,7 @@
     party(6);
     burst(4, FEET, 40, { angle: -Math.PI / 3, spread: 0.4, min: 50, max: 90, up: 0 });
     burst(LW - 4, FEET, 40, { angle: -Math.PI * 2 / 3, spread: 0.4, min: 50, max: 90, up: 0 });
-    if (!HB.audio.isMuted() && !(ui.songPlaying && ui.songPlaying())) HB.audio.playSong();
+    if (!HB.audio.isMuted()) HB.audio.playSong();
     setTimeout(flyby, 1200);
     setTimeout(() => ui.openCard && ui.openCard(), 4200);
   }
@@ -1413,7 +1413,7 @@
   let konami = 0;
   window.addEventListener("keydown", (e) => {
     if (e.target.closest && e.target.closest("input, textarea, dialog, button")) return;
-    if (document.querySelector("dialog[open]")) return;
+    if (document.querySelector("#lock, dialog[open]")) return; // the party is covered
     HB.audio.ensure();
     state.lastInput = state.t;
     konami = e.key === KONAMI[konami] ? konami + 1 : e.key === KONAMI[0] ? 1 : 0;
@@ -1454,12 +1454,12 @@
   const STEP = 1 / 60;
   let last = performance.now(), acc = 0;
   function loop(now) {
+    requestAnimationFrame(loop); // first, so an error in one frame cannot stop the card for good
     acc += Math.min(0.25, (now - last) / 1000);
     last = now;
-    while (acc >= STEP) { update(STEP); acc -= STEP; }
+    while (acc >= STEP) { acc -= STEP; update(STEP); }
     // The lock screen covers the party until it opens: keep it running, but draw nothing nobody can see.
     if (!(HB.lock && HB.lock.isLocked())) render();
-    requestAnimationFrame(loop);
   }
 
   if ("ResizeObserver" in window) new ResizeObserver(resize).observe(canvas.parentElement);

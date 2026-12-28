@@ -261,11 +261,6 @@ window.HB = window.HB || {};
     moondust: { bits: ["W", "g", "D"], mound: { a: "W", b: "g", c: "D" }, fx: [{ noise: true, freq: 1500, dur: 0.09, vol: 0.05, q: 0.5 }], line: ["FLOAT!", "SO LIGHT!"] },
     rooftop: { bits: ["H", "W", "g"], fx: [{ noise: true, freq: 800, dur: 0.05, vol: 0.06, q: 1.2 }, { freq: 150, dur: 0.05, slide: -50, vol: 0.07, type: "triangle" }], line: ["FLOP!", "COZY!"] },
   };
-  // Treat a scenery without a material as grass.
-  const groundKind = (env) => {
-    const id = String((env.ground && env.ground.material && env.ground.material.id) || "");
-    return /snow/i.test(id) ? "snow" : /sand|beach/i.test(id) ? "sand" : /deck/i.test(id) ? "rooftop" : /moondust/i.test(id) ? "moondust" : "grass";
-  };
   // the body with its bottom rows hidden in the ground, k px deep (ears go last)
   const sunk = (k) => variant(`sunk${k}`, () => {
     const g = BUNNY_TOP.slice(0, Math.max(1, H - k));
@@ -333,7 +328,7 @@ window.HB = window.HB || {};
     moondust: { name: "SPACE CARROTS", hint: "Tap the moondust to dig up a carrot", stages: [MOUND, BURIED, RIPE], swaps: { D: "g", P: "D" } },
     rooftop: { name: "POTTED CARROTS", hint: "Tap the rooftop to pot a carrot", stages: POTTED, empty: POT },
   };
-  const patchFor = (ground) => PATCH[ground] || PATCH.grass;
+  const patchFor = (ground) => HB.forGround(PATCH, ground, "bunny.js PATCH");
   const GROW = [0, 0.5, 1.1]; // seconds of age at which each stage begins
   const TARGET_CARROTS = 3;
 
@@ -441,7 +436,7 @@ window.HB = window.HB || {};
       create(env) {
         reset();
         const { FEET, REDUCED, hero } = env;
-        const kind = groundKind(env), { stages, swaps, empty = MOUND } = patchFor(kind);
+        const kind = env.ground.material.id, { stages, swaps, empty = MOUND } = patchFor(kind);
         const bits = TERRAIN[kind].bits;
         const ground = (y) => y >= FEET + 3 && y <= env.LH - 1; // the strip in front of the bunny's feet
         const age = (p) => (REDUCED ? 9 : p.age);
@@ -593,7 +588,7 @@ window.HB = window.HB || {};
     create(env) {
       const { hero, REDUCED } = env;
       const A = HB.pack.character.anchors;
-      const kind = groundKind(env), T = TERRAIN[kind];
+      const kind = env.ground.material.id, T = HB.forGround(TERRAIN, kind, "bunny.js TERRAIN");
       let tick = 0;
       // the motion the pose needs: how long the squash and the ear bounce after a landing last, the slow blink, and
       // where in a hop it is (the hop is told from how it moves: resting = crouching, then stretch, peak, fall)

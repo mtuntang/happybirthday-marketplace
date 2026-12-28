@@ -446,10 +446,9 @@ window.HB = window.HB || {};
     const guess = kbInput.value.trim().toUpperCase();
     if (matches(guess)) {
       bypassed = true;
-      // iPhones only allow audio started from inside a tap/keypress; the song
+      // iPhones only allow audio started from inside a tap/keypress; the party
       // starts ~5 s later, so unlock the audio NOW while we're in the gesture
       HB.audio.ensure();
-      if (HB.ui && HB.ui.primeSong) HB.ui.primeSong();
       kbPanel.hidden = true;
       msg.innerHTML = "<b>THE KEY FITS!</b>";
       startKey();

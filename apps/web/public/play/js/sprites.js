@@ -199,8 +199,14 @@ window.HB = window.HB || {};
   }
   validateSprites("core", SPRITES);
 
+  /** The row a pack's table holds for a kind of ground. A new ground has to be added to every such table, so a missing row is an error and names the table. */
+  function forGround(table, ground, where) {
+    if (!Object.hasOwn(table, ground)) throw new Error(`${where} has no row for the ground "${ground}" (it has: ${Object.keys(table).join(", ")})`);
+    return table[ground];
+  }
+
   Object.assign(HB, {
     PALETTE, BALLOON_RAMPS, FIRE_RAMPS, CONFETTI, SPRITES,
-    compileSprite: compile, draw, validateSprites, buildTable,
+    compileSprite: compile, draw, validateSprites, buildTable, forGround,
   });
 })(window.HB);
