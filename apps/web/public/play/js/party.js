@@ -1413,7 +1413,7 @@
   let konami = 0;
   window.addEventListener("keydown", (e) => {
     if (e.target.closest && e.target.closest("input, textarea, dialog, button")) return;
-    if (document.querySelector("dialog[open]")) return;
+    if (document.querySelector("#lock, dialog[open]")) return; // the party is covered
     HB.audio.ensure();
     state.lastInput = state.t;
     konami = e.key === KONAMI[konami] ? konami + 1 : e.key === KONAMI[0] ? 1 : 0;

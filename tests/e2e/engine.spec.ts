@@ -90,6 +90,17 @@ test("opensOn: null behaves as if the date has passed", async ({ page }) => {
   await expect(page.locator("#lock-count")).toHaveText("★ BIRTHDAY STAR ONLY ★");
 });
 
+test("the party ignores the keyboard while the card is locked", async ({ page }) => {
+  await openCard(page, SITE);
+  const party = () => debug(page, (d) => ({ hero: d.hero.state, sparkles: d.state.fireworks, jet: Boolean(d.jet) }));
+  const before = await party();
+  for (const key of ["f", "Space", "j"]) await page.locator("#lock-canvas").press(key);
+  expect(await party()).toEqual({ ...before, hero: "idle", sparkles: 0 });
+  await unlock(page);
+  await page.keyboard.press("f");
+  expect((await party()).sparkles).toBe(1);
+});
+
 test("exact match: the right password opens, a near miss does not", async ({ page }) => {
   await openCard(page, SITE);
   await enterPassword(page, "COCONUTS");
