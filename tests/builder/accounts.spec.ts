@@ -153,6 +153,55 @@ test("autosave persists an edit, and only a valid spec is sent", async ({ page, 
   await expect(nameField(page)).toHaveValue("Later");
 });
 
+test("undoing an edit before it is sent clears the Saving message and sends nothing", async ({ page, baseURL }) => {
+  await signUpViaApi(page.request, baseURL);
+  const card = await createCard(page.request, baseURL, specFor("Before"));
+  const puts: string[] = [];
+  page.on("request", (r) => r.method() === "PUT" && puts.push(r.url()));
+  await openDesign(page, `/design?card=${card.id}`);
+  await nameField(page).press("End");
+  await nameField(page).pressSequentially("x");
+  await expect(page.locator(".save-status")).toHaveText("Saving…");
+  await nameField(page).press("Backspace");
+  await expect(page.locator(".save-status")).toHaveText("Saved to your account");
+  expect(puts).toEqual([]);
+});
+
+test("an error typed before an edit is sent does not leave the Saving message", async ({ page, baseURL }) => {
+  await signUpViaApi(page.request, baseURL);
+  const card = await createCard(page.request, baseURL, specFor("Before"));
+  await openDesign(page, `/design?card=${card.id}`);
+  await nameField(page).press("End");
+  await nameField(page).pressSequentially("x");
+  await expect(page.locator(".save-status")).toHaveText("Saving…");
+  await nameField(page).pressSequentially("~"); // the pixel font cannot draw it
+  await expect(page.locator(".save-status")).toHaveText("Not saved yet. Fix the marked fields first.");
+  await nameField(page).press("Backspace");
+  await expect(page.locator(".save-status")).toHaveText("Saved to your account");
+  expect((await api(page.request, baseURL).get(card.id).then((r) => r.json())).spec.recipient.name).toBe("Beforex");
+});
+
+test("undoing an edit while it is being sent saves the card again", async ({ page, baseURL }) => {
+  await signUpViaApi(page.request, baseURL);
+  const card = await createCard(page.request, baseURL, specFor("Before"));
+  await openDesign(page, `/design?card=${card.id}`);
+  let answer = () => {};
+  const held = new Promise<void>((done) => (answer = done));
+  await page.route(`**/api/cards/${card.id}`, async (route) => {
+    if (route.request().method() === "PUT") await held;
+    await route.continue();
+  });
+  const sent = page.waitForRequest((r) => r.method() === "PUT");
+  await nameField(page).fill("After");
+  await sent;
+  await nameField(page).fill("Before");
+  answer();
+  const onServer = () => api(page.request, baseURL).get(card.id).then((r) => r.json()).then((c) => c.spec.recipient.name);
+  await expect.poll(onServer).toBe("After"); // the first save lands,
+  await expect.poll(onServer).toBe("Before"); // and the form's text follows it
+  await expect(page.locator(".save-status")).toHaveText("Saved to your account");
+});
+
 test("a second user gets 404 on the first user's card, and does not see it", async ({ page, browser, baseURL }) => {
   await signUpViaApi(page.request, baseURL, "Alice");
   const card = await createCard(page.request, baseURL, specFor("Alpha"));

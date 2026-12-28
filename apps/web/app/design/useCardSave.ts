@@ -29,11 +29,18 @@ export function useCardSave({ initialId, baseline, readOnly, spec, onCreated }: 
   const queue = useRef<Promise<void>>(Promise.resolve()); // one request at a time, so saves land in order
 
   useEffect(() => {
-    if (!cardId || !spec || !body || body === saved.current || status.kind === "closed") return;
-    setStatus({ kind: "saving" });
+    if (!cardId || status.kind === "closed") return;
+    // The form got an error before the last edit was sent, so that edit is not on its way any more.
+    if (!spec || !body) return setStatus((s) => (s.kind === "saving" ? { kind: "failed", message: "Not saved yet. Fix the marked fields first." } : s));
+    if (body !== saved.current) setStatus({ kind: "saving" });
     const timer = setTimeout(() => {
       queue.current = queue.current.then(async () => {
-        if (saved.current === body) return; // a `flush` already saved it
+        // The server has this text already: a `flush` saved it, or the buyer undid the edit. Checked here and not
+        // before the pause, because an earlier save can still be on its way and land the undone text.
+        if (saved.current === body) {
+          if (latest.current === body) setStatus((s) => (s.kind === "idle" || s.kind === "closed" ? s : { kind: "saved" }));
+          return;
+        }
         const outcome = await updateCard(cardId, spec);
         if (outcome.kind === "saved") {
           saved.current = body;
