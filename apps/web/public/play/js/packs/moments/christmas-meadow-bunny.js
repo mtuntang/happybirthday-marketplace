@@ -82,9 +82,9 @@ window.HB = window.HB || {};
         },
         next() {
           if (phase !== "grow") return null;
-          // somewhere to hop to, away from where it is
-          const L = env.LW, x = hero.x < L / 2 ? hero.x + 60 : hero.x - 60;
-          return [clamp(x, 50, L - 40) + 10, FEET - 2];
+          // back and forth on the open grass between the tree and the snowman, which takes a tap for itself
+          const L = env.LW;
+          return [hero.x + hero.width / 2 > L * 0.36 ? L * 0.3 : L * 0.42, FEET - 2];
         },
       };
     },
