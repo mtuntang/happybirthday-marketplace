@@ -503,7 +503,7 @@
     party(6);
     burst(4, FEET, 40, { angle: -Math.PI / 3, spread: 0.4, min: 50, max: 90, up: 0 });
     burst(LW - 4, FEET, 40, { angle: -Math.PI * 2 / 3, spread: 0.4, min: 50, max: 90, up: 0 });
-    if (!HB.audio.isMuted() && !(ui.songPlaying && ui.songPlaying())) HB.audio.playSong();
+    if (!HB.audio.isMuted()) HB.audio.playSong();
     setTimeout(flyby, 1200);
     setTimeout(() => ui.openCard && ui.openCard(), 4200);
   }
