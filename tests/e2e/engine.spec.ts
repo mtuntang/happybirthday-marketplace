@@ -136,6 +136,21 @@ test("the engine loads the three selected packs and their matching moment", asyn
   expect(packs.sort()).toEqual(["packs/characters/pup.js", "packs/moments/birthday-meadow-pup.js", "packs/occasions/birthday.js", "packs/sceneries/meadow.js"]);
 });
 
+test("one failed frame does not stop the party", async ({ page }) => {
+  await openCard(page, DEMO);
+  await page.locator("#btn-start").click();
+  await advance(page, 500);
+  const time = () => debug(page, (d) => d.state.t as number);
+  await page.evaluate(() => {
+    const canvas = CanvasRenderingContext2D.prototype, real = canvas.drawImage;
+    canvas.drawImage = () => { canvas.drawImage = real; throw new Error("one bad frame"); };
+  });
+  await expect(advance(page, 200)).rejects.toThrow("one bad frame"); // the fake clock reports what a frame throws
+  const then = await time();
+  await advance(page, 1000);
+  expect(await time()).toBeGreaterThan(then + 0.9);
+});
+
 test.describe("spec sources", () => {
   for (const [what, spec] of [
     ["a data: URL", `data:application/json,${encodeURIComponent(JSON.stringify(fixtures))}`],
