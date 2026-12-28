@@ -16,6 +16,8 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     revokeSessionsOnPasswordReset: true, // whoever knew the old password is signed out
+    // Better Auth uses up only the link that was clicked. An older one, in a mailbox someone else has read, would still work.
+    onPasswordReset: async ({ user }) => void (await db.verification.deleteMany({ where: { value: user.id, identifier: { startsWith: "reset-password:" } } })),
     // With no way to send email, the reset route answers 400 for every address instead of promising a mail.
     sendResetPassword: sendMail
       ? ({ user, url }) =>
