@@ -624,7 +624,7 @@ How they are checked, beyond single cases:
 
 ## Limits and timeouts
 
-`lib/limits.ts` holds the limits: per account 30 new cards an hour, 10 checkouts in 10 minutes and 120 uploads an hour,
+`lib/limits.ts` holds the limits: per account 30 new cards an hour, 60 saves a minute, 10 checkouts in 10 minutes, and 120 uploads and 120 photo deletes an hour,
 and per visitor 10 "Download all" an hour (by hashed IP when `TRUSTED_IP_HEADER` is set, else per card). Counts are
 in the `Throttle` table, so all servers share them. Over the limit is a 429 with `Retry-After`.
 

@@ -316,6 +316,8 @@ test("each limit answers 429 with Retry-After once its turns are used, and the b
     expect(Number(refused.headers()["retry-after"])).toBeGreaterThan(0);
   };
   await useUp(120, () => page.request.post(`/api/cards/${card.id}/assets`, { headers, data: { contentType: "image/png", bytes: 1 } }));
+  await useUp(60, () => api(page.request, baseURL).put(card.id, specFor("Maya")));
+  await useUp(120, () => page.request.delete(`/api/cards/${card.id}/assets/${crypto.randomUUID()}.png`, { headers }));
   await useUp(10, () => checkout(page.request, baseURL, card.id));
   await useUp(28, () => api(page.request, baseURL).post(specFor("More")));
 
