@@ -2,7 +2,7 @@
 // each way the engine gets its spec. Pixels are covered by parity.spec.ts.
 import { expect, test, type Page } from "@playwright/test";
 import fixtures from "../../apps/web/public/play/fixtures/site.json" with { type: "json" };
-import { engineReady, openCard } from "./card";
+import { debug, engineReady, openCard } from "./card";
 import { advance, openDeterministic } from "./determinism";
 import { enterPassword, unlock } from "./unlock";
 
@@ -88,6 +88,17 @@ test("opensOn: null behaves as if the date has passed", async ({ page }) => {
   await openInline(page, { ...fixtures, lock: { ...fixtures.lock, opensOn: null } });
   await expect(page.locator("#lock-title")).toHaveText("IT'S THE BIG DAY!");
   await expect(page.locator("#lock-count")).toHaveText("★ BIRTHDAY STAR ONLY ★");
+});
+
+test("the party ignores the keyboard while the card is locked", async ({ page }) => {
+  await openCard(page, SITE);
+  const party = () => debug(page, (d) => ({ hero: d.hero.state, sparkles: d.state.fireworks, jet: Boolean(d.jet) }));
+  const before = await party();
+  for (const key of ["f", "Space", "j"]) await page.locator("#lock-canvas").press(key);
+  expect(await party()).toEqual({ ...before, hero: "idle", sparkles: 0 });
+  await unlock(page);
+  await page.keyboard.press("f");
+  expect((await party()).sparkles).toBe(1);
 });
 
 test("exact match: the right password opens, a near miss does not", async ({ page }) => {
