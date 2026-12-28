@@ -137,7 +137,7 @@ window.HB = window.HB || {};
     shadow: key("default", "shadow"),
     tapSpark: key("default", "spark"),
     hint: "Psst... say hi to all six neighbors",
-    material: { id: "deck", prints: "none", fall: "bounce", sound: { lowpass: 6500, gain: 0.95 }, smoke: { kind: "smoke", colors: ["g", "W"] }, colors: ["H", "Z", "W"],
+    material: { id: "rooftop", prints: "none", fall: "bounce", sound: { lowpass: 6500, gain: 0.95 }, smoke: { kind: "smoke", colors: ["g", "W"] }, colors: ["H", "Z", "W"],
       dig(env) {
         const loot = env.pick(LOOT);
         return { sprite: loot.sprite, name: loot.name, sound: loot.sound };

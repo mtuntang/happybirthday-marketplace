@@ -48,6 +48,12 @@ export async function saveSpec(
 }
 
 /**
+ * How many given-up photos a card remembers. It matters only while an upload URL or a save from before can still land, which is
+ * minutes. At the hourly limit on deletes, the oldest of these is hours old. Later the bucket check refuses the photo.
+ */
+const REMEMBERED_KEYS = 500;
+
+/**
  * Give up a photo of a card: true when the saved card does not show it, and then no later save can. The caller deletes
  * the object only after a true, so there is no moment at which a saved card points at a missing one.
  */
@@ -56,7 +62,7 @@ export async function giveUpAsset(db: PrismaClient, input: { cardId: string; key
     await lockCard(tx, input.cardId);
     const card = await tx.card.findUniqueOrThrow({ where: { id: input.cardId }, select: { spec: true, discardedKeys: true } });
     if (collageKeys(parseCardSpec(card.spec)).includes(input.key)) return false;
-    if (!card.discardedKeys.includes(input.key)) await tx.card.update({ where: { id: input.cardId }, data: { discardedKeys: { push: input.key } } });
+    if (!card.discardedKeys.includes(input.key)) await tx.card.update({ where: { id: input.cardId }, data: { discardedKeys: [...card.discardedKeys, input.key].slice(-REMEMBERED_KEYS) } });
     return true;
   });
 }

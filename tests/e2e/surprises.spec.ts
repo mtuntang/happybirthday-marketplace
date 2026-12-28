@@ -1,6 +1,8 @@
 // Every Valentine's surprise and every city-rooftop and Moon surprise (birthday, Christmas, anniversary) plays to its end:
 // one tap starts it, it runs by itself, the pets are on stage again afterwards and the player can start it once more.
 // The ones that send a pet off the stage also bring it back when the reward opens in the middle of the act.
+// The other surprises (birthday, Christmas and anniversary on the first three sceneries) follow no common script:
+// some wait for a hop or a present, some go on for the whole party. For those the player can find it, and nothing breaks.
 import { expect, test, type Page } from "@playwright/test";
 import { clickWorld, debug } from "./card";
 import { COMBOS, MOON_SURPRISES, openCombo, ROOFTOP_SURPRISES, startParty, until, watchErrors, type Combo } from "./combos";
@@ -66,11 +68,40 @@ function play(combo: Combo) {
   });
 }
 
+/** A surprise that appears only once this goal is done. */
+const NEEDS: Record<string, string> = { "christmas-meadow-cat": "deck", "christmas-snowy-night-bunny": "snowman" };
+
+function find(combo: Combo) {
+  test(`found by tapping: ${combo.id}`, async ({ page }) => {
+    test.setTimeout(90_000);
+    const errors = watchErrors(page);
+    await openCombo(page, combo, { name: "Mia", age: null });
+    await startParty(page);
+    const tapUntil = (what: string, next: () => Promise<[number, number] | null>, done: () => Promise<boolean>) =>
+      until(page, what, async () => {
+        if (await done()) return true;
+        const at = await next();
+        if (at) await clickWorld(page, at[0], at[1]);
+        return false;
+      }, 60_000, 500);
+
+    const goal = NEEDS[combo.id];
+    if (goal) await tapUntil(`the goal ${goal}`, () => debug(page, (_d, game, id) => game.next(id), goal), () => debug(page, (_d, game, id) => game.goals().has(id), goal));
+    await tapUntil("the surprise to be found", () => spot(page), () => debug(page, (_d, game) => game.moment.found()));
+    await advance(page, 15_000); // let it play
+    expect(await stage(page), "both pets are on stage").toEqual({ hero: true, partner: true });
+    expect(errors).toEqual([]);
+  });
+}
+const OTHERS = COMBOS.filter((c) => !SURPRISES.includes(c));
+
 for (const combo of SURPRISES) play(combo);
+for (const combo of OTHERS) find(combo);
 
 test.describe("reduced motion", () => {
   test.use({ reducedMotion: "reduce" });
   for (const combo of SURPRISES) play(combo);
+  for (const combo of OTHERS) find(combo);
 });
 
 test.describe("phone", () => {
