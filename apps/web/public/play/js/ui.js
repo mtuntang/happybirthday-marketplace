@@ -307,7 +307,7 @@ window.HB = window.HB || {};
   })();
 
   // The recipient's way to send a card of their own, starting from the same occasion. In a preview it would load the site inside its own frame.
-  $("make-one").href = `/design?occasion=${encodeURIComponent(HB.pack.occasion.id)}`;
+  $("make-one").href = `/design?occasion=${encodeURIComponent(HB.pack.occasion.id)}&via=card`;
   $("make-row").hidden = !!HB.preview;
   // Whoever sent this card is the first person they may want to thank. The name goes after the #, so it never reaches the server.
   if (params.from) {
@@ -370,6 +370,7 @@ window.HB = window.HB || {};
   gifBtn.addEventListener("click", () => savePrint(gifBtn, "gif", (progress) => print.moving(progress)));
   function unlockReward() {
     rewardOpen = true;
+    window.dispatchEvent(new Event("hb:reward"));
     rewardBtn.textContent = "♥ Open reward";
     rewardBtn.setAttribute("aria-disabled", "false");
     rewardBtn.classList.add("is-unlocked");

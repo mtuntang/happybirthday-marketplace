@@ -252,6 +252,7 @@ It refuses a database that already has the tables. Look at the restored data, th
 
 ### Daily jobs
 
+    bun run outreach                   # cards bought, opened and finished, and sales from the "Make one" links, for the last 30 days
     bun run check:payments             # compare the last 3 days of payments with Stripe. Read-only, exits 1 on a mismatch
     bun run clean:photos               # list the photos of unpaid cards nobody touched for 90 days
     bun run clean:photos --delete      # delete them, for good

@@ -25,13 +25,33 @@ const NETWORK_FAILURE = { kind: "failed", message: "Could not save. Check your c
 const send = (url: string, method: "POST" | "PUT", spec: CardSpec) =>
   fetch(url, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(spec) });
 
+/** Set when the builder was opened from the end of a card, and kept through sign-up until the new card is saved. */
+const VIA_KEY = "hbm:via:v1";
+export function rememberVia(query: URLSearchParams) {
+  if (query.get("via") !== "card") return;
+  try { localStorage.setItem(VIA_KEY, "card"); } catch { /* storage is blocked: the card is just not counted as one of these */ }
+}
+function takeVia(): string {
+  try {
+    const via = localStorage.getItem(VIA_KEY) === "card" ? "?via=card" : "";
+    localStorage.removeItem(VIA_KEY);
+    return via;
+  } catch {
+    return "";
+  }
+}
+
 export type CreateOutcome = { kind: "created"; id: string } | Exclude<SaveOutcome, { kind: "saved" }>;
 
 export async function createCard(spec: CardSpec): Promise<CreateOutcome> {
   try {
-    const res = await send("/api/cards", "POST", spec);
+    const via = takeVia();
+    const res = await send(`/api/cards${via}`, "POST", spec);
     const outcome = outcomeOf(res.status);
-    if (outcome.kind !== "saved") return outcome;
+    if (outcome.kind !== "saved") {
+      rememberVia(new URLSearchParams(via)); // for the next try
+      return outcome;
+    }
     const { id } = (await res.json()) as { id: string };
     return { kind: "created", id };
   } catch {

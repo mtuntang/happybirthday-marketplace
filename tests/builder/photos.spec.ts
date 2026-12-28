@@ -384,7 +384,7 @@ test("the reward plays a clip in its polaroid, with a Save on each item and a Do
 
   // and the way to make a card of their own: a new tab, the same occasion, nothing that names this card
   const make = view.getByRole("link", { name: "Make one for someone else" });
-  await expect(make).toHaveAttribute("href", "/design?occasion=birthday");
+  await expect(make).toHaveAttribute("href", "/design?occasion=birthday&via=card");
   const opened = visitor.waitForEvent("page");
   await make.click();
   const builder = await opened;
@@ -395,7 +395,7 @@ test("the reward plays a clip in its polaroid, with a Save on each item and a Do
 
   // or one back to the sender, whose name is filled in and never sent to the server
   const back = view.getByRole("link", { name: "Make one for Alex" });
-  await expect(back).toHaveAttribute("href", "/design?occasion=birthday#name=Alex");
+  await expect(back).toHaveAttribute("href", "/design?occasion=birthday&via=card#name=Alex");
   const second = visitor.waitForEvent("page");
   await back.click();
   const toAlex = await second;
