@@ -1,4 +1,4 @@
-// What the spec drives, checked in the DOM: the reward, the lock, the song, and
+// What the spec drives, checked in the DOM: the reward, the lock, and
 // each way the engine gets its spec. Pixels are covered by parity.spec.ts.
 import { expect, test, type Page } from "@playwright/test";
 import fixtures from "../../apps/web/public/play/fixtures/site.json" with { type: "json" };
@@ -64,14 +64,6 @@ test("password: null skips the lock and lands on the title screen", async ({ pag
   await advance(page, 1000);
   await expect(page.locator("#start")).toBeHidden();
 });
-
-for (const [name, spec] of [["site", SITE], ["shim", SHIM], ["demo", DEMO]] as const) {
-  test(`no welcome song: Replay song is hidden and there is no audio element (${name})`, async ({ page }) => {
-    await openCard(page, spec);
-    await expect(page.locator("#btn-song")).toBeHidden();
-    await expect(page.locator("#welcome-song")).toHaveCount(0);
-  });
-}
 
 test("the unlock date shows in the lock copy", async ({ page }) => {
   for (const [spec, label] of [

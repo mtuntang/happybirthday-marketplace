@@ -5,8 +5,7 @@
    The ground's material (HB.pack.material.sound: { lowpass, gain }) shapes
    everything the engine plays: one low-pass BiquadFilter sits between the master
    gain and the speakers, set once when the context is made. A scenery with no
-   sound block gets no filter and today's level. (The welcome song is an <audio>
-   element, outside WebAudio, so the filter does not touch it.)
+   sound block gets no filter and today's level.
    ========================================================================== */
 window.HB = window.HB || {};
 

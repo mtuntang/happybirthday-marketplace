@@ -218,7 +218,7 @@ characters; they fade over `printFadeS`; `"wash"` prints go in half a second whe
 do on landing (`"land"` stops dead, which is today's; `bounce`, `sink` into the ground 2 px, `roll` and slow down),
 `smoke` shapes what blown-out candles give off (`fluff`, `flake`, `drift`, or the engine's grey `smoke`),
 and `sound` puts one low-pass filter and a level between the master gain and the speakers (set once, when the audio
-context is made; the welcome song is an `<audio>` element and is not filtered). A scenery with no material gets
+context is made). A scenery with no material gets
 `HB.DEFAULT_MATERIAL`, which is today's behaviour. `env.ground` is
 `{ material, dig(x), drop({ sprite, x, y, vx, vy, life?, swaps?, kind? }), print(x, facing), clearPrints(a, b) }`.
 `dig(x)` kicks up a spray in the material's colours, plays a thump, calls `material.dig(env, x)` and returns its
