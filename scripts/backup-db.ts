@@ -1,7 +1,7 @@
 // Copy the whole database to a private bucket, and prove that the copy can be restored.
 //   bun scripts/backup-db.ts                   dump, restore into CHECK_DATABASE_URL as a test, upload, delete old copies
 //   bun scripts/backup-db.ts --restore latest  put a copy (or `--restore <name>`) into RESTORE_DATABASE_URL, which must be empty
-// It prints no row counts and no addresses, because the logs of a public repo are public. Needs Docker, for Postgres's own tools.
+// It prints no row counts, no addresses and no messages of Postgres's tools, because the logs of a public repo are public. Needs Docker, for Postgres's own tools.
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -24,9 +24,9 @@ async function pg(command: string, url: string, io: { stdin?: Uint8Array; stdout
   });
   const [out, err, code] = await Promise.all([io.stdout ? "" : new Response(proc.stdout as ReadableStream).text(), new Response(proc.stderr).text(), proc.exited]);
   if (code !== 0) {
-    const lines = err.replaceAll(/postgres(ql)?:\/\/\S+/g, "<address>").trim().split("\n");
-    const errors = lines.filter((l) => /error/i.test(l));
-    throw new Error(`${command.split(" ")[0]} failed: ${(errors.length ? errors : lines).slice(0, 2).join(" ")}`);
+    // The tool's own words can name the server, its user or a row's contents, so they stay out of the log.
+    const why = /connection to server|could not translate host name/.test(err) ? "could not connect or sign in to the database" : "run it on your own computer to see why";
+    throw new Error(`${command.split(" ")[0]} failed (exit ${code}): ${why}`);
   }
   return out;
 }
