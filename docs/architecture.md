@@ -576,7 +576,8 @@ The rules live in `apps/web/lib/uploads.ts`, which takes the database and the bu
   The two shape buttons draw it tall or wide on any screen: `HB.game.shape()` gives the party that size while the reward is open.
   "Save GIF" (`js/gif.js`, encoder in `js/vendor/gifenc.js`) makes a loop of every set, 4 to 15 s at 10 frames a second,
   in the recipient's browser. It uses the last seconds of the party, which the open print keeps filming.
-  The pets hold their spots meanwhile (`HB.game.pose()`), and the party's one jump back to its start is under a camera flash.
+  The pets hold their spots meanwhile (`HB.game.pose()`), and nothing in the loop flashes or jumps:
+  photos fade into each other, and the end of the party and of each clip fades into its start.
   "Save print" draws the set on screen at about 2,048 px wide as a PNG in the browser, a clip as the frame on screen. Nothing is stored.
 
 Some uploads are never shown: the tab closed before the save, or before a removed photo was deleted. On a card that was

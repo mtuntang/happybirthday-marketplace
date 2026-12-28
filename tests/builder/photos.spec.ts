@@ -285,8 +285,31 @@ async function saveGif(view: Page) {
   expect(file.subarray(0, 6).toString("latin1")).toBe("GIF89a");
   await expect(view.getByRole("button", { name: "Save GIF" })).toBeEnabled();
   const controls = file.toString("latin1").match(/\x21\xf9\x04[\s\S]{4}\x00\x2c/g) ?? []; // one before each frame
-  return { name: download.suggestedFilename(), width: file.readUInt16LE(6), height: file.readUInt16LE(8), frames: controls.length, loops: file.includes("NETSCAPE2.0\x03\x01\x00\x00", 0, "latin1") };
+  return { file, name: download.suggestedFilename(), width: file.readUInt16LE(6), height: file.readUInt16LE(8), frames: controls.length, loops: file.includes("NETSCAPE2.0\x03\x01\x00\x00", 0, "latin1") };
 }
+
+/**
+ * How a saved GIF moves, in brightness (0 to 255): how far its brightest frame is above the usual one, the usual change from one
+ * frame to the next, and the change from the last frame back to the first. Null in a browser that cannot take a GIF apart.
+ */
+const motionOf = (view: Page, file: Buffer) =>
+  view.evaluate(async (base64) => {
+    if (typeof ImageDecoder === "undefined") return null;
+    const decoder = new ImageDecoder({ type: "image/gif", data: Uint8Array.from(atob(base64), (c) => c.charCodeAt(0)) });
+    await Promise.all([decoder.tracks.ready, decoder.completed]);
+    const frames: Uint8ClampedArray[] = [];
+    for (let i = 0; i < decoder.tracks.selectedTrack!.frameCount; i++) {
+      const { image } = await decoder.decode({ frameIndex: i });
+      const x = new OffscreenCanvas(image.displayWidth, image.displayHeight).getContext("2d")!;
+      x.drawImage(image, 0, 0);
+      image.close();
+      frames.push(x.getImageData(0, 0, x.canvas.width, x.canvas.height).data);
+    }
+    const middle = (all: number[]) => all.toSorted((a, b) => a - b)[all.length >> 1]!;
+    const light = frames.map((f) => f.reduce((sum, v) => sum + v, 0) / f.length);
+    const steps = frames.map((f, i) => { const next = frames[(i + 1) % frames.length]!; return f.reduce((sum, v, p) => sum + Math.abs(v - next[p]!), 0) / f.length; });
+    return { flash: Math.max(...light) - middle(light), step: middle(steps), loop: steps.at(-1)! };
+  }, file.toString("base64"));
 
 /** A paid card of Maya's whose collage is a PNG, a clip and a GIF, in that order. */
 async function paidCollage(page: Page, baseURL: string | undefined) {
@@ -346,6 +369,11 @@ test("the reward plays a clip in its polaroid, with a Save on each item and a Do
   const tall = await saveGif(view);
   expect(tall.name).toBe("happy-birthday-Maya-print.gif");
   expect(tall.height).toBeGreaterThan(tall.width);
+  const motion = await motionOf(view, tall.file);
+  if (motion) {
+    expect(motion.flash, "no frame flashes").toBeLessThan(5);
+    expect(motion.loop, "the last frame leads into the first").toBeLessThan(motion.step * 2 + 1);
+  }
   await view.getByRole("button", { name: "Landscape" }).click();
   const wide = await saveGif(view);
   expect(wide.width).toBeGreaterThan(wide.height);
