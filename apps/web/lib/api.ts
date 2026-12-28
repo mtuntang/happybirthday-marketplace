@@ -87,6 +87,8 @@ export function allowedOrigins(request: Request, publicUrl: string | undefined):
 export const JSON_BODY_LIMIT = 64 * 1024;
 /** `POST /api/cards/:id/assets` takes `{contentType, bytes}`, so anything near this size is not one. */
 export const UPLOAD_BODY_LIMIT = 1024;
+/** Sign-up and sign-in send an email, a password and a name. Better Auth itself stores a name of any length. */
+export const AUTH_BODY_LIMIT = 4 * 1024;
 /** Stripe events are bigger than our own bodies, and they are signed, so the cap only bounds memory. */
 export const WEBHOOK_BODY_LIMIT = 1024 * 1024;
 
@@ -117,6 +119,12 @@ export async function readCappedText(request: Request, limit: number): Promise<B
   }
   return { ok: true, text: new TextDecoder().decode(Buffer.concat(chunks)) };
 }
+
+/** `handler`, called only with a body within `limit`. For a handler that reads the request itself. */
+export const withBodyLimit = (limit: number, handler: (request: Request) => Promise<Response>) => async (request: Request): Promise<Response> => {
+  const body = await readCappedText(request, limit);
+  return body.ok ? handler(new Request(request.url, { method: request.method, headers: request.headers, body: body.text })) : failureResponse(body.failure);
+};
 
 /** A JSON body within `limit`, as an unknown value for the caller to parse. */
 export async function readJson(request: Request, limit: number = JSON_BODY_LIMIT): Promise<{ ok: true; value: unknown } | { ok: false; failure: ApiFailure }> {

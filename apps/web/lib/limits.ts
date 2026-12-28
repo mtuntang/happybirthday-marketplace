@@ -8,8 +8,10 @@ const HOUR = 3600;
 
 export const LIMITS = {
   card: { max: 30, seconds: HOUR },
+  save: { max: 60, seconds: 60 }, // autosave waits 0.8 s after the last key, so typing stays well under this
   checkout: { max: 10, seconds: 600 },
   upload: { max: 120, seconds: HOUR },
+  discard: { max: 120, seconds: HOUR },
   zip: { max: 10, seconds: HOUR },
 } as const satisfies Record<string, Limit>;
 

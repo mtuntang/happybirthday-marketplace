@@ -46,6 +46,17 @@ test("Save and then Checkout, before the save has answered, make one card", asyn
   expect(creates).toBe(1);
 });
 
+test("coming back from Stripe to a page the browser kept: the button works again", async ({ page, baseURL }) => {
+  await buyerWithCard(page.request, baseURL).then((card) => openDesign(page, `/design?card=${card.id}`));
+  await page.route("**/pay/cs_test_*", (route) => route.fulfill({ status: 204 })); // an empty answer: the browser stays on this page
+  const left = page.waitForRequest(/\/pay\/cs_test_/);
+  await continueButton(page).click();
+  await left;
+  await expect(page.getByRole("button", { name: "Opening checkout…" })).toBeDisabled();
+  await page.evaluate(() => dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+  await expect(continueButton(page)).toBeEnabled();
+});
+
 test("a buyer in Canada: design, pay 8 CAD at Stripe, and the webhook makes the card live", { tag: "@safari" }, async ({ page, baseURL }) => {
   await signUpViaApi(page.request, baseURL);
   await page.context().setExtraHTTPHeaders({ [COUNTRY]: "CA" }); // every page and fetch of this browser comes from Canada
@@ -316,6 +327,8 @@ test("each limit answers 429 with Retry-After once its turns are used, and the b
     expect(Number(refused.headers()["retry-after"])).toBeGreaterThan(0);
   };
   await useUp(120, () => page.request.post(`/api/cards/${card.id}/assets`, { headers, data: { contentType: "image/png", bytes: 1 } }));
+  await useUp(60, () => api(page.request, baseURL).put(card.id, specFor("Maya")));
+  await useUp(120, () => page.request.delete(`/api/cards/${card.id}/assets/${crypto.randomUUID()}.png`, { headers }));
   await useUp(10, () => checkout(page.request, baseURL, card.id));
   await useUp(28, () => api(page.request, baseURL).post(specFor("More")));
 

@@ -1,6 +1,6 @@
 /* ==========================================================================
    PAGE UI — everything outside the canvas
-   spec -> params, title screen + optional welcome song, toolbar buttons,
+   spec -> params, title screen, toolbar buttons,
    dialogs, the reward, rotating hints. The words come from the occasion pack
    (HB.pack.occasion.copy). Loaded BEFORE party.js, which calls back into HB.ui.
    ========================================================================== */
@@ -39,47 +39,8 @@ window.HB = window.HB || {};
   $("subtitle").textContent = copy.subtitle(params.age);
   $("start-name").textContent = params.name ? `for ${params.name}` : "a pixel party";
 
-  /* ---------------- welcome song (optional: no <audio id="welcome-song">, no song) */
-  const song = $("welcome-song");
-  const songBtn = $("btn-song");
-  songBtn.hidden = !song;
+  /* ---------------- sound button */
   const soundBtn = $("btn-sound");
-
-  function setSongBtn(playing) {
-    songBtn.setAttribute("aria-pressed", String(playing));
-    songBtn.textContent = playing ? "♪ Stop song" : "♪ Replay song";
-  }
-  if (song) {
-    song.addEventListener("play", () => setSongBtn(true));
-    song.addEventListener("pause", () => setSongBtn(false));
-    song.addEventListener("ended", () => setSongBtn(false));
-    song.muted = HB.audio.isMuted();
-  }
-
-  function playWelcome(fromStart) {
-    if (!song) return;
-    if (fromStart) song.currentTime = 0;
-    const p = song.play();
-    // if a phone still blocks it, make the Replay button wiggle so it's obvious
-    if (p && p.catch) p.catch(() => { setSongBtn(false); songBtn.classList.add("nudge"); });
-  }
-  songBtn.addEventListener("click", () => songBtn.classList.remove("nudge"));
-  /* Called from inside the password keypress/tap (a user gesture): a silent
-     play+pause "unlocks" the <audio> element on iOS so the later, delayed
-     playWelcome() is allowed. */
-  function primeSong() {
-    if (!song || HB.audio.isMuted()) return;
-    song.muted = true;
-    const p = song.play();
-    const done = () => { song.pause(); song.currentTime = 0; song.muted = HB.audio.isMuted(); };
-    if (p && p.then) p.then(done, done); else done();
-  }
-  songBtn.addEventListener("click", () => {
-    if (!song.paused) { song.pause(); return; }
-    HB.audio.stopSong();
-    playWelcome(true);
-  });
-
   function setSoundBtn() {
     const m = HB.audio.isMuted();
     soundBtn.textContent = m ? "Sound: off" : "Sound: on";
@@ -87,7 +48,6 @@ window.HB = window.HB || {};
   }
   soundBtn.addEventListener("click", () => {
     HB.audio.setMuted(!HB.audio.isMuted());
-    if (song) song.muted = HB.audio.isMuted();
     setSoundBtn();
   });
   setSoundBtn();
@@ -95,7 +55,7 @@ window.HB = window.HB || {};
   /* Entering the game. Normally this happens when the lock screen finishes
      fading out (js/lock.js fires "hb:unlocked"); the Press Start title screen
      is only a fallback if there's no lock. Order, once the transition is
-     FULLY done: welcome song starts -> 3 s later the goals popup opens. */
+     FULLY done: the pet says the sender's line -> 3 s later the goals popup opens. */
   const start = $("start");
   const TITLE_FADE_MS = 400; // matches .start transition in style.css
   let started = false;
@@ -112,7 +72,6 @@ window.HB = window.HB || {};
     } else start.hidden = true;
     $("stage").focus({ preventScroll: true });
     setTimeout(() => {
-      if (!HB.audio.isMuted()) playWelcome(true);
       // the sender's own words: the pet says them as the party starts and keeps them up until the popup opens
       game().opening.show();
       if (params.line) announce(params.line);
@@ -443,8 +402,7 @@ window.HB = window.HB || {};
     : {};
 
   HB.ui = {
-    openCard, updateGoals, announce, unlockReward, primeSong, showHint, hasBegun,
-    songPlaying: () => !!song && !song.paused,
+    openCard, updateGoals, announce, unlockReward, showHint, hasBegun,
     ...previewOnly,
   };
 })(window.HB);
