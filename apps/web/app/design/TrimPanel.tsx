@@ -15,7 +15,6 @@ const BIG_STEP = 5;
 export function TrimPanel({ file, duration, counter, onUse, onCancel }: { file: File; duration: number; counter: string; onUse: (cut: Cut) => void; onCancel: () => void }) {
   const usable = usableSeconds(duration);
   const [cut, setCut] = useState<Cut>(() => initialCut(duration));
-  const [sound, setSound] = useState(false);
   const [playing, setPlaying] = useState(false);
   const [reduced] = useState(() => window.matchMedia("(prefers-reduced-motion: reduce)").matches);
   const [url, setUrl] = useState<string | null>(null);
@@ -64,10 +63,6 @@ export function TrimPanel({ file, duration, counter, onUse, onCancel }: { file: 
     frame = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(frame);
   }, [cut.start, cut.length, url]);
-
-  useEffect(() => {
-    if (video.current) video.current.muted = !sound; // the attribute alone is not read again after the first render
-  }, [sound]);
 
   const timeAt = (e: PointerEvent) => {
     const rect = strip.current!.getBoundingClientRect();
@@ -121,9 +116,6 @@ export function TrimPanel({ file, duration, counter, onUse, onCancel }: { file: 
       <div className="trim-stage">
         {/* a muted loop of just the chosen part: `#t` is not used because the part moves while the buyer chooses */}
         {url !== null && <video ref={video} src={url} muted playsInline autoPlay={!reduced} preload="auto" aria-label="Preview of the part you chose" onLoadedMetadata={reveal} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} />}
-        <button type="button" className="btn trim-sound" onClick={() => setSound((s) => !s)}>
-          {sound ? "Turn sound off" : "Turn sound on"}
-        </button>
         {reduced && (
           <button type="button" className="btn trim-play" onClick={togglePlay}>
             {playing ? "Pause preview" : "Play preview"}
@@ -132,6 +124,7 @@ export function TrimPanel({ file, duration, counter, onUse, onCancel }: { file: 
       </div>
 
       <p className="trim-range">{describeCut(cut)}</p>
+      <p className="note">Clips are saved without sound.</p>
 
       {choices.length > 0 && (
         <>

@@ -141,12 +141,11 @@ describe("the stored size", () => {
 });
 
 describe("copy or convert", () => {
-  const small: SourceInfo = { videoCodec: "avc", audioCodec: "aac", width: 640, height: 360, rotation: 0, fps: 30, bytes: 2_000_000 };
+  const small: SourceInfo = { videoCodec: "avc", width: 640, height: 360, rotation: 0, fps: 30, bytes: 2_000_000 };
   const whole = { start: 0, length: 8 };
 
-  test("a small H.264 and AAC clip used whole is copied", () => {
+  test("a small H.264 clip used whole is copied", () => {
     expect(chooseRoute(small, 8, whole)).toBe("copy");
-    expect(chooseRoute({ ...small, audioCodec: null }, 8, whole)).toBe("copy");
     expect(chooseRoute(small, 8.04, whole)).toBe("copy");
   });
 
@@ -154,7 +153,6 @@ describe("copy or convert", () => {
     expect(chooseRoute(small, 20, { start: 0, length: 10 })).toBe("convert"); // only part of it
     expect(chooseRoute(small, 8, { start: 1, length: 7 })).toBe("convert");
     expect(chooseRoute({ ...small, videoCodec: "hevc" }, 8, whole)).toBe("convert");
-    expect(chooseRoute({ ...small, audioCodec: "opus" }, 8, whole)).toBe("convert");
     expect(chooseRoute({ ...small, width: 1280, height: 1280 }, 8, whole)).toBe("convert");
     expect(chooseRoute({ ...small, fps: 60 }, 8, whole)).toBe("convert");
     expect(chooseRoute({ ...small, rotation: 90 }, 8, whole)).toBe("convert");

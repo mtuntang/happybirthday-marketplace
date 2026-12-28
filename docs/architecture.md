@@ -556,16 +556,14 @@ The rules live in `apps/web/lib/uploads.ts`, which takes the database and the bu
   10 s recommended), a strip of frames with a draggable window that is also a keyboard slider, and two
   half-second nudge buttons. The rules (clamping, nudging, times, output size, copy or convert, the
   fallback) are pure and live in `clipTrim.ts`. `clipConvert.ts` reads the `File` in slices with Mediabunny
-  (WebCodecs), cuts the part and writes H.264 (short side at most 720 px, at most 30 fps, about 2 Mbps) with
-  AAC stereo at 96 kbps, as an MP4 with `moov` first, the picture turned upright in its pixels, and no tags
+  (WebCodecs), cuts the part and writes H.264 (short side at most 720 px, at most 30 fps, about 2 Mbps)
+  with no sound, as an MP4 with `moov` first, the picture turned upright in its pixels, and no tags
   and no creation time, so the location an iPhone records never reaches the bucket. A whole clip that is
-  already small H.264 and AAC (4 MB or less, upright, at most 720 px) is copied with its tags removed. HDR
-  frames are drawn through a 2D canvas so they come out as SDR. Mediabunny loads only when a clip is picked,
-  and the WASM AAC encoder (`@mediabunny/aac-encoder`) only in a browser with no AAC encoder of its own.
-  Safari before 26 has no audio codecs at all, so there the AAC sound is cut and copied without decoding it.
+  already small H.264 (4 MB or less, upright, at most 720 px) is copied with its sound and tags removed. HDR
+  frames are drawn through a 2D canvas so they come out as SDR. Mediabunny loads only when a clip is picked.
   Where the browser cannot do this (no WebCodecs, which needs a secure origin, no H.264 encoder, a codec it
   cannot decode, or a conversion that fails), a clip of 15 s and 25 MB or less goes up whole, rewritten
-  without its tags when it can be copied, and anything else is told what to do.
+  without its sound and tags when it can be copied, and anything else is told what to do.
 - **CORS.** The browser PUTs to the bucket's origin, so the bucket must allow the site's origin to `PUT`
   with a `Content-Type` header. "Save print" also fetches the photos back to draw them, so allow `GET` too.
   MinIO allows every origin by default. On R2, `bun run storage:cors --set` adds the rule for the site and checks it.
