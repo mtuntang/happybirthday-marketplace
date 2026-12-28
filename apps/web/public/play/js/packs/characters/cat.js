@@ -289,7 +289,8 @@ window.HB = window.HB || {};
       ],
     },
   };
-  const chase = (ground) => ground === "grass" && HB.spec.occasion === "christmas" ? CHASE.frost : CHASE[ground] || CHASE.grass;
+  CHASE.rooftop = CHASE.grass; // butterflies visit the pots
+  const chase = (ground) => ground === "grass" && HB.spec.occasion === "christmas" ? CHASE.frost : HB.forGround(CHASE, ground, "cat.js CHASE");
   const trickHint = (ground) => `Tap the ${ground} to make a ${chase(ground).target} appear!`;
 
   // the pack's own runtime state, shared by the trick and the reactions (one card, one cat)

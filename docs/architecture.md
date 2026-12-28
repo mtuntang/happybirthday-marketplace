@@ -238,6 +238,10 @@ gives hearts and a `pet` event with `who: "partner"`, nothing else, and does not
 `env.intent`. `pace` (above 0, at most 3) scales only ambient spawning: the number of balloons, how soon they come
 back, how often the automatic sparkles fire. Tone is for packs to read; the engine does nothing else with it.
 
+**A new ground.** A scenery's `ground` and its `material.id` are the same word (`grass`, `rooftop`). The characters and
+occasions keep their own art and words for each ground in tables. They read them with `HB.forGround(table, ground, where)`,
+which throws and names the table when it has no row for the ground.
+
 **Moments.** `js/packs/moments/<occasion>-<scenery>-<character>.js` may register
 `HB.packs.moments["<occ>/<scen>/<char>"] = { id, hint?, create(env) }`. `boot.js` loads it after the three packs and
 ignores a missing file (the 404 is expected; the tests' console watchers skip that path). `create` returns a
