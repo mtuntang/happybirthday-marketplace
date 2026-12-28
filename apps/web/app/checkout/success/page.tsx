@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import type { ReactNode } from "react";
 import { AutoRefresh } from "../../../components/AutoRefresh";
 import { db } from "../../../lib/db";
-import { fulfill, type FulfillOutcome } from "../../../lib/fulfill";
+import { fulfillFromVisitor, type FulfillOutcome } from "../../../lib/fulfill";
 import { isSessionId, paymentGateway } from "../../../lib/stripe";
 
 export const metadata: Metadata = { title: "Payment", robots: { index: false } };
@@ -18,7 +18,7 @@ const Message = ({ title, children }: { title: string; children: ReactNode }) =>
 
 /**
  * Where Stripe sends the buyer after paying. It settles the order itself instead of waiting for the
- * webhook, which may be late. `fulfill` acts only on what Stripe reports, so any session id is safe here.
+ * webhook, which may be late. It acts only on what Stripe reports, so any session id is safe here.
  */
 export default async function CheckoutSuccess({ searchParams }: { searchParams: Promise<{ session_id?: string | string[] }> }) {
   const id = (await searchParams).session_id;
@@ -28,7 +28,7 @@ export default async function CheckoutSuccess({ searchParams }: { searchParams: 
 
   let outcome: FulfillOutcome | null = null;
   try {
-    outcome = await fulfill({ db, gateway }, id);
+    outcome = await fulfillFromVisitor({ db, gateway }, id);
   } catch {
     // Stripe or the database is briefly unreachable. The webhook still settles the order, so wait and ask again.
   }

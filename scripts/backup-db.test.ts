@@ -97,8 +97,9 @@ test("when the dump or the test restore fails, nothing is stored, no old copy go
   const checkNotEmpty = await attempt(inDocker(source), inDocker(source));
   for (const message of [noSuchDatabase, checkNotEmpty]) {
     expect(message).toMatch(/failed/);
-    expect(message).not.toContain("postgresql://");
+    for (const secret of ["postgresql://", "host.docker.internal", `${run}_missing`, new URL(inDocker(source)).username, "already exists"]) expect(message).not.toContain(secret);
   }
+  expect(noSuchDatabase).toContain("could not connect");
   expect([...held.keys()]).toEqual(january);
 }, 120_000);
 

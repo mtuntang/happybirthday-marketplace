@@ -260,6 +260,19 @@ describe("discardAsset", () => {
     expect(deleted).toEqual([]);
   });
 
+  test("a card remembers the photos given up last, and not every one there ever was", async () => {
+    const { deps, owner, id, objects, stored } = await setup();
+    const old = Array.from({ length: 600 }, () => `cards/${id}/${crypto.randomUUID()}.png`);
+    await ctx.db.card.update({ where: { id }, data: { discardedKeys: old } });
+    const key = await stored();
+    expect(await discardAsset(deps, owner.id, id, key.split("/")[2]!)).toEqual({ ok: true });
+    const { discardedKeys } = await ctx.db.card.findUniqueOrThrow({ where: { id } });
+    expect(discardedKeys.length).toBeLessThanOrEqual(500);
+    expect(discardedKeys).toContain(key);
+    objects.add(key); // its upload lands late: the card still refuses it
+    expect(await saveSpec(ctx.db, { cardId: id, ownerId: owner.id, spec: collage(srcOf(key)), now: NOW })).toMatchObject({ ok: false, reason: "photo_gone" });
+  });
+
   test("only the owner, and not after the window closes", async () => {
     const { deps, owner, id, stored, deleted, pay } = await setup();
     const key = await stored();
