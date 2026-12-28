@@ -196,7 +196,13 @@ window.HB = window.HB || {};
     }
 
     /* ---- saving: the same drawing, larger, with the photos in it ---- */
-    const once = (el, ok) => new Promise((resolve, reject) => { el.addEventListener(ok, resolve, { once: true }); el.addEventListener("error", () => reject(new Error("media")), { once: true }); });
+    const MEDIA_MS = 15000; // the longest wait for a photo or a clip before saving gives up
+    /** The next `ok` event. A device that has too many videos open can leave one waiting for ever, with no error, so there is a limit. */
+    const once = (el, ok) => new Promise((resolve, reject) => {
+      const late = setTimeout(() => reject(new Error("media timeout")), MEDIA_MS);
+      el.addEventListener(ok, () => { clearTimeout(late); resolve(); }, { once: true });
+      el.addEventListener("error", () => { clearTimeout(late); reject(new Error("media")); }, { once: true });
+    });
     /** A copy of the photo that a canvas may read back. A stored one is behind a redirect to the bucket, so it is fetched. */
     async function readable(el) {
       const res = await fetch(el.currentSrc || el.src);
