@@ -32,6 +32,13 @@ export async function fulfill(deps: FulfillDeps, sessionId: string): Promise<Ful
   return outcome;
 }
 
+/**
+ * `fulfill` for the page Stripe sends the buyer back to, which anyone can open with any id. An order is stored before the buyer
+ * ever sees its session, so an id with no order is not a payment of ours, and Stripe is not asked about it.
+ */
+export const fulfillFromVisitor = async (deps: FulfillDeps, sessionId: string): Promise<FulfillOutcome> =>
+  (await findOrderBySession(deps.db, sessionId)) ? fulfill(deps, sessionId) : { kind: "ignored", reason: "unknown_session" };
+
 const detail = (o: FulfillOutcome) =>
   o.kind === "settled" ? { changed: o.changed, orderStatus: o.orderStatus } : o.kind === "ignored" || o.kind === "rejected_refunded" ? { reason: o.reason } : o.kind === "unpaid" ? { orderStatus: o.orderStatus, sessionStatus: o.sessionStatus } : {};
 

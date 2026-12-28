@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { getLiveCard, markUnusedPaymentRefunded } from "@hbm/db";
-import { fulfill } from "../lib/fulfill";
+import { fulfill, fulfillFromVisitor } from "../lib/fulfill";
 import type { LogFields } from "../lib/log";
 import { DAY, FakeGateway, buy, orderOf, useTestDb, withOrderUpdateRace } from "./support";
 
@@ -18,6 +18,20 @@ function setup() {
   const run = (sessionId: string) => fulfill({ db: ctx.db, gateway, log: (l) => lines.push(l) }, sessionId);
   return { gateway, lines, run };
 }
+
+test("a visitor with an invented session id costs no call to Stripe, and a buyer's own id settles", async () => {
+  const { gateway } = setup();
+  const { sessionId, cardId } = await buy(ctx.db, gateway);
+  gateway.pay(sessionId);
+  let calls = 0;
+  const retrieve = gateway.retrieveSession.bind(gateway);
+  gateway.retrieveSession = (id) => (calls++, retrieve(id));
+  const visit = (id: string) => fulfillFromVisitor({ db: ctx.db, gateway, log: () => {} }, id);
+  expect(await visit("cs_test_invented")).toEqual({ kind: "ignored", reason: "unknown_session" });
+  expect(calls).toBe(0);
+  expect(await visit(sessionId)).toMatchObject({ kind: "settled", cardId });
+  expect(calls).toBeGreaterThan(0);
+});
 
 describe("fulfill", () => {
   test("a paid session marks the order paid, with the window counted from Stripe's payment time", async () => {
