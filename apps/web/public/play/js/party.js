@@ -1413,7 +1413,7 @@
   let konami = 0;
   window.addEventListener("keydown", (e) => {
     if (e.target.closest && e.target.closest("input, textarea, dialog, button")) return;
-    if (document.querySelector("dialog[open]")) return;
+    if (document.querySelector("#lock, dialog[open]")) return; // the party is covered
     HB.audio.ensure();
     state.lastInput = state.t;
     konami = e.key === KONAMI[konami] ? konami + 1 : e.key === KONAMI[0] ? 1 : 0;
@@ -1454,12 +1454,12 @@
   const STEP = 1 / 60;
   let last = performance.now(), acc = 0;
   function loop(now) {
+    requestAnimationFrame(loop); // first, so an error in one frame cannot stop the card for good
     acc += Math.min(0.25, (now - last) / 1000);
     last = now;
-    while (acc >= STEP) { update(STEP); acc -= STEP; }
+    while (acc >= STEP) { acc -= STEP; update(STEP); }
     // The lock screen covers the party until it opens: keep it running, but draw nothing nobody can see.
     if (!(HB.lock && HB.lock.isLocked())) render();
-    requestAnimationFrame(loop);
   }
 
   if ("ResizeObserver" in window) new ResizeObserver(resize).observe(canvas.parentElement);
