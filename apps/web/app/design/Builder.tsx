@@ -85,6 +85,12 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
   }, [loaded, result, save.cardId]);
 
   const [checkout, setCheckout] = useState<Checkout>({ kind: "idle" });
+  // Back from Stripe can show this page exactly as it was left, with the button still saying "Opening checkout…".
+  useEffect(() => {
+    const shown = (e: PageTransitionEvent) => e.persisted && setCheckout({ kind: "idle" });
+    addEventListener("pageshow", shown);
+    return () => removeEventListener("pageshow", shown);
+  }, []);
   const paidFor = card !== null && card.editState.kind !== "draft"; // already live: nothing to buy
 
   async function continueToCheckout() {

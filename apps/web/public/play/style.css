@@ -326,8 +326,6 @@ body {
 .btn-relock { background: var(--lilac); }
 .btn-relock:hover { background: var(--lavender); }
 body.relocking .scene { opacity: 0; transition: opacity 400ms steps(4); }
-.btn.nudge { animation: nudge 0.6s steps(3) infinite; background: var(--butter); }
-@keyframes nudge { 33% { transform: rotate(-3deg); } 66% { transform: rotate(3deg); } }
 .btn-reward[aria-disabled="true"] { background: var(--lavender); color: var(--mauve); }
 .btn-reward.is-unlocked { background: var(--bubblegum); animation: glow 1.2s steps(2) infinite; }
 @keyframes glow { 50% { background: var(--butter); } }
