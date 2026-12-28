@@ -174,6 +174,7 @@ window.HB = window.HB || {};
     grass: { colors: ["p", "S", "G", "Y", "m", "L"] },
     sand: { swaps: { p: "O", m: "R", Y: "Y" }, colors: ["O", "R", "Y", "S"] },
     snow: { swaps: { p: "C", m: "B", Y: "S" }, colors: ["W", "C", "S", "D"] },
+    moondust: { colors: ["p", "S", "G", "Y", "m", "L"], carrier: "saucer" }, // nothing to tie a rope to up here: this scenery sprite holds it
   };
 
   /* The pinata's sounds, as data for env.sfx.play: [{ freq, dur, type, vol, slide, at }]. */
@@ -196,9 +197,11 @@ window.HB = window.HB || {};
       let phase = IDLE, taps = 0, lastTap = -99, hits = 0;
       let cx = 100;                                  // where it hangs
       const pin = { y: 0, vy: 0, sx: 0, svx: 0, stick: 0, side: 1 };
-      const candies = [];
+      const candies = [], carrier = style.carrier && HB.packs.sceneries[HB.spec.scenery].sprites[style.carrier];
+      let leave = 0;                                 // how far the carrier has flown off
       const top = () => -env.SKY - 2;                 // the rope is tied off screen
       const rest = () => 24;                          // the pinata's top edge when it hangs
+      const carryUp = 12;                             // the rope's length under a carrier
       const px = () => cx + pin.sx;
       const box = () => ({ x: px() - 11, y: pin.y - 2, w: 23, h: 25 });
 
@@ -237,6 +240,7 @@ window.HB = window.HB || {};
         layout() { cx = Math.round(env.LW * 0.52); },
 
         update(dt) {
+          if (phase === DONE && leave < 200) leave += (REDUCED ? 400 : 12 + leave * 2.5) * dt;
           if (phase === DROPPING) {
             if (REDUCED) { pin.y = rest(); phase = HANGING; }
             else {
@@ -285,8 +289,10 @@ window.HB = window.HB || {};
         },
 
         drawFront(ctx) {
+          const deck = pin.y - carryUp;
+          if (carrier && phase !== IDLE && leave < 200) draw(ctx, carrier, cx - (carrier[0].length >> 1) + leave * 0.6, deck - carrier.length - leave);
           if (phase === DROPPING || phase === HANGING) {
-            const x = px(), ay = top(), ty = pin.y + 2;
+            const x = px(), ay = carrier ? deck : top(), ty = pin.y + 2;
             const n = Math.max(2, Math.round(ty - ay));
             for (let i = 0; i <= n; i++) dot(ctx, cx + (x - cx) * (i / n), ay + (ty - ay) * (i / n), i % 2 ? "O" : "Y");
             draw(ctx, PINATA, x - 10, pin.y, style);

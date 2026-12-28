@@ -346,8 +346,11 @@ window.HB = window.HB || {};
     ornament: SHELL, decorations: "shells", topper: STARFISH, star: "starfish",
     replies: ["HI!", "SURF'S UP!", "HEE HEE", "SANDY TOES!"],
   };
+  /* a little ringed planet, and a tin helmet with an antenna */
+  const PLANET = [".KKK.", "KaWaK", "YYWYY", "KabbK", ".KKK."];
+  const TIN_HAT = ["....R....", "....K....", "..KKKKK..", ".KWWgggK.", "KKKKKKKKK"];
   const LUNAR = {
-    ...WINTER, name: "moon pal", colors: ["g", "W", "D"], swaps: { W: "g", C: "D", g: "P" },
+    ...WINTER, name: "moon pal", hat: TIN_HAT, ornament: PLANET, decorations: "planets", colors: ["g", "W", "D"], swaps: { W: "g", C: "D", g: "P" },
     replies: ["HI!", "BEEP BOOP!", "HEE HEE", "SO LIGHT!"],
   };
   const festival = (ground) => ({ sand: TROPICAL, moondust: LUNAR })[ground] || WINTER;

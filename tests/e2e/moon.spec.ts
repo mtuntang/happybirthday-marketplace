@@ -43,3 +43,20 @@ for (const pet of ["pup", "cat", "bunny"])
     await startParty(page);
     expect(await around()).not.toContain(SUIT);
   });
+
+test("the Moon swaps the games that belong on Earth, and only there", async ({ page }) => {
+  const words = async (id: string) => {
+    await openCombo(page, combo(id));
+    return page.evaluate(() => ({ goals: (window as any).HB.game.GOALS.map((g: { name: string }) => g.name) as string[], label: document.getElementById("stage")!.getAttribute("aria-label")! }));
+  };
+  const orbit = await words("anniversary-moon-cat"), lanterns = await words("anniversary-meadow-cat");
+  expect(orbit.goals).toContain("LOVE ORBIT");
+  expect(orbit.label).toContain("heart satellites");
+  expect(orbit.label).not.toContain("lantern");
+  expect(lanterns.goals).toContain("LOVE LANTERNS");
+  const ray = await words("valentines-moon-cat"), bow = await words("valentines-meadow-cat");
+  expect(ray.goals).toEqual(expect.arrayContaining(["HEART RAY", "ROCKET MAIL"]));
+  expect(ray.label).toContain("mail rocket");
+  expect(ray.label).not.toContain("bow with");
+  expect(bow.goals).toEqual(expect.arrayContaining(["CUPID'S BOW", "AIRMAIL"]));
+});

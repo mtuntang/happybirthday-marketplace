@@ -11,19 +11,6 @@ window.HB = window.HB || {};
   "use strict";
 
   const PLATE = ["...G.G...", "...KGK...", "..KOYOK..", "...KOK...", "KWWWWWWWK", ".KKKKKKK."];
-  const SAUCER = [
-    "...........KKKKKKK...........",
-    ".........KKCCCCCCCKK.........",
-    "........KCCKGGGKCCCCK........",
-    "........KCWKGGGGGKCCK........",
-    "........KCGKGKGKGKGCK........",
-    ".....KKKKKKKKKKKKKKKKKKK.....",
-    "..KKKgggWWWWWWWWWWWWWgggKKK..",
-    ".KggggggggggggggggggggggggK..",
-    "KgRggggYggggGggggRggggYgggGK.",
-    ".KKKKPPPPPPPPPPPPPPPPPPPKKK..",
-    ".....KKKKKKKKKKKKKKKKKKK.....",
-  ];
   const HAT = ["...KKK...", "..KRRRKK.", ".KRRRRKWK", ".KRRRRRK.", "KWWWWWWWK", "KKKKKKKKK"];
   const GIFT = ["..KKK.KKK..", ".KYYKYKYYK.", "KKKKKYKKKKK", "KGGGGYGGGGK", "KGGGGYGGGGK", "KYYYYYYYYYK", "KGGGGYGGGGK", "KGGGGYGGGGK", "KKKKKKKKKKK"];
   const CARROT = ["G.G", "KGK", "OYO", "OOO", ".O."];
@@ -48,6 +35,7 @@ window.HB = window.HB || {};
     create(env) {
       const { REDUCED, draw, dot, inBox, sfx, burst, banner, floatText, hearts, hero, state, FEET } = env;
       const { aliens, earth } = HB.packs.sceneries.moon.stage;
+      const SAUCER = HB.packs.sceneries.moon.sprites.saucer;
       const TX = 72, SPOT = TX - 27, HOVER = 44;
       let ship = null, beam = false, rider = null, plate = true, gift = null, carrots = false;
       const kit = HB.moonKit(env, () => { ship = null; beam = false; rider = null; plate = true; gift = null; carrots = false; });

@@ -562,6 +562,14 @@ window.HB = window.HB || {};
   };
   // a scenery where a plane makes no sense brings a flyer of its own (scenery.flyers)
   const flyer = () => HB.packs.sceneries[HB.spec.scenery]?.flyers?.anniversary || PLANE;
+  const LANTERNS = {
+    goal: () => ({ name: "LOVE LANTERNS", desc: `Light ${LANTERN_GOAL} paper lanterns from the basket and send them up` }),
+    create: loveLanterns,
+    prop: "a basket of paper lanterns",
+    hints: ["Tap the lantern basket to light a lantern and warm the sky", "Light five lanterns and the whole sky glows"],
+  };
+  // and a scenery where paper lanterns make no sense brings a game of its own (scenery.games)
+  const lanterns = () => HB.packs.sceneries[HB.spec.scenery]?.games?.anniversary?.lanterns || LANTERNS;
 
   HB.packs.occasions.anniversary = {
     id: "anniversary",
@@ -580,10 +588,7 @@ window.HB = window.HB || {};
        "shake" (a glass standing on the grass) must come before "trick". */
     goals: ["wish", "pet", "gifts", "lanterns", "shake", "trick", "topgun"],
     games: {
-      lanterns: {
-        goal: () => ({ name: "LOVE LANTERNS", desc: `Light ${LANTERN_GOAL} paper lanterns from the basket and send them up` }),
-        create: loveLanterns,
-      },
+      get lanterns() { return lanterns(); },
       shake: {
         goal: () => ({ name: "TWO STRAWS", desc: "Share a shake, two straws, one heart" }),
         create: twoStraws,
@@ -694,7 +699,7 @@ window.HB = window.HB || {};
       startTitle: ["Happy", "Anniversary!"],   // one entry per line of the title screen
       // `c` is the character pack, `s` the scenery pack
       stageLabel: (c, s) =>
-        `Pixel-art anniversary party: ${c.look} wearing a gold heart tiara, a tall wedding cake with a heart on top, a basket of paper lanterns, a milkshake with two straws, presents, balloons and ${s.label}. ` +
+        `Pixel-art anniversary party: ${c.look} wearing a gold heart tiara, a tall wedding cake with a heart on top, ${lanterns().prop}, a milkshake with two straws, presents, balloons and ${s.label}. ` +
         `${flyer().words.label} towing an anniversary banner. Click things to interact; arrow keys walk the ${c.noun}, space jumps.`,
       get flyerButton() { return flyer().words.button; },
       goalsIntro: "Finish <b>all</b> the party goals to unlock a special anniversary reward!",
@@ -708,8 +713,7 @@ window.HB = window.HB || {};
       // `ground` is what the scenery's floor is made of; `sceneryHint` is its own tip, or undefined
       hints: (c, { coarse, ground, sceneryHint }) => [
         "Tap the balloons to pop them",
-        "Tap the lantern basket to light a lantern and warm the sky",
-        "Light five lanterns and the whole sky glows",
+        ...lanterns().hints,
         "Tap the milkshake to share a sip",
         "Five sips and the glass is empty",
         `Tap the ${c.noun} for pets`,
