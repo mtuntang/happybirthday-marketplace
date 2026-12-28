@@ -6,12 +6,18 @@ import "@fontsource/pixelify-sans/latin-600.css";
 import { UserMenu } from "../components/UserMenu";
 import { ENGINE_BASE } from "../lib/engine";
 import { currentUser } from "../lib/session";
+import { SHARE_SIZE, sharePicture } from "../lib/share";
 import "./globals.css";
 
+const DESCRIPTION = "Make a pixel art party card they can play: a tiny pet, games, and your own photos and words inside.";
+
 export const metadata: Metadata = {
+  metadataBase: new URL(process.env.BETTER_AUTH_URL || "http://localhost:3000"),
   icons: { icon: "/heart.svg" },
   title: { default: "Pixel Party", template: "%s · Pixel Party" },
-  description: "Design a pixel-art party card, preview it live, and share a link.",
+  description: DESCRIPTION,
+  openGraph: { type: "website", siteName: "Pixel Party", title: "Pixel Party: cards you can play", description: DESCRIPTION, images: [{ url: sharePicture("site"), ...SHARE_SIZE, alt: "A pup at a pixel art birthday party" }] },
+  twitter: { card: "summary_large_image" },
 };
 
 export const viewport: Viewport = { themeColor: "#ffc4dd" };
