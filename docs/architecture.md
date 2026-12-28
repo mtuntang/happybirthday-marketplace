@@ -242,6 +242,8 @@ ignores a missing file (the 404 is expected; the tests' console watchers skip th
 game-shaped runtime (`layout`, `update`, `drawBack/Mid/Front`, `click`, `next`; all optional) that runs after the
 scenery and before the occasion's games in every layer and in tap routing. A moment is never a goal. Its `hint` shows once in
 the hint line when `idle` fires, unless it called `env.momentFound()` first. `HB.game.moment` is `{ id, hint, next(), found() }` or null.
+The Moon's moments share `HB.moonKit(env, reset)` (`sceneries/moon.js`): it walks the pets to their spots, runs the act on game time,
+and draws a floating pet in its suit.
 
 **Hero choreography.** `env.hero` also has `say(text)`, `face(dir)` and `busy(seconds)`, which holds off the idle
 wander, the party hop and the nap so a pack can direct the hero (treats and the ball still win; `walkTo` and `jump` work as ever).
@@ -275,11 +277,11 @@ The catalog today:
 | scenery   | `city-rooftop` | City rooftop | A wooden deck at dusk with animal neighbors in their windows, a ferris wheel, a train, a sleepy water tower and a whale blimp. No sun or moon. Greet all six neighbors and the tall tower lights up. |
 | scenery   | `moon`        | The Moon    | A turning Earth over a violet moonscape with a gold lander, a waving flag, a rover and two aliens in craters. The pets wear space suits, and a rocket replaces the jet and the biplane. Greet all four residents and stars fall. |
 
-Every combination shares the reward flow, and every one but the 12 on the Moon has its own hidden moment. Game instructions and sprites use the selected scenery’s ground material. `tests/e2e/packs.spec.ts` plays all 60 of
+Every combination shares the reward flow and has its own hidden moment. Game instructions and sprites use the selected scenery’s ground material. `tests/e2e/packs.spec.ts` plays all 60 of
 them and freezes the party and flyby of 59 (parity pins the other), and one lock per occasion and scenery.
 `bun scripts/contact-sheet.ts` tiles combinations for review. One sheet of all 60
 would be about 29,000 px tall, so `PACK=<id>` tiles only those that use one pack.
-`tests/e2e/surprises.spec.ts` plays the 12 Valentine's moments and the nine city-rooftop moments of the birthday, Christmas and anniversary cards to the end. The sheets
+`tests/e2e/surprises.spec.ts` plays the 15 Valentine's moments and the city-rooftop and Moon moments of the birthday, Christmas and anniversary cards to the end. The sheets
 for the third pack of each kind are `docs/screens/contact-sheet-<id>.png`, and
 `docs/screens/contact-sheet.png` shows the original two packs of each kind.
 
