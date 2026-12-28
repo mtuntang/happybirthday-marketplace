@@ -233,6 +233,19 @@ test("a browser that cannot cut video still adds a clip that fits: played, rewri
   expect(pngSrc).toContain(".png");
 });
 
+test("the 11th video is refused with a reason, and the photo picked with it is still added", async ({ page, baseURL }) => {
+  await withoutEncoder(page);
+  await startCollage(page, baseURL);
+  const clip = clipFile("clip-3s.webm");
+  await page.getByLabel("Add photos & clips").setInputFiles([
+    ...Array.from({ length: assetPolicy.maxVideosPerCard + 1 }, (_, i) => ({ name: `clip-${i}.webm`, mimeType: "video/webm", buffer: clip })),
+    { name: "pink.png", mimeType: "image/png", buffer: makePng() },
+  ]);
+  await expect(photos(page)).toHaveCount(assetPolicy.maxVideosPerCard + 1, { timeout: 30_000 });
+  await expect(photos(page).locator("video")).toHaveCount(assetPolicy.maxVideosPerCard);
+  await expect(page.locator(".transfers").getByRole("alert")).toHaveText([/at most 10 videos/]);
+});
+
 test("with no way to cut, a clip over 15 s or that the browser cannot play is refused with the way out", async ({ page, baseURL }) => {
   await withoutEncoder(page);
   const card = await startCollage(page, baseURL);

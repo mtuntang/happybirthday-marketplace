@@ -2,7 +2,7 @@
 // files only read the request and turn the result into a response, so `bun test` runs this with a
 // fake bucket.
 import { canReadCardAssets, getOwnedCard, giveUpAsset, readableCardSpec, reserveUpload, type PrismaClient } from "@hbm/db";
-import { assetPath, checkUpload, collageKeys, newAssetKey, parseAssetKey, parseAssetPath, type AssetKey, type CardSpec } from "@hbm/spec";
+import { assetPath, checkUpload, collageKeys, countVideos, newAssetKey, parseAssetKey, parseAssetPath, type AssetKey, type CardSpec } from "@hbm/spec";
 import type { Storage } from "@hbm/storage";
 import type { ApiFailure } from "./api";
 import { collageKeyProblems, type AssetProblem } from "./collage";
@@ -37,7 +37,8 @@ export async function issueUpload(deps: Deps, userId: string, cardId: string, bo
   const { spec, editState } = found.card;
   const expiresIn = editState.kind === "open" ? Math.min(UPLOAD_SECONDS, Math.floor((editState.until.getTime() - deps.now.getTime()) / 1000)) : UPLOAD_SECONDS;
   if (expiresIn < 1) return { ok: false, failure: { kind: "closed" } };
-  const check = checkUpload({ contentType, bytes, currentCount: spec.reward.kind === "collage" ? spec.reward.items.length : 0 });
+  const items = spec.reward.kind === "collage" ? spec.reward.items : [];
+  const check = checkUpload({ contentType, bytes, currentCount: items.length, currentVideos: countVideos(items) });
   if (!check.ok) return { ok: false, failure: { kind: "upload_refused", reason: check.reason } };
   if (!(await reserveUpload(deps.db, { ownerId: userId, cardId, bytes }))) return { ok: false, failure: { kind: "upload_refused", reason: "quota" } };
 
