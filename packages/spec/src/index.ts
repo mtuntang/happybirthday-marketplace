@@ -20,6 +20,7 @@ export {
   assetPolicy,
   cardPrefix,
   checkUpload,
+  countVideos,
   isCardId,
   isCardPrefix,
   mediaKindOf,

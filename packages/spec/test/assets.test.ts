@@ -98,7 +98,7 @@ describe("AssetKey", () => {
 
 describe("checkUpload", () => {
   const ok = (over: Partial<Parameters<typeof checkUpload>[0]> = {}) =>
-    checkUpload({ contentType: "image/png", bytes: 1000, currentCount: 0, ...over });
+    checkUpload({ contentType: "image/png", bytes: 1000, currentCount: 0, currentVideos: 0, ...over });
 
   test("allows the four image types and the three clip types, and returns the ext and kind", () => {
     expect(ok({ contentType: "image/jpeg" })).toEqual({ ok: true, ext: "jpg", kind: "image" });
@@ -135,6 +135,12 @@ describe("checkUpload", () => {
     expect(ok({ currentCount: 23 })).toEqual({ ok: true, ext: "png", kind: "image" });
     expect(ok({ contentType: "video/mp4", currentCount: 24 })).toEqual({ ok: false, reason: "too-many" }); // a clip counts as one item too
     expect(ok({ currentCount: 24 })).toEqual({ ok: false, reason: "too-many" });
+  });
+
+  test("the 10th video passes and the 11th fails, and a photo still fits", () => {
+    expect(ok({ contentType: "video/mp4", currentCount: 9, currentVideos: 9 })).toEqual({ ok: true, ext: "mp4", kind: "video" });
+    expect(ok({ contentType: "video/mp4", currentCount: 10, currentVideos: 10 })).toEqual({ ok: false, reason: "too-many-videos" });
+    expect(ok({ currentCount: 10, currentVideos: 10 })).toEqual({ ok: true, ext: "png", kind: "image" });
   });
 
   test("SVG and every other type fail", () => {

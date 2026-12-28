@@ -12,6 +12,7 @@ export const refusalMessage: Record<UploadRefusal, string> = {
   empty: "This file is empty.",
   "too-large": `This file is over its limit: ${MAX_MB} MB for a photo, ${MAX_CLIP_MB} MB for a clip.`,
   "too-many": `A card holds at most ${assetPolicy.maxItemsPerCard} photos and clips.`,
+  "too-many-videos": `A card holds at most ${assetPolicy.maxVideosPerCard} videos. You can still add photos.`,
   quota: "Your account has used all its upload space. Each card you pay for adds more.",
 };
 

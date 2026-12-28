@@ -1,5 +1,5 @@
 "use client";
-import { assetPolicy, checkUpload, mediaKindOf } from "@hbm/spec";
+import { assetPolicy, checkUpload, countVideos, mediaKindOf } from "@hbm/spec";
 import { useEffect, useRef, useState, type Dispatch } from "react";
 import type { Action, CollageReward } from "./draft";
 import { MAX_CLIP_SECONDS, MAX_SOURCE_MB, MAX_SOURCE_MINUTES, isClip, prepareClip } from "./clips";
@@ -72,8 +72,8 @@ export function CollageEditor({
     };
   }, []);
 
-  const itemCount = useRef(items.length);
-  itemCount.current = items.length;
+  const latest = useRef(items);
+  latest.current = items;
   const nextId = useRef(0);
 
   const patch = (id: number, change: Partial<Transfer> | null) => setTransfers((all) => (change ? all.map((t) => (t.id === id ? { ...t, ...change } : t)) : all.filter((t) => t.id !== id)));
@@ -81,11 +81,16 @@ export function CollageEditor({
   async function addFiles(files: File[]) {
     const batch = files.map((file) => ({ file, id: nextId.current++ }));
     setTransfers((all) => [...all, ...batch.map(({ file, id }) => ({ id, name: file.name, progress: 0 }))]);
-    let count = itemCount.current;
+    let count = latest.current.length;
+    let videoCount = countVideos(latest.current);
     const videos = batch.filter((b) => isClip(b.file)).length;
     let videoIndex = 0;
     for (const { file, id } of batch) {
       let prepared;
+      if (isClip(file) && videoCount >= assetPolicy.maxVideosPerCard) {
+        patch(id, { error: refusalMessage["too-many-videos"] }); // said now, and not after the buyer has cut it
+        continue;
+      }
       if (isClip(file)) {
         const counter = clipCounter(videoIndex++, videos);
         const controller = new AbortController();
@@ -107,7 +112,7 @@ export function CollageEditor({
         patch(id, "canceled" in prepared ? null : { error: prepared.message });
         continue;
       }
-      const check = checkUpload({ contentType: prepared.contentType, bytes: prepared.blob.size, currentCount: count });
+      const check = checkUpload({ contentType: prepared.contentType, bytes: prepared.blob.size, currentCount: count, currentVideos: videoCount });
       if (!check.ok) {
         patch(id, { error: refusalMessage[check.reason] });
         continue;
@@ -118,6 +123,7 @@ export function CollageEditor({
         continue;
       }
       count += 1;
+      if (isClip(file)) videoCount += 1;
       dispatch({ type: "addPhoto", src: outcome.src });
       patch(id, prepared.notice === undefined ? null : { progress: 1, note: prepared.notice });
     }
@@ -143,7 +149,7 @@ export function CollageEditor({
         />
       </label>
       <p className="note">
-        {items.length}/{assetPolicy.maxItemsPerCard} photos and clips. Photos: JPEG, PNG and WebP are shrunk to {MAX_LONG_SIDE} px, and GIFs up to {MAX_MB} MB keep their animation. Videos: MP4, MOV or WebM, up to {MAX_SOURCE_MINUTES} minute and{" "}
+        {items.length}/{assetPolicy.maxItemsPerCard} photos and clips, at most {assetPolicy.maxVideosPerCard} of them videos. Photos: JPEG, PNG and WebP are shrunk to {MAX_LONG_SIDE} px, and GIFs up to {MAX_MB} MB keep their animation. Videos: MP4, MOV or WebM, up to {MAX_SOURCE_MINUTES} minute and{" "}
         {MAX_SOURCE_MB} MB. You pick up to {MAX_CLIP_SECONDS} seconds of it, and only that part is uploaded.
       </p>
 
