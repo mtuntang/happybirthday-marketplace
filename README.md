@@ -226,6 +226,7 @@ Before the first deploy you need a domain on Cloudflare, a Neon database in AWS 
 
 Step 5 matters. Fly gives the app an address of its own, and a request sent there could fake its IP address and its
 country. With `ORIGIN_SECRET` set, the app refuses every request that did not come through Cloudflare, except `/healthz`.
+Without it, `fly.toml`'s Cloudflare headers make the app answer 503 to everything, so the deploy fails its health check.
 
 ### Backups
 

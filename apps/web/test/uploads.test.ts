@@ -3,6 +3,7 @@ import { createDraft, createPendingOrder, markOrderPaid, markOrderRefunded, save
 import { CardSpec, assetPolicy, parseAssetKey, type AssetKey } from "@hbm/spec";
 import { makeUser, useTestDb } from "../../../packages/db/test/helpers";
 import { failureResponse } from "../lib/api";
+import { collageKeyProblems } from "../lib/collage";
 import { checkNewSpecAssets, checkSpecAssets, discardAsset, issueUpload, assetReadUrl, cardDownload, type AssetStorage } from "../lib/uploads";
 
 const ctx = useTestDb();
@@ -117,6 +118,17 @@ describe("issueUpload", () => {
     const full = collage(...Array.from({ length: assetPolicy.maxItemsPerCard }, () => srcOf(`cards/${id}/${crypto.randomUUID()}.png`)));
     await saveSpec(ctx.db, { cardId: id, ownerId: owner.id, spec: full, now: NOW });
     expect(failureOf(await upload())).toEqual({ kind: "upload_refused", reason: "too-many" });
+  });
+
+  test("a card with 10 videos refuses another video, at the upload and at the save, and takes a photo", async () => {
+    const { owner, id, upload } = await setup();
+    const video = () => srcOf(`cards/${id}/${crypto.randomUUID()}.mp4`);
+    const ten = Array.from({ length: assetPolicy.maxVideosPerCard }, video);
+    await saveSpec(ctx.db, { cardId: id, ownerId: owner.id, spec: collage(...ten), now: NOW });
+    expect(failureOf(await upload("video/mp4", 1000))).toEqual({ kind: "upload_refused", reason: "too-many-videos" });
+    expect((await upload()).ok).toBe(true);
+    expect(collageKeyProblems(id, collage(...ten))).toEqual([]);
+    expect(collageKeyProblems(id, collage(...ten, video())).map((p) => p.path)).toEqual(["reward.items.10.src"]);
   });
 
   test("an account's uploads are capped across its cards, even when every request arrives at once", async () => {
@@ -246,6 +258,19 @@ describe("discardAsset", () => {
     await saveSpec(ctx.db, { cardId: id, ownerId: owner.id, spec: collage(srcOf(key)), now: NOW });
     expect(failureOf(await discardAsset(deps, owner.id, id, key.split("/")[2]!))).toEqual({ kind: "in_use" });
     expect(deleted).toEqual([]);
+  });
+
+  test("a card remembers the photos given up last, and not every one there ever was", async () => {
+    const { deps, owner, id, objects, stored } = await setup();
+    const old = Array.from({ length: 600 }, () => `cards/${id}/${crypto.randomUUID()}.png`);
+    await ctx.db.card.update({ where: { id }, data: { discardedKeys: old } });
+    const key = await stored();
+    expect(await discardAsset(deps, owner.id, id, key.split("/")[2]!)).toEqual({ ok: true });
+    const { discardedKeys } = await ctx.db.card.findUniqueOrThrow({ where: { id } });
+    expect(discardedKeys.length).toBeLessThanOrEqual(500);
+    expect(discardedKeys).toContain(key);
+    objects.add(key); // its upload lands late: the card still refuses it
+    expect(await saveSpec(ctx.db, { cardId: id, ownerId: owner.id, spec: collage(srcOf(key)), now: NOW })).toMatchObject({ ok: false, reason: "photo_gone" });
   });
 
   test("only the owner, and not after the window closes", async () => {

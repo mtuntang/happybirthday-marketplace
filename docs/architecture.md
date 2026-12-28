@@ -509,9 +509,10 @@ production, MinIO locally) and never in Postgres. `@hbm/spec` holds the pure rul
 
 - `parseAssetKey` returns the branded `AssetKey` or null and never normalises, so `%2F`, `..`,
   `A.PNG` and `cards//x.png` all fail. `newAssetKey(cardId, contentType)` makes a fresh key.
-- `assetPolicy` and `checkUpload({contentType, bytes, currentCount})` decide whether an upload is
+- `assetPolicy` and `checkUpload({contentType, bytes, currentCount, currentVideos})` decide whether an upload is
   allowed: `image/jpeg`, `png`, `gif` or `webp` (never SVG, which can carry script), at most 5 MB
-  per file, or `video/mp4`, `webm` or `quicktime` at most 25 MB, and at most 24 items per card. The
+  per file, or `video/mp4`, `webm` or `quicktime` at most 25 MB, and at most 24 items per card,
+  10 of them videos. The schema does not hold the video cap, so an older card still opens; the upload and the save do. The
   server cannot measure seconds, so a clip's 15 s is checked in the browser.
 - `createStorage(config)` from `@hbm/storage` reads `S3_ENDPOINT`, `S3_REGION`, `S3_BUCKET`,
   `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` (`storageConfigFromEnv`). `presignUpload(key,
@@ -580,7 +581,7 @@ The rules live in `apps/web/lib/uploads.ts`, which takes the database and the bu
 
 Some uploads are never shown: the tab closed before the save, or before a removed photo was deleted. On a card that was
 never paid, the cleanup job below takes them after 90 days. On a paid card they stay. They cannot grow without
-limit: `reserveUpload` charges every presigned URL to the account when it is issued, up to `assetPolicy.accountUploadBytes`
+limit: `reserveUpload` charges every presigned URL to the account when it is issued, up to `assetPolicy.accountUploadBytes` (300 MB)
 plus as much again per live card, and an account can ask for 120 an hour.
 
 ## How the engine is served
@@ -627,7 +628,7 @@ How they are checked, beyond single cases:
 
 ## Limits and timeouts
 
-`lib/limits.ts` holds the limits: per account 30 new cards an hour, 10 checkouts in 10 minutes and 120 uploads an hour,
+`lib/limits.ts` holds the limits: per account 30 new cards an hour, 60 saves a minute, 10 checkouts in 10 minutes, and 120 uploads and 120 photo deletes an hour,
 and per visitor 10 "Download all" an hour (by hashed IP when `TRUSTED_IP_HEADER` is set, else per card). Counts are
 in the `Throttle` table, so all servers share them. Over the limit is a 429 with `Retry-After`.
 

@@ -55,10 +55,11 @@ describe("fitWithin", () => {
 
 describe("what the buyer is told", () => {
   test("every reason checkUpload gives has a sentence, and the numbers come from the policy", () => {
-    expect(Object.keys(refusalMessage).sort()).toEqual(["empty", "quota", "size", "too-large", "too-many", "type"]);
+    expect(Object.keys(refusalMessage).sort()).toEqual(["empty", "quota", "size", "too-large", "too-many", "too-many-videos", "type"]);
     expect(refusalMessage["too-large"]).toContain(`${assetPolicy.limits.image.maxBytes / (1024 * 1024)} MB for a photo`);
     expect(refusalMessage["too-large"]).toContain(`${assetPolicy.limits.video.maxBytes / (1024 * 1024)} MB for a clip`);
     expect(refusalMessage["too-many"]).toContain(String(assetPolicy.maxItemsPerCard));
+    expect(refusalMessage["too-many-videos"]).toContain(String(assetPolicy.maxVideosPerCard));
   });
 
   test("a refused upload says why, and any other failure says to try again", () => {
