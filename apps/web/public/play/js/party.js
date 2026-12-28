@@ -1454,12 +1454,12 @@
   const STEP = 1 / 60;
   let last = performance.now(), acc = 0;
   function loop(now) {
+    requestAnimationFrame(loop); // first, so an error in one frame cannot stop the card for good
     acc += Math.min(0.25, (now - last) / 1000);
     last = now;
-    while (acc >= STEP) { update(STEP); acc -= STEP; }
+    while (acc >= STEP) { acc -= STEP; update(STEP); }
     // The lock screen covers the party until it opens: keep it running, but draw nothing nobody can see.
     if (!(HB.lock && HB.lock.isLocked())) render();
-    requestAnimationFrame(loop);
   }
 
   if ("ResizeObserver" in window) new ResizeObserver(resize).observe(canvas.parentElement);
