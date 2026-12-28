@@ -158,8 +158,7 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .trim-file { overflow-wrap: anywhere; }
 .trim-stage { position: relative; display: grid; background: var(--ink); box-shadow: var(--frame); min-height: 120px; }
 .trim-stage video { display: block; width: 100%; max-height: min(52vh, 420px); object-fit: contain; background: var(--ink); }
-.trim-sound, .trim-play { position: absolute; bottom: 8px; }
-.trim-sound { right: 8px; }
+.trim-play { position: absolute; bottom: 8px; }
 .trim-play { left: 8px; }
 .trim-range { font: 600 22px / 1.2 var(--font-body); text-align: center; }
 .trim-lengths, .trim-nudges { display: flex; flex-wrap: wrap; gap: 10px; }

@@ -13,8 +13,8 @@ export const NUDGE_SECONDS = 0.5;
 export const SOURCE_TOLERANCE_SECONDS = 0.5;
 
 /** What the stored clip looks like. Small on purpose: storage is the priority. */
-export const OUTPUT = { maxShortSide: 720, maxFps: 30, videoBitrate: 2_000_000, audioBitrate: 96_000, audioChannels: 2 } as const;
-/** A clip this small that is already in the right codecs is copied, not re-encoded. */
+export const OUTPUT = { maxShortSide: 720, maxFps: 30, videoBitrate: 2_000_000 } as const;
+/** A clip this small that is already H.264 is copied, not re-encoded. */
 export const COPY_MAX_BYTES = 4 * MB;
 
 /** The part of the video that is kept, in seconds. */
@@ -108,7 +108,6 @@ export const outputFrameRate = (sourceFps: number | null): number | undefined =>
 export type SourceInfo = {
   /** Mediabunny's codec names: `avc` is H.264. */
   videoCodec: string | null;
-  audioCodec: string | null;
   /** The size the viewer sees, after rotation. */
   width: number;
   height: number;
@@ -120,13 +119,12 @@ export type SourceInfo = {
 
 /**
  * `copy` rewrites the file with its metadata removed and no re-encoding. It is for a whole clip that is already
- * H.264 and AAC, upright, at most 720 px on the short side, at most 30 fps and at most 4 MB. Everything else is `convert`.
+ * H.264, upright, at most 720 px on the short side, at most 30 fps and at most 4 MB. Everything else is `convert`.
  */
 export function chooseRoute(source: SourceInfo, duration: number, cut: Cut): "copy" | "convert" {
   const small = Math.min(source.width, source.height) <= OUTPUT.maxShortSide;
-  const rightCodecs = source.videoCodec === "avc" && (source.audioCodec === "aac" || source.audioCodec === null);
   const slowEnough = outputFrameRate(source.fps) === undefined;
-  return isWholeClip(duration, cut) && rightCodecs && small && slowEnough && source.rotation === 0 && source.bytes <= COPY_MAX_BYTES ? "copy" : "convert";
+  return isWholeClip(duration, cut) && source.videoCodec === "avc" && small && slowEnough && source.rotation === 0 && source.bytes <= COPY_MAX_BYTES ? "copy" : "convert";
 }
 
 /** What to do when the browser cannot cut: a clip that already fits the card goes up as it is, and anything else is told what to do. */

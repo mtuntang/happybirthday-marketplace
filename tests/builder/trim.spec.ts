@@ -28,7 +28,7 @@ const range = (page: Page) => panel(page).locator(".trim-range");
 const slider = (page: Page) => panel(page).getByRole("slider");
 const photos = (page: Page) => page.locator(".photos .photo");
 
-test("a picked video opens the panel in the editor: muted loop of the first 10 s, one sound button, 10 s recommended", { tag: "@safari" }, async ({ page, baseURL }) => {
+test("a picked video opens the panel in the editor: muted loop of the first 10 s, a note about sound, 10 s recommended", { tag: "@safari" }, async ({ page, baseURL }) => {
   await startCollage(page, baseURL);
   await pick(page, "dance.webm", clipFile("clip-20s.webm"));
 
@@ -44,12 +44,7 @@ test("a picked video opens the panel in the editor: muted loop of the first 10 s
   expect(await video.evaluate((v: HTMLVideoElement) => [v.muted, v.loop])).toEqual([true, false]);
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => !v.paused && v.currentTime >= 0)).toBe(true);
 
-  const sound = panel(page).getByRole("button", { name: "Turn sound on" });
-  await sound.click();
-  await expect(panel(page).getByRole("button", { name: "Turn sound off" })).toBeVisible();
-  expect(await video.evaluate((v: HTMLVideoElement) => v.muted)).toBe(false);
-  await panel(page).getByRole("button", { name: "Turn sound off" }).click();
-  expect(await video.evaluate((v: HTMLVideoElement) => v.muted)).toBe(true);
+  await expect(panel(page).getByText("Clips are saved without sound.")).toBeVisible();
 
   await expect(panel(page).getByRole("button", { name: "Use this clip" })).toBeVisible();
   await expect(panel(page).getByRole("button", { name: "Cancel" })).toBeVisible();
@@ -220,6 +215,42 @@ test("with an H.264 encoder, only the chosen part is stored: a small MP4 with it
   expect(boxes.slice(0, 3)).toEqual(["ftyp", "moov", "mdat"]); // playable from the first byte
   const duration = await photos(page).locator("video").evaluate((v: HTMLVideoElement) => new Promise<number>((resolve) => (v.readyState >= 1 ? resolve(v.duration) : v.addEventListener("loadedmetadata", () => resolve(v.duration), { once: true }))));
   expect(Math.abs(duration - 5)).toBeLessThan(0.3);
+});
+
+test("a video with sound is stored without it, also on an iPhone before iOS 26, which has no audio codecs", async ({ page, baseURL }) => {
+  await page.addInitScript(() => {
+    for (const name of ["AudioDecoder", "AudioEncoder"]) delete (window as unknown as Record<string, unknown>)[name];
+  });
+  await startCollage(page, baseURL);
+  const canWriteH264 = await page.evaluate(async () => typeof VideoEncoder !== "undefined" && (await VideoEncoder.isConfigSupported({ codec: "avc1.42001f", width: 64, height: 48, bitrate: 1e6 })).supported === true);
+  test.skip(!canWriteH264, "this browser cannot write H.264 (Playwright's Chromium on some machines)");
+
+  await page.getByLabel("Add photos & clips").setInputFiles({ name: "IMG_1.mp4", mimeType: "video/mp4", buffer: clipFile("clip-20s-sound.mp4") });
+  await panel(page).getByRole("button", { name: "5 s", exact: true }).click();
+  await panel(page).getByRole("button", { name: "Use this clip" }).click();
+  await expect(photos(page)).toHaveCount(1, { timeout: 20_000 });
+
+  const video = photos(page).locator("video");
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => Math.round(v.duration))).toBe(5);
+  const src = (await video.getAttribute("src"))!.replace(/#.*/, "");
+  const stored = Buffer.from(await (await page.request.get(src)).body()).toString("latin1");
+  expect(stored).toContain("avc1");
+  expect(clipFile("clip-20s-sound.mp4").toString("latin1")).toContain("mp4a"); // the picked file has a sound track
+  expect(stored).not.toContain("mp4a");
+});
+
+test("a clip that is added as it is loses its sound too", async ({ page, baseURL }) => {
+  await startCollage(page, baseURL);
+  const tracks = await page.evaluate(() => document.createElement("video").canPlayType('video/mp4; codecs="avc1.42001f, mp4a.40.2"'));
+  test.skip(tracks === "", "this browser cannot play H.264 (Playwright's Chromium on some machines)");
+  await page.evaluate(() => delete (window as unknown as { VideoEncoder?: unknown }).VideoEncoder);
+
+  await page.getByLabel("Add photos & clips").setInputFiles({ name: "IMG_2.mp4", mimeType: "video/mp4", buffer: clipFile("clip-3s-sound.mp4") });
+  await expect(photos(page)).toHaveCount(1, { timeout: 20_000 });
+  const src = (await photos(page).locator("video").getAttribute("src"))!.replace(/#.*/, "");
+  const stored = Buffer.from(await (await page.request.get(src)).body()).toString("latin1");
+  expect(stored).toContain("avc1");
+  expect(stored).not.toContain("mp4a");
 });
 
 test.describe("on a phone", () => {

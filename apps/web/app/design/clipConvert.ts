@@ -1,7 +1,7 @@
 // The browser half of cutting a clip: reading the picked file, cutting out the chosen part, shrinking it and writing a small MP4.
-// Mediabunny does the work through WebCodecs. It is loaded with a dynamic import only once a clip has been picked, and the AAC
-// add-on only in a browser with no AAC encoder of its own, so the builder page carries neither. The rules (sizes, bitrates, copy or
-// convert) are in `clipTrim.ts`, which `bun test` covers.
+// Mediabunny does the work through WebCodecs. It is loaded with a dynamic import only once a clip has been picked, so the
+// builder page does not carry it. The rules (sizes, bitrates, copy or convert) are in `clipTrim.ts`, which `bun test` covers.
+// A stored clip has no sound, so this never reads the sound, which Safari before 26 could not decode.
 import { OUTPUT, type SourceInfo, type Cut, chooseRoute, isWholeClip, outputFrameRate, outputSize, usableSeconds } from "./clipTrim";
 
 type Mediabunny = typeof import("mediabunny");
@@ -28,18 +28,18 @@ function newInput({ Input, BlobSource, ALL_FORMATS }: Mediabunny, file: Blob) {
 }
 
 /**
- * Rewrite `file` with no descriptive metadata (location, camera, creation date) and no re-encoding. An MP4 or MOV comes out as MP4,
- * a WebM as WebM. Returns null when the file cannot be copied as it is. Tracks that are not video or audio (the data tracks an iPhone
- * adds) are left out, which is also where its location samples live.
+ * Rewrite `file` with no sound, no descriptive metadata (location, camera, creation date) and no re-encoding. An MP4 or MOV comes out as MP4,
+ * a WebM as WebM. Returns null when the file cannot be copied as it is. Only the picture is kept. The data tracks an iPhone
+ * adds are left out, which is also where its location samples live.
  */
 export async function copyWithoutTags(file: Blob, isWebm: boolean): Promise<Blob | null> {
   const mb = await loadMediabunny();
   const input = newInput(mb, file);
   try {
     const output = new mb.Output({ format: isWebm ? new mb.WebMOutputFormat() : new mb.Mp4OutputFormat({ fastStart: "in-memory" }), target: new mb.BufferTarget() });
-    const conversion = await mb.Conversion.init({ input, output, tags: NO_TAGS, tracks: "primary", copy: { mode: "forced" }, showWarnings: false });
-    const wanted = (await Promise.all([input.getPrimaryVideoTrack(), input.getPrimaryAudioTrack()])).filter((t) => t !== null);
-    if (!conversion.isValid || wanted.length === 0 || wanted.some((t) => !conversion.utilizedTracks.includes(t))) return null;
+    const conversion = await mb.Conversion.init({ input, output, tags: NO_TAGS, tracks: "primary", audio: { discard: true }, copy: { mode: "forced" }, showWarnings: false });
+    const video = await input.getPrimaryVideoTrack();
+    if (!conversion.isValid || video === null || !conversion.utilizedTracks.includes(video)) return null;
     await conversion.execute();
     const buffer = (output.target as InstanceType<Mediabunny["BufferTarget"]>).buffer;
     return buffer === null ? null : new Blob([buffer], { type: isWebm ? "video/webm" : MP4 });
@@ -67,24 +67,21 @@ const flattener = () => {
 async function describe(mb: Mediabunny, input: InstanceType<Mediabunny["Input"]>, bytes: number) {
   const video = await input.getPrimaryVideoTrack();
   if (video === null) return null;
-  const audio = await input.getPrimaryAudioTrack();
   const stats = await video.computePacketStats(100).catch(() => null);
-  const [width, height, rotation, videoCodec, audioCodec, canDecodeVideo, canDecodeAudio] = await Promise.all([
+  const [width, height, rotation, videoCodec, decodable] = await Promise.all([
     video.getDisplayWidth(),
     video.getDisplayHeight(),
     video.getRotation(),
     video.getCodec(),
-    audio?.getCodec() ?? null,
     video.canDecode(),
-    audio?.canDecode() ?? true,
   ]);
-  const source: SourceInfo = { videoCodec, audioCodec, width, height, rotation, fps: stats?.averagePacketRate ?? null, bytes };
-  return { video, audio, source, decodable: canDecodeVideo && canDecodeAudio };
+  const source: SourceInfo = { videoCodec, width, height, rotation, fps: stats?.averagePacketRate ?? null, bytes };
+  return { video, source, decodable };
 }
 
 /**
  * Make the small MP4 for `cut` of `file`. Copies when the whole clip is already small and in the right codecs, and otherwise
- * decodes, cuts, shrinks and encodes H.264 at 2 Mbps with AAC stereo at 96 kbps. Never keeps the source's metadata. `signal` cancels it.
+ * decodes, cuts, shrinks and encodes H.264 at 2 Mbps. Never keeps the source's sound or metadata. `signal` cancels it.
  */
 export async function convertClip(file: File, duration: number, cut: Cut, onProgress: (fraction: number) => void, signal: AbortSignal): Promise<ConvertResult> {
   const mb = await loadMediabunny();
@@ -107,10 +104,6 @@ export async function convertClip(file: File, duration: number, cut: Cut, onProg
 
     const { width, height } = outputSize(info.source.width, info.source.height);
     if (!(await mb.canEncodeVideo("avc", { width, height, bitrate: OUTPUT.videoBitrate }))) return { ok: false, reason: "unsupported" };
-    if (info.audio !== null && !(await mb.canEncodeAudio("aac", { numberOfChannels: OUTPUT.audioChannels, bitrate: OUTPUT.audioBitrate }))) {
-      // Safari before 26, Firefox and desktop Linux have no AAC encoder: load the WASM one, and only now.
-      (await import("@mediabunny/aac-encoder")).registerAacEncoder();
-    }
 
     const hdr = await info.video.hasHighDynamicRange();
     const output = new mb.Output({ format: new mb.Mp4OutputFormat({ fastStart: "in-memory" }), target: new mb.BufferTarget() });
@@ -132,11 +125,10 @@ export async function convertClip(file: File, duration: number, cut: Cut, onProg
         forceTranscode: true,
         ...(hdr ? { process: flattener(), processedWidth: width, processedHeight: height } : {}),
       },
-      audio: { codec: "aac", numberOfChannels: OUTPUT.audioChannels, quality: new mb.Quality({ bitrate: OUTPUT.audioBitrate }), forceTranscode: true },
+      audio: { discard: true },
       showWarnings: false,
     });
-    const used = conversion.utilizedTracks;
-    if (!conversion.isValid || !used.includes(info.video) || (info.audio !== null && !used.includes(info.audio))) return { ok: false, reason: "unsupported" };
+    if (!conversion.isValid || !conversion.utilizedTracks.includes(info.video)) return { ok: false, reason: "unsupported" };
     conversion.onProgress = onProgress;
     await conversion.execute();
     const buffer = (output.target as InstanceType<Mediabunny["BufferTarget"]>).buffer;
