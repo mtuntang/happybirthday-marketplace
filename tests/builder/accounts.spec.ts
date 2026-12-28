@@ -4,6 +4,13 @@ import { PASSWORD, api, bodyOf, createCard, expect, freshContext, nextAutosave, 
 
 const nameField = (page: import("@playwright/test").Page) => page.getByLabel("Name", { exact: true });
 
+test("a sign-up with a huge name is refused, and no account is made", async ({ request, baseURL }) => {
+  const email = uniqueEmail();
+  const signUp = (name: string) => request.post("/api/auth/sign-up/email", { headers: { origin: new URL(baseURL!).origin }, data: { email, password: PASSWORD, name } });
+  expect((await signUp("x".repeat(5000))).status()).toBe(413);
+  expect((await signUp("Ada")).status()).toBe(200); // the address was still free
+});
+
 test("sign up, sign out, and sign in again", async ({ page }) => {
   const { email } = await signUpViaUi(page, "Ada");
   const nav = page.getByRole("navigation", { name: "Account" });
@@ -58,6 +65,24 @@ test("a forgotten password is reset by an emailed link that works once and signs
   await page.getByLabel("Password").fill("a brand new password");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
+});
+
+test("once a password is reset, an older unused link does not work either", async ({ request, baseURL }) => {
+  const { email } = await signUpViaApi(request, baseURL);
+  const bystander = await signUpViaApi(request, baseURL);
+  const post = (path: string, data: object) => request.post(`/api/auth/${path}`, { headers: { origin: new URL(baseURL!).origin }, data });
+  const linkFor = async (address: string, nth: number) => {
+    expect((await post("request-password-reset", { email: address, redirectTo: "/reset-password" })).status()).toBe(200);
+    await expect.poll(async () => (await fakeEmailsFor(request, address)).length).toBe(nth);
+    return (await fakeEmailsFor(request, address)).map((m) => m.text.match(/reset-password\/([^?\s]+)/)![1]!);
+  };
+  await linkFor(email, 1);
+  const tokens = await linkFor(email, 2);
+  const [other] = await linkFor(bystander.email, 1);
+  const reset = async (token: string) => (await post("reset-password", { token, newPassword: "a brand new password" })).status();
+  expect(await reset(tokens[0]!)).toBe(200);
+  expect(await reset(tokens[1]!)).toBe(400);
+  expect(await reset(other!), "another account's link is untouched").toBe(200);
 });
 
 test("asking to reset an unknown address looks the same and sends nothing", async ({ page }) => {

@@ -289,7 +289,8 @@ window.HB = window.HB || {};
       ],
     },
   };
-  const chase = (ground) => ground === "grass" && HB.spec.occasion === "christmas" ? CHASE.frost : CHASE[ground] || CHASE.grass;
+  CHASE.rooftop = CHASE.grass; // butterflies visit the pots
+  const chase = (ground) => ground === "grass" && HB.spec.occasion === "christmas" ? CHASE.frost : HB.forGround(CHASE, ground, "cat.js CHASE");
   const trickHint = (ground) => `Tap the ${ground} to make a ${chase(ground).target} appear!`;
 
   // the pack's own runtime state, shared by the trick and the reactions (one card, one cat)
@@ -509,13 +510,7 @@ window.HB = window.HB || {};
         for (let k = 0; k < n; k++) env.particles.push({ kind: "pix", x: x + env.rand(-2, 2), y, vx: env.rand(-18, 18), vy: -env.rand(up * 0.4, up), g: 110, drag: 0.7, life: env.rand(0.35, 0.6), max: 0.6, color: env.pick(colors) });
       };
       // what the ground is, said in the cat's terms: sand, snow, grass or neither (then the pets are the old ones)
-      const mat = () => {
-        const m = env.ground.material, id = String(m.id || "").toLowerCase();
-        if (/sand|beach/.test(id) || m.prints === "wash") return "sand";
-        if (/snow/.test(id) || m.prints === "keep") return "snow";
-        if (/grass|soil|meadow|clover/.test(id) || (m.prints === "none" && id !== "default")) return "grass";
-        return "";
-      };
+      const mat = () => (env.ground.material.id in PET_LEN ? env.ground.material.id : "");
       const swipe = (secs = 0.5) => { C.swipeT = secs; env.sfx.play(SWISH); };
       const jobless = () => !C.target && C.phase === "none" && !C.box && !C.swat && !C.bat && C.petT <= 0 && C.flyT <= 0;
 

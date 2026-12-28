@@ -2,6 +2,7 @@ import { getOwnedCard, saveSpec } from "@hbm/db";
 import { failureResponse, toEditStateDTO } from "../../../../lib/api";
 import { readMutation } from "../../../../lib/card-route";
 import { db } from "../../../../lib/db";
+import { limited } from "../../../../lib/limits";
 import { userFromHeaders } from "../../../../lib/session";
 import { getStorage } from "../../../../lib/storage";
 import { checkSpecAssets } from "../../../../lib/uploads";
@@ -21,6 +22,8 @@ export async function GET(request: Request, { params }: Context) {
 export async function PUT(request: Request, { params }: Context) {
   const mutation = await readMutation(request);
   if (!mutation.ok) return mutation.response;
+  const tooMany = await limited(db, "save", mutation.userId);
+  if (tooMany) return failureResponse(tooMany);
   const cardId = (await params).id;
   const refused = await checkSpecAssets({ db, storage: getStorage(), now: new Date() }, mutation.userId, cardId, mutation.spec);
   if (refused) return failureResponse(refused);
