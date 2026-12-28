@@ -23,13 +23,13 @@ window.HB = window.HB || {};
   const PAPER = 3;           // the white edge of the print (.print in style.css draws it on the page)
   const GIF_SCALE = 3;       // px per world px in the moving print
   const FRAME_MS = 100;
-  const LEAD = 12;           // frames from the party's cut to the end of the file (see `moving`)
-  const FLASH = [0.85, 0.45, 0.15]; // the camera flash, frame by frame
-  const REEL = 150;          // frames of the party kept for a moving print: its longest is 15 s
+  const LEAD = 12;           // frames a change of photos takes: four frames, one after another
+  const FADE = 5;            // frames in which one photo turns into the next, and a clip's end into its start
+  const BLEND = 10;          // frames in which the end of the party turns into its start
+  const REEL = 150 + BLEND;  // frames of the party kept for a moving print: its longest is 15 s
   const SAVE_WIDTH = 2048;   // px, about 300 dpi on a 7 inch print
   const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 
-  const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches; // nothing drifts then, so the cut needs no flash
   const colour = (c) => HB.PALETTE[c] || c;
   const today = () => { const d = new Date(); return `${d.getDate()} ${MONTHS[d.getMonth()]} ${d.getFullYear()}`; };
 
@@ -273,13 +273,15 @@ window.HB = window.HB || {};
       return new Promise((resolve, reject) => sheet.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("picture"))), "image/png"));
     }
 
-    /** The camera flash over the party: cream pixels, thinning out in a dither, so it stays in the pixel art's own colours. */
-    function paintFlash(x, strength) {
-      const tile = layer(4, 4), t = tile.getContext("2d");
-      t.fillStyle = colour("W");
-      [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].forEach((v, i) => { if ((v + 0.5) / 16 < strength) t.fillRect(i % 4, i >> 2, 1, 1); });
+    /** `to` over `from`, a share of its pixels: a dither, so it stays in the pixel art's own colours. */
+    function dissolve(from, to, share) {
+      const out = layer(from.width, from.height), x = out.getContext("2d"), tile = layer(4, 4), t = tile.getContext("2d");
+      [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].forEach((v, i) => { if ((v + 0.5) / 16 < share) t.fillRect(i % 4, i >> 2, 1, 1); });
       x.fillStyle = x.createPattern(tile, "repeat");
-      x.fillRect(0, 0, w, h);
+      x.fillRect(0, 0, out.width, out.height);
+      x.globalCompositeOperation = "source-in"; x.drawImage(to, 0, 0);
+      x.globalCompositeOperation = "destination-over"; x.drawImage(from, 0, 0);
+      return out;
     }
 
     /* ---- the moving print: every set of photos in turn, over the party, as a GIF that loops ---- */
@@ -291,6 +293,14 @@ window.HB = window.HB || {};
       return Array.from({ length: count }, (_, i) => stacks.map((s) => s.children[Math.min(i, s.children.length - 1)]));
     }
     const layer = (width, height) => { const c = document.createElement("canvas"); c.width = width; c.height = height; return c; };
+    /**
+     * A clip in frames. Its last `fade` frames turn into its first, so it goes round without a jump, and a round is `round` frames.
+     * Null for a photo, or a clip too short to move.
+     */
+    function clipFrames(seconds) {
+      const all = Math.floor((seconds - 0.05) * 10), fade = Math.min(FADE, all >> 2);
+      return all >= 2 ? { fade, round: all - fade } : null;
+    }
     /** Rejects when a photo cannot be read, or when the print is closed or changes shape meanwhile. `progress` gets 0 to 1. */
     async function moving(progress) {
       const { createGif } = await import("./gif.js");
@@ -310,64 +320,91 @@ window.HB = window.HB || {};
         const face = layer(Math.round(photo.w * s), Math.round(photo.h * s)); // the photo, or the clip's first frame, at its size on the print
         paintPhoto(face.getContext("2d"), m, { x: 0, y: 0, w: photo.w, h: photo.h }, s);
         if (!clip) m.done();
-        pictures.set(el, { ...m, clip, face, length: clip ? m.el.duration || 0 : 0 });
+        pictures.set(el, { ...m, clip: clip ? clipFrames(m.el.duration) : null, face });
       }));
       still();
 
       // Three seconds a shot, longer for a clip to play; two when there are many. Fifteen seconds in all at most.
-      const base = all.length === 1 ? 4 : all.length <= 3 ? 3 : 2, most = Math.max(base, 15 / all.length);
-      const counts = all.map((shot) => Math.floor(Math.min(most, Math.max(base, ...shot.map((el) => pictures.get(el)?.length ?? 0))) * 10));
+      const base = all.length === 1 ? 40 : all.length <= 3 ? 30 : 20, most = Math.max(base, Math.floor(150 / all.length));
+      const counts = all.map((shot) => Math.min(most, Math.max(base, ...shot.map((el) => pictures.get(el)?.clip?.round ?? 0))));
       const total = counts.reduce((a, b) => a + b, 0);
-      while (reel.length < total) { still(); progress((reel.length / total) * 0.3); await new Promise((r) => setTimeout(r, FRAME_MS)); }
-      const party = reel.slice(-total);
+      const filmed = total + BLEND;
+      while (reel.length < filmed) { still(); progress((reel.length / filmed) * 0.3); await new Promise((r) => setTimeout(r, FRAME_MS)); }
+      const footage = reel.slice(-filmed);
+      // The end of the film turns into the seconds just before its start, so the party goes round without a jump.
+      const party = Array.from({ length: total }, (_, i) => { const late = i - (total - BLEND); return late < 0 ? footage[i + BLEND] : dissolve(footage[i + BLEND], footage[late], (late + 1) / (BLEND + 1)); });
       reel = []; // these copies are ours now
 
       const page = layer(W, H), x = page.getContext("2d", { willReadFrequently: true });
       const photo = new Uint8Array(W * H);
       for (const { photo: b } of boxes.values()) if (b) for (let y = Math.round(b.y * s); y < (b.y + b.h) * s; y++) photo.fill(1, (y + edge) * W + edge + Math.round(b.x * s), (y + edge) * W + edge + Math.round((b.x + b.w) * s));
 
+      // When each frame of the print changes its photo. One that never does has no changes, and its clip must go round in `total`.
+      const starts = counts.map((_, n) => counts.slice(0, n).reduce((a, b) => a + b, 0));
+      const changes = all[0].map((_, slot) => all.flatMap((shot, n) => (shot[slot] !== all.at(n - 1)[slot] ? [{ el: shot[slot], at: starts[n] + slot * 2 }] : [])));
+      const since = (at, from) => (at - from + total) % total;
+      async function clipAt(m, x, box, frame) {
+        const to = Math.max(0.01, frame / 10);
+        if (Math.abs(m.el.currentTime - to) > 0.01) { const seeked = once(m.el, "seeked"); m.el.currentTime = to; await seeked; }
+        paintPhoto(x, m, { x: 0, y: 0, w: box.w, h: box.h }, s);
+      }
+      /** The picture of `el` after `played` frames on show, or at `played` of the whole loop when it is `always` there. */
+      async function pictureOf(el, played, always) {
+        const m = pictures.get(el);
+        if (!m.clip) return m.face;
+        const { fade } = m.clip, x = m.face.getContext("2d"), box = boxes.get(el).photo;
+        let round = m.clip.round, frame = played - fade;
+        if (always) { // a whole number of rounds: a little faster or slower, and at most a little shorter
+          const rounds = Math.ceil((0.8 * total) / round), speed = Math.min(1.25, (rounds * round) / total);
+          round = (speed * total) / rounds; frame = played * speed;
+        }
+        if (frame < 0) { await clipAt(m, x, box, played); return m.face; } // the clip's own start, once
+        frame %= round;
+        await clipAt(m, x, box, frame + fade);
+        const late = frame - (round - fade);
+        if (late >= 0) { x.globalAlpha = (late + 1) / (fade + 1); await clipAt(m, x, box, late); x.globalAlpha = 1; }
+        return m.face;
+      }
+
       const gif = createGif(W, H, FRAME_MS);
       // The file opens on the first set at rest, because its first frame is the thumbnail. The change into that set closes the loop.
-      // The party has to jump back to its start somewhere: it does at that change, under the flash (the pets hold their spots, party.js).
-      const lead = all.length > 1 ? LEAD : 0, partyAt = (at) => (at + LEAD) % total;
-      const runs = [...all.keys()].map((n) => ({ n, skip: n ? 0 : lead, count: counts[n] - (n ? 0 : lead) }));
-      if (lead) runs.push({ n: 0, skip: 0, count: lead });
-      let begun = 0;
-      for (const { n, skip, count } of runs) {
-        const shot = all[n], before = all[(n + all.length - 1) % all.length], from = begun - skip;
-        const scenes = Array.from({ length: count }, (_, j) => party[partyAt(begun + j)]).map((c) => c.getContext("2d").getImageData(0, 0, c.width, c.height).data);
+      const lead = all.length > 1 ? LEAD : 0;
+      const runs = counts.map((count, n) => ({ from: starts[n] + (n ? 0 : lead), count: count - (n ? 0 : lead) }));
+      if (lead) runs.push({ from: 0, count: lead });
+      let made = 0;
+      for (const { from, count } of runs) {
+        const closing = made > 0 && from === 0;
+        const scenes = [...party.slice(from, from + count), ...(made ? [] : party.slice(0, lead))].map((c) => c.getContext("2d").getImageData(0, 0, c.width, c.height).data);
         await gif.shot(count, async (j) => {
-          const i = skip + j;
+          const at = from + j;
           still();
-          const at = from + i, scene = party[partyAt(at)], flashed = REDUCED ? 0 : FLASH[partyAt(at)];
           x.setTransform(1, 0, 0, 1, 0, 0);
           x.fillStyle = colour("W"); x.fillRect(0, 0, W, H);
           x.translate(edge, edge);
           x.imageSmoothingEnabled = false;
           x.drawImage(sky, 0, 0);
-          x.save(); x.scale(s, s); paintParty(x, scene, 0); if (flashed) paintFlash(x, flashed); x.restore();
+          x.save(); x.scale(s, s); paintParty(x, party[at], 0); x.restore();
           x.drawImage(words, 0, 0);
           x.drawImage(letters, 0, 0);
-          for (const [slot, el] of shot.entries()) {
-            const b = boxes.get(el);
+          for (const [slot, cuts] of changes.entries()) {
+            const now = cuts.length ? (cuts.findLast((c) => c.at <= at) ?? cuts.at(-1)) : { el: all[0][slot], at: 0 };
+            const b = boxes.get(now.el), age = since(at, now.at);
             if (!b.photo) continue;
-            const changes = before[slot] !== el, since = i - slot * 2; // one frame after another, each with a camera flash
-            const showing = changes && since < 0 ? before[slot] : el, m = pictures.get(showing);
             const px = Math.round(b.photo.x * s), py = Math.round(b.photo.y * s);
             paintPaper(x, b.paper, s);
-            if (m.clip && showing === el && m.length > 0) {
-              const to = Math.min(m.length - 0.05, Math.max(0.01, ((changes ? since : i) / 10) % m.length));
-              if (Math.abs(m.el.currentTime - to) > 0.01) { const seeked = once(m.el, "seeked"); m.el.currentTime = to; await seeked; }
-              paintPhoto(x, m, b.photo, s);
-            } else x.drawImage(m.face, px, py);
-            const flash = changes ? FLASH[since] : 0;
-            if (flash) { x.fillStyle = `rgba(255,249,235,${flash})`; x.fillRect(px, py, m.face.width, m.face.height); }
+            if (cuts.length && age < FADE) { // the photo before it stays, still playing, until this one covers it
+              const old = cuts.at(cuts.indexOf(now) - 1);
+              x.drawImage(await pictureOf(old.el, since(at, old.at), false), px, py);
+              x.globalAlpha = (age + 1) / (FADE + 1);
+            }
+            x.drawImage(await pictureOf(now.el, age, !cuts.length), px, py);
+            x.globalAlpha = 1;
           }
           x.drawImage(top, 0, 0);
-          progress(0.3 + (0.7 * at) / total);
+          progress(0.3 + (0.7 * (made + j)) / total);
           return x.getImageData(0, 0, W, H).data;
-        }, photo, scenes);
-        begun += count;
+        }, photo, scenes, closing);
+        made += count;
       }
       for (const m of pictures.values()) if (m.clip) m.done();
       return gif.finish();
