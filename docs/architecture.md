@@ -562,6 +562,7 @@ The rules live in `apps/web/lib/uploads.ts`, which takes the database and the bu
   already small H.264 and AAC (4 MB or less, upright, at most 720 px) is copied with its tags removed. HDR
   frames are drawn through a 2D canvas so they come out as SDR. Mediabunny loads only when a clip is picked,
   and the WASM AAC encoder (`@mediabunny/aac-encoder`) only in a browser with no AAC encoder of its own.
+  Safari before 26 has no audio codecs at all, so there the AAC sound is cut and copied without decoding it.
   Where the browser cannot do this (no WebCodecs, which needs a secure origin, no H.264 encoder, a codec it
   cannot decode, or a conversion that fails), a clip of 15 s and 25 MB or less goes up whole, rewritten
   without its tags when it can be copied, and anything else is told what to do.

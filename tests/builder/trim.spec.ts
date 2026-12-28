@@ -222,6 +222,27 @@ test("with an H.264 encoder, only the chosen part is stored: a small MP4 with it
   expect(Math.abs(duration - 5)).toBeLessThan(0.3);
 });
 
+test("an iPhone before iOS 26, which has no audio codecs, still cuts a video with sound and keeps the sound", async ({ page, baseURL }) => {
+  await page.addInitScript(() => {
+    for (const name of ["AudioDecoder", "AudioEncoder"]) delete (window as unknown as Record<string, unknown>)[name];
+  });
+  await startCollage(page, baseURL);
+  const canWriteH264 = await page.evaluate(async () => typeof VideoEncoder !== "undefined" && (await VideoEncoder.isConfigSupported({ codec: "avc1.42001f", width: 64, height: 48, bitrate: 1e6 })).supported === true);
+  test.skip(!canWriteH264, "this browser cannot write H.264 (Playwright's Chromium on some machines)");
+
+  await page.getByLabel("Add photos & clips").setInputFiles({ name: "IMG_1.mp4", mimeType: "video/mp4", buffer: clipFile("clip-20s-sound.mp4") });
+  await panel(page).getByRole("button", { name: "5 s", exact: true }).click();
+  await panel(page).getByRole("button", { name: "Use this clip" }).click();
+  await expect(photos(page)).toHaveCount(1, { timeout: 20_000 });
+
+  const video = photos(page).locator("video");
+  await expect.poll(() => video.evaluate((v: HTMLVideoElement) => Math.round(v.duration))).toBe(5);
+  const src = (await video.getAttribute("src"))!.replace(/#.*/, "");
+  const stored = Buffer.from(await (await page.request.get(src)).body()).toString("latin1");
+  expect(stored).toContain("avc1");
+  expect(stored).toContain("mp4a"); // the sound track is there
+});
+
 test.describe("on a phone", () => {
   test.use({ viewport: { width: 375, height: 812 }, isMobile: true, hasTouch: true });
 

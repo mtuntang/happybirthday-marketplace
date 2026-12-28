@@ -81,8 +81,9 @@ export const gifFrames = (gif: Buffer): number => gif.toString("latin1").split("
 /**
  * A real clip, small enough to commit. Playwright's Chromium has no H.264 decoder on every machine, so the fixtures are VP8 in WebM.
  * They came from ffmpeg's `testsrc` (`clip-3s.webm` is 160x120 at 10 fps, the others 64x48 at 5 fps, `-c:v libvpx -an`).
+ * `clip-20s-sound.mp4` is H.264 with an AAC tone, like a phone's video, so a test that uses it skips where H.264 is missing.
  */
-export const clipFile = (name: "clip-3s.webm" | "clip-12s.webm" | "clip-20s.webm" | "clip-70s.webm"): Buffer => readFileSync(resolve("tests/builder/fixtures", name));
+export const clipFile = (name: "clip-3s.webm" | "clip-12s.webm" | "clip-20s.webm" | "clip-70s.webm" | "clip-20s-sound.mp4"): Buffer => readFileSync(resolve("tests/builder/fixtures", name));
 
 /** Make the page behave like a browser with no WebCodecs encoder (Firefox before 130, an insecure origin): a clip cannot be cut there. Call it before the page loads. */
 export const withoutEncoder = (page: Page) => page.addInitScript(() => delete (window as unknown as { VideoEncoder?: unknown }).VideoEncoder);

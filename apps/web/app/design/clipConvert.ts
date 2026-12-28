@@ -79,7 +79,9 @@ async function describe(mb: Mediabunny, input: InstanceType<Mediabunny["Input"]>
     audio?.canDecode() ?? true,
   ]);
   const source: SourceInfo = { videoCodec, audioCodec, width, height, rotation, fps: stats?.averagePacketRate ?? null, bytes };
-  return { video, audio, source, decodable: canDecodeVideo && canDecodeAudio };
+  // Safari before 26 has no AudioDecoder. AAC sound can be cut without decoding it, a packet (about 0.02 s) at a time.
+  const copyAudio = !canDecodeAudio && audioCodec === "aac";
+  return { video, audio, source, copyAudio, decodable: canDecodeVideo && (canDecodeAudio || copyAudio) };
 }
 
 /**
@@ -107,8 +109,8 @@ export async function convertClip(file: File, duration: number, cut: Cut, onProg
 
     const { width, height } = outputSize(info.source.width, info.source.height);
     if (!(await mb.canEncodeVideo("avc", { width, height, bitrate: OUTPUT.videoBitrate }))) return { ok: false, reason: "unsupported" };
-    if (info.audio !== null && !(await mb.canEncodeAudio("aac", { numberOfChannels: OUTPUT.audioChannels, bitrate: OUTPUT.audioBitrate }))) {
-      // Safari before 26, Firefox and desktop Linux have no AAC encoder: load the WASM one, and only now.
+    if (info.audio !== null && !info.copyAudio && !(await mb.canEncodeAudio("aac", { numberOfChannels: OUTPUT.audioChannels, bitrate: OUTPUT.audioBitrate }))) {
+      // Firefox and desktop Linux have no AAC encoder: load the WASM one, and only now.
       (await import("@mediabunny/aac-encoder")).registerAacEncoder();
     }
 
@@ -132,7 +134,7 @@ export async function convertClip(file: File, duration: number, cut: Cut, onProg
         forceTranscode: true,
         ...(hdr ? { process: flattener(), processedWidth: width, processedHeight: height } : {}),
       },
-      audio: { codec: "aac", numberOfChannels: OUTPUT.audioChannels, quality: new mb.Quality({ bitrate: OUTPUT.audioBitrate }), forceTranscode: true },
+      audio: info.copyAudio ? {} : { codec: "aac", numberOfChannels: OUTPUT.audioChannels, quality: new mb.Quality({ bitrate: OUTPUT.audioBitrate }), forceTranscode: true },
       showWarnings: false,
     });
     const used = conversion.utilizedTracks;
