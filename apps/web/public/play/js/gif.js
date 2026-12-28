@@ -18,7 +18,7 @@ const rgb = (d, i) => (d[i] << 16) | (d[i + 1] << 8) | d[i + 2];
 export function createGif(width, height, delay) {
   const encoder = GIFEncoder();
   const shown = new Uint8ClampedArray(width * height * 4); // what the viewer sees now, before dithering
-  let started = false;
+  let started = false, opening = null; // `opening`: the first shot's colours
 
   /** Colours for a shot, from a few of its frames. `photo[p]` is 1 where pixel p belongs to a photo. `counts` already holds the party's. */
   function colours(samples, photo, counts) {
@@ -31,21 +31,23 @@ export function createGif(width, height, delay) {
     const art = [...counts].sort((a, b) => b[1] - a[1]).slice(0, ART_MAX).map(([c]) => c);
     const palette = art.map((c) => [c >> 16, (c >> 8) & 255, c & 255]);
     if (bits.length) palette.push(...quantize(new Uint8ClampedArray(bits), CLEAR - palette.length).map((c) => c.slice(0, 3)));
-    return { palette, exact: new Map(art.map((c, i) => [c, i])) };
+    return { palette, exact: new Map(art.map((c, i) => [c, i])), near: new Int16Array(65536).fill(-1) };
   }
 
   return {
     /**
      * One shot of `count` frames. `frame(i)` resolves to the RGBA of its i-th frame. `scenes` are the RGBA of every party
      * behind it, unscaled: a wave or a balloon that three samples miss must still find its own colour.
+     * `closing` is for the frames that lead back into the first shot: they use its colours, and the last one is drawn exactly,
+     * so the picture does not change shade when the file starts again. The first shot's `scenes` must hold theirs too.
      */
-    async shot(count, frame, photo, scenes) {
+    async shot(count, frame, photo, scenes, closing = false) {
       const counts = new Map();
       for (const d of scenes) for (let o = 0; o < d.length; o += 4) { const c = rgb(d, o); counts.set(c, (counts.get(c) || 0) + 1); }
-      const samples = [], first = !started; // the first shot's colours are the file's own; every later frame carries its shot's
-      for (const i of new Set([0, count >> 1, count - 1])) samples.push(new Uint8ClampedArray(await frame(i)));
-      const { palette, exact } = colours(samples, photo, counts);
-      const near = new Int16Array(65536).fill(-1);
+      const samples = [], first = !started, shared = first || closing; // the first shot's colours are the file's own; every later frame carries its shot's
+      if (!closing) for (const i of new Set([0, count >> 1, count - 1])) samples.push(new Uint8ClampedArray(await frame(i)));
+      const own = closing ? opening : colours(samples, photo, counts), { palette, exact, near } = own;
+      if (first) opening = own;
       const nearest = (r, g, b) => {
         const key = ((r >> 3) << 11) | ((g >> 2) << 5) | (b >> 3);
         if (near[key] >= 0) return near[key];
@@ -60,10 +62,10 @@ export function createGif(width, height, delay) {
       while (table.length < 256) table.push([0, 0, 0]);
       const clamp = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
       for (let i = 0; i < count; i++) {
-        const d = await frame(i), index = new Uint8Array(width * height);
+        const d = await frame(i), index = new Uint8Array(width * height), same = closing && i === count - 1 ? 0 : SAME;
         for (let p = 0, o = 0; p < index.length; p++, o += 4) {
           const moved = Math.abs(d[o] - shown[o]) + Math.abs(d[o + 1] - shown[o + 1]) + Math.abs(d[o + 2] - shown[o + 2]);
-          if (started && moved <= (photo[p] ? SAME : 0)) { index[p] = CLEAR; continue; }
+          if (started && moved <= (photo[p] ? same : 0)) { index[p] = CLEAR; continue; }
           shown[o] = d[o]; shown[o + 1] = d[o + 1]; shown[o + 2] = d[o + 2];
           const art = photo[p] ? undefined : exact.get(rgb(d, o));
           if (art !== undefined) { index[p] = art; continue; }
@@ -71,7 +73,7 @@ export function createGif(width, height, delay) {
           index[p] = nearest(clamp(d[o] + t) | 0, clamp(d[o + 1] + t) | 0, clamp(d[o + 2] + t) | 0);
         }
         // dispose 1: leave the picture up, so the next frame only draws what changed. repeat 0: forever
-        encoder.writeFrame(index, width, height, { palette: first && i > 0 ? null : table, delay, repeat: 0, transparent: started, transparentIndex: CLEAR, dispose: 1 });
+        encoder.writeFrame(index, width, height, { palette: shared && started ? null : table, delay, repeat: 0, transparent: started, transparentIndex: CLEAR, dispose: 1 });
         started = true;
       }
     },
