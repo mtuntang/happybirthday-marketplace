@@ -101,8 +101,9 @@ window.HB = window.HB || {};
   for (const [id, m] of Object.entries(MOODS)) for (const [name, hex] of Object.entries(m.colors)) PALETTE[key(id, name)] = hex;
 
   /* ------------------------------------------------------------ THE ROCKET --
-     40 x 15, facing right like every flyer. `main` paints the nose and fins. */
-  function buildRocket(main) {
+     40 x 15, facing right like every flyer. `main` paints the nose and fins; `badge` goes on the hull instead of the windows. */
+  const ENVELOPE = ["KKKKKKKKKKKKK", "KpWWWWWWWWWpK", "KWpWWEWEWWpWK", "KWWpWEEEWpWWK", "KWWWWWEWWWWWK", "KWWWWWWWWWWgK", "KKKKKKKKKKKKK"];
+  function buildRocket(main, badge) {
     const W = 40, H = 15, g = Array.from({ length: H }, () => Array(W).fill(".")), put = (x, y, ch) => { if (g[y] && x >= 0 && x < W) g[y][x] = ch; };
     for (let x = 6; x < W; x++) {
       const half = x < 27 ? 4 : Math.round(4 * Math.sqrt(Math.max(0, 1 - ((x - 27) / 12) ** 2)));
@@ -116,16 +117,17 @@ window.HB = window.HB || {};
       put(7 + i - Math.min(3, 0), 7 + s * (4 + d), edge || i === 8 ? "K" : main);
     }
     for (let y = 5; y <= 9; y++) { put(3, y, "K"); put(4, y, y === 5 || y === 9 ? "K" : "D"); put(5, y, y === 5 || y === 9 ? "K" : "D"); } // the nozzle
-    for (const cx of [16, 23]) for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) if (Math.abs(x) + Math.abs(y) < 4) put(cx + x, 7 + y, Math.max(Math.abs(x), Math.abs(y)) === 2 ? "K" : x < 0 && y < 0 ? "W" : "S");
+    if (badge) badge.forEach((row, y) => [...row].forEach((ch, x) => put(13 + x, 4 + y, ch)));
+    else for (const cx of [16, 23]) for (let y = -2; y <= 2; y++) for (let x = -2; x <= 2; x++) if (Math.abs(x) + Math.abs(y) < 4) put(cx + x, 7 + y, Math.max(Math.abs(x), Math.abs(y)) === 2 ? "K" : x < 0 && y < 0 ? "W" : "S");
     return g.map((r) => r.join(""));
   }
-  const rocket = (main, trail, words) => ({
-    sprite: buildRocket(main), w: 40, h: 15,
+  const rocket = (main, trail, words, { badge, banner } = {}) => ({
+    sprite: buildRocket(main, badge), w: 40, h: 15,
     tow: { y: 7, bannerY: 2, rope: "g" },
     nozzle: { y: 7 },
     trail,
     flame: ["W", "Y", "O", "O", "R"],
-    banner: { edge: "K", fill: "W", trim: "p", ink: "m" },
+    banner: banner || { edge: "K", fill: "W", trim: "p", ink: "m" },
     // a low rumble that fades, and one rising note (see sfx.flyer)
     sound: { noise: { from: 900, to: 220, q: 0.6, peak: 0.5 }, tone: { freq: 260, type: "triangle", vol: 0.04, slide: 520 } },
     words,
@@ -507,6 +509,10 @@ window.HB = window.HB || {};
         goal: { name: "LOVE LOOP", desc: "Make the rocket do a loop-de-loop" }, label: "A rocket flies by", button: "Rocket flyby",
         hint: "Tap the rocket for a loop-de-loop!", call: "J calls the rocket",
       }),
+      valentines: rocket("E", ["W", "p", "E", "g", "p"], {
+        goal: { name: "ROCKET MAIL", desc: "Tap the mail rocket to make it loop" }, label: "A mail rocket flies by", button: "Mail rocket flyby",
+        hint: "Tap the mail rocket for a loop!", call: "J calls the mail rocket",
+      }, { badge: ENVELOPE, banner: { edge: "K", fill: "E", trim: "p", ink: "W" } }),
     },
 
     games: {

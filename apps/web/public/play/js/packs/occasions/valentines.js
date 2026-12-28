@@ -358,6 +358,22 @@ window.HB = window.HB || {};
     ],
   };
 
+  const AIRMAIL = {
+    sprite: WINGED_LETTER, w: 38, h: 16,
+    tow: { y: 8, bannerY: 3, rope: "D" },
+    nozzle: { y: 9 },
+    trail: ["p", "W", "E", "p", "W"],
+    flame: ["W", "p", "p", "E", "m"],
+    banner: { edge: "K", fill: "E", trim: "p", ink: "W" },
+    sound: { noise: { from: 1800, to: 700, q: 0.8, peak: 0.16 }, tone: { freq: 520, type: "triangle", vol: 0.04, slide: 180 } },
+    words: {
+      goal: { name: "AIRMAIL", desc: "Tap the flying love letter to make it loop" }, label: "A love letter with wings flies by", button: "Airmail flyby",
+      hint: "Tap the flying letter for a loop!", call: "J calls the airmail",
+    },
+  };
+  // a scenery where a winged letter makes no sense brings a flyer of its own (scenery.flyers)
+  const flyer = () => HB.packs.sceneries[HB.spec.scenery]?.flyers?.valentines || AIRMAIL;
+
   const CUPID = {
     goal: () => ({ name: "CUPID'S BOW", desc: `Shoot ${SHOTS} hearts out of the sky` }), create: cupidsBow,
     prop: "a golden bow with a heart arrow", hints: ["Tap the bow to shoot a heart"],
@@ -399,15 +415,7 @@ window.HB = window.HB || {};
     ],
     lockGift: { box: ["E", "p", "m"], dots: "W", ribbon: ["Y", "W", "O"] },
 
-    flyer: {
-      sprite: WINGED_LETTER, w: 38, h: 16,
-      tow: { y: 8, bannerY: 3, rope: "D" },
-      nozzle: { y: 9 },
-      trail: ["p", "W", "E", "p", "W"],
-      flame: ["W", "p", "p", "E", "m"],
-      banner: { edge: "K", fill: "E", trim: "p", ink: "W" },
-      sound: { noise: { from: 1800, to: 700, q: 0.8, peak: 0.16 }, tone: { freq: 520, type: "triangle", vol: 0.04, slide: 180 } },
-    },
+    get flyer() { return flyer(); },
 
     song: SONG,
 
@@ -431,13 +439,13 @@ window.HB = window.HB || {};
         gifts: { name: "UNWRAPPED", desc: "Open every present" },
         fw: { name: "SKY PAINTER", desc: `Launch ${n.fw} sky sparkles` },
         fetch: { name: "FETCH!", desc: `Throw the ${ballName} for the ${c.noun} ${n.fetch} times` },
-        topgun: { name: "AIRMAIL", desc: "Tap the flying love letter to make it loop" },
+        topgun: flyer().words.goal,
       }),
       startTitle: pick(["Be my", "Valentine!"], ["Happy", "Valentine's Day!"]),
       stageLabel: (c, s) =>
         `Pixel-art Valentine's party: ${c.look} wearing bouncy heart antennae, a big red heart-shaped chocolate box that says I love you, with four candles, a red mailbox, ${cupid().prop}, presents and ${s.label}. ` +
-        `A love letter with wings flies by towing a banner. Click things to interact; arrow keys walk the ${c.noun}, space jumps.`,
-      flyerButton: "Airmail flyby",
+        `${flyer().words.label} towing a banner. Click things to interact; arrow keys walk the ${c.noun}, space jumps.`,
+      get flyerButton() { return flyer().words.button; },
       goalsIntro: "Finish <b>all</b> the party goals to unlock a special Valentine's reward!",
       title: (name) => pick(name ? `Be my Valentine, ${name}!` : "Be my Valentine!", name ? `Happy Valentine's Day, ${name}!` : "Happy Valentine's Day!"),
       subtitle: () => "a little pixel party, made with love",
@@ -456,8 +464,8 @@ window.HB = window.HB || {};
         c.trickHint(ground),
         "Open the presents!",
         "Blow out the candles and make a wish!",
-        "Tap the flying letter for a loop!",
-        ...(coarse ? ["Tap high in the sky for sparkles"] : [`Arrow keys walk the ${c.noun}, space jumps, J calls the airmail`]),
+        flyer().words.hint,
+        ...(coarse ? ["Tap high in the sky for sparkles"] : [`Arrow keys walk the ${c.noun}, space jumps, ${flyer().words.call}`]),
         ...(sceneryHint ? [sceneryHint] : []),
         "Finish every party goal for a special reward",
       ],

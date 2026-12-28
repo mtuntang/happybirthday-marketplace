@@ -55,7 +55,8 @@ test("the Moon swaps the games that belong on Earth, and only there", async ({ p
   expect(orbit.label).not.toContain("lantern");
   expect(lanterns.goals).toContain("LOVE LANTERNS");
   const ray = await words("valentines-moon-cat"), bow = await words("valentines-meadow-cat");
-  expect(ray.goals).toContain("HEART RAY");
+  expect(ray.goals).toEqual(expect.arrayContaining(["HEART RAY", "ROCKET MAIL"]));
+  expect(ray.label).toContain("mail rocket");
   expect(ray.label).not.toContain("bow with");
-  expect(bow.goals).toContain("CUPID'S BOW");
+  expect(bow.goals).toEqual(expect.arrayContaining(["CUPID'S BOW", "AIRMAIL"]));
 });
