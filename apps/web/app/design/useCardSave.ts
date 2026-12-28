@@ -26,34 +26,35 @@ export function useCardSave({ initialId, baseline, readOnly, spec, onCreated }: 
   const [savedBody, setSavedBody] = useState(baseline); // the same, for the effects that follow it
   const latest = useRef(body); // what the form has
   latest.current = body;
-  const queue = useRef<Promise<void>>(Promise.resolve()); // one request at a time, so saves land in order
+  const markSaved = useCallback((body: string) => {
+    saved.current = body;
+    setSavedBody(body);
+  }, []);
+
+  /** Make the server's copy of the card equal `body`, and give whether it is. One request at a time, so saves land in order. */
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const persist = useCallback((id: string, spec: CardSpec, body: string): Promise<boolean> => {
+    const done = queue.current.then(async () => {
+      const outcome: SaveOutcome = saved.current === body ? { kind: "saved" } : await updateCard(id, spec);
+      if (outcome.kind === "saved") markSaved(body);
+      // When the form has moved on, the save of the newer edit reports instead.
+      if (latest.current === body) setStatus((s) => (s.kind === "closed" ? s : statusOf(outcome)));
+      return outcome.kind === "saved";
+    });
+    queue.current = done;
+    return done;
+  }, [markSaved]);
 
   useEffect(() => {
     if (!cardId || status.kind === "closed") return;
     // The form got an error before the last edit was sent, so that edit is not on its way any more.
     if (!spec || !body) return setStatus((s) => (s.kind === "saving" ? { kind: "failed", message: "Not saved yet. Fix the marked fields first." } : s));
     if (body !== saved.current) setStatus({ kind: "saving" });
-    const timer = setTimeout(() => {
-      queue.current = queue.current.then(async () => {
-        // The server has this text already: a `flush` saved it, or the buyer undid the edit. Checked here and not
-        // before the pause, because an earlier save can still be on its way and land the undone text.
-        if (saved.current === body) {
-          if (latest.current === body) setStatus((s) => (s.kind === "idle" || s.kind === "closed" ? s : { kind: "saved" }));
-          return;
-        }
-        const outcome = await updateCard(cardId, spec);
-        if (outcome.kind === "saved") {
-          saved.current = body;
-          setSavedBody(body);
-        }
-        // A newer edit is waiting, so its own save will report. Say nothing about this one.
-        if (latest.current !== body) return;
-        setStatus(statusOf(outcome));
-      });
-    }, AUTOSAVE_MS);
+    // Even an undone edit goes through the pause and the queue: an earlier save can still be on its way and land the undone text.
+    const timer = setTimeout(() => void persist(cardId, spec, body), AUTOSAVE_MS);
     return () => clearTimeout(timer);
     // `spec` is the value behind `body`, so `body` alone decides when to run.
-  }, [cardId, body]);
+  }, [cardId, body, persist]);
 
   /** Create the card from the current spec and move the URL to it. Gives its id, or null after showing why it could not. */
   const createNow = useCallback(async (): Promise<string | null> => {
@@ -64,14 +65,13 @@ export function useCardSave({ initialId, baseline, readOnly, spec, onCreated }: 
       setStatus(statusOf(outcome));
       return null;
     }
-    saved.current = body;
-    setSavedBody(body);
+    markSaved(body);
     setCardId(outcome.id);
     setStatus({ kind: "saved" });
     history.replaceState(null, "", `/design?card=${encodeURIComponent(outcome.id)}`);
     onCreated();
     return outcome.id;
-  }, [spec, body, onCreated]);
+  }, [spec, body, onCreated, markSaved]);
 
   // "Save" and then "Continue to checkout" before the first answer is back must share one card, not make two.
   const creating = useRef<Promise<string | null> | null>(null);
@@ -87,20 +87,8 @@ export function useCardSave({ initialId, baseline, readOnly, spec, onCreated }: 
   const flush = useCallback(async (): Promise<string | null> => {
     if (!spec || !body) return null;
     const id = cardId ?? (await create());
-    if (!id) return null;
-    let ok = true;
-    queue.current = queue.current.then(async () => {
-      if (saved.current === body) return;
-      const outcome = await updateCard(id, spec);
-      if (outcome.kind === "saved") {
-        saved.current = body;
-        setSavedBody(body); // the asset cleanup follows the saved card
-      } else ok = false;
-      setStatus(statusOf(outcome));
-    });
-    await queue.current;
-    return ok ? id : null;
-  }, [spec, body, cardId, create]);
+    return id && (await persist(id, spec, body)) ? id : null;
+  }, [spec, body, cardId, create, persist]);
 
   return { cardId, status, saveNew, flush, savedBody, closed: status.kind === "closed" };
 }

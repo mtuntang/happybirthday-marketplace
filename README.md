@@ -36,9 +36,6 @@ anniversary card with a bunny on a sunset beach (password SUNSET). Try one:
 
     bun run serve apps/web/public     # then open /play/?spec=fixtures/shim.json
 
-The welcome song is optional. With no song, the Replay song button is hidden
-and the welcome-song step is skipped.
-
 [docs/architecture.md](docs/architecture.md) explains the design and lists the
 build stages.
 

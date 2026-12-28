@@ -44,6 +44,24 @@ for (const pet of ["pup", "cat", "bunny"])
     expect(await around()).not.toContain(SUIT);
   });
 
+test("the cat shakes snow off its paws in the snow, and not on the Moon", async ({ page }) => {
+  const said = async (id: string) => {
+    await openCombo(page, combo(id));
+    await startParty(page);
+    const lines: string[] = [];
+    for (let n = 0; n < 4; n++) {
+      const [x, y] = await debug(page, (_d, game) => game.next("pet") as [number, number]);
+      await clickWorld(page, x, y);
+      await advance(page, 100);
+      lines.push(await debug(page, (d) => d.hero.bubble));
+      await advance(page, 3000);
+    }
+    return lines;
+  };
+  expect(await said("birthday-snowy-night-cat")).toContain("BLEH");
+  expect(await said("birthday-moon-cat")).not.toContain("BLEH");
+});
+
 test("the Moon swaps the games that belong on Earth, and only there", async ({ page }) => {
   const words = async (id: string) => {
     await openCombo(page, combo(id));

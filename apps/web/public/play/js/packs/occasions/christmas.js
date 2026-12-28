@@ -353,7 +353,8 @@ window.HB = window.HB || {};
     ...WINTER, name: "moon pal", hat: TIN_HAT, ornament: PLANET, decorations: "planets", colors: ["g", "W", "D"], swaps: { W: "g", C: "D", g: "P" },
     replies: ["HI!", "BEEP BOOP!", "HEE HEE", "SO LIGHT!"],
   };
-  const festival = (ground) => ({ sand: TROPICAL, moondust: LUNAR })[ground] || WINTER;
+  const FESTIVALS = { grass: WINTER, snow: WINTER, rooftop: WINTER, sand: TROPICAL, moondust: LUNAR };
+  const festival = (ground) => HB.forGround(FESTIVALS, ground, "christmas.js FESTIVALS");
   const buildHint = (ground) => `Tap the ${ground === "grass" ? "snow patch" : ground} by the presents three times`;
   const treeHint = (ground) => {
     const { decorations, star } = festival(ground);

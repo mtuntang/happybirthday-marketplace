@@ -172,6 +172,7 @@ window.HB = window.HB || {};
   const LOLLY = [".KKK.", "KaWaK", "KaaaK", ".KKK.", "..O..", "..O.."];
   const PINATA_STYLES = {
     grass: { colors: ["p", "S", "G", "Y", "m", "L"] },
+    rooftop: { colors: ["p", "S", "G", "Y", "m", "L"] },
     sand: { swaps: { p: "O", m: "R", Y: "Y" }, colors: ["O", "R", "Y", "S"] },
     snow: { swaps: { p: "C", m: "B", Y: "S" }, colors: ["W", "C", "S", "D"] },
     moondust: { colors: ["p", "S", "G", "Y", "m", "L"], carrier: "saucer" }, // nothing to tie a rope to up here: this scenery sprite holds it
@@ -192,7 +193,7 @@ window.HB = window.HB || {};
     goal: (c, n) => ({ name: "PINATA BASH", desc: "Tap the sky three times, then whack the pinata open" }),
     create(env) {
       const { state, REDUCED, GROUND, FEET, hero, burst, floatText, say, unlock, sfx, hearts, particles, rand, pick, inBox, draw, dot } = env;
-      const style = PINATA_STYLES[env.ground.material.id] || PINATA_STYLES.grass;
+      const style = HB.forGround(PINATA_STYLES, env.ground.material.id, "birthday.js PINATA_STYLES");
       const IDLE = 0, DROPPING = 1, HANGING = 2, DONE = 3;
       let phase = IDLE, taps = 0, lastTap = -99, hits = 0;
       let cx = 100;                                  // where it hangs
