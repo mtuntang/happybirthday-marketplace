@@ -2,7 +2,7 @@
 // each way the engine gets its spec. Pixels are covered by parity.spec.ts.
 import { expect, test, type Page } from "@playwright/test";
 import fixtures from "../../apps/web/public/play/fixtures/site.json" with { type: "json" };
-import { engineReady, openCard } from "./card";
+import { debug, engineReady, openCard } from "./card";
 import { advance, openDeterministic } from "./determinism";
 import { enterPassword, unlock } from "./unlock";
 
@@ -82,6 +82,17 @@ test("opensOn: null behaves as if the date has passed", async ({ page }) => {
   await expect(page.locator("#lock-count")).toHaveText("★ BIRTHDAY STAR ONLY ★");
 });
 
+test("the party ignores the keyboard while the card is locked", async ({ page }) => {
+  await openCard(page, SITE);
+  const party = () => debug(page, (d) => ({ hero: d.hero.state, sparkles: d.state.fireworks, jet: Boolean(d.jet) }));
+  const before = await party();
+  for (const key of ["f", "Space", "j"]) await page.locator("#lock-canvas").press(key);
+  expect(await party()).toEqual({ ...before, hero: "idle", sparkles: 0 });
+  await unlock(page);
+  await page.keyboard.press("f");
+  expect((await party()).sparkles).toBe(1);
+});
+
 test("exact match: the right password opens, a near miss does not", async ({ page }) => {
   await openCard(page, SITE);
   await enterPassword(page, "COCONUTS");
@@ -115,6 +126,21 @@ test("the engine loads the three selected packs and their matching moment", asyn
   page.on("request", (r) => { const m = r.url().match(/\/js\/(packs\/[^?]+)/); if (m) packs.push(m[1]); });
   await openCard(page, DEMO);
   expect(packs.sort()).toEqual(["packs/characters/pup.js", "packs/moments/birthday-meadow-pup.js", "packs/occasions/birthday.js", "packs/sceneries/meadow.js"]);
+});
+
+test("one failed frame does not stop the party", async ({ page }) => {
+  await openCard(page, DEMO);
+  await page.locator("#btn-start").click();
+  await advance(page, 500);
+  const time = () => debug(page, (d) => d.state.t as number);
+  await page.evaluate(() => {
+    const canvas = CanvasRenderingContext2D.prototype, real = canvas.drawImage;
+    canvas.drawImage = () => { canvas.drawImage = real; throw new Error("one bad frame"); };
+  });
+  await expect(advance(page, 200)).rejects.toThrow("one bad frame"); // the fake clock reports what a frame throws
+  const then = await time();
+  await advance(page, 1000);
+  expect(await time()).toBeGreaterThan(then + 0.9);
 });
 
 test.describe("spec sources", () => {
