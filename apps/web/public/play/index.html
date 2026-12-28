@@ -127,7 +127,10 @@
       <button class="btn btn-pink" type="button" data-close autofocus>Close</button>
     </div>
     <!-- a new tab, so the card they earned stays open behind it; ui.js fills the link and hides it in a preview -->
-    <a id="make-one" class="make-one" target="_blank" rel="noopener" hidden>Make one for someone ♥</a>
+    <div id="make-row" class="make-row" hidden>
+      <a id="make-back" class="make-one" target="_blank" rel="noopener" hidden></a><span id="make-or" hidden>or</span>
+      <a id="make-one" class="make-one" target="_blank" rel="noopener">Make one for someone ♥</a>
+    </div>
   </dialog>
 
   <!-- boot.js resolves the CardSpec, then loads the engine scripts in order. -->
