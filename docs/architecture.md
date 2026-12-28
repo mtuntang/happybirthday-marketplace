@@ -218,7 +218,7 @@ characters; they fade over `printFadeS`; `"wash"` prints go in half a second whe
 do on landing (`"land"` stops dead, which is today's; `bounce`, `sink` into the ground 2 px, `roll` and slow down),
 `smoke` shapes what blown-out candles give off (`fluff`, `flake`, `drift`, or the engine's grey `smoke`),
 and `sound` puts one low-pass filter and a level between the master gain and the speakers (set once, when the audio
-context is made; the welcome song is an `<audio>` element and is not filtered). A scenery with no material gets
+context is made). A scenery with no material gets
 `HB.DEFAULT_MATERIAL`, which is today's behaviour. `env.ground` is
 `{ material, dig(x), drop({ sprite, x, y, vx, vy, life?, swaps?, kind? }), print(x, facing), clearPrints(a, b) }`.
 `dig(x)` kicks up a spray in the material's colours, plays a thump, calls `material.dig(env, x)` and returns its
@@ -237,6 +237,10 @@ gives hearts and a `pet` event with `who: "partner"`, nothing else, and does not
 **Intent.** `occasion.intent = { tone: "loud" | "cozy" | "hushed", pace }` (default `{ loud, 1 }`), read as
 `env.intent`. `pace` (above 0, at most 3) scales only ambient spawning: the number of balloons, how soon they come
 back, how often the automatic sparkles fire. Tone is for packs to read; the engine does nothing else with it.
+
+**A new ground.** A scenery's `ground` and its `material.id` are the same word (`grass`, `rooftop`). The characters and
+occasions keep their own art and words for each ground in tables. They read them with `HB.forGround(table, ground, where)`,
+which throws and names the table when it has no row for the ground.
 
 **Moments.** `js/packs/moments/<occasion>-<scenery>-<character>.js` may register
 `HB.packs.moments["<occ>/<scen>/<char>"] = { id, hint?, create(env) }`. `boot.js` loads it after the three packs and

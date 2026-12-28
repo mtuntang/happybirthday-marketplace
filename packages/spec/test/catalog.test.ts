@@ -48,6 +48,30 @@ describe("catalog", () => {
       }
   });
 
+  test("every combination has its surprise file, and no file is left over", () => {
+    const expected = packIds("occasion").flatMap((o) => packIds("scenery").flatMap((s) => packIds("character").map((c) => `${o}-${s}-${c}.js`)));
+    expect(readdirSync(join(PACKS, "moments")).sort()).toEqual(expected.sort());
+  });
+
+  test("every scenery dresses for every occasion, and its ground has one name", () => {
+    for (const id of packIds("scenery")) {
+      const scenery = loadEngine(["sprites.js", `packs/sceneries/${id}.js`], {}).packs.sceneries[id];
+      expect(Object.keys(scenery.moods), id).toEqual(expect.arrayContaining([...packIds("occasion")]));
+      expect(scenery.material.id, id).toBe(scenery.ground);
+    }
+  });
+
+  test("a pack without a row for a ground says so, and has one for every ground there is", () => {
+    const files = [...packIds("character").map((id) => `packs/characters/${id}.js`), ...packIds("scenery").map((id) => `packs/sceneries/${id}.js`), "packs/occasions/christmas.js"];
+    const { characters, sceneries, occasions } = loadEngine(["sprites.js", ...files], {}).packs;
+    const christmas = occasions.christmas.games.snowman;
+    for (const c of Object.values<any>(characters)) {
+      for (const s of Object.values<any>(sceneries)) expect(c.trickHint(s.ground), `${c.id} on ${s.ground}`).toBeString();
+      expect(() => c.trickHint("ice"), c.id).toThrow(/no row for the ground "ice"/);
+    }
+    expect(() => christmas.goal(characters.pup, 3, "ice")).toThrow(/no row for the ground "ice"/);
+  });
+
   test("boot.js maps spec fields to the same folders", () => {
     const boot = readFileSync(join(PLAY, "js/boot.js"), "utf8");
     const body = boot.match(/const PACK_DIRS = \{([^}]*)\}/)![1];
