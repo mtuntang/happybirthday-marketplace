@@ -18,7 +18,8 @@
   --outline-3: -3px 0 0 var(--ink), 3px 0 0 var(--ink), 0 -3px 0 var(--ink), 0 3px 0 var(--ink), 6px 6px 0 var(--rose);
 }
 
-body { font: var(--t-body) / 1.5 var(--font-body); overflow-x: hidden; -webkit-font-smoothing: auto; }
+/* `html body`, because the engine's style.css loads later and sets its own font on `body`. */
+html body { font: var(--t-body) / 1.5 var(--font-body); overflow-x: hidden; -webkit-font-smoothing: auto; }
 ::selection { background: var(--butter); color: var(--ink); }
 .btn { font-family: var(--font-display); font-size: 11px; }
 .btn-big { font-size: clamp(12px, 1.5vw, 16px); padding: 16px 20px; }
