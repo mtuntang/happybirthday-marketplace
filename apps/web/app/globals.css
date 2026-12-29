@@ -402,7 +402,8 @@ html:has(.preview[data-full]) { overflow: hidden; }
   .map > .btn { display: block; width: fit-content; }
   .map-title { scroll-margin-top: calc(min(46dvh, 400px) + 124px); }
   .map :is(input, textarea, button, .pack) { scroll-margin-top: calc(min(46dvh, 400px) + 144px); }
-  .world:has(.make-theirs :focus) .level-window .device-slot { height: min(29dvh, 235px); }
+  /* The pinned demo keeps one size. Shrinking it while a field has focus moved the page when a touch took the focus away
+     (between the finger going down and the click), so the tap on "Continue with this card" landed on something else. */
 }
 @media (min-width: 561px) and (max-width: 999px) {
   .level-window[data-device="desktop"] .device-slot { height: min(48dvh, 480px); }
