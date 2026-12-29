@@ -214,7 +214,8 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .card-main { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
 .card-name { font: 16px/1.4 var(--font-display); overflow-wrap: anywhere; min-width: 0; }
 .card-state { flex: none; padding: 2px 10px; background: var(--butter); font-size: var(--t-small); }
-.card-row:not([data-state="draft"]) .card-state { background: var(--pistachio); }
+.card-state[data-status="Sent"] { background: var(--pistachio); }
+.card-state[data-status="Opened"] { background: var(--salmon); color: var(--cream); }
 .card-about { margin: -8px 0 0; color: var(--ink-soft); font-size: var(--t-small); }
 .card-actions { display: flex; flex-wrap: wrap; gap: 12px 14px; align-items: center; min-width: 0; }
 .card-actions .btn, .card-more .btn { text-decoration: none; }

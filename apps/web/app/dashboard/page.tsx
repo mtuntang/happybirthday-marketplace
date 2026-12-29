@@ -5,7 +5,7 @@ import { redirect } from "next/navigation";
 import { SendCard } from "../../components/SendCard";
 import { LocalTime } from "../../components/LocalTime";
 import { db } from "../../lib/db";
-import { isLive, newestFirst, occasionName, orderSummary, receiptHref, stateLabel } from "../../lib/dashboard";
+import { cardStatus, isLive, newestFirst, occasionName, orderSummary, receiptHref } from "../../lib/dashboard";
 import { currentUser } from "../../lib/session";
 
 export const metadata: Metadata = { title: "My Cards" };
@@ -32,7 +32,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <li key={card.id} className="card-row" data-state={card.editState.kind} data-just-paid={paid === card.id && isLive(card.editState) ? "" : undefined}>
               <div className="card-main">
                 <strong className="card-name">{card.spec ? card.spec.recipient.name || "(no name)" : "This card can't be shown right now"}</strong>
-                <span className="card-state">{stateLabel(card.editState)}</span>
+                <span className="card-state" data-status={cardStatus(card.editState, card.openedAt)}>{cardStatus(card.editState, card.openedAt)}</span>
               </div>
               <p className="card-about">
                 {card.spec && <>{occasionName(card.spec.occasion)}. </>}

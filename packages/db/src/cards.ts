@@ -76,6 +76,15 @@ export async function getLiveCard(db: Db, slug: string): Promise<CardSpec | null
   return card ? parseCardSpec(card.spec) : null;
 }
 
+/** Remember that the card behind `slug` was started, by `viewerId` or by someone signed out. True only the first time, and never for its owner. */
+export async function markOpened(db: Db, slug: string, viewerId: string | null, now: Date = new Date()): Promise<boolean> {
+  const { count } = await db.card.updateMany({
+    where: { slug, openedAt: null, orders: { some: { status: "paid" } }, ...(viewerId && { ownerId: { not: viewerId } }) },
+    data: { openedAt: now },
+  });
+  return count === 1;
+}
+
 export type CardListing = {
   id: string;
   slug: string;
@@ -83,6 +92,7 @@ export type CardListing = {
   specVersion: number;
   createdAt: Date;
   updatedAt: Date;
+  openedAt: Date | null;
   orders: Prisma.OrderGetPayload<object>[];
   editState: EditState;
 };

@@ -1,7 +1,7 @@
 import { CATALOG, type EditState, type OrderStatus } from "@hbm/spec";
 
-/** The badge on a card. A card with a paid order is live, whether or not it can still be edited. */
-export const stateLabel = (state: EditState): string => (state.kind === "draft" ? "Draft" : "Live");
+/** The badge on a card. Paid is `Sent`, because its link works from then on. `Opened`: someone other than the owner started it. */
+export const cardStatus = (state: EditState, openedAt: Date | null): "Draft" | "Sent" | "Opened" => (state.kind === "draft" ? "Draft" : openedAt ? "Opened" : "Sent");
 
 export const isLive = (state: EditState): boolean => state.kind !== "draft";
 
