@@ -52,7 +52,7 @@ describe("injectSpec", () => {
     const evil = "</script><img src=x onerror=alert(1)><!-- $& $` $'";
     const spec = parseCardSpec({ ...demo(), reward: { kind: "letter", paragraphs: [evil], sign: "-" } });
     const page = injectSpec(engineHtml, spec, ORIGIN);
-    expect(page.split("<script").length).toBe(engineHtml.split("<script").length + 1); // exactly the one we added
+    expect(page.split("<script").length).toBe(engineHtml.split("<script").length + 2); // exactly the two we added: the card and the counter
     expect(page).not.toContain("<img src=x");
     expect(page).not.toContain("<!-- $&");
     expect((embeddedSpec(page) as { reward: { paragraphs: string[] } }).reward.paragraphs[0]).toBe(evil);

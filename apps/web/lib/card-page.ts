@@ -16,6 +16,21 @@ export function jsonForScript(value: unknown): string {
   return JSON.stringify(value).replace(/[<>&\u2028\u2029]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, "0")}`);
 }
 
+/**
+ * Counts, once for each browser and card, that the card was opened, was finished, and led to a "Make a card" tap. A link preview runs
+ * no script, so it is not counted. The mark that says "counted" stays in the visitor's browser. Our server gets the event's name only.
+ */
+const TALLY = `<script>(() => {
+    const tally = (event) => {
+      const key = "hbm:tally:" + event + ":" + location.pathname;
+      try { if (localStorage.getItem(key)) return; localStorage.setItem(key, "1"); } catch { /* storage is blocked: count it */ }
+      fetch("/api/tally", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ event }) }).catch(() => {});
+    };
+    tally("opened");
+    addEventListener("hb:reward", () => tally("finished"));
+    addEventListener("click", (e) => { if (e.target instanceof Element && e.target.closest(".make-one")) tally("make_tapped"); });
+  })();</script>`;
+
 const HEAD = "<head>";
 const BOOT = '<script src="js/boot.js"></script>';
 
@@ -43,7 +58,7 @@ export function injectSpec(html: string, spec: CardSpec, origin: string): string
   if (!html.includes(HEAD) || !html.includes(BOOT)) throw new Error("public/play/index.html changed: injectSpec needs <head> and the boot.js script tag");
   return html
     .replace(HEAD, () => `${HEAD}\n  <base href="${ENGINE_BASE}" />\n${shareTags(spec, origin)}`)
-    .replace(BOOT, () => `${preloadTags(packScripts(spec))}\n  <script>window.CARD_SPEC = ${jsonForScript(spec)};</script>\n  ${BOOT}`);
+    .replace(BOOT, () => `${preloadTags(packScripts(spec))}\n  <script>window.CARD_SPEC = ${jsonForScript(spec)};</script>\n  ${TALLY}\n  ${BOOT}`);
 }
 
 /** The page for a slug that is not a live card. It does not say whether the card exists, is unpaid or was refunded. */

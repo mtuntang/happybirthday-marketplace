@@ -5,7 +5,7 @@ import { db } from "../../../lib/db";
 import { limited } from "../../../lib/limits";
 import { checkNewSpecAssets } from "../../../lib/uploads";
 
-/** Create a draft owned by the signed-in user. The body is a CardSpec. */
+/** Create a draft owned by the signed-in user. The body is a CardSpec. `?via=card`: they came from the end of a card they were sent. */
 export async function POST(request: Request) {
   const mutation = await readMutation(request);
   if (!mutation.ok) return mutation.response;
@@ -13,6 +13,6 @@ export async function POST(request: Request) {
   if (refused) return failureResponse(refused);
   const tooMany = await limited(db, "card", mutation.userId);
   if (tooMany) return failureResponse(tooMany);
-  const card = await createDraft(db, mutation.userId, mutation.spec);
+  const card = await createDraft(db, mutation.userId, mutation.spec, new URL(request.url).searchParams.get("via") === "card");
   return Response.json(card, { status: 201 });
 }

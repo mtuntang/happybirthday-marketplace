@@ -13,6 +13,7 @@ import { Field } from "./fields";
 import { DRAFT_KEY, KINDS, MAX_PARAGRAPHS, applyPicks, applyText, defaultDraft, defaultLetter, draftReducer, emptyCollage, loadDraft, picksFromQuery, serializeDraft, textFromQuery, validate, type CollageReward, type Draft, type LetterReward, type PreviewMode } from "./draft";
 import { useAssetCleanup } from "./useAssetCleanup";
 import { requestCheckout } from "./checkout";
+import { rememberVia } from "./saving";
 import { useCardSave, type SaveStatus } from "./useCardSave";
 
 function forgetLocalDraft() {
@@ -48,6 +49,7 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
   useEffect(() => {
     if (card) return setLoaded(true);
     const query = new URLSearchParams(location.search);
+    rememberVia(query);
     // Keep accepting older links that included the greeting in the query.
     const words = location.hash && location.search ? new URLSearchParams(location.hash.slice(1)) : query;
     dispatch({ type: "replace", draft: applyText(applyPicks(loadDraft(read()), picksFromQuery(query)), textFromQuery(words)) });

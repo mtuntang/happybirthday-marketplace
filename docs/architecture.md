@@ -428,6 +428,12 @@ U+2029, which keeps the spec from ending its own `<script>`. Responses are `priv
 The page also carries the tags a chat app reads to show a picture for the link. Everyone in the chat sees them, so they hold
 the occasion's picture (`public/share`, drawn by `bun run share-pictures`) and fixed words, and never a name, a message or a photo.
 
+## Counting word of mouth
+
+The card's page sends `POST /api/tally {event}` once for each browser when it is opened, when the reward opens, and when the "Make a card" link is
+tapped. `Tally` keeps one number for each day and event: no card, no visitor, no address. That link also carries `via=card`. The builder
+remembers it until the new card is saved, and `Card.viaCard` marks it, so a sale can be traced to word of mouth. `bun run outreach` prints the counts.
+
 ## Payment
 
 	POST /api/checkout   owner only; priceFor(country) on the server, country from a request header

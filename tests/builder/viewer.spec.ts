@@ -157,3 +157,43 @@ test("screenshots: sign-in, a filled dashboard, a read-only card, the phone buil
   await expect(page.frameLocator("iframe[title='Live card preview']").locator("#greeting")).toContainText(/theodore/i);
   await page.screenshot({ path: `${SHOTS}/design-phone-account.png` });
 });
+
+test("a card's page counts one open, one finish and one tap, sends nothing about the card, and the new card is marked as coming from it", async ({ page, browser, baseURL }) => {
+  await signUpViaApi(page.request, baseURL);
+  const card = await createCard(page.request, baseURL, specFor("Zed"));
+  seed("pay", card.id);
+
+  const visitor = await freshContext(browser, baseURL);
+  await signUpViaApi(visitor.request, baseURL);
+  const counted: string[] = [];
+  visitor.on("response", (r) => {
+    if (new URL(r.url()).pathname === "/api/tally") counted.push(`${r.request().postData()} ${r.status()}`);
+  });
+  const view = await visitor.newPage();
+  const open = async () => {
+    await view.goto(`/c/${card.slug}`);
+    await view.waitForFunction(() => Boolean((window as any).HB?.game));
+  };
+  await open();
+  await expect.poll(() => counted).toEqual(['{"event":"opened"} 204']);
+  await open(); // again, in the same browser
+  await view.evaluate(() => (window as any).HB.ui.unlockReward());
+  await expect.poll(() => counted).toEqual(['{"event":"opened"} 204', '{"event":"finished"} 204']);
+
+  const second = visitor.waitForEvent("page");
+  await view.getByRole("link", { name: "Make a card for someone" }).click();
+  const builder = await second;
+  await expect.poll(() => counted.at(-1)).toBe('{"event":"make_tapped"} 204');
+  expect(counted).toHaveLength(3);
+
+  const created = builder.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname === "/api/cards");
+  await builder.getByRole("button", { name: "Save to my account" }).click();
+  expect(new URL((await created).url()).search).toBe("?via=card");
+
+  // anything that is not one of the three events is refused, and so is another site
+  const send = (data: unknown, origin = new URL(baseURL!).origin) => visitor.request.post("/api/tally", { headers: { origin }, data });
+  expect((await send({ event: "Zed" })).status()).toBe(422);
+  expect((await send(null)).status()).toBe(422);
+  expect((await send({ event: "opened" }, "https://evil.example")).status()).toBe(403);
+  await visitor.close();
+});
