@@ -175,7 +175,7 @@ test("a card's page counts one open, one finish and one tap, sends nothing about
   await expect.poll(() => counted).toEqual(['{"event":"opened"} 204', '{"event":"finished"} 204']);
 
   const second = visitor.waitForEvent("page");
-  await view.getByRole("link", { name: "Make one for Alex" }).click();
+  await view.getByRole("link", { name: "Make a card for someone" }).click();
   const builder = await second;
   await expect.poll(() => counted.at(-1)).toBe('{"event":"make_tapped"} 204');
   expect(counted).toHaveLength(3);

@@ -115,7 +115,7 @@ model Card {
   uploadedKb  Int      @default(0)
   /// Asset keys whose object was deleted or is about to be. `saveSpec` refuses them, so a save that checked the bucket a moment earlier cannot bring one back.
   discardedKeys String[] @default([])
-  /// Its maker came from the "Make one" link at the end of a card they were sent.
+  /// Its maker came from the "Make a card" link at the end of a card they were sent.
   viaCard     Boolean  @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt

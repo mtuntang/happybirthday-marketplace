@@ -16,7 +16,7 @@ export function jsonForScript(value: unknown): string {
 }
 
 /**
- * Counts, once for each browser and card, that the card was opened, was finished, and led to a "Make one" tap. A link preview runs
+ * Counts, once for each browser and card, that the card was opened, was finished, and led to a "Make a card" tap. A link preview runs
  * no script, so it is not counted. The mark that says "counted" stays in the visitor's browser. Our server gets the event's name only.
  */
 const TALLY = `<script>(() => {

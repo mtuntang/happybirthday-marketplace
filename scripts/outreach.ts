@@ -11,6 +11,6 @@ console.log(`Last ${days} days
   cards bought                        ${n.bought}
   cards opened (once per browser)     ${n.opened}   the buyer's own look counts too
   cards played to the reward          ${n.finished}
-  "Make one" taps                     ${n.make_tapped}
+  "Make a card" taps                  ${n.make_tapped}
   cards saved after such a tap        ${n.madeFromCard}
   cards bought after such a tap       ${n.boughtFromCard}`);

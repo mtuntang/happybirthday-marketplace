@@ -308,15 +308,7 @@ window.HB = window.HB || {};
 
   // The recipient's way to send a card of their own, starting from the same occasion. In a preview it would load the site inside its own frame.
   $("make-one").href = `/design?occasion=${encodeURIComponent(HB.pack.occasion.id)}&via=card`;
-  $("make-row").hidden = !!HB.preview;
-  // Whoever sent this card is the first person they may want to thank. The name goes after the #, so it never reaches the server.
-  if (params.from) {
-    $("make-back").href = `${$("make-one").getAttribute("href")}#name=${encodeURIComponent(params.from)}`;
-    $("make-back").textContent = `Make one for ${params.from}`;
-    $("make-back").hidden = $("make-or").hidden = false;
-    $("make-one").textContent = "someone else";
-    $("make-one").setAttribute("aria-label", "Make one for someone else");
-  }
+  $("make-one").hidden = !!HB.preview;
 
   // The print is drawn while its dialog is open: the dialog may wait its turn in the queue, so watch `open` itself.
   let print = null;

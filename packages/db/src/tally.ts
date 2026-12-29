@@ -1,6 +1,6 @@
 import type { Db } from "./client";
 
-/** What a card's page counts. `opened`: the page ran. `finished`: the reward opened. `make_tapped`: a "Make one" link was used. */
+/** What a card's page counts. `opened`: the page ran. `finished`: the reward opened. `make_tapped`: the "Make a card" link was used. */
 export const TALLY_EVENTS = ["opened", "finished", "make_tapped"] as const;
 export type TallyEvent = (typeof TALLY_EVENTS)[number];
 
@@ -14,7 +14,7 @@ export async function addTally(db: Db, event: TallyEvent, now: Date = new Date()
 
 export type Outreach = Record<TallyEvent, number> & { bought: number; madeFromCard: number; boughtFromCard: number };
 
-/** Word of mouth since `since`: cards sold and opened, and what came of the "Make one" links. A refunded card is not sold. */
+/** Word of mouth since `since`: cards sold and opened, and what came of the "Make a card" link. A refunded card is not sold. */
 export async function outreachSince(db: Db, since: Date): Promise<Outreach> {
   const paid = { status: "paid" as const, paidAt: { gte: since } };
   const [tallies, bought, madeFromCard, boughtFromCard] = await Promise.all([
