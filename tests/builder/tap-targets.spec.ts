@@ -90,7 +90,7 @@ test("the site header, signed out and signed in: the logo, its links and Sign ou
   await signUpViaApi(page.request, baseURL);
   await page.goto("/dashboard");
   boxes = await measure(page, ".site-header");
-  for (const label of ["My cards", "Sign out"]) expect(boxes.some((b) => b.what.includes(label)), `${label} was measured`).toBe(true);
+  for (const label of ["My Cards", "Sign out"]) expect(boxes.some((b) => b.what.includes(label)), `${label} was measured`).toBe(true);
   expect(tooSmall(boxes)).toEqual([]);
 });
 

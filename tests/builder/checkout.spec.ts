@@ -310,7 +310,7 @@ for (const first of ["the success page", "the webhook"] as const) {
 
     expect((await fakeRefundsFor(page.request, paymentIntentId)).executed).toHaveLength(1);
     expect((await page.request.get(`/c/${card.slug}`)).status()).toBe(404);
-    await page.locator(".lede").getByRole("link", { name: "My cards" }).click();
+    await page.locator(".lede").getByRole("link", { name: "My Cards" }).click();
     await expect(page.locator(".order")).toContainText("refunded");
   });
 }
