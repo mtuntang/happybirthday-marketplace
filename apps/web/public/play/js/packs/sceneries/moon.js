@@ -270,7 +270,7 @@ window.HB = window.HB || {};
     // a tilted ring; `back` is the half behind the Earth
     const spot = (a) => ({ x: earth.x + Math.cos(a) * (earth.r + 13), y: earth.y + Math.sin(a) * 10 - Math.cos(a) * 7, back: Math.sin(a) < 0 });
     const hidden = (p) => p.back && Math.hypot(p.x - earth.x, p.y - earth.y) < earth.r + 1;
-    const angle = (i) => (i / ORBITERS) * Math.PI * 2 + (REDUCED ? 0.4 : (state.t / ROUND) * Math.PI * 2);
+    const angle = (i) => (i / ORBITERS) * Math.PI * 2 + (REDUCED ? 0.4 : (env.film ? env.beat(1 / ROUND, 1) : state.t / ROUND) * Math.PI * 2);
 
     return {
       click(x, y) {
@@ -386,7 +386,7 @@ window.HB = window.HB || {};
         if (zap < 0) return;
         const g = rock(hits), x0 = gx() + 8, y0 = gy(), x1 = g.x + 5, y1 = g.y + 9, n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0)), reach = Math.min(1, zap / 0.15);
         for (let i = 0; i < n * reach; i++) {
-          const x = x0 + ((x1 - x0) * i) / n, y = y0 + ((y1 - y0) * i) / n, wave = REDUCED ? 0 : Math.round(Math.sin(i * 0.5 - state.t * 30) * 2);
+          const x = x0 + ((x1 - x0) * i) / n, y = y0 + ((y1 - y0) * i) / n, wave = REDUCED ? 0 : Math.round(Math.sin(i * 0.5 - env.beat(30, env.TAU)) * 2);
           for (const q of [-1, 0, 1]) dot(ctx, x + q, y, q ? "p" : "W");
           if (i % 2) dot(ctx, x + wave * 2, y, "m");
         }
@@ -628,11 +628,11 @@ window.HB = window.HB || {};
       /** How far an alien is out of its crater, 0 to 1: up for a while, down for a while, and up at once when greeted. */
       function peek(a, t) {
         if (REDUCED || a.hi > 0) return 1;
-        const at = (t + a.off + 1) % 9;
+        const at = (env.beat(1, 9, t) + a.off + 1) % 9;
         return Math.max(0, Math.min(1, Math.min(at, 6.6 - at) * 5));
       }
-      const roverX = () => { if (REDUCED) return rover.a + 8; const span = rover.b - rover.a, u = (state.t * 5) % (span * 2); return Math.round(rover.a + (u < span ? u : span * 2 - u)); };
-      const roverBack = () => !REDUCED && (state.t * 5) % ((rover.b - rover.a) * 2) >= rover.b - rover.a;
+      const roverX = () => { if (REDUCED) return rover.a + 8; const span = rover.b - rover.a, u = env.beat(5, span * 2) % (span * 2); return Math.round(rover.a + (u < span ? u : span * 2 - u)); };
+      const roverBack = () => !REDUCED && env.beat(5, (rover.b - rover.a) * 2) % ((rover.b - rover.a) * 2) >= rover.b - rover.a;
       const landerLift = () => (lander.hop < 0 ? 0 : Math.round(Math.sin(Math.min(1, lander.hop / 1.8) * Math.PI) * 13));
 
       function update(dt) {
@@ -670,14 +670,15 @@ window.HB = window.HB || {};
           if (s.big) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) dot(ctx, s.x + i, s.y + j, s.color);
         }
         if (!REDUCED) {
-          const n = Math.floor(t / 11), u = (t - n * 11) / 0.9, r = seeded(300 + n);
-          if (u < 1) meteor(ctx, LW * (0.45 + r() * 0.6), -SKY + r() * (SKY + 12), u, M.shower[0]);
-          if (showerT >= 0) for (let k = 0; k < 26; k++) {
+          // in a film one star falls a loop of 8 s or more (live: every 11 s), whole inside it, and the satellite, which takes 38 s to cross, is left out
+          const f = env.film, n = Math.floor(t / 11), u = f ? (f.phase * f.span - f.span * 0.3) / 0.9 : (t - n * 11) / 0.9, r = seeded(300 + n);
+          if (u >= 0 && u < 1 && (!f || f.span >= 8)) meteor(ctx, LW * (0.45 + r() * 0.6), -SKY + r() * (SKY + 12), u, M.shower[0]);
+          if (showerT >= 0 && !f) for (let k = 0; k < 26; k++) {
             const q = seeded(900 + k), v = (t - showerT - q() * 5.4) / 1.1;
             if (v >= 0 && v < 1) meteor(ctx, LW * (0.15 + q() * 1.05), -SKY + q() * (SKY + 26) - 6, v, M.shower[k % M.shower.length]);
           }
           const sx = Math.round(((t * 9) % (LW + 90)) - 14);
-          if (sx < LW) draw(ctx, SATELLITE, sx, Math.round(3 - SKY * 0.92));
+          if (sx < LW && !f) draw(ctx, SATELLITE, sx, Math.round(3 - SKY * 0.92));
         }
         drawEarth(ctx);
 
