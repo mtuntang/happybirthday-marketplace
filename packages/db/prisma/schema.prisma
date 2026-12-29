@@ -94,6 +94,15 @@ model Throttle {
   count       Int
 }
 
+/// How often something happened on one day (UTC). It names no card and no visitor, on purpose: see `addTally`.
+model Tally {
+  day   DateTime @db.Date
+  event String
+  count Int
+
+  @@id([day, event])
+}
+
 /// There is no status column. A card is live when it has a paid Order.
 model Card {
   id          String   @id @default(uuid())
@@ -106,6 +115,8 @@ model Card {
   uploadedKb  Int      @default(0)
   /// Asset keys whose object was deleted or is about to be. `saveSpec` refuses them, so a save that checked the bucket a moment earlier cannot bring one back.
   discardedKeys String[] @default([])
+  /// Its maker came from the "Make a card" link at the end of a card they were sent.
+  viaCard     Boolean  @default(false)
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   orders      Order[]
