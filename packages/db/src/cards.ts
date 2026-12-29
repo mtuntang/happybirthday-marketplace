@@ -6,10 +6,10 @@ import { generateSlug } from "./slug";
 const asJson = (spec: CardSpec) => spec as unknown as Prisma.InputJsonValue;
 
 /** Parse the spec first, so an invalid spec never reaches the database. */
-export async function createDraft(db: Db, ownerId: string, spec: unknown): Promise<{ id: string; slug: string }> {
+export async function createDraft(db: Db, ownerId: string, spec: unknown, viaCard = false): Promise<{ id: string; slug: string }> {
   const parsed = parseCardSpec(spec);
   const card = await db.card.create({
-    data: { slug: generateSlug(), ownerId, spec: asJson(parsed), specVersion: parsed.v },
+    data: { slug: generateSlug(), ownerId, spec: asJson(parsed), specVersion: parsed.v, viaCard },
     select: { id: true, slug: true },
   });
   return card;

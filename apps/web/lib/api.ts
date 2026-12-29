@@ -87,6 +87,8 @@ export function allowedOrigins(request: Request, publicUrl: string | undefined):
 export const JSON_BODY_LIMIT = 64 * 1024;
 /** `POST /api/cards/:id/assets` takes `{contentType, bytes}`, so anything near this size is not one. */
 export const UPLOAD_BODY_LIMIT = 1024;
+/** `POST /api/tally` takes `{event}`. */
+export const TALLY_BODY_LIMIT = 256;
 /** Sign-up and sign-in send an email, a password and a name. Better Auth itself stores a name of any length. */
 export const AUTH_BODY_LIMIT = 4 * 1024;
 /** Stripe events are bigger than our own bodies, and they are signed, so the cap only bounds memory. */
