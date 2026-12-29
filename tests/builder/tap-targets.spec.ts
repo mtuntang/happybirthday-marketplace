@@ -94,16 +94,18 @@ test("the site header, signed out and signed in: the logo, its links and Sign ou
   expect(tooSmall(boxes)).toEqual([]);
 });
 
-test("the dashboard: New card, Edit and Copy link are 44 px", async ({ page, baseURL }) => {
+test("the dashboard: New card, Edit and the buttons that send a card are 44 px", async ({ page, baseURL }) => {
+  await page.addInitScript(() => { navigator.share = async () => {}; });
   await signUpViaApi(page.request, baseURL);
   await createCard(page.request, baseURL, specFor("Draft")); // a draft shows New card and Edit
   const live = await createCard(page.request, baseURL, specFor("Live"));
-  seed("pay", live.id, 0); // a live card adds Copy link
+  seed("pay", live.id, 0); // a live card adds the buttons that send it
 
   await page.goto("/dashboard");
   await expect(page.locator(".card-row")).toHaveCount(2);
+  await expect(page.getByRole("link", { name: "Email it" })).toBeVisible();
   const boxes = await measure(page, "main");
-  for (const label of ["New card", "Edit", "Copy link"]) expect(boxes.some((b) => b.what.includes(label)), `${label} was measured`).toBe(true);
+  for (const label of ["New card", "Edit", "Copy link", "Share", "Email it"]) expect(boxes.some((b) => b.what.includes(label)), `${label} was measured`).toBe(true);
   expect(tooSmall(boxes)).toEqual([]);
   await shoot(page, "dashboard-phone");
 });

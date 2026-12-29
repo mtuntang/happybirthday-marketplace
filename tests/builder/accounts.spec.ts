@@ -349,6 +349,38 @@ test("while the window is open the builder keeps saving, and the dashboard shows
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${new URL(baseURL!).origin}/c/${card.slug}`);
 });
 
+test("a live card can be sent with the device's share menu or the buyer's own email app, and a draft cannot", async ({ page, baseURL }) => {
+  await page.addInitScript(() => {
+    navigator.share = async (data) => void ((window as any).shared = data);
+  });
+  await signUpViaApi(page.request, baseURL);
+  const card = await createCard(page.request, baseURL, specFor("Zed"));
+  const row = page.locator(".card-row");
+  await page.goto("/dashboard");
+  await expect(row).toBeVisible();
+  await expect(row.getByRole("link", { name: "Email it" })).toHaveCount(0);
+
+  seed("pay", card.id, 0);
+  await page.goto("/dashboard");
+  const link = `${new URL(baseURL!).origin}/c/${card.slug}`;
+  await row.getByRole("button", { name: "Share" }).click();
+  expect(await page.evaluate(() => (window as any).shared)).toEqual({ text: "I made you a card you can play.", url: link });
+
+  const mail = new URL((await row.getByRole("link", { name: "Email it" }).getAttribute("href"))!);
+  expect([mail.protocol, mail.pathname, mail.searchParams.get("subject")]).toEqual(["mailto:", "", "I made you a card"]);
+  expect(mail.searchParams.get("body")).toContain(link);
+});
+
+test("a browser with no share menu shows no Share button", async ({ page, baseURL }) => {
+  await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "share", { value: undefined }));
+  await signUpViaApi(page.request, baseURL);
+  const card = await createCard(page.request, baseURL, specFor("Zed"));
+  seed("pay", card.id, 0);
+  await page.goto("/dashboard");
+  await expect(page.getByRole("link", { name: "Email it" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Share" })).toHaveCount(0);
+});
+
 test.describe("a buyer in Vancouver", () => {
   test.use({ timezoneId: "America/Vancouver" });
 

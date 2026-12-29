@@ -2,7 +2,7 @@ import { listCards } from "@hbm/db";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CopyLink } from "../../components/CopyLink";
+import { SendCard } from "../../components/SendCard";
 import { LocalTime } from "../../components/LocalTime";
 import { db } from "../../lib/db";
 import { isLive, newestFirst, occasionName, orderSummary, receiptHref, stateLabel } from "../../lib/dashboard";
@@ -75,7 +75,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                     <a href={`/c/${card.slug}`} className="card-link">
                       /c/{card.slug}
                     </a>
-                    <CopyLink path={`/c/${card.slug}`} />
+                    <SendCard path={`/c/${card.slug}`} />
                   </>
                 )}
               </div>

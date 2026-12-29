@@ -222,7 +222,7 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
   .site-logo, .site-nav a, .site-nav .btn { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
 }
 
-/* Phones: New card, Edit and Copy link are 44 x 44 CSS px like the builder's buttons (tests/builder/tap-targets.spec.ts). */
+/* Phones: New card, Edit and the buttons that send a card are 44 x 44 CSS px like the builder's buttons (tests/builder/tap-targets.spec.ts). */
 @media (max-width: 560px) {
   .dash-actions .btn, .card-actions .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
 }
