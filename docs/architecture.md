@@ -435,7 +435,7 @@ tapped. `Tally` keeps one number for each day and event: no card, no visitor, no
 remembers it until the new card is saved, and `Card.viaCard` marks it, so a sale can be traced to word of mouth. `bun run outreach` prints the counts.
 
 When the party starts, the page also sends `POST /api/opened {slug}`. The first one that does not come from the signed-in owner sets
-`Card.openedAt`, and "My cards" then says Opened in place of Sent. Only the time is kept, not who it was.
+`Card.openedAt`, and "My Cards" then says Opened in place of Sent. Only the time is kept, not who it was.
 
 ## Payment
 

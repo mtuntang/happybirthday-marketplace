@@ -198,7 +198,7 @@ test("a card's page counts one open, one finish and one tap, sends nothing about
   await visitor.close();
 });
 
-test("My cards says Sent until someone other than the buyer starts the card, then Opened", async ({ page, browser, baseURL }) => {
+test("My Cards says Sent until someone other than the buyer starts the card, then Opened", async ({ page, browser, baseURL }) => {
   await signUpViaApi(page.request, baseURL);
   const card = await createCard(page.request, baseURL, specFor("Zed"));
   seed("pay", card.id);
