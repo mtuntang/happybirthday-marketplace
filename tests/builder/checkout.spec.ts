@@ -100,9 +100,10 @@ test("a buyer in Canada: design, pay 8 CAD at Stripe, and the webhook makes the 
 
   await page.goto("/dashboard");
   const row = page.locator(".card-row");
-  await expect(row).toContainText("editable until");
+  await expect(row).toContainText("Edit until");
   const order = row.locator(".order");
   await expect(order).toHaveCount(1);
+  await row.getByText("Payment", { exact: true }).click();
   await expect(order).toContainText("$8 CAD");
   await expect(order).toContainText("paid");
   await expect(order.getByRole("link", { name: "Receipt" })).toHaveAttribute("href", /^https:\/\/pay\.stripe\.test\/receipts\/ch_/);
@@ -139,8 +140,8 @@ test("the success page settles the order itself when it arrives before the webho
   await expect(page).toHaveURL(new RegExp(`/dashboard\\?paid=${card.id}$`));
   const notice = page.locator(".paid-notice");
   await expect(notice).toContainText("Payment received");
-  await expect(notice).toContainText("You can edit it until");
-  await expect(notice).toContainText(`/c/${card.slug}`);
+  await expect(notice).toContainText("ready to send");
+  await expect(page.getByRole("button", { name: "Copy link" })).toBeVisible();
   await expect(page.locator(".card-row[data-just-paid]")).toHaveCount(1);
   const before = await getCard(page.request, baseURL, card.id);
   expect(before.editState.kind).toBe("open");
@@ -309,7 +310,7 @@ for (const first of ["the success page", "the webhook"] as const) {
 
     expect((await fakeRefundsFor(page.request, paymentIntentId)).executed).toHaveLength(1);
     expect((await page.request.get(`/c/${card.slug}`)).status()).toBe(404);
-    await page.locator(".lede").getByRole("link", { name: "My cards" }).click();
+    await page.locator(".lede").getByRole("link", { name: "My Cards" }).click();
     await expect(page.locator(".order")).toContainText("refunded");
   });
 }
