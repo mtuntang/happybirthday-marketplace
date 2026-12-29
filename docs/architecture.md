@@ -568,9 +568,8 @@ The rules live in `apps/web/lib/uploads.ts`, which takes the database and the bu
 - **CORS.** The browser PUTs to the bucket's origin, so the bucket must allow the site's origin to `PUT`
   with a `Content-Type` header. "Save print" also fetches the photos back to draw them, so allow `GET` too.
   MinIO allows every origin by default. On R2, `bun run storage:cors --set` adds the rule for the site and checks it.
-- **The reward ends with a way to make one**: "Make one for Alex", when the card says who it is from, "or someone else". Both open
-  `/design?occasion=<this card's>` in a new tab. The first adds `#name=Alex`, which the browser does not send to the server.
-  Nothing else about the card goes along, and a preview hides both.
+- **The reward ends with "Make a card for someone"**, a link to `/design?occasion=<this card's>` in a new tab. It carries
+  nothing else about the card, and a preview hides it.
 - **The reward is a photobooth print** (`play/js/print.js`). The live stage is copied behind the photos or the
   letter, so each mix of packs prints differently. A pack adds only corner stickers: `print: { stickers: [{ sprite, swaps? }] }`.
   More than four photos share the four frames and take turns, a set at a time.
