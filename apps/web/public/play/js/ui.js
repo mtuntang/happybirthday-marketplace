@@ -101,7 +101,7 @@ window.HB = window.HB || {};
   $("btn-start").addEventListener("click", () => begin());
   $("btn-reopen").addEventListener("click", () => begin(TITLE_FADE_MS, true));
   window.addEventListener("keydown", (e) => {
-    if (started || start.hidden || (e.target.closest && e.target.closest("input, textarea, #lock"))) return;
+    if (started || start.hidden || (e.target.closest && e.target.closest("input, textarea, #lock, #btn-reopen"))) return;
     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); begin(); }
   });
   // ?attract (the landing page's level window): skip the title screen and show the scene itself, silent until a

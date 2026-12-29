@@ -191,3 +191,19 @@ for (const [width, height] of [[375, 667], [390, 664], [1280, 800]] as const) {
     await visitor.close();
   });
 }
+
+for (const key of ["Enter", "Space"]) {
+  test(`${key} on the reward button opens the reward, not the game`, async ({ page, browser, baseURL }) => {
+    await signUpViaApi(page.request, baseURL);
+    const card = await createCard(page.request, baseURL, specFor("Sam"));
+    seed("pay", card.id, 0);
+    const visitor = await freshContext(browser, baseURL), view = await visitor.newPage();
+    await view.addInitScript((path) => localStorage.setItem(`hbm:tally:finished:${path}`, "1"), `/c/${card.slug}`);
+    await view.goto(`/c/${card.slug}`);
+    await view.waitForFunction(() => Boolean((window as any).HB?.game));
+    await view.locator("#btn-reopen").focus();
+    await view.keyboard.press(key);
+    await expect(view.locator("#collage[open]")).toBeVisible();
+    await visitor.close();
+  });
+}
