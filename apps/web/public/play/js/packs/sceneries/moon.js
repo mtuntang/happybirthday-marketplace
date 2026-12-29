@@ -319,8 +319,8 @@ window.HB = window.HB || {};
         const b = pad();
         draw(ctx, PAD, b.x, b.y);
         if (sats.length >= ORBITERS) return;
-        draw(ctx, HEART_SAT, b.x, b.y - 9 - (REDUCED ? 0 : Math.floor(state.t * 2) & 1));
-        if (REDUCED || Math.floor(state.t * 2) % 2) { dot(ctx, b.x + 1, b.y - 11, "Y"); dot(ctx, b.x + 14, b.y - 12, "W"); }
+        draw(ctx, HEART_SAT, b.x, b.y - 9 - (REDUCED ? 0 : Math.floor(env.beat(2, 2)) & 1));
+        if (REDUCED || Math.floor(env.beat(2, 2)) % 2) { dot(ctx, b.x + 1, b.y - 11, "Y"); dot(ctx, b.x + 14, b.y - 12, "W"); }
       },
       next() { return sats.length < ORBITERS ? [pad().x + 7, pad().y - 4] : null; },
     };
@@ -356,7 +356,7 @@ window.HB = window.HB || {};
     const { earth, aliens } = HB.packs.sceneries.moon.stage;
     const gx = () => Math.round(env.LW / 2) - 8, gy = () => FEET - RAY.length + 1;
     const PLACES = [[0.42, 30], [0.76, 22], [0.5, 56]], NOTES = [523, 659, 784, 1047, 1319], ZAP = 0.7;
-    const rock = (k) => { const [f, y] = PLACES[k]; return { x: Math.round(env.LW * f + (REDUCED ? 0 : Math.sin(state.t * 0.9 + k) * 5)), y: Math.round(y + (REDUCED ? 0 : Math.sin(state.t * 1.4 + k) * 2)) }; };
+    const rock = (k) => { const [f, y] = PLACES[k]; return { x: Math.round(env.LW * f + (REDUCED ? 0 : Math.sin(env.beat(0.9, env.TAU) + k) * 5)), y: Math.round(y + (REDUCED ? 0 : Math.sin(env.beat(1.4, env.TAU) + k) * 2)) }; };
     let hits = 0, zap = -1;
     return {
       click(x, y) {
@@ -380,7 +380,7 @@ window.HB = window.HB || {};
       drawBack(ctx) {
         for (let k = 0; k < ROCKS; k++) {
           const g = rock(k), hot = k === hits && zap >= 0, shake = hot && !REDUCED ? Math.round(Math.sin(zap * 70)) : 0;
-          if (k < hits) { draw(ctx, LOVED, g.x, g.y); if (REDUCED || Math.floor(state.t * 2 + k) % 3 === 0) { dot(ctx, g.x - 2, g.y + 1, "W"); dot(ctx, g.x + 12, g.y - 1, "p"); } }
+          if (k < hits) { draw(ctx, LOVED, g.x, g.y); if (REDUCED || Math.floor(env.beat(2, 3) + k) % 3 === 0) { dot(ctx, g.x - 2, g.y + 1, "W"); dot(ctx, g.x + 12, g.y - 1, "p"); } }
           else draw(ctx, ASTEROID, g.x + shake, g.y, hot && zap > ZAP * 0.35 ? { swaps: { g: "p", W: "W", D: "m" } } : undefined);
         }
         if (zap < 0) return;
@@ -393,7 +393,7 @@ window.HB = window.HB || {};
       },
       drawMid(ctx) {
         draw(ctx, RAY, gx(), gy());
-        if (zap < 0 && hits < ROCKS && (REDUCED || Math.floor(state.t * 1.6) & 1)) for (const [i, j] of [[0, -3], [-4, -2], [4, -2], [-5, 2], [5, 2]]) dot(ctx, gx() + 8 + i, gy() + j, "p");
+        if (zap < 0 && hits < ROCKS && (REDUCED || Math.floor(env.beat(1.6, 2)) & 1)) for (const [i, j] of [[0, -3], [-4, -2], [4, -2], [-5, 2], [5, 2]]) dot(ctx, gx() + 8 + i, gy() + j, "p");
       },
       next() { return zap >= 0 || hits >= ROCKS ? null : [gx() + 8, gy() + 11]; },
     };
@@ -438,7 +438,7 @@ window.HB = window.HB || {};
         ctx.drawImage(c, -c.width / 2, -c.height / 2);
         ctx.restore();
       },
-      glint(ctx, x, y) { if (!REDUCED && Math.floor(state.t * 1.5) % 3) return; for (const [i, j] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) dot(ctx, x + i, y + j, i || j ? "W" : "Y"); },
+      glint(ctx, x, y) { if (!REDUCED && Math.floor(env.beat(1.5, 3)) % 3) return; for (const [i, j] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) dot(ctx, x + i, y + j, i || j ? "W" : "Y"); },
       tune: (notes, { gap = 0.12, type = "triangle", vol = 0.08, dur = 0.2 } = {}) => sfx.play(notes.map((freq, i) => ({ freq, dur, type, vol, at: i * gap })).filter((n) => n.freq)),
       thud: (vol = 0.16) => sfx.play([{ noise: true, freq: 300, dur: 0.25, vol, q: 0.5 }, { freq: 110, dur: 0.22, type: "triangle", vol, slide: -50 }]),
       after: (s, fn) => timers.push({ s, fn }),
@@ -665,7 +665,7 @@ window.HB = window.HB || {};
         const { LW, SKY } = env;
         ctx.drawImage(still, 0, -SKY);
         for (const s of stars) {
-          if (!REDUCED && Math.floor(t * 0.7 + s.ph) % 6 === 0) continue;
+          if (!REDUCED && Math.floor(env.beat(0.7, 6, t) + s.ph) % 6 === 0) continue;
           dot(ctx, s.x, s.y, s.color);
           if (s.big) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) dot(ctx, s.x + i, s.y + j, s.color);
         }
@@ -697,7 +697,7 @@ window.HB = window.HB || {};
         // the flag: its cloth ripples away from the pole
         for (let y = -20; y <= 0; y++) dot(ctx, flag.x, flag.y + y, y === -20 ? "Y" : "W");
         const icon = FLAG_ICONS[M.icon];
-        const ripple = (x) => (REDUCED ? 0 : Math.round(Math.sin(t * 3 - x * 0.4) * Math.min(1, x / 6)));
+        const ripple = (x) => (REDUCED ? 0 : Math.round(Math.sin(env.beat(3, env.TAU, t) - x * 0.4) * Math.min(1, x / 6)));
         for (let x = 0; x < 15; x++) for (let y = 0; y < 11; y++) dot(ctx, flag.x + 1 + x, flag.y - 19 + y + ripple(x), y === 10 ? "K" : M.flag);
         icon.forEach((row, y) => [...row].forEach((ch, x) => { if (ch === "#") dot(ctx, flag.x + 4 + x, flag.y - 17 + y + ripple(7), M.iconColor || "W"); }));
 

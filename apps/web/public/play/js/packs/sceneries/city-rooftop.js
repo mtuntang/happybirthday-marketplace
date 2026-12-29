@@ -308,7 +308,7 @@ window.HB = window.HB || {};
         const clock = REDUCED ? 0 : t;
         for (let i = 0; i < 6; i++) {
           const w = winAt(i), hop = busy[i] > 0, f = Math.floor(clock * (hop ? 7 : 1.6) + i * 0.6) % 2;
-          const dark = i === 5, glow = dark ? (Math.floor(clock * 3) % 3 ? C("tv") : C("track2")) : i % 2 ? C("room2") : C("room");
+          const dark = i === 5, glow = dark ? (Math.floor(env.beat(3, 3, clock)) % 3 ? C("tv") : C("track2")) : i % 2 ? C("room2") : C("room");
           for (let y = 0; y < WIN_H; y++) for (let x = 0; x < WIN_W; x++) dot(ctx, w.x + x, w.y + y, glow);
           const y = w.y + 1;
           if (i === 0) draw(ctx, CAT[Math.floor(clock * (hop ? 6 : 1.2)) % 2], w.x + 1, y);
@@ -319,11 +319,11 @@ window.HB = window.HB || {};
             const u = REDUCED ? 0.3 : (t * (hop ? 1.6 : 0.8)) % 1, py = y + 5 - Math.sin(u * Math.PI) * (hop ? 16 : 5);
             for (let k = 0; k < 4; k++) { dot(ctx, w.x + 6 + k, py, "Y"); dot(ctx, w.x + 6 + k, py + 1, "O"); }
           }
-          if (i === 4) draw(ctx, OWL[hop ? f : Math.floor(clock * 0.5) % 5 === 4 ? 1 : 0], w.x, y);
+          if (i === 4) draw(ctx, OWL[hop ? f : Math.floor(env.beat(0.5, 5, clock)) % 5 === 4 ? 1 : 0], w.x, y);
           if (i === 5) draw(ctx, MICE, w.x, y + (hop ? f : 0), { swaps: { s: Math.floor(clock * (hop ? 9 : 2)) % 2 ? "C" : "S" } });
           if (met.has(i)) { const hx = w.x + WIN_W - 1, hy = w.y - 2; for (const [a, b] of [[0, 0], [2, 0], [0, 1], [1, 1], [2, 1], [1, 2]]) dot(ctx, hx + a, hy + b, "R"); }
         }
-        for (const n of notes) { const x = n.x + n.t * 4 + Math.sin(n.t * 5) * 2, y = n.y - n.t * 11; dot(ctx, x, y, "W"); dot(ctx, x + 1, y - 1, "W"); dot(ctx, x + 1, y - 2, "W"); dot(ctx, x + 1, y - 3, "W"); dot(ctx, x + 2, y - 3, "W"); dot(ctx, x + 1, y, "W"); }
+        for (const n of notes) { const x = n.x + n.t * 4 + Math.sin(env.beat(5, env.TAU, n.t)) * 2, y = n.y - n.t * 11; dot(ctx, x, y, "W"); dot(ctx, x + 1, y - 1, "W"); dot(ctx, x + 1, y - 2, "W"); dot(ctx, x + 1, y - 3, "W"); dot(ctx, x + 2, y - 3, "W"); dot(ctx, x + 1, y, "W"); }
       }
 
       function drawTankFace(ctx, t) {
@@ -335,17 +335,17 @@ window.HB = window.HB || {};
         for (const bx of [4, 5, 15, 16]) dot(ctx, x + bx, y + 4, "p");
         if (awake) { for (let i = 0; i < 3; i++) { dot(ctx, x + 9 + i, y + 4, "K"); dot(ctx, x + 9 + i, y + 5, i === 1 ? "R" : "K"); } }
         else { dot(ctx, x + 9, y + 4, "K"); dot(ctx, x + 10, y + 5, "K"); dot(ctx, x + 11, y + 4, "K"); }
-        if (!awake && !REDUCED) { const u = (t * 0.45) % 1; HB.font.text(ctx, "Z", Math.round(x + 20 + u * 4), Math.round(y - 6 - u * 9), { color: "W" }); }
+        if (!awake && !REDUCED) { const u = env.beat(0.45, 1, t) % 1; HB.font.text(ctx, "Z", Math.round(x + 20 + u * 4), Math.round(y - 6 - u * 9), { color: "W" }); }
       }
 
       function drawBack(ctx, t) {
         for (const s of stars) {
           if (s.x > tower.x - 2 && s.x < tower.x + TOWER_W + 2 && s.y > tower.y - 15) continue;
-          const on = REDUCED || Math.floor(t * 0.8 + s.ph) % 5 !== 0;
+          const on = REDUCED || Math.floor(env.beat(0.8, 5, t) + s.ph) % 5 !== 0;
           dot(ctx, s.x, s.y, on ? C("star") : C("starDim"));
           if (s.big && on) for (const [i, j] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) dot(ctx, s.x + i, s.y + j, C("starDim"));
         }
-        const wx = REDUCED ? Math.round(env.LW * 0.72) : whale.x, wy = whale.y + (REDUCED ? 0 : Math.round(Math.sin(t * 0.9) * 2));
+        const wx = REDUCED ? Math.round(env.LW * 0.72) : whale.x, wy = whale.y + (REDUCED ? 0 : Math.round(Math.sin(env.beat(0.9, env.TAU, t)) * 2));
         drawWindows(ctx, t);
         if (REDUCED || Math.floor(t) % 2) { dot(ctx, tower.x + (TOWER_W >> 1), tower.y - 14, "R"); dot(ctx, tower.x + (TOWER_W >> 1), tower.y - 13, "R"); }
         draw(ctx, WHALE, wx, wy, M.whale ? { swaps: M.whale } : undefined);
@@ -354,11 +354,11 @@ window.HB = window.HB || {};
         drawTrain(ctx);
         ctx.drawImage(near, 0, 0);
         if (coon.up > 0.08) { const show = Math.round(coon.up * RACCOON.length); draw(ctx, RACCOON.slice(0, show), coon.x, CAP_Y - show); }
-        if (coon.up > 0.6) draw(ctx, PIZZA, coon.x + 8, CAP_Y - 5 + (REDUCED ? 0 : Math.floor(t * 5) % 2));
+        if (coon.up > 0.6) draw(ctx, PIZZA, coon.x + 8, CAP_Y - 5 + (REDUCED ? 0 : Math.floor(env.beat(5, 2, t)) % 2));
         drawNeighbors(ctx, t);
         drawTankFace(ctx, t);
 
-        const w = M.sign.length * 4 + 3, sx = apt.x + ((APT_W - w) >> 1), sy = APT_TOP - 13, on = REDUCED || Math.floor(t * 5) % 23 !== 0;
+        const w = M.sign.length * 4 + 3, sx = apt.x + ((APT_W - w) >> 1), sy = APT_TOP - 13, on = REDUCED || Math.floor(env.beat(5, 23, t)) % 23 !== 0;
         for (const px of [sx + 3, sx + w - 4]) for (let y = sy + 9; y < APT_TOP - 1; y++) dot(ctx, px, y, "K");
         for (let y = 0; y < 9; y++) for (let x = 0; x < w; x++) dot(ctx, sx + x, sy + y, y === 0 || y === 8 || x === 0 || x === w - 1 ? (on ? M.signColor : C("off")) : "K");
         HB.font.text(ctx, M.sign, sx + 2, sy + 2, { color: on ? "W" : C("off") });
@@ -368,14 +368,14 @@ window.HB = window.HB || {};
           for (let x = wash.x0; x < wash.x1; x++) dot(ctx, x, lineY(x), "W");
           items.forEach((name, i) => {
             const g = GARMENTS[name], x = Math.round(wash.x0 + 5 + (i * (span - 8)) / items.length), y = lineY(x + 3) + 1;
-            g.forEach((row, r) => { const lean = REDUCED ? 0 : Math.round(Math.sin(t * 1.7 + i + r * 0.25) * (r / 4)); [...row].forEach((ch, c) => { if (ch !== ".") dot(ctx, x + c + lean, y + r, ch === "W" ? "W" : M.wash["abcd".indexOf(ch)]); }); });
+            g.forEach((row, r) => { const lean = REDUCED ? 0 : Math.round(Math.sin(env.beat(1.7, env.TAU, t) + i + r * 0.25) * (r / 4)); [...row].forEach((ch, c) => { if (ch !== ".") dot(ctx, x + c + lean, y + r, ch === "W" ? "W" : M.wash["abcd".indexOf(ch)]); }); });
           });
         }
         for (const p of pigeons) {
           if (p.fly >= 0) {
             const u = p.fly < 1.6 ? p.fly / 1.6 : p.fly > 4.4 ? (6 - p.fly) / 1.6 : 1;
-            if (u < 1) draw(ctx, PIGEON_FLY[Math.floor(t * 12) % 2], p.x + p.dir * u * 70, p.y - u * 100);
-          } else draw(ctx, PIGEON[REDUCED ? 0 : Math.floor(t * 1.7 + p.ph) % 4 === 0 ? 1 : 0], p.x, p.y);
+            if (u < 1) draw(ctx, PIGEON_FLY[Math.floor(env.beat(12, 2, t)) % 2], p.x + p.dir * u * 70, p.y - u * 100);
+          } else draw(ctx, PIGEON[REDUCED ? 0 : Math.floor(env.beat(1.7, 4, t) + p.ph) % 4 === 0 ? 1 : 0], p.x, p.y);
         }
       }
 

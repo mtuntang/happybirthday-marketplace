@@ -377,6 +377,11 @@ window.HB = window.HB || {};
   const AMBIENT = {
     butterfly: {
       pass: "front",
+      film(f, w, e, k) { // in a film it flutters round the spot it was at, on whole rounds
+        f.x = w.x + 7 * Math.sin(e.beat(0.8, e.TAU) + w.ph);
+        f.y = Math.min(96, Math.max(64, w.y + 5 * Math.sin(e.beat(1.7, e.TAU) + w.ph * 2)));
+        f.ph = ((Math.floor(e.beat(6, 2) + k) % 2) + 0.25) / 6;
+      },
       init: (a, i, { rand, LW }) => ({ x: rand(0, LW), y: rand(70, 94), ph: rand(0, 6), vx: rand(6, 12) * (i % 2 ? 1 : -1), c: a.colors[i % a.colors.length] }),
       update(f, dt, { LW, clamp }) {
         f.ph += dt;
@@ -391,7 +396,8 @@ window.HB = window.HB || {};
       },
     },
     snow: {
-      pass: "front",
+      pass: "front", falls: true,
+      film(p, proto, e, x, y) { p.c = proto.c; p.y = y; p.x = x; p.ph = proto.ph + e.beat(0.7, e.TAU) / 0.7; },
       init: (a, i, { rand, LW, GROUND }) => ({ x: rand(0, LW), y: rand(0, GROUND), ph: rand(0, 6), vy: rand(5, 9), c: a.colors[i % a.colors.length] }),
       update(f, dt, { GROUND }) {
         f.ph += dt;
@@ -403,7 +409,12 @@ window.HB = window.HB || {};
       },
     },
     petal: {
-      pass: "front",
+      pass: "front", falls: true,
+      film(p, proto, e, x, y) {
+        const a = proto.ph * 0.9;
+        p.c = proto.c; p.y = y; p.x = x + (6 / 0.9) * (Math.cos(a) - Math.cos(a + e.beat(0.9, e.TAU)));
+        p.ph = ((Math.floor(e.beat(2, 2) + Math.floor(proto.ph * 2)) % 2) + 0.25) / 2;
+      },
       init: (a, i, { rand, LW, GROUND }) => ({ x: rand(0, LW), y: rand(0, GROUND), ph: rand(0, 6), vy: rand(6, 10), c: a.colors[i % a.colors.length] }),
       update(f, dt, { GROUND, LW }) {
         f.ph += dt;
@@ -418,6 +429,11 @@ window.HB = window.HB || {};
     },
     firefly: {
       pass: "mid",
+      film(f, w, e) {
+        f.x = w.x + 3 * Math.sin(e.beat(0.5, e.TAU) + w.ph);
+        f.y = Math.min(98, Math.max(72, w.y + 2 * Math.sin(e.beat(0.7, e.TAU) + w.ph)));
+        f.ph = (w.ph * 1.6 + e.beat(1.6, e.TAU)) / 1.6;
+      },
       init: (a, i, { rand, LW }) => ({ x: rand(0, LW), y: rand(74, 97), ph: rand(0, 6), vx: rand(-3, 3), c: a.colors[i % a.colors.length] }),
       update(f, dt, { LW, clamp }) {
         f.ph += dt;
@@ -449,7 +465,7 @@ window.HB = window.HB || {};
       draw(items, ctx, t, e) {
         const flutter = e.state.partyT > 0 ? 10 : 2;
         for (const f of items) {
-          const sway = e.REDUCED ? 0 : Math.round(Math.sin(t * flutter + f.i * 0.9) * 0.6);
+          const sway = e.REDUCED ? 0 : Math.round(Math.sin(e.beat(flutter, e.TAU, t) + f.i * 0.9) * 0.6);
           e.draw(ctx, FLAG, f.x + sway, f.y + 1, { swaps: f.sw });
         }
       },
@@ -463,7 +479,7 @@ window.HB = window.HB || {};
       draw(items, ctx, t, e, d) {
         const speed = e.state.partyT > 0 ? 4 : 0.9;
         for (const l of items) {
-          const on = e.REDUCED || Math.floor(t * speed + l.i) % 3 !== 0; // 1 in 3 dims, stepped
+          const on = e.REDUCED || Math.floor(e.beat(speed, 3, t) + l.i) % 3 !== 0; // 1 in 3 dims, stepped
           e.dot(ctx, l.x, l.y + 1, d.cord);
           e.dot(ctx, l.x, l.y + 2, on ? l.c : d.cord);
           e.dot(ctx, l.x, l.y + 3, on ? l.c : d.cord);
@@ -480,7 +496,7 @@ window.HB = window.HB || {};
       draw(items, ctx, t, e, d) {
         const speed = e.state.partyT > 0 ? 3 : 0.8;
         for (const l of items) {
-          const c = e.REDUCED ? d.bulbs[0] : d.bulbs[Math.floor(t * speed + l.i * 0.7) % d.bulbs.length];
+          const c = e.REDUCED ? d.bulbs[0] : d.bulbs[Math.floor(e.beat(speed, d.bulbs.length, t) + l.i * 0.7) % d.bulbs.length];
           e.dot(ctx, l.x, l.y + 1, c);
         }
       },
@@ -517,6 +533,7 @@ window.HB = window.HB || {};
     /* One crossing per slot: it starts somewhere in the slot's slack and crosses the screen once.
        `warm` is how far across the very first crossing already is at the start. */
     function crossing(me, clock, { speed, margin, gap, warm, lane, h, salt }) {
+      if (env.film) return null; // a crossing takes far longer than a film: nothing crosses in one
       const dur = (env.LW + margin * 2) / speed, slot = dur + gap;
       const k = Math.floor(clock / slot);
       const start = k === 0 ? -warm * dur : k * slot + hash(k, salt) * gap;
@@ -545,7 +562,7 @@ window.HB = window.HB || {};
           const n = Math.min(pool.length, 2 + Math.round(env.LW / 90) + Math.round(env.SKY / 45));
           for (let i = 0; i < n; i++) {
             const c = pool[i], sp = c.streak ? FAR_STREAK : FAR_CLOUD, w = sp[0].length;
-            draw(ctx, sp, Math.round(mod(c.u * (env.LW + w * 2) + clock * c.sp, env.LW + w * 2)) - w, Math.round(2 - env.SKY + c.v * (44 + env.SKY)), { swaps });
+            draw(ctx, sp, Math.round(mod(c.u * (env.LW + w * 2) + env.beat(c.sp, env.LW + w * 2, clock), env.LW + w * 2)) - w, Math.round(2 - env.SKY + c.v * (44 + env.SKY)), { swaps });
           }
         };
       } },
@@ -557,10 +574,10 @@ window.HB = window.HB || {};
           for (let i = 0; i < n; i++) {
             const s = pool[i], x = 1 + Math.round(s.u * (env.LW - 2)), y = Math.round(2 - env.SKY + s.v * (env.SKY + cfg.depth));
             if (env.inBox(x, y, sun.x - 6, sun.y - 14, 32, 40)) continue; // keep clear of the sun
-            const age = REDUCED ? 9 : clock - s.ap; // the first stars come out one by one, then stay
+            const age = REDUCED || env.film ? 9 : clock - s.ap; // the first stars come out one by one, then stay
             if (age < 0) continue;
             dot(ctx, x, y, age < 1.2 ? cfg.dim : "W");
-            if (age > 2.4 && i % 2 === 0 && !REDUCED && (clock * 0.8 + s.ph) % 6 < 0.4) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) dot(ctx, x + dx, y + dy, "W");
+            if (age > 2.4 && i % 2 === 0 && !REDUCED && (env.beat(0.8, 6, clock) + s.ph) % 6 < 0.4) for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) dot(ctx, x + dx, y + dy, "W");
           }
         };
       } },
@@ -571,7 +588,7 @@ window.HB = window.HB || {};
           if (!f) return;
           const n = Math.min(off.length, cfg.n + Math.round(env.SKY / 70));
           for (let i = 0; i < n; i++) {
-            const bob = Math.round(Math.sin(clock * 1.3 + i) * 1);
+            const bob = Math.round(Math.sin(env.beat(1.3, env.TAU, clock) + i) * 1);
             draw(ctx, BIRD[Math.floor(clock * 2.4 + i * 0.7) % 2], Math.round(f.x + off[i][0] * -f.dir), f.y + off[i][1] + bob, { swaps: { K: cfg.color } });
           }
         };
@@ -580,7 +597,7 @@ window.HB = window.HB || {};
         const me = {}, swaps = { a: cfg.stripes[0], b: cfg.stripes[1], c: cfg.stripes[2] };
         return (ctx, clock) => {
           const f = crossing(me, clock, { speed: 4.5, margin: 14, gap: 40, warm: 0.3, lane: "top", h: AIR_BALLOON.length, salt: 23 });
-          if (f) draw(ctx, AIR_BALLOON, Math.round(f.x - 5), f.y + Math.round(Math.sin(clock * 0.5) * 1), { swaps });
+          if (f) draw(ctx, AIR_BALLOON, Math.round(f.x - 5), f.y + Math.round(Math.sin(env.beat(0.5, env.TAU, clock)) * 1), { swaps });
         };
       } },
       geese: { pass: "cross", make(cfg) {
@@ -591,7 +608,7 @@ window.HB = window.HB || {};
           const n = cfg.n + (env.SKY > 60 ? 2 : 0);
           for (let i = 0; i < n; i++) { // a V: the leader in front, the rest alternate left and right behind it
             const rank = Math.ceil(i / 2), side = i % 2 ? 1 : -1;
-            draw(ctx, GOOSE[Math.floor(clock * 1.8) % 2], Math.round(f.x - f.dir * rank * 11), f.y + 6 + side * rank * 3, { swaps: { K: cfg.color } });
+            draw(ctx, GOOSE[Math.floor(env.beat(1.8, 2, clock)) % 2], Math.round(f.x - f.dir * rank * 11), f.y + 6 + side * rank * 3, { swaps: { K: cfg.color } });
           }
         };
       } },
@@ -600,7 +617,7 @@ window.HB = window.HB || {};
         return (ctx, clock) => {
           const f = crossing(me, clock, { speed: 10, margin: 20, gap: 22, warm: 0.45, lane: "top", h: 9, salt: 51 });
           if (!f) return;
-          const bob = Math.round(Math.sin(clock * 1.1) * 1);
+          const bob = Math.round(Math.sin(env.beat(1.1, env.TAU, clock)) * 1);
           cfg.birds.forEach((swaps, i) => draw(ctx, LOVEBIRD[Math.floor(clock * 2.6 + i * 0.5) % 2], Math.round(f.x - f.dir * i * 8), f.y + i * 2 + bob, { flip: f.dir < 0, swaps }));
           const age = (clock + f.k) % 2.8;
           if (age < 1.5) draw(ctx, HEART_MINI, Math.round(f.x - f.dir * 5), f.y - 3 - Math.round(age * 2) + bob, { swaps: { b: cfg.heart } });
@@ -610,9 +627,9 @@ window.HB = window.HB || {};
         return (ctx, clock) => {
           chimneys.forEach((c, i) => {
             for (let j = 0; j < 4; j++) { // four puffs per chimney, each rising on its own beat
-              const u = mod(clock / 8 + j / 4 + i * 0.37, 1);
+              const u = mod((env.film ? env.beat(0.125, 1, clock) : clock / 8) + j / 4 + i * 0.37, 1);
               const x = Math.round(c.x + Math.sin(u * 7 + i) * 1.6 + u * 6), y = Math.round(c.y - u * 20), col = u < 0.5 ? cfg.colors[0] : cfg.colors[1];
-              if (u > 0.82 && Math.floor(clock * 6 + j) % 2) continue; // thins out into nothing
+              if (u > 0.82 && Math.floor(env.beat(6, 2, clock) + j) % 2) continue; // thins out into nothing
               dot(ctx, x, y, col);
               if (u > 0.3) { dot(ctx, x + 1, y, col); dot(ctx, x, y - 1, col); dot(ctx, x + 1, y - 1, col); }
             }
@@ -626,9 +643,9 @@ window.HB = window.HB || {};
           const n = Math.min(pool.length, Math.round((cfg.n * env.LW) / 256) + Math.round(env.SKY / 60));
           const bottom = env.GROUND - 8, top = 14 - Math.round(env.SKY * 0.4), span = bottom - top;
           for (let i = 0; i < n; i++) {
-            const s = pool[i], u = mod((clock * s.up) / span + s.off, 1);
-            if (u < 0.05 || u > 0.96 || ((u < 0.12 || u > 0.88) && Math.floor(clock * 7 + i) % 2)) continue; // fades in and out
-            draw(ctx, SEED, Math.round(mod(s.x * env.LW + Math.sin(clock * 0.7 + s.ph) * 4 + u * 24, env.LW)), Math.round(bottom - u * span));
+            const s = pool[i], u = mod((env.film ? env.beat(s.up / span, 1, clock) : (clock * s.up) / span) + s.off, 1);
+            if (u < 0.05 || u > 0.96 || ((u < 0.12 || u > 0.88) && Math.floor(env.beat(7, 2, clock) + i) % 2)) continue; // fades in and out
+            draw(ctx, SEED, Math.round(mod(s.x * env.LW + Math.sin(env.beat(0.7, env.TAU, clock) + s.ph) * 4 + u * 24, env.LW)), Math.round(bottom - u * span));
           }
         };
       } },
@@ -681,7 +698,7 @@ window.HB = window.HB || {};
     create(env) {
       const { P, draw, dot, rand, pick, seeded, clamp, REDUCED, state } = env;
       const M = moodFor(env.occasion);
-      const E = { P, draw, dot, rand, pick, clamp, REDUCED, state, get LW() { return env.LW; }, get GROUND() { return env.GROUND; } };
+      const E = { P, draw, dot, rand, pick, clamp, REDUCED, state, beat: env.beat, TAU: env.TAU, get LW() { return env.LW; }, get GROUND() { return env.GROUND; } };
       let clouds = [], decor = [], stars = [];
       const ambient = [];
       const sun = { x: 0, y: M.sun.y };
@@ -868,13 +885,14 @@ window.HB = window.HB || {};
         for (const s of stars) {
           if (s.heart) { draw(ctx, HEART_STAR, s.x, s.y, { swaps: { b: s.x % 2 ? "p" : "W" } }); continue; }
           dot(ctx, s.x, s.y, "W");
-          if (!REDUCED && Math.floor(t * 1.2 + s.ph) % 4 === 0) { dot(ctx, s.x - 1, s.y, "W"); dot(ctx, s.x + 1, s.y, "W"); dot(ctx, s.x, s.y - 1, "W"); dot(ctx, s.x, s.y + 1, "W"); }
+          if (!REDUCED && Math.floor(env.beat(1.2, 4, t) + s.ph) % 4 === 0) { dot(ctx, s.x - 1, s.y, "W"); dot(ctx, s.x + 1, s.y, "W"); dot(ctx, s.x, s.y - 1, "W"); dot(ctx, s.x, s.y + 1, "W"); }
         }
         sky.far(ctx, t);
         for (const c of clouds) draw(ctx, c.small ? CLOUD_SMALL : (M.cloud.heart ? CLOUD_HEART : CLOUD), c.x, c.y, { swaps: cloudSwaps });
         sky.cross(ctx, t);
         const sx = sun.x + 6, sy = sun.y + 6;
-        const spin = REDUCED ? 0 : t * 0.4;
+        let spin = REDUCED ? 0 : env.beat(0.4, Math.PI / 4, t); // the rays look the same every eighth of a turn
+        if (env.film) { spin %= Math.PI / 4; if (Math.PI / 4 - spin < 1e-9) spin = 0; } // exactly at rest at the end, or a ray pixel rounds the other way
         for (let k = 0; k < 8; k++) {
           const a = spin + (k * Math.PI) / 4;
           for (let r = 8; r < 11; r++) dot(ctx, sx - 0.5 + Math.cos(a) * r, sy - 0.5 + Math.sin(a) * r, r === 8 ? "Y" : "O");
@@ -919,7 +937,24 @@ window.HB = window.HB || {};
         return true;
       }
 
-      return { layout, bake, update, drawBack, drawMid, drawFront, click };
+      /* In a film (see party.js, section 9): the fallers fall by whole stretches, the rest flutter on the spot, the clouds and
+         the haze, far too slow to come round, stay where they are, and no flock, balloon or geese crosses. */
+      const fall = HB.filmKit.faller(env, () => ambient, (f) => (f.kind.falls ? f.kind : null));
+      let wandering = null;
+      function film(on) {
+        if (!on) {
+          fall.end();
+          if (wandering) ambient.forEach((f, k) => { if (wandering[k]) Object.assign(f, wandering[k]); });
+          wandering = null;
+          return;
+        }
+        if (REDUCED) return;
+        if (!wandering) wandering = ambient.map((f) => (f.kind.falls ? null : { x: f.x, y: f.y, ph: f.ph }));
+        ambient.forEach((f, k) => { if (wandering[k]) f.kind.film(f, wandering[k], env, k); });
+        fall.place((p, proto, x, y) => p.kind.film(p, proto, env, x, y));
+      }
+
+      return { layout, bake, update, drawBack, drawMid, drawFront, click, film };
     },
   };
 })(window.HB);

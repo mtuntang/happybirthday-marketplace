@@ -673,41 +673,15 @@ window.HB = window.HB || {};
         }
       }
 
-      /* In a film (see party.js, section 9) the snow falls at about its live pace and comes back to where it began. A flake that
-         fell the whole height in a short loop would race, so the fall is cut into `size` equal stretches: a chain is one flake
-         seen `size` times, a stretch apart, and each of them falls to where the next one began. A flake leaves at the bottom
-         and comes in at the top, out of sight; it sways on whole rounds and drifts a little sideways from one stretch to the next. */
-      let kept = null, chains = null;
+      /* In a film (see party.js, section 9) the snow falls at about its live pace and sways on whole rounds. */
+      const fall = HB.filmKit.faller(env, () => parts, (p) => `${p.kind}${p.near}`);
       function film(on) {
-        if (!on) { if (kept) { parts.length = kept.length; parts.forEach((p, k) => Object.assign(p, kept[k])); } kept = chains = null; return; }
-        if (REDUCED) { if (!kept) kept = parts.map((p) => ({ ...p })); return; }
-        const f = env.film, top = -env.SKY - 2, height = env.LH + 2 - top;
-        if (!kept) {
-          kept = parts.map((p) => ({ ...p }));
-          chains = [];
-          const classes = new Map();
-          kept.forEach((p, k) => { const key = `${p.kind}${p.near}`; classes.set(key, [...(classes.get(key) || []), k]); });
-          let seed = 31;
-          for (const list of classes.values()) {
-            const pace = list.reduce((sum, k) => sum + kept[k].vy, 0) / list.length;
-            const size = Math.max(1, Math.round(height / (pace * f.span))), per = Math.max(Math.round(list.length / size), Math.round(env.LW / 30));
-            const r = seeded(seed++), pool = list.map((k) => parts[k]);
-            for (let j = 0; j < per; j++) {
-              const proto = kept[list[j % list.length]], members = [];
-              for (let c = 0; c < size; c++) members.push(pool.length ? pool.shift() : parts[parts.push({ ...proto }) - 1]);
-              chains.push({ proto, members, gap: height / size, x0: ((j + r()) * env.LW) / per, y0: r() * height, u: members.map((_, c) => (c ? r() * 12 - 6 : 0)) });
-            }
-            for (const spare of pool) spare.y = -999; // more flakes than the film needs: the rest wait out of sight
-          }
-        }
+        if (!on || REDUCED) { fall.end(); return; }
         const sway = env.beat(1, env.TAU);
-        for (const { proto, members, gap, x0, y0, u } of chains) {
-          members.forEach((p, c) => {
-            p.col = proto.col; p.ph = proto.ph + sway;
-            p.y = top + ((((y0 + (c + f.phase) * gap) % height) + height) % height);
-            p.x = x0 + u[c] + (u[(c + 1) % u.length] - u[c]) * f.phase + proto.sway * (Math.sin(p.ph) - Math.sin(proto.ph));
-          });
-        }
+        fall.place((p, proto, x, y) => {
+          p.col = proto.col; p.ph = proto.ph + sway; p.y = y;
+          p.x = x + proto.sway * (Math.sin(p.ph) - Math.sin(proto.ph));
+        });
       }
 
       function particle(ctx, p, t) {

@@ -190,7 +190,7 @@ window.HB = window.HB || {};
         const x = TX + Math.cos(a) * len * t, y = TY + Math.sin(a) * len * t + droop * t * t, r = 1.5 * (1 - t) + 0.7;
         put(x, y - r, "J");
         put(x, y + r, "X");
-        if (t > 0.3 && Math.round(t * 50) % 2 === 0) put(x, y + r + 1, "X"); // drooping leaflets
+        if (t > 0.3 && Math.roundenv.beat(50, 2, t) % 2 === 0) put(x, y + r + 1, "X"); // drooping leaflets
       }
     }
     if (outline) { put(TX - 1, TY + 2, "Z"); put(TX + 1, TY + 3, "Z"); put(TX, TY + 2, "M"); } // coconuts
@@ -350,7 +350,7 @@ window.HB = window.HB || {};
       const n = Math.min(stars.length, Math.round(((LW * span()) / 420) * life.stars));
       for (let i = 0; i < n; i++) {
         const [u, v, ph] = stars[i], x = Math.round(u * (LW - 2)) + 1, y = Math.round(top() + v * span());
-        const beat = REDUCED ? 0 : (clock * 0.8 + ph) % 6;
+        const beat = REDUCED ? 0 : (env.beat(0.8, 6, clock) + ph) % 6;
         dot(ctx, x, y, i % 5 === 0 ? "Y" : i % 3 === 0 ? "C" : "W");
         if (beat < 0.5 && i % 2 === 0) { dot(ctx, x - 1, y, "W"); dot(ctx, x + 1, y, "W"); dot(ctx, x, y - 1, "W"); dot(ctx, x, y + 1, "W"); }
       }
@@ -367,20 +367,20 @@ window.HB = window.HB || {};
       }
       ctx.restore();
       // two gulls, flying as a pair, one a little behind and below the other
-      const pairX = (((clock * 7) % (LW + 60)) + (LW + 60)) % (LW + 60) - 30, bob = REDUCED ? 0 : Math.round(Math.sin(clock * 0.9) * 2);
+      const pairX = (((clock * 7) % (LW + 60)) + (LW + 60)) % (LW + 60) - 30, bob = REDUCED ? 0 : Math.round(Math.sin(env.beat(0.9, env.TAU, clock)) * 2);
       const gy = Math.round(top() + 12 + span() * 0.28) + bob;
       const flap = (k) => (REDUCED ? 0 : Math.floor(clock * 2.6 + k * 0.5) % 2);
       draw(ctx, GULL_PAIR[flap(0)], Math.round(pairX), gy);
       draw(ctx, GULL_PAIR[flap(1)], Math.round(pairX) - 7, gy + 3);
       // the kite, tied to the right palm and swaying on its string
-      const sway = REDUCED ? 0 : Math.round(Math.sin(clock * 0.7) * 2);
+      const sway = REDUCED ? 0 : Math.round(Math.sin(env.beat(0.7, env.TAU, clock)) * 2);
       const kx = Math.round(LW * 0.78) + sway, ky = Math.round(top() + 4 + span() * 0.1);
       const px = LW - 13, py = 22, kbx = kx + (kiteW >> 1), kby = ky + kiteH;
       const steps = Math.max(Math.abs(px - kbx), Math.abs(py - kby));
       for (let i = 2; i <= steps; i++) if (i % 2 === 0) dot(ctx, kbx + ((px - kbx) * i) / steps, kby + ((py - kby) * i) / steps, "W");
       draw(ctx, kite, kx, ky);
       for (let i = 0; i < tail.length; i++) {
-        const wob = REDUCED ? 0 : Math.round(Math.sin(clock * 3 - i * 0.9) * 1.3);
+        const wob = REDUCED ? 0 : Math.round(Math.sin(env.beat(3, env.TAU, clock) - i * 0.9) * 1.3);
         dot(ctx, kbx - 1 - Math.floor(i / 2) + wob, kby + i * 2, "K");
         dot(ctx, kbx - 1 - Math.floor(i / 2) + wob, kby + 1 + i * 2, tail[i]);
       }
@@ -449,7 +449,7 @@ window.HB = window.HB || {};
       };
       const waveY = (x, t) => { // the water's front edge at x
         const peak = env.FEET + 5, s = shoreY(x);
-        return Math.round(s + (peak - s) * wave.e * waveEdge(x) + (REDUCED ? 0 : Math.sin(x * 0.35 + t * 3) * 0.8));
+        return Math.round(s + (peak - s) * wave.e * waveEdge(x) + (REDUCED ? 0 : Math.sin(x * 0.35 + env.beat(3, env.TAU, t)) * 0.8));
       };
       const inReach = (x) => wave.t0 >= 0 && wave.e > 0.8 && waveEdge(x) > 0.5 && waveY(x, env.state.t) >= env.FEET;
       function waveStep(t) {
@@ -517,7 +517,7 @@ window.HB = window.HB || {};
           const c = crabs[i], u = t - c.t0;
           if (REDUCED ? u > 1.6 : (c.x + c.dir * 26 * Math.max(0, u - 0.7) < -10 || c.x + c.dir * 26 * Math.max(0, u - 0.7) > env.LW + 10)) { crabs.splice(i, 1); continue; }
           const run = !REDUCED && u > 0.7, x = c.x + (run ? c.dir * 26 * (u - 0.7) : 0);
-          draw(ctx, CRAB[run ? Math.floor(t * 10) % 2 : 0], Math.round(x) - 4, c.y);
+          draw(ctx, CRAB[run ? Math.floor(env.beat(10, 2, t)) % 2 : 0], Math.round(x) - 4, c.y);
         }
       }
 
