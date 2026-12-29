@@ -87,7 +87,7 @@ window.HB = window.HB || {};
         drawBack(ctx) {
           if (drawn < 0) return;
           const { x: mid, y: top, k } = at(), shown = drawn / total;
-          const star = (x, y, c, n) => { dot(ctx, x, y, c); if (REDUCED || (n + Math.floor(state.t * 2)) % 4) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) dot(ctx, x + a, y + b, c); };
+          const star = (x, y, c, n) => { dot(ctx, x, y, c); if (REDUCED || (n + Math.floor(env.beat(2, 4))) % 4) for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) dot(ctx, x + a, y + b, c); };
           for (const side of [-1, 1]) {
             const px = (x) => mid + side * ((WIDE - x) * k + 1);
             if (shown > 0.75) { ctx.save(); ctx.globalAlpha = 0.22; ctx.fillStyle = env.P[side < 0 ? "O" : "S"]; for (const c of full) { const [x, y] = c.split(","); ctx.fillRect(px(+x) - (side < 0 ? 0 : k - 1), top + y * k, k, k); } ctx.restore(); }

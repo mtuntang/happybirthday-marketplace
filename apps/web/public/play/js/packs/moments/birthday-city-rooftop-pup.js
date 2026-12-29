@@ -120,7 +120,7 @@ window.HB = window.HB || {};
         },
         drawMid(ctx) {
           draw(ctx, PAN, TX - 8, FEET - 4);
-          if (phase === "ready" && (REDUCED || Math.floor(state.t * 1.5) % 3 === 0)) { const gx = TX + 5, gy = FEET - 8; for (const [i, j] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) env.dot(ctx, gx + i, gy + j, i || j ? "W" : "Y"); }
+          if (phase === "ready" && (REDUCED || Math.floor(env.beat(1.5, 3)) % 3 === 0)) { const gx = TX + 5, gy = FEET - 8; for (const [i, j] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) env.dot(ctx, gx + i, gy + j, i || j ? "W" : "Y"); }
         },
         drawFront(ctx) {
           if (flight) {
@@ -134,7 +134,7 @@ window.HB = window.HB || {};
             draw(ctx, CAKE, x - 5, y);
             if (candle) {
               draw(ctx, CANDLE, x - 1, y - 5);
-              if (lit) draw(ctx, FLAME[REDUCED ? 0 : Math.floor(state.t * 8) % 2], x - 1, y - 8);
+              if (lit) draw(ctx, FLAME[REDUCED ? 0 : Math.floor(env.beat(8, 2)) % 2], x - 1, y - 8);
             }
           }
         },

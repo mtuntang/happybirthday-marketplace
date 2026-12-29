@@ -47,7 +47,7 @@ window.HB = window.HB || {};
               phase = "parked"; t = 0; y = ground();
               sfx.play([{ noise: true, freq: 300, dur: 0.3, vol: 0.4, q: 0.5, type: "lowpass" }, ...BELLS]);
               burst(x + 20, FEET, 14, { colors: ["W", "g", "C"], min: 10, max: 34, up: 14 });
-            } else if (!REDUCED && Math.floor(t * 20) % 2 === 0) burst(x + 4, y + 8, 1, { colors: ["W", "Y", "C"], min: 4, max: 10, up: 0 });
+            } else if (!REDUCED && Math.floor(env.beat(20, 2, t)) % 2 === 0) burst(x + 4, y + 8, 1, { colors: ["W", "Y", "C"], min: 4, max: 10, up: 0 });
           } else if (phase === "hitch") {
             hero.busy(1);
             if (Math.abs(hero.x - (x + SW + 2)) < 4 || t > 5) {
@@ -68,7 +68,7 @@ window.HB = window.HB || {};
             hero.busy(1);
             if (t > 0.5) { phase = "off"; t = 0; banner("REINDEER PUP!", "Y", 2.6); sfx.play([...BELLS, ...BELLS.map((n) => ({ ...n, at: n.at + 0.5 }))]); env.momentFound(); hearts(hero.headX, hero.y - 4, 4); hero.jump(); }
           } else if (phase === "off") {
-            if (!REDUCED && Math.floor(t * 24) % 2 === 0) burst(x + 4, y + 8, 1, { colors: ["W", "Y", "C", "p"], min: 4, max: 12, up: 0 });
+            if (!REDUCED && Math.floor(env.beat(24, 2, t)) % 2 === 0) burst(x + 4, y + 8, 1, { colors: ["W", "Y", "C", "p"], min: 4, max: 12, up: 0 });
             if (t > 1.4) { phase = "gone"; antlers = 0; }
           }
         },

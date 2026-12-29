@@ -117,7 +117,7 @@ window.HB = window.HB || {};
           if (lights) for (let i = 0; i < 9; i++) { const y = TOP + 3 + i, h = HALF[Math.min(12, i + 3)], x = TX + 7 + ((i * 5) % 7) - 3; if (Math.abs(x - TX - 7) < h) dot(ctx, x, y, ["R", "Y", "S", "W"][(i + (REDUCED ? 0 : Math.floor(state.t * 4))) % 4]); }
           if (star === "tree") draw(ctx, STAR, TX + 4, TOP - 7);
           BAUBLES.forEach((b, i) => { if (on[i]) draw(ctx, ORN, TX + b.x, TOP + b.y, { swaps: { R: b.c } }); });
-          if (phase === "ready" && (REDUCED || Math.floor(state.t * 1.5) % 3 === 0)) for (const [i, j] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) dot(ctx, TX + 15 + i, TOP + 10 + j, i || j ? "W" : "Y");
+          if (phase === "ready" && (REDUCED || Math.floor(env.beat(1.5, 3)) % 3 === 0)) for (const [i, j] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) dot(ctx, TX + 15 + i, TOP + 10 + j, i || j ? "W" : "Y");
         },
         drawFront(ctx) {
           for (const f of fallen) draw(ctx, ORN, f.x, f.y - 3, { swaps: { R: f.c } });

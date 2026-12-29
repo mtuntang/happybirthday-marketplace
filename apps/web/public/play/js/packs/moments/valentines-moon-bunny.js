@@ -76,7 +76,7 @@ window.HB = window.HB || {};
           draw(ctx, BOX, TX - 5, FEET - 2);
           if (!kit.acting && pn()) kit.glint(ctx, TX + 6, FEET - 12);
         },
-        drawFront(ctx) { if (pair) pair.forEach((p, i) => kit.drawPet(ctx, i, p.x, p.y + (REDUCED ? 0 : Math.sin(state.t * 2 + i) * 1.5), { turn: p.turn, flip: !!i })); },
+        drawFront(ctx) { if (pair) pair.forEach((p, i) => kit.drawPet(ctx, i, p.x, p.y + (REDUCED ? 0 : Math.sin(env.beat(2, env.TAU) + i) * 1.5), { turn: p.turn, flip: !!i })); },
         next() { return kit.acting || !pn() ? null : [TX, FEET]; },
       };
     },

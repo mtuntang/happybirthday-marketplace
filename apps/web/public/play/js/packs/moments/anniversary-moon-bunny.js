@@ -90,7 +90,7 @@ window.HB = window.HB || {};
           if (!kit.acting && pn()) kit.glint(ctx, tx() + 6, BASE - H + 1);
         },
         drawFront(ctx) {
-          if (petals && !REDUCED) for (let i = 0; i < 9; i++) { const u = (state.t * 0.22 + i / 9) % 1; dot(ctx, tx() + Math.sin(u * 7 + i) * (6 + u * 16), BASE - 22 - u * 34, i % 3 ? "p" : "m"); dot(ctx, tx() + 1 + Math.sin(u * 7 + i) * (6 + u * 16), BASE - 22 - u * 34, "p"); }
+          if (petals && !REDUCED) for (let i = 0; i < 9; i++) { const u = (env.beat(0.22, 1) + i / 9) % 1; dot(ctx, tx() + Math.sin(u * 7 + i) * (6 + u * 16), BASE - 22 - u * 34, i % 3 ? "p" : "m"); dot(ctx, tx() + 1 + Math.sin(u * 7 + i) * (6 + u * 16), BASE - 22 - u * 34, "p"); }
         },
         next() { return kit.acting || !pn() ? null : [tx(), BASE + 1]; },
       };

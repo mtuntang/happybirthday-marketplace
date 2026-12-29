@@ -28,8 +28,8 @@ window.HB = window.HB || {};
       // phase: wait -> float -> stalk -> ride -> done
 
       const center = () => hero.x + hero.width / 2;
-      const balX = () => bal.x + (REDUCED ? 0 : Math.sin(t * 1.3) * 3);
-      const balY = () => bal.y + (REDUCED ? 0 : Math.sin(t * 2 + 1) * 1.5);
+      const balX = () => bal.x + (REDUCED ? 0 : Math.sin(env.beat(1.3, env.TAU, t)) * 3);
+      const balY = () => bal.y + (REDUCED ? 0 : Math.sin(env.beat(2, env.TAU, t) + 1) * 1.5);
 
       function spawn() {
         const x = env.clamp(Math.round(env.LW * 0.46 + (Math.random() - 0.5) * 30), 30, env.table.x - 40);
@@ -106,10 +106,10 @@ window.HB = window.HB || {};
             return;
           }
           const x = balX(), y = balY();
-          for (let i = 0; i < 12; i++) dot(ctx, x + 4 + Math.round(Math.sin(i * 0.6 + t * 2) * 1.2), y + 10 + i, "D");
+          for (let i = 0; i < 12; i++) dot(ctx, x + 4 + Math.round(Math.sin(i * 0.6 + env.beat(2, env.TAU, t)) * 1.2), y + 10 + i, "D");
           draw(ctx, HB.SPRITES.BALLOON, x, y, { swaps: SW });
           { // a glint so it reads against the other balloons
-            const a = Math.floor(t * 4) % 3;
+            const a = Math.floor(env.beat(4, 3, t)) % 3;
             dot(ctx, x - 3, y + 1 + a, "Y"); dot(ctx, x - 3, y + a, "W"); dot(ctx, x + 12, y + 5 - a, "Y"); dot(ctx, x + 12, y + 6 - a, "W");
           }
         },

@@ -25,8 +25,6 @@ window.HB = window.HB || {};
   const FRAME_MS = 100;
   const LEAD = 12;           // frames a change of photos takes: four frames, one after another
   const FADE = 5;            // frames in which one photo turns into the next, and a clip's end into its start
-  const BLEND = 10;          // frames in which the end of the party turns into its start
-  const REEL = 150 + BLEND;  // frames of the party kept for a moving print: its longest is 15 s
   const SAVE_WIDTH = 2048;   // px, about 300 dpi on a 7 inch print
   const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 
@@ -45,7 +43,6 @@ window.HB = window.HB || {};
     const font = HB.font;
     const love = from && font.supports(from) ? `LOVE, ${from}` : "";
     let w = 0, h = 0, k = 1, dpr = 1, timer = 0;
-    let reel = [], reelAt = 0; // the party's last seconds, a small copy every FRAME_MS
 
     /* ---- title: one line when it fits at double size, else the occasion's words with the name under them ---- */
     function titleRows() {
@@ -65,7 +62,6 @@ window.HB = window.HB || {};
       const tray = root.parentElement, dialog = root.closest("dialog");
       if (!tray.clientWidth) return;
       dpr = Math.max(1, window.devicePixelRatio || 1);
-      if (w !== stage.width || (reel.length && reel[0].height !== stage.height - TOP_ROWS)) reel = [];
       w = stage.width;
       const side = w < 200 && window.innerWidth > window.innerHeight; // a tall print on a wide screen: the buttons go beside it (style.css)
       dialog.classList.toggle("is-side", side);
@@ -179,21 +175,11 @@ window.HB = window.HB || {};
         if (now - last < 33) return;
         last = now;
         if (back.width !== stage.width * k) layout(); // the stage was resized
-        film(now);
         scaled(back.getContext("2d"), k, (x) => { paintScene(x); paintTitle(x); }); // a tall stage reaches up behind the title
       };
       timer = requestAnimationFrame(tick);
     }
-    function stop() { cancelAnimationFrame(timer); reel = []; }
-    /* A moving print needs seconds of party. Filming while the print is open means most of them are there when it is asked for. */
-    function film(now) {
-      if (now < reelAt) return;
-      reelAt = now - reelAt > FRAME_MS ? now + FRAME_MS : reelAt + FRAME_MS;
-      const copy = reel.length >= REEL ? reel.shift() : document.createElement("canvas");
-      copy.width = w; copy.height = stage.height - TOP_ROWS;
-      copy.getContext("2d").drawImage(stage, 0, -TOP_ROWS);
-      reel.push(copy);
-    }
+    function stop() { cancelAnimationFrame(timer); }
 
     /* ---- saving: the same drawing, larger, with the photos in it ---- */
     const MEDIA_MS = 15000; // the longest wait for a photo or a clip before saving gives up
@@ -279,17 +265,6 @@ window.HB = window.HB || {};
       return new Promise((resolve, reject) => sheet.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("picture"))), "image/png"));
     }
 
-    /** `to` over `from`, a share of its pixels: a dither, so it stays in the pixel art's own colours. */
-    function dissolve(from, to, share) {
-      const out = layer(from.width, from.height), x = out.getContext("2d"), tile = layer(4, 4), t = tile.getContext("2d");
-      [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5].forEach((v, i) => { if ((v + 0.5) / 16 < share) t.fillRect(i % 4, i >> 2, 1, 1); });
-      x.fillStyle = x.createPattern(tile, "repeat");
-      x.fillRect(0, 0, out.width, out.height);
-      x.globalCompositeOperation = "source-in"; x.drawImage(to, 0, 0);
-      x.globalCompositeOperation = "destination-over"; x.drawImage(from, 0, 0);
-      return out;
-    }
-
     /* ---- the moving print: every set of photos in turn, over the party, as a GIF that loops ---- */
     /** What the frames show in each shot: one shot, or as many as the fullest frame has photos (ui.js, `sets`). */
     function shots() {
@@ -334,12 +309,10 @@ window.HB = window.HB || {};
       const base = all.length === 1 ? 40 : all.length <= 3 ? 30 : 20, most = Math.max(base, Math.floor(150 / all.length));
       const counts = all.map((shot) => Math.min(most, Math.max(base, ...shot.map((el) => pictures.get(el)?.clip?.round ?? 0))));
       const total = counts.reduce((a, b) => a + b, 0);
-      const filmed = total + BLEND;
-      while (reel.length < filmed) { still(); progress((reel.length / filmed) * 0.3); await new Promise((r) => setTimeout(r, FRAME_MS)); }
-      const footage = reel.slice(-filmed);
-      // The end of the film turns into the seconds just before its start, so the party goes round without a jump.
-      const party = Array.from({ length: total }, (_, i) => { const late = i - (total - BLEND); return late < 0 ? footage[i + BLEND] : dissolve(footage[i + BLEND], footage[late], (late + 1) / (BLEND + 1)); });
-      reel = []; // these copies are ours now
+      // The party as a true cycle: frame `total` would be frame 0, so there is no seam to hide. The engine draws it, whole, now.
+      still();
+      const party = HB.game.film(total, TOP_ROWS);
+      progress(0.3);
 
       const page = layer(W, H), x = page.getContext("2d", { willReadFrequently: true });
       const photo = new Uint8Array(W * H);

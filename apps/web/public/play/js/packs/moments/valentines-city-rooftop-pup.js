@@ -92,11 +92,11 @@ window.HB = window.HB || {};
         },
         drawBack(ctx) {
           if (waiter <= 0) return;
-          const art = [...CHEF_HAT.map((r) => `..${r}..`), ...RACCOON], show = Math.round(waiter * art.length), sway = REDUCED ? 0 : Math.round(Math.sin(state.t * 3));
+          const art = [...CHEF_HAT.map((r) => `..${r}..`), ...RACCOON], show = Math.round(waiter * art.length), sway = REDUCED ? 0 : Math.round(Math.sin(env.beat(3, env.TAU)));
           draw(ctx, art.slice(0, show), TX - 5 + sway, WALL - show);
           if (waiter < 1) return;
           draw(ctx, BOW_TIE, TX - 1 + sway, WALL - 1);
-          draw(ctx, CANDLE.slice(REDUCED || Math.floor(state.t * 6) % 2 ? 0 : 1), TX + 8 + sway, WALL - (REDUCED || Math.floor(state.t * 6) % 2 ? 6 : 5));
+          draw(ctx, CANDLE.slice(REDUCED || Math.floor(env.beat(6, 2)) % 2 ? 0 : 1), TX + 8 + sway, WALL - (REDUCED || Math.floor(env.beat(6, 2)) % 2 ? 6 : 5));
         },
         drawMid(ctx) { if (!laid()) drawTable(ctx); },
         drawFront(ctx) {

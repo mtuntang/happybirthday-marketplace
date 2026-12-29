@@ -117,7 +117,7 @@ window.HB = window.HB || {};
           if (drift > 0) for (let x = 0; x < env.LW; x++) if ((x * 37) % 100 < drift * 100) { dot(ctx, x, env.GROUND, "W"); if ((x * 53) % 100 < drift * 60) dot(ctx, x, env.GROUND + 1, "W"); }
           if (!parcel && globe === null) {
             draw(ctx, BEACON, TX - 3, FEET - 6);
-            if (!REDUCED && Math.floor(state.t * 2) % 2) for (const s of [-1, 1]) for (let k = 5; k < 8; k++) dot(ctx, TX + s * k, FEET - 4 - (k - 5), "Y");
+            if (!REDUCED && Math.floor(env.beat(2, 2)) % 2) for (const s of [-1, 1]) for (let k = 5; k < 8; k++) dot(ctx, TX + s * k, FEET - 4 - (k - 5), "Y");
           }
           if (parcel) {
             if (parcel.chute) {

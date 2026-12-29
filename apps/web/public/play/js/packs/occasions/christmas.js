@@ -460,7 +460,7 @@ window.HB = window.HB || {};
         draw(ctx, TREE, t.x, t.y);
         // the string of lights: they chase round the tree once it has its star
         if ((done && (REDUCED || starT > 0.5)) || hook.glow > 0) {
-          const head = REDUCED ? -1 : Math.floor((done ? doneT : hook.glow) * 9);
+          const head = REDUCED ? -1 : Math.floor(env.beat(9, 6, done ? doneT : hook.glow));
           LIGHTS.forEach(([lx, ly], i) => {
             const d = head < 0 ? 0 : (((head - i) % 6) + 6) % 6;
             const col = LIGHT_COLORS[i % LIGHT_COLORS.length];
@@ -482,11 +482,11 @@ window.HB = window.HB || {};
           const u = REDUCED ? 1 : Math.min(1, starT / 0.4);
           draw(ctx, topper, t.x + TCX - 3, t.y - Math.round((1 - u) * 10));
           if (!REDUCED && u >= 1) {
-            const f = Math.floor(env.state.t * 3) & 1;
+            const f = Math.floor(env.beat(3, 2)) & 1;
             dot(ctx, t.x + TCX, t.y - 2 - f, "W"); dot(ctx, t.x + TCX - 5 - f, t.y + 3, "Y"); dot(ctx, t.x + TCX + 5 + f, t.y + 3, "Y");
           }
         } else if (hung.length >= ORNAMENTS) {
-          const blink = REDUCED || Math.floor(env.state.t * 2) & 1;
+          const blink = REDUCED || Math.floor(env.beat(2, 2)) & 1;
           draw(ctx, topper, t.x + TCX - 3, t.y, { swaps: blink ? undefined : STAR_GHOST });
         }
       },
@@ -635,7 +635,7 @@ window.HB = window.HB || {};
           const ay = my + 4;
           arm(X - 5, ay, -1, 0);
           const waving = waveT > 0 && built();
-          arm(X + 4, ay, 1, waving ? (REDUCED ? 2 : (Math.floor(state.t * 5) & 1 ? 2 : 1)) : 0);
+          arm(X + 4, ay, 1, waving ? (REDUCED ? 2 : (Math.floor(env.beat(5, 2)) & 1 ? 2 : 1)) : 0);
         }
         // the scarf, then the hat: each pops in from above
         if (scarfT() >= 0 && ground === "sand") {
@@ -644,7 +644,7 @@ window.HB = window.HB || {};
           const u = Math.min(1, scarfT() / 0.18), y = midTop() + 1 - Math.round((1 - u) * 6);
           "KRWRRWRRWRK".split("").forEach((ch, i) => dot(ctx, X - 5 + i, y, ch));
           "KmRmmRmmRmK".split("").forEach((ch, i) => dot(ctx, X - 5 + i, y + 1, ch));
-          const sw = REDUCED ? 0 : Math.floor(state.t * 2) & 1;
+          const sw = REDUCED ? 0 : Math.floor(env.beat(2, 2)) & 1;
           [["R", 0], ["W", 1], ["R", 2], ["W", 3], ["K", 4]].forEach(([ch, dy]) => { dot(ctx, X + 2 + sw, y + 2 + dy, ch); dot(ctx, X + 3 + sw, y + 2 + dy, dy === 4 ? "K" : ch === "R" ? "m" : "g"); });
         }
         if (hatT() >= 0) {

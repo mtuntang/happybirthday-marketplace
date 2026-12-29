@@ -195,8 +195,8 @@ window.HB = window.HB || {};
         const b = box(), dx = shake > 0 && !REDUCED ? Math.round(Math.sin(shake * 60)) : 0;
         draw(ctx, MAILBOX, b.x + dx, b.y);
         if (!letter && sent < WORDS.length) {
-          draw(ctx, LETTER.slice(0, 4), b.x + 2, b.y - 3 - (REDUCED ? 0 : Math.floor(state.t * 2) & 1));
-          if (REDUCED || Math.floor(state.t * 2) & 1) { dot(ctx, b.x - 1, b.y - 3, "Y"); dot(ctx, b.x + 14, b.y - 5, "W"); }
+          draw(ctx, LETTER.slice(0, 4), b.x + 2, b.y - 3 - (REDUCED ? 0 : Math.floor(env.beat(2, 2)) & 1));
+          if (REDUCED || Math.floor(env.beat(2, 2)) & 1) { dot(ctx, b.x - 1, b.y - 3, "Y"); dot(ctx, b.x + 14, b.y - 5, "W"); }
         }
       },
       drawFront(ctx) {
@@ -215,7 +215,7 @@ window.HB = window.HB || {};
     const SPOT = [[0.47, 24], [0.66, 32], [0.52, 45]];
     const target = (k) => {
       const [f, y] = SPOT[k];
-      return { x: Math.round(env.LW * f + (REDUCED ? 0 : Math.sin(state.t * 0.9 + k) * 7)), y: Math.round(y + (REDUCED ? 0 : Math.sin(state.t * 1.4 + k) * 2)) };
+      return { x: Math.round(env.LW * f + (REDUCED ? 0 : Math.sin(env.beat(0.9, env.TAU) + k) * 7)), y: Math.round(y + (REDUCED ? 0 : Math.sin(env.beat(1.4, env.TAU) + k) * 2)) };
     };
     let hits = 0, shot = null, glow = -1;
     return {
@@ -245,13 +245,13 @@ window.HB = window.HB || {};
         for (let i = 0; i < n; i++) {
           if (!REDUCED && i / n > glow / 1.2) break;
           const a = (i / n) * Math.PI * 2, x = cx + 17 * Math.sin(a) ** 3, y = 30 - (13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a));
-          const on = REDUCED || (Math.floor(state.t * 3) + i) % 4 !== 0;
+          const on = REDUCED || (Math.floor(env.beat(3, 4)) + i) % 4 !== 0;
           dot(ctx, x, y, on ? "W" : "p"); dot(ctx, x + 1, y, on ? "p" : "m"); dot(ctx, x, y + 1, on ? "p" : "m");
         }
       },
       drawMid(ctx) {
         draw(ctx, BOWSTAND, bx(), by());
-        if (!shot && hits < SHOTS) draw(ctx, ARROW, bx() + 5, by() - 2 - (REDUCED ? 0 : Math.floor(state.t * 1.6) & 1));
+        if (!shot && hits < SHOTS) draw(ctx, ARROW, bx() + 5, by() - 2 - (REDUCED ? 0 : Math.floor(env.beat(1.6, 2)) & 1));
       },
       drawFront(ctx) {
         if (!shot) return;
@@ -273,7 +273,7 @@ window.HB = window.HB || {};
     return {
       pn,
       outline: (sprite) => rows(outline(sprite.map((r) => [...r]))),
-      glint(ctx, x, y) { if (REDUCED || Math.floor(state.t * 1.5) % 3 === 0) { dot(ctx, x, y, "Y"); dot(ctx, x - 1, y, "W"); dot(ctx, x + 1, y, "W"); dot(ctx, x, y - 1, "W"); dot(ctx, x, y + 1, "W"); } },
+      glint(ctx, x, y) { if (REDUCED || Math.floor(env.beat(1.5, 3)) % 3 === 0) { dot(ctx, x, y, "Y"); dot(ctx, x - 1, y, "W"); dot(ctx, x + 1, y, "W"); dot(ctx, x, y - 1, "W"); dot(ctx, x, y + 1, "W"); } },
       drawPet(ctx, isPartner, x, feet, facing) {
         const pack = HB.pack.occasion, top = feet - HB.pack.character.height, swaps = isPartner ? coat : undefined;
         for (const [sprite, dx, dy] of [[sprites.body, 0, 0], [sprites.legs.stand, 0, anchors.legs.y], [sprites.tail[0], anchors.tail.x, anchors.tail.y]])

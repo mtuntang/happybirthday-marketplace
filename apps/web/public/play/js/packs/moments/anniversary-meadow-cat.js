@@ -58,7 +58,7 @@ window.HB = window.HB || {};
       let t = 0, phase = "idle", placed = 0, done = false, doneT = 0, resend = 0, curl = -1;
 
       const slot = (i) => [[-8, 3], [8, 3], [0, 10]][i];
-      const where = (c) => ({ x: c.state === "drift" ? c.f * env.LW + (REDUCED ? 0 : Math.sin(t * 0.25 + c.ph) * 5) : c.x, y: c.state === "drift" ? c.yb : c.y });
+      const where = (c) => ({ x: c.state === "drift" ? c.f * env.LW + (REDUCED ? 0 : Math.sin(env.beat(0.25, env.TAU, t) + c.ph) * 5) : c.x, y: c.state === "drift" ? c.yb : c.y });
       clouds.forEach((c, i) => { c.yb = base[i][1]; });
 
       const heroX = () => cx() - 26, partX = () => cx();
@@ -118,7 +118,7 @@ window.HB = window.HB || {};
             ctx.save(); ctx.globalAlpha = a;
             draw(ctx, BIG, hx() - 9, hy() - 3);
             ctx.restore();
-            if (!REDUCED && doneT > 1.2 && Math.floor(t * 1.5) % 4 === 0) dot(ctx, hx() + 11, hy() - 2, "W");
+            if (!REDUCED && doneT > 1.2 && Math.floor(env.beat(1.5, 4, t)) % 4 === 0) dot(ctx, hx() + 11, hy() - 2, "W");
             return;
           }
           clouds.forEach((c) => {
@@ -128,7 +128,7 @@ window.HB = window.HB || {};
           if (phase === "idle" && !REDUCED) {
             // a tiny glint on the nearest cloud says "tap me"
             const w = where(clouds[1]);
-            if (Math.floor(t * 1.2) % 3 === 0) dot(ctx, w.x + 11, w.y - 1, "Y");
+            if (Math.floor(env.beat(1.2, 3, t)) % 3 === 0) dot(ctx, w.x + 11, w.y - 1, "Y");
           }
         },
         drawFront(ctx) {

@@ -82,9 +82,9 @@ window.HB = window.HB || {};
         drawFront(ctx) {
           if (y !== null) kit.drawPet(ctx, 0, TX, y);
           if (!star) return;
-          const sx = y !== null ? TX + 15 : hero.headX, sy = y !== null ? y - 4 : hero.y - 20 + (REDUCED ? 0 : Math.round(Math.sin(state.t * 3)));
+          const sx = y !== null ? TX + 15 : hero.headX, sy = y !== null ? y - 4 : hero.y - 20 + (REDUCED ? 0 : Math.round(Math.sin(env.beat(3, env.TAU))));
           draw(ctx, STAR, sx - 4, sy - 4);
-          if (REDUCED || Math.floor(state.t * 5) % 2) for (const [i, j] of [[-8, 0], [8, 0], [0, -8], [6, 6], [-6, 6]]) dot(ctx, sx + i, sy + j, "W");
+          if (REDUCED || Math.floor(env.beat(5, 2)) % 2) for (const [i, j] of [[-8, 0], [8, 0], [0, -8], [6, 6], [-6, 6]]) dot(ctx, sx + i, sy + j, "W");
         },
         next() { return kit.acting ? null : [TX, TOP + 1]; },
       };

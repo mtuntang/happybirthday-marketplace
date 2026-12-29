@@ -62,7 +62,7 @@ window.HB = window.HB || {};
           if (carrot >= 0 && carrot < 1) carrot = REDUCED ? 1 : Math.min(1, carrot + dt * 1.5);
         },
         drawMid(ctx) {
-          const sway = REDUCED || phase !== "ready" ? 0 : Math.round(Math.sin(state.t * 1.6) * 0.7);
+          const sway = REDUCED || phase !== "ready" ? 0 : Math.round(Math.sin(env.beat(1.6, env.TAU)) * 0.7);
           for (let y = HEAD + droop + 2; y <= FEET + 1; y++) { dot(ctx, DX, y, "L"); dot(ctx, DX + 1, y, "T"); }
           for (const [dx, dy] of [[-1, 8], [-2, 7], [-3, 7], [2, 11], [3, 10], [4, 10]]) { dot(ctx, DX + dx, HEAD + dy, "L"); dot(ctx, DX + dx, HEAD + dy + 1, "T"); }
           for (let i = 0; i < left; i++) { const [x, y] = petalAt(i); draw(ctx, PETAL, x - 2 + sway, y - 2); }

@@ -97,7 +97,7 @@ window.HB = window.HB || {};
           if (phase === "idle") {
             // the heart to come, as a ring of faint glints
             for (let i = 0; i < HALF.length; i += 4) {
-              const q = HALF[i], tw = REDUCED ? 0.1 : ((t + i * 0.23) % 3);
+              const q = HALF[i], tw = REDUCED ? 0.1 : ((env.beat(1, 3, t) + i * 0.23) % 3);
               if (tw < 0.45) { dot(ctx, X + q.x, q.y, "W"); dot(ctx, X - q.x, q.y, "W"); }
               else { dot(ctx, X + q.x, q.y, "C"); dot(ctx, X - q.x, q.y, "C"); }
             }

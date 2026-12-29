@@ -70,7 +70,7 @@ window.HB = window.HB || {};
           if (!kit.acting) { draw(ctx, NOTE, TX - 5, FEET - 4); if (pn()) kit.glint(ctx, TX + 6, FEET - 5); }
           for (let i = 0; i < holes; i++) { const cx = TX + (i ? 7 : -6), cy = FEET + 1 + i * 3; for (let y = -3; y <= 3; y++) for (let x = -8; x <= 8; x++) { const d = (x / 7) ** 2 + (y / 2.4) ** 2; if (d <= 1) dot(ctx, cx + x, cy + y, SC.shadow); else if (d < 1.5) dot(ctx, cx + x, cy + y, SC.tapSpark); } }
           if (!crater) return;
-          const glow = REDUCED || Math.sin(state.t * 4) > 0;
+          const glow = REDUCED || Math.sin(env.beat(4, env.TAU)) > 0;
           for (let y = -9; y <= 9; y++) for (let x = -14; x <= 14; x++) {
             const inside = inHeart(x, y), rim = !inside && (inHeart(x - 1, y) || inHeart(x + 1, y) || inHeart(x, y - 1) || inHeart(x, y + 1));
             if (inside) dot(ctx, TX + x, FEET + 3 + y, crater < 0.5 ? SC.shadow : inHeart(x * 1.35, y * 1.35) ? (glow ? "p" : "m") : "m");

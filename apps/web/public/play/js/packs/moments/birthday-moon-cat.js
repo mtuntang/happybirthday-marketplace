@@ -33,7 +33,7 @@ window.HB = window.HB || {};
       let cat = null, cake = null, lit = false, eaten = false;
       const kit = HB.moonKit(env, () => { cat = null; cake = null; lit = false; eaten = false; });
       const { after, play, tune, home } = kit;
-      const bob = () => (REDUCED ? 0 : Math.round(Math.sin(state.t * 2) * 2));
+      const bob = () => (REDUCED ? 0 : Math.round(Math.sin(env.beat(2, env.TAU)) * 2));
       const mix = (a, b, u) => a + (b - a) * u, ease = (u) => u * u * (3 - 2 * u);
 
       function pounce() {
@@ -76,7 +76,7 @@ window.HB = window.HB || {};
       }
       function drawCake(ctx, x, y) {
         draw(ctx, CANDLE, x - 1, y - 7); draw(ctx, CAKE, x - 5, y - 4);
-        if (lit) draw(ctx, FLAME[REDUCED ? 0 : Math.floor(state.t * 8) % 2], x - 1, y - 10);
+        if (lit) draw(ctx, FLAME[REDUCED ? 0 : Math.floor(env.beat(8, 2)) % 2], x - 1, y - 10);
       }
 
       return {

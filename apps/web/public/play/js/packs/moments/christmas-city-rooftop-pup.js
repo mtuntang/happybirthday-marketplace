@@ -89,7 +89,7 @@ window.HB = window.HB || {};
         drawMid(ctx) {
           if (phase === "ready" || phase === "walk") {
             draw(ctx, COIL, TX - 7, FEET - 6);
-            if (phase === "ready" && (REDUCED || Math.floor(state.t * 1.5) % 3 === 0)) for (const [i, j] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) dot(ctx, TX + 10 + i, FEET - 9 + j, i || j ? "W" : "Y");
+            if (phase === "ready" && (REDUCED || Math.floor(env.beat(1.5, 3)) % 3 === 0)) for (const [i, j] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) dot(ctx, TX + 10 + i, FEET - 9 + j, i || j ? "W" : "Y");
           }
           if (phase === "run") draw(ctx, COIL.slice(0, 5), TX - 7, FEET - 4);
         },

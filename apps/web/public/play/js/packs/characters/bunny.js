@@ -557,7 +557,7 @@ window.HB = window.HB || {};
               if (p.state === "gone") continue;
               const grid = p.state === "pulled" ? empty : stages[stage(p)];
               if (p.state === "pulled" && p.fade < 0.35 && Math.floor(p.fade * 20) % 2) continue; // blink out
-              const sway = !REDUCED && stage(p) === 2 && p.state !== "pulled" && Math.floor(env.state.t * 2 + p.x) % 2 === 0; // the leaves flutter
+              const sway = !REDUCED && stage(p) === 2 && p.state !== "pulled" && Math.floor(env.beat(2, 2) + p.x) % 2 === 0; // the leaves flutter
               env.draw(ctx, grid, p.x - (grid[0].length >> 1), p.y - grid.length, { flip: sway, swaps });
             }
           },

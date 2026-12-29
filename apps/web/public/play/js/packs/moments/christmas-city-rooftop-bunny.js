@@ -109,10 +109,10 @@ window.HB = window.HB || {};
         drawMid(ctx) {
           if (!print) {
             draw(ctx, DRIFT, TX, FEET - 6);
-            if (phase === "ready" && (REDUCED || Math.floor(state.t * 1.5) % 3 === 0)) for (const [i, j] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) dot(ctx, TX + 12 + i, FEET - 9 + j, i || j ? "W" : "Y");
+            if (phase === "ready" && (REDUCED || Math.floor(env.beat(1.5, 3)) % 3 === 0)) for (const [i, j] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) dot(ctx, TX + 12 + i, FEET - 9 + j, i || j ? "W" : "Y");
             return;
           }
-          if (fade && !REDUCED && Math.floor(state.t * 10) % 2) return;
+          if (fade && !REDUCED && Math.floor(env.beat(10, 2)) % 2) return;
           const a = wing();
           shade(ctx, () => {
             const fill = (x, y) => ctx.fillRect(Math.round(x), Math.round(y), 1, 1);

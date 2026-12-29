@@ -94,7 +94,7 @@ window.HB = window.HB || {};
             const k = Math.min(1, fris.t / 1.3);
             fris.x = fris.x0 + (landX - fris.x0) * k;
             fris.y = Math.round(FEET - 1 - Math.sin(k * Math.PI) * 48);
-            if (!REDUCED && Math.floor(fris.t * 20) % 3 === 0) burst(fris.x + 3, fris.y + 1, 1, { min: 2, max: 8, colors: ["W"] });
+            if (!REDUCED && Math.floor(env.beat(20, 3, fris.t)) % 3 === 0) burst(fris.x + 3, fris.y + 1, 1, { min: 2, max: 8, colors: ["W"] });
             if (k >= 1) { fris.mode = "land"; fris.t = 0; env.ground.dig(fris.x); phase = "chase"; }
           } else if (fris.mode === "land") {
             hero.busy(3);
@@ -136,10 +136,10 @@ window.HB = window.HB || {};
 
         drawFront(ctx) {
           if (fris && (fris.mode === "pop" || fris.mode === "flight" || fris.mode === "carry")) {
-            const tilt = REDUCED ? 0 : Math.floor(t * 12) % 2;
+            const tilt = REDUCED ? 0 : Math.floor(env.beat(12, 2, t)) % 2;
             draw(ctx, FRISBEE, Math.round(fris.x), Math.round(fris.y) - tilt);
           }
-          if (phase === "open" && !REDUCED && Math.floor(t * 6) % 2) { dot(ctx, X - 4, FEET - 9, "W"); dot(ctx, X + 5, FEET - 10, "Y"); dot(ctx, X, FEET - 14, "W"); }
+          if (phase === "open" && !REDUCED && Math.floor(env.beat(6, 2, t)) % 2) { dot(ctx, X - 4, FEET - 9, "W"); dot(ctx, X + 5, FEET - 10, "Y"); dot(ctx, X, FEET - 14, "W"); }
         },
 
         click(x, y) {

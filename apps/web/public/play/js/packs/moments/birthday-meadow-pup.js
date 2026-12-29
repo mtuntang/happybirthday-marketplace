@@ -109,8 +109,8 @@ window.HB = window.HB || {};
               if (m.t > m.life) moles.splice(i, 1);
             } else if (m.t > 0) {
               m.x += m.dir * 22 * dt;
-              if (Math.floor(m.t * 8) % 4 === 0 && !m.blown && m.k % 2 === 0) { m.blown = true; sfx.play([{ freq: 440 + m.k * 60, dur: 0.07, type: "square", vol: 0.05 }]); }
-              if (Math.floor(m.t * 8) % 4 !== 0) m.blown = false;
+              if (Math.floor(env.beat(8, 4, m.t)) % 4 === 0 && !m.blown && m.k % 2 === 0) { m.blown = true; sfx.play([{ freq: 440 + m.k * 60, dur: 0.07, type: "square", vol: 0.05 }]); }
+              if (Math.floor(env.beat(8, 4, m.t)) % 4 !== 0) m.blown = false;
               if (m.x < -12 || m.x > env.LW + 12) moles.splice(i, 1);
             }
           }
@@ -124,16 +124,16 @@ window.HB = window.HB || {};
             if (m.mode === "pop") {
               const k = Math.min(1, Math.max(0, m.t / 0.3)), out = m.t > m.life - 0.3 ? Math.min(1, (m.t - m.life + 0.3) / 0.15) : 0;
               const rise = REDUCED ? 8 : Math.round(8 * (k - out));
-              draw(ctx, MOLE, m.x - 4, FEET + 1 - rise - 2 + (REDUCED ? 0 : Math.round(Math.sin(m.t * 18) * (m.tooted ? 0.6 : 0))));
-              if (m.tooted && out < 0.5) draw(ctx, HORN, m.x + 3, FEET - 8 - 2 + (Math.floor(m.t * 8) % 2));
+              draw(ctx, MOLE, m.x - 4, FEET + 1 - rise - 2 + (REDUCED ? 0 : Math.round(Math.sin(env.beat(18, env.TAU, m.t)) * (m.tooted ? 0.6 : 0))));
+              if (m.tooted && out < 0.5) draw(ctx, HORN, m.x + 3, FEET - 8 - 2 + (Math.floor(env.beat(8, 2, m.t)) % 2));
             }
           }
           for (const d of mounds) draw(ctx, MOUND, d.x - 5, FEET - 2);
           for (const m of moles) {
             if (m.mode !== "conga" || m.t <= 0) continue;
-            const hop = REDUCED ? 0 : Math.floor(m.t * 8 + m.k) % 2;
+            const hop = REDUCED ? 0 : Math.floor(env.beat(8, 2, m.t) + m.k) % 2;
             draw(ctx, hop ? MOLE_FEET : MOLE, m.x - 4, FEET - 9 - hop, { flip: false });
-            if (!REDUCED && Math.floor(m.t * 8 + m.k) % 4 < 2) draw(ctx, HORN, m.x + (m.dir > 0 ? 3 : -8), FEET - 7 - hop, { flip: m.dir < 0 });
+            if (!REDUCED && Math.floor(env.beat(8, 4, m.t) + m.k) % 4 < 2) draw(ctx, HORN, m.x + (m.dir > 0 ? 3 : -8), FEET - 7 - hop, { flip: m.dir < 0 });
           }
         },
 

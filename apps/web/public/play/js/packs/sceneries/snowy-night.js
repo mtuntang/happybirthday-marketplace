@@ -316,14 +316,25 @@ window.HB = window.HB || {};
     }
 
     return function drawSky(ctx, t) {
-      const LW = env.LW, SKY = env.SKY, moon = G.moon, clock = REDUCED ? 0 : t;
+      const LW = env.LW, SKY = env.SKY, moon = G.moon, f = env.film;
+      const beats = (rate, cycle) => (REDUCED ? 0 : env.beat(rate, cycle, t)); // time in a unit that comes round, and still in a still frame
       if (!REDUCED) { // what crosses the sky: nothing, in a still frame
-        if (boomAt) { const ev = boomAt(t); if (ev) boom(ctx, ev, t); }
-        if (shotAt) {
-          const ev = shotAt(t), s = life.shooting;
-          if (ev) {
-            shoot(ctx, ev, t, { delay: 0, dx: 0, dy: 0, tail: 10, spread: s.pair ? 10 : 2 }, s.tail.map(col));
-            if (s.pair) shoot(ctx, ev, t, { delay: 0.14, dx: 8, dy: -3, tail: 8, spread: 10 }, s.tail2.map(col));
+        if (f) { // in a film each one falls whole inside the loop: a burst every 4.5 s or more, a shooting star in a loop of 8 s or more
+          const now = f.phase * f.span;
+          if (boomAt) for (let k = 0, m = Math.floor(f.span / 4.5); k < m; k++) boom(ctx, { ...boomAt(30 * (k + 1)), t0: ((k + 0.2) * f.span) / m }, now);
+          if (shotAt && f.span >= 8) {
+            const ev = { ...shotAt(30), t0: f.span * 0.3 }, s = life.shooting;
+            shoot(ctx, ev, now, { delay: 0, dx: 0, dy: 0, tail: 10, spread: s.pair ? 10 : 2 }, s.tail.map(col));
+            if (s.pair) shoot(ctx, ev, now, { delay: 0.14, dx: 8, dy: -3, tail: 8, spread: 10 }, s.tail2.map(col));
+          }
+        } else {
+          if (boomAt) { const ev = boomAt(t); if (ev) boom(ctx, ev, t); }
+          if (shotAt) {
+            const ev = shotAt(t), s = life.shooting;
+            if (ev) {
+              shoot(ctx, ev, t, { delay: 0, dx: 0, dy: 0, tail: 10, spread: s.pair ? 10 : 2 }, s.tail.map(col));
+              if (s.pair) shoot(ctx, ev, t, { delay: 0.14, dx: 8, dy: -3, tail: 8, spread: 10 }, s.tail2.map(col));
+            }
           }
         }
       }
@@ -331,7 +342,7 @@ window.HB = window.HB || {};
       const top = -SKY + 2, free = Math.min(CLOUDS.length - 2, 1 + Math.round(SKY / 26));
       for (let i = 0; i < 2 + free; i++) {
         const c = CLOUDS[i], y = Math.round(c.moon !== undefined ? moon.y + c.moon : top + 4 + c.v * (34 - top - 4));
-        const span = LW + c.len * 2, x = Math.round((((c.u * LW + clock * c.speed) % span) + span) % span) - c.len;
+        const span = LW + c.len * 2, x = Math.round((((c.u * LW + beats(c.speed, span)) % span) + span) % span) - c.len;
         const putc = (px, py, c2) => { if (!G.keep.some((a) => px >= a[0] && px <= a[2] && py >= a[1] && py <= a[3])) put(ctx, px, py, c2); }; // a cloud goes behind the heart and the star of wonder
         for (let k = 0; k < c.len; k++) { // a low swell: one row at the ends, two above, three at the crown; the top pixel catches the moon
           const rise = k < c.len * 0.18 || k >= c.len * 0.82 ? 0 : k >= c.len * 0.38 && k < c.len * 0.62 ? 2 : 1;
@@ -341,7 +352,7 @@ window.HB = window.HB || {};
       }
       // the heart of stars twinkles node by node
       if (life.heartChase && G.heart && !REDUCED) {
-        const N = HEART_NODES, k = Math.floor(clock * 2.4) % (N.length + 2), hx = G.heart.x, hy = G.heart.y;
+        const N = HEART_NODES, k = Math.floor(beats(2.4, HEART_NODES.length + 2)) % (N.length + 2), hx = G.heart.x, hy = G.heart.y;
         if (k > 0 && k <= N.length) dot(ctx, hx + N[k - 1][0], hy + N[k - 1][1], col("starDim"));
         if (k < N.length) {
           const [nx, ny] = N[k];
@@ -352,9 +363,9 @@ window.HB = window.HB || {};
       const sm = life.smoke, [s0, s1] = sm.colors.map(col);
       for (const ch of G.chimneys) {
         for (let i = 0; i < sm.puffs; i++) {
-          const u = (((clock * 0.3 + i / sm.puffs + ch.x * 0.37) % 1) + 1) % 1;
+          const u = (((beats(0.3, 1) + i / sm.puffs + ch.x * 0.37) % 1) + 1) % 1;
           if (u > 0.9 && i % 2) continue;
-          const x = Math.round(ch.x + u * 3 + Math.sin(clock * 1.3 + i * 2.1 + ch.x) * 1.5 * u), y = Math.round(ch.y - u * sm.rise);
+          const x = Math.round(ch.x + u * 3 + Math.sin(beats(1.3, env.TAU) + i * 2.1 + ch.x) * 1.5 * u), y = Math.round(ch.y - u * sm.rise);
           dot(ctx, x, y, u < 0.5 ? s0 : s1);
           if (u < 0.5) { dot(ctx, x + 1, y, s0); dot(ctx, x, y + 1, s0); dot(ctx, x + 1, y + 1, s1); } // a fat puff that thins as it climbs
           else if (u < 0.75) dot(ctx, x + 1, y, s1);
@@ -662,6 +673,43 @@ window.HB = window.HB || {};
         }
       }
 
+      /* In a film (see party.js, section 9) the snow falls at about its live pace and comes back to where it began. A flake that
+         fell the whole height in a short loop would race, so the fall is cut into `size` equal stretches: a chain is one flake
+         seen `size` times, a stretch apart, and each of them falls to where the next one began. A flake leaves at the bottom
+         and comes in at the top, out of sight; it sways on whole rounds and drifts a little sideways from one stretch to the next. */
+      let kept = null, chains = null;
+      function film(on) {
+        if (!on) { if (kept) { parts.length = kept.length; parts.forEach((p, k) => Object.assign(p, kept[k])); } kept = chains = null; return; }
+        if (REDUCED) { if (!kept) kept = parts.map((p) => ({ ...p })); return; }
+        const f = env.film, top = -env.SKY - 2, height = env.LH + 2 - top;
+        if (!kept) {
+          kept = parts.map((p) => ({ ...p }));
+          chains = [];
+          const classes = new Map();
+          kept.forEach((p, k) => { const key = `${p.kind}${p.near}`; classes.set(key, [...(classes.get(key) || []), k]); });
+          let seed = 31;
+          for (const list of classes.values()) {
+            const pace = list.reduce((sum, k) => sum + kept[k].vy, 0) / list.length;
+            const size = Math.max(1, Math.round(height / (pace * f.span))), per = Math.max(Math.round(list.length / size), Math.round(env.LW / 30));
+            const r = seeded(seed++), pool = list.map((k) => parts[k]);
+            for (let j = 0; j < per; j++) {
+              const proto = kept[list[j % list.length]], members = [];
+              for (let c = 0; c < size; c++) members.push(pool.length ? pool.shift() : parts[parts.push({ ...proto }) - 1]);
+              chains.push({ proto, members, gap: height / size, x0: ((j + r()) * env.LW) / per, y0: r() * height, u: members.map((_, c) => (c ? r() * 12 - 6 : 0)) });
+            }
+            for (const spare of pool) spare.y = -999; // more flakes than the film needs: the rest wait out of sight
+          }
+        }
+        const sway = env.beat(1, env.TAU);
+        for (const { proto, members, gap, x0, y0, u } of chains) {
+          members.forEach((p, c) => {
+            p.col = proto.col; p.ph = proto.ph + sway;
+            p.y = top + ((((y0 + (c + f.phase) * gap) % height) + height) % height);
+            p.x = x0 + u[c] + (u[(c + 1) % u.length] - u[c]) * f.phase + proto.sway * (Math.sin(p.ph) - Math.sin(proto.ph));
+          });
+        }
+      }
+
       function particle(ctx, p, t) {
         const x = Math.round(p.x), y = Math.round(p.y);
         if (p.kind === "confetti") {
@@ -673,7 +721,7 @@ window.HB = window.HB || {};
       // behind everything: the few twinkling stars, the moon in its ring, far ambient
       function drawBack(ctx, t) {
         // a slow, stepped twinkle on the few that have one: dim for a beat out of every four
-        for (const s of stars) if (s.tw) drawStar(ctx, s, REDUCED || Math.floor(t * 0.8 + s.ph) % 4 !== 0);
+        for (const s of stars) if (s.tw) drawStar(ctx, s, REDUCED || Math.floor(env.beat(0.8, 4, t) + s.ph) % 4 !== 0);
         const mx = moon.x + 6, my = moon.y + 6;
         for (let y = -13; y <= 13; y++) for (let x = -13; x <= 13; x++) {
           const d = Math.hypot(x + 0.5, y + 0.5);
@@ -690,7 +738,7 @@ window.HB = window.HB || {};
         if (M.decor === "bunting") return; // flags are baked
         const rate = state.partyT > 0 ? 4 : 1.2;
         for (const l of bulbs) {
-          const on = REDUCED ? l.i % 2 === 0 : Math.floor(t * rate + l.i * 0.7) % 3 !== 0;
+          const on = REDUCED ? l.i % 2 === 0 : Math.floor(env.beat(rate, 3, t) + l.i * 0.7) % 3 !== 0;
           dot(ctx, l.x, l.y + 1, on ? l.col : C("wire"));
           dot(ctx, l.x, l.y + 2, on ? l.col : C("wire"));
           if (on) dot(ctx, l.x - 1, l.y + 2, "W");
@@ -736,7 +784,7 @@ window.HB = window.HB || {};
         return true;
       }
 
-      return { layout, bake, update, drawBack, drawMid, drawFront, click };
+      return { layout, bake, update, drawBack, drawMid, drawFront, click, film };
     },
   };
 })(window.HB);

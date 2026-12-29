@@ -116,7 +116,7 @@ window.HB = window.HB || {};
           if (phase === "idle") {
             // two glints, one over each place an angel could lie
             [[heroC() + 4, AY - 2], [partC() - 3, AY + 3], [cx(), AY + 5]].forEach(([x, y], i) => {
-              const f = REDUCED ? 0.1 : ((t + i * 0.8) % 2.6);
+              const f = REDUCED ? 0.1 : ((env.beat(1, 2.6, t) + i * 0.8) % 2.6);
               if (f < 0.5) { dot(ctx, x, y, f < 0.25 ? "W" : "C"); if (f > 0.1 && f < 0.4) { dot(ctx, x - 1, y, "W"); dot(ctx, x + 1, y, "W"); dot(ctx, x, y - 1, "W"); dot(ctx, x, y + 1, "W"); } }
             });
           }
@@ -126,7 +126,7 @@ window.HB = window.HB || {};
               if (q.d > reach) continue;
               const x = cx() + q.x, y = q.y;
               dot(ctx, x, y, "m"); dot(ctx, x + 1, y, "m"); dot(ctx, x - 1, y - 1, "p");
-              if (!REDUCED && Math.floor(t * 2 + q.d * 4) % 9 === 0) dot(ctx, x, y - 1, "W");
+              if (!REDUCED && Math.floor(env.beat(2, 9, t) + q.d * 4) % 9 === 0) dot(ctx, x, y - 1, "W");
             }
           }
         },

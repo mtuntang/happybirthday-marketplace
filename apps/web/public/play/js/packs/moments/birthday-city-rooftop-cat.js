@@ -40,7 +40,7 @@ window.HB = window.HB || {};
 
       const bx = () => TX + (phase === "scoot" && !REDUCED ? Math.round(Math.sin(Math.min(1, t / SCOOT) * Math.PI * 2) * 34) : 0);
       const SCOOT = 5;
-      const by = () => FEET - 5 - (phase === "scoot" && !REDUCED && Math.floor(t * 6) % 2 ? 1 : 0);
+      const by = () => FEET - 5 - (phase === "scoot" && !REDUCED && Math.floor(env.beat(6, 2, t)) % 2 ? 1 : 0);
       const stare = (i, text) => { const w = winAt(i); floatText(text, w.x + 5, w.y - 6, "W"); busy[i] = 4; };
 
       function scoot() {
@@ -94,7 +94,7 @@ window.HB = window.HB || {};
           if ((phase === "scoot" || phase === "pop") && !hero.away) { phase = "ready"; timers.length = 0; bow = false; lidFly = null; hero.busy(0); }
           if (phase === "pop") rise = Math.min(1, rise + dt * 3);
           if (lidFly) { lidFly.x += lidFly.vx * dt; lidFly.vy += 160 * dt; lidFly.y += lidFly.vy * dt; if (lidFly.y > FEET + 6) lidFly = null; }
-          lid = phase === "scoot" && !REDUCED ? Math.round(Math.sin(t * 9) * 0.5 + 0.5) : 0;
+          lid = phase === "scoot" && !REDUCED ? Math.round(Math.sin(env.beat(9, env.TAU, t)) * 0.5 + 0.5) : 0;
         },
         drawMid(ctx) {
           const x = bx(), y = by();
@@ -105,7 +105,7 @@ window.HB = window.HB || {};
           }
           draw(ctx, BOX, x, y - 1);
           if (phase === "ready" || phase === "walk" || phase === "hop" || phase === "scoot") draw(ctx, LID, x - 1, y - 4 - lid);
-          if (phase === "ready" && (REDUCED || Math.floor(state.t * 1.5) % 3 === 0)) for (const [i, j] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) dot(ctx, x + 17 + i, y - 5 + j, i || j ? "W" : "Y");
+          if (phase === "ready" && (REDUCED || Math.floor(env.beat(1.5, 3)) % 3 === 0)) for (const [i, j] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) dot(ctx, x + 17 + i, y - 5 + j, i || j ? "W" : "Y");
         },
         drawFront(ctx) {
           if (lidFly) draw(ctx, LID, lidFly.x, lidFly.y, { flip: !REDUCED && Math.floor(lidFly.y / 6) % 2 === 1 });

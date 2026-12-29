@@ -101,11 +101,11 @@ window.HB = window.HB || {};
           }
           if (!sled) return;
           if (phase === "ride" || phase === "crash" || phase === "done") return;
-          const bob = REDUCED || phase !== "sled" ? 0 : Math.round(Math.sin(t * 3 + 1));
+          const bob = REDUCED || phase !== "sled" ? 0 : Math.round(Math.sin(env.beat(3, env.TAU, t) + 1));
           const y = FEET - 6 + bob;
           draw(ctx, SLED, sled.x, y + 1, { swaps: sw });
           if (phase === "sled") {
-            const a = Math.floor(t * 3) % 2;
+            const a = Math.floor(env.beat(3, 2, t)) % 2;
             dot(ctx, sled.x + 5, y - 3 - a, "Y"); dot(ctx, sled.x + 5, y - 5 - a, "Y"); dot(ctx, sled.x + 4, y - 4 - a, "W"); dot(ctx, sled.x + 6, y - 4 - a, "W");
           }
         },

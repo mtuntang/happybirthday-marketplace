@@ -100,14 +100,14 @@ window.HB = window.HB || {};
         drawMid(ctx) {
           if (phase === "ready" || phase === "gather") {
             draw(ctx, RING, C() - 3, FEET - 5);
-            if (phase === "ready" && (REDUCED || Math.floor(state.t * 1.5) % 3 === 0)) for (const [i, j] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) dot(ctx, C() + 6 + i, FEET - 6 + j, i || j ? "W" : "Y");
+            if (phase === "ready" && (REDUCED || Math.floor(env.beat(1.5, 3)) % 3 === 0)) for (const [i, j] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) dot(ctx, C() + 6 + i, FEET - 6 + j, i || j ? "W" : "Y");
           }
         },
         drawFront(ctx) {
           if (phase === "heart" && heart > 0) {
             const k = REDUCED || heart >= 1 ? 1 : heart;
             ctx.save(); ctx.globalAlpha = k;
-            draw(ctx, HEART, C() - 5, FEET - 36 + Math.round((1 - k) * 6) - (REDUCED ? 0 : Math.round(Math.sin(state.t * 3))), { swaps: { W: Math.floor(state.t * 3) % 2 && !REDUCED ? "p" : "W" } });
+            draw(ctx, HEART, C() - 5, FEET - 36 + Math.round((1 - k) * 6) - (REDUCED ? 0 : Math.round(Math.sin(env.beat(3, env.TAU)))), { swaps: { W: Math.floor(env.beat(3, 2)) % 2 && !REDUCED ? "p" : "W" } });
             ctx.restore();
           }
           if (phase === "chase" || phase === "bonk") {

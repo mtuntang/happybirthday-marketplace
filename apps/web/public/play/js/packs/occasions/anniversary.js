@@ -235,7 +235,7 @@ window.HB = window.HB || {};
     // each lantern's own light: two flat hard-edged discs, breathing by a pixel
     function halo(ctx, l, p) {
       const cx = Math.round(p.x) + 6, cy = Math.round(p.y) + 8;
-      const breathe = !REDUCED && Math.sin(l.t * 1.6 + l.ph) > 0 ? 1 : 0;
+      const breathe = !REDUCED && Math.sin(env.beat(1.6, env.TAU, l.t) + l.ph) > 0 ? 1 : 0;
       ctx.save();
       ctx.fillStyle = "#ff8a1f"; // amber: a yellow goes grey over the purple skies, and added light goes pink
       for (const [r, alpha] of [[14 + breathe, 0.15], [10, 0.22]]) {
@@ -255,8 +255,8 @@ window.HB = window.HB || {};
     function pos(l) {
       const g = target(l);
       const u = REDUCED ? 1 : Math.min(1, l.t / l.dur), k = 1 - Math.pow(1 - u, 3);
-      const sway = REDUCED ? 0 : Math.sin(l.t * 1.1 + l.ph) * (l.arrived ? 2.5 : 4 * (1 - k));
-      const bob = REDUCED || !l.arrived ? 0 : Math.sin(l.t * 0.8 + l.ph) * 1.5;
+      const sway = REDUCED ? 0 : Math.sin(env.beat(1.1, env.TAU, l.t) + l.ph) * (l.arrived ? 2.5 : 4 * (1 - k));
+      const bob = REDUCED || !l.arrived ? 0 : Math.sin(env.beat(0.8, env.TAU, l.t) + l.ph) * 1.5;
       return { x: l.x0 + (g.x - l.x0) * k + sway, y: l.y0 + (g.y - l.y0) * k + bob };
     }
 
@@ -309,7 +309,7 @@ window.HB = window.HB || {};
         const b = basket();
         if (made < LANTERN_GOAL) {
           draw(ctx, LANTERN, b.x + 1, b.y - 15);
-          if (REDUCED || Math.floor(state.t * 2) % 2) {
+          if (REDUCED || Math.floor(env.beat(2, 2)) % 2) {
             dot(ctx, b.x, b.y - 13, "Y");
             dot(ctx, b.x + 14, b.y - 11, "W");
           }
@@ -512,10 +512,10 @@ window.HB = window.HB || {};
       drawMid(ctx) {
         const x = gx(), y = gy();
         draw(ctx, GLASSES[sips], x, y);
-        draw(ctx, CHERRY, x + 5, y - 2 - (REDUCED || begun ? 0 : Math.floor(state.t * 1.6) & 1)); // the cherry bobs: tap me
+        draw(ctx, CHERRY, x + 5, y - 2 - (REDUCED || begun ? 0 : Math.floor(env.beat(1.6, 2)) & 1)); // the cherry bobs: tap me
         drawStraw(ctx, -1, false);
         drawStraw(ctx, 1, false);
-        const tw = REDUCED ? 0.1 : state.t % 2.4;
+        const tw = REDUCED ? 0.1 : env.beat(1, 2.4) % 2.4;
         if (!begun && tw < 0.5) {
           const sx = x + GLASS_W + 4, sy = y - 4;
           dot(ctx, sx, sy, tw < 0.25 ? "Y" : "W");

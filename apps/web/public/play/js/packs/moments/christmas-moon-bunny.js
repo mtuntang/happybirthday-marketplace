@@ -98,7 +98,7 @@ window.HB = window.HB || {};
           ctx.fillStyle = env.P.Y;
           for (let y = Math.round(ship.y) + 6; y < FEET + 2; y++) {
             const half = 7 + Math.round((y - ship.y) * 0.32);
-            ctx.globalAlpha = REDUCED || (y + Math.floor(state.t * 14)) % 6 > 1 ? 0.28 : 0.45;
+            ctx.globalAlpha = REDUCED || (y + Math.floor(env.beat(14, 6))) % 6 > 1 ? 0.28 : 0.45;
             ctx.fillRect(Math.round(ship.x) - half, y, half * 2 + 1, 1);
           }
           ctx.restore();
@@ -107,7 +107,7 @@ window.HB = window.HB || {};
           if (rider) kit.drawPet(ctx, 0, rider.x, rider.y, { turn: rider.turn });
           if (rider?.carrot) draw(ctx, CARROT, rider.carrot.x - 1, rider.carrot.y - 2);
           if (gift) draw(ctx, GIFT, gift.x - 5, gift.y - 4);
-          if (ship) { const y = ship.y - 5 + (REDUCED ? 0 : Math.round(Math.sin(state.t * 4))); draw(ctx, SAUCER, ship.x - 14, y); draw(ctx, HAT, ship.x - 4, y - 5); }
+          if (ship) { const y = ship.y - 5 + (REDUCED ? 0 : Math.round(Math.sin(env.beat(4, env.TAU)))); draw(ctx, SAUCER, ship.x - 14, y); draw(ctx, HAT, ship.x - 4, y - 5); }
         },
         next() { return kit.acting ? null : [TX, FEET - 1]; },
       };

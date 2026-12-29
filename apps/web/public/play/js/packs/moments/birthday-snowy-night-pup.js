@@ -93,7 +93,7 @@ window.HB = window.HB || {};
           }
           if (!cake) return;
           let y = FEET - 1;
-          const shake = !REDUCED && cake.wob > 0 && Math.floor(t * 30) % 2 ? 1 : 0;
+          const shake = !REDUCED && cake.wob > 0 && Math.floor(env.beat(30, 2, t)) % 2 ? 1 : 0;
           for (let k = 0; k < tiers; k++) {
             const q = TIERS[k], x0 = Math.round(cake.x - q.w / 2) + (k === 2 ? shake : 0);
             y -= q.h;
@@ -109,7 +109,7 @@ window.HB = window.HB || {};
             for (let i = 0; i < 5; i++) {
               const x = cake.x - 6 + i * 3;
               dot(ctx, x, top - 1, ICICLE[i % 4]); dot(ctx, x, top - 2, "C"); dot(ctx, x, top - 3, "S");
-              dot(ctx, x, top - 4, !REDUCED && Math.floor(t * 8 + i) % 2 ? "Y" : "O");
+              dot(ctx, x, top - 4, !REDUCED && Math.floor(env.beat(8, 2, t) + i) % 2 ? "Y" : "O");
             }
           } else if (tiers === 3) {
             const top = FEET - 1 - TIERS.reduce((s, q) => s + q.h, 0);

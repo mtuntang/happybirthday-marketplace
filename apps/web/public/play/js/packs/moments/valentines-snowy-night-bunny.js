@@ -87,7 +87,7 @@ window.HB = window.HB || {};
           const [a, b] = pair(), order = a[1] > b[1] ? [[b, true], [a, false]] : [[a, false], [b, true]];
           for (const [[x, y, facing], isPartner] of order) {
             drawPet(ctx, isPartner, Math.round(x - hero.width / 2), Math.round(y), facing);
-            if (!REDUCED && phase === "skate" && Math.floor(state.t * 12) % 2) dot(ctx, x - facing * 8, y, "W");
+            if (!REDUCED && phase === "skate" && Math.floor(env.beat(12, 2)) % 2) dot(ctx, x - facing * 8, y, "W");
           }
         },
         next() { return phase === "ready" && pn() ? [CX - 6, CY + 2] : null; },
