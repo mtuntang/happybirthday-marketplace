@@ -230,7 +230,7 @@
   /* What a pack's `film(on)` hook may use (see section 9). It has no pack words in it. */
   HB.filmKit = {
     /**
-     * Things that fall (snow, petals, confetti) at about their live pace. A thing that fell the whole height in a short loop
+     * Things that fall (flakes, petals, specks) at about their live pace. A thing that fell the whole height in a short loop
      * would race, so the fall is cut into `size` equal stretches: a chain is one thing seen `size` times, a stretch apart, and each
      * falls to where the next began. They leave at the bottom and come in at the top, out of sight, and drift a little sideways from
      * one stretch to the next. `items()` is the live array of { x, y, vy, ... }, `group(p)` names the kind of each (null: not one
@@ -1539,7 +1539,7 @@
        - balloons rise through the whole height and come in again from below, bobbing on whole cycles;
        - the flames flicker, the lids on unopened presents bob;
        - every pack animation that reads time through env.beat() goes round; a pack part that keeps its own state
-         (snow, birds) lays it out for the frame in its `film(on)` hook and puts it back when `on` is false.
+         (drifting flakes, crossing flocks) lays it out for the frame in its `film(on)` hook and puts it back when `on` is false.
      What is not: speech, banners, counters, sparks, smoke, confetti, fireworks, a flyby and the pets' tricks. They are the
      player's moment, not the party. Whatever a pack animates without beat() stands still. A film changes nothing of the live
      party: it draws on a canvas of its own and puts back every field it set. Each canvas is the stage minus its top `skip` rows. */
