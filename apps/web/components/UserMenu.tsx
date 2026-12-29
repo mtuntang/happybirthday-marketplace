@@ -8,7 +8,7 @@ export function UserMenu({ name }: { name: string }) {
   const router = useRouter();
   return (
     <>
-      <Link href="/dashboard">My cards</Link>
+      <Link href="/dashboard">My Cards</Link>
       <span className="who">{name}</span>
       <button
         type="button"

@@ -8,7 +8,7 @@ import { db } from "../../lib/db";
 import { cardStatus, isLive, newestFirst, occasionName, orderSummary, receiptHref } from "../../lib/dashboard";
 import { currentUser } from "../../lib/session";
 
-export const metadata: Metadata = { title: "My cards" };
+export const metadata: Metadata = { title: "My Cards" };
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ paid?: string | string[] }> }) {
   const paid = (await searchParams).paid;
@@ -19,7 +19,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   return (
     <main className="page">
       <div className="dash-head">
-        <h1 className="form-title">My cards</h1>
+        <h1 className="form-title">My Cards</h1>
         <Link href="/design" className="btn">
           New card
         </Link>

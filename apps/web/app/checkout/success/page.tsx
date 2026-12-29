@@ -36,7 +36,7 @@ export default async function CheckoutSuccess({ searchParams }: { searchParams: 
   if (outcome?.kind === "rejected_refunded" || (outcome?.kind === "settled" && outcome.orderStatus === "refunded")) {
     return (
       <Message title="This payment was refunded">
-        Your money is on its way back. <Link href="/dashboard">My cards</Link> shows whether your card is live. If it is not, open it from there to try again.
+        Your money is on its way back. <Link href="/dashboard">My Cards</Link> shows whether your card is live. If it is not, open it from there to try again.
       </Message>
     );
   }
@@ -46,7 +46,7 @@ export default async function CheckoutSuccess({ searchParams }: { searchParams: 
   if (outcome?.kind === "ignored") {
     return (
       <Message title="Payment not found">
-        We could not find that payment. <Link href="/dashboard">Back to my cards</Link>
+        We could not find that payment. <Link href="/dashboard">Back to My Cards</Link>
       </Message>
     );
   }
