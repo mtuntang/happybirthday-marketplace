@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { parseCardSpec } from "@hbm/spec";
 import { injectSpec, isSlug, jsonForScript, notFoundHtml } from "../lib/card-page";
 
+const ORIGIN = "https://cards.example";
 const PLAY = join(import.meta.dir, "../public/play");
 const engineHtml = readFileSync(join(PLAY, "index.html"), "utf8");
 const demo = () => JSON.parse(readFileSync(join(PLAY, "fixtures/demo.json"), "utf8"));
@@ -40,7 +41,7 @@ describe("jsonForScript", () => {
 
 describe("injectSpec", () => {
   test("puts <base> first in <head> and the spec just before boot.js", () => {
-    const page = injectSpec(engineHtml, parseCardSpec(demo()));
+    const page = injectSpec(engineHtml, parseCardSpec(demo()), ORIGIN);
     expect(page.indexOf("<head>")).toBeLessThan(page.indexOf('<base href="/play/" />'));
     expect(page.indexOf('<base href="/play/" />')).toBeLessThan(page.indexOf('rel="stylesheet" href="style.css"'));
     expect(page.indexOf("window.CARD_SPEC")).toBeLessThan(page.indexOf('<script src="js/boot.js">'));
@@ -50,15 +51,24 @@ describe("injectSpec", () => {
   test("a letter paragraph full of markup stays data: the page gains no script and no element", () => {
     const evil = "</script><img src=x onerror=alert(1)><!-- $& $` $'";
     const spec = parseCardSpec({ ...demo(), reward: { kind: "letter", paragraphs: [evil], sign: "-" } });
-    const page = injectSpec(engineHtml, spec);
+    const page = injectSpec(engineHtml, spec, ORIGIN);
     expect(page.split("<script").length).toBe(engineHtml.split("<script").length + 2); // exactly the two we added: the card and the counter
     expect(page).not.toContain("<img src=x");
     expect(page).not.toContain("<!-- $&");
     expect((embeddedSpec(page) as { reward: { paragraphs: string[] } }).reward.paragraphs[0]).toBe(evil);
   });
 
+  test("the link's picture and words are in the page, and nothing from the card is in them", () => {
+    const spec = parseCardSpec({ ...demo(), recipient: { name: "Zelda", age: 7 }, message: { body: "secret words", from: "Quentin" } });
+    const tags = injectSpec(engineHtml, spec, ORIGIN).match(/<meta (?:property|name)="(?:og:|twitter:|description)[^>]*>/g)!.join("\n");
+    expect(tags).toContain(`property="og:image" content="${ORIGIN}/share/birthday.png"`);
+    expect(tags).toContain('name="twitter:card" content="summary_large_image"');
+    expect(tags).toContain("Someone made you a card you can play");
+    expect(tags).not.toMatch(/zelda|secret|quentin/i);
+  });
+
   test("fails loudly when the engine page no longer has the anchors", () => {
-    expect(() => injectSpec("<html></html>", parseCardSpec(demo()))).toThrow(/index\.html changed/);
+    expect(() => injectSpec("<html></html>", parseCardSpec(demo()), ORIGIN)).toThrow(/index\.html changed/);
   });
 });
 

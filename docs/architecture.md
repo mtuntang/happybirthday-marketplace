@@ -425,6 +425,9 @@ the top of `<head>` and `window.CARD_SPEC` set before `boot.js`. `boot.js` prefe
 U+2029, which keeps the spec from ending its own `<script>`. Responses are `private, no-store`,
 `noindex` and `no-referrer`, and a dead slug gets a small pixel 404 page.
 
+The page also carries the tags a chat app reads to show a picture for the link. Everyone in the chat sees them, so they hold
+the occasion's picture (`public/share`, drawn by `bun run share-pictures`) and fixed words, and never a name, a message or a photo.
+
 ## Counting word of mouth
 
 The card's page sends `POST /api/tally {event}` once for each browser when it is opened, when the reward opens, and when the "Make a card" link is

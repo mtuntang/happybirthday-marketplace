@@ -15,6 +15,7 @@
     "test:e2e": "playwright test",
     "serve": "bun scripts/serve.ts",
     "thumbs": "bun scripts/thumbs.ts",
+    "share-pictures": "bun scripts/share-pictures.ts",
     "postinstall": "bun run db:generate",
     "db:up": "docker compose up -d --wait",
     "db:generate": "bun run --filter @hbm/db generate",

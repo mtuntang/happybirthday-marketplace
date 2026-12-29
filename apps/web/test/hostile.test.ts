@@ -37,7 +37,7 @@ describe("hostile input", () => {
         const json = jsonForScript(parsed.spec);
         expect(json).not.toMatch(/[<>&\u2028\u2029]/);
         expect(JSON.parse(json)).toEqual(parsed.spec);
-        const page = injectSpec('<head></head><script src="js/boot.js"></script>', parsed.spec);
+        const page = injectSpec('<head></head><script src="js/boot.js"></script>', parsed.spec, "https://cards.example");
         expect(page.match(/<\/?script/g)).toHaveLength(6); // the card, the counter and boot.js, opened and closed
         stored++;
       }),
