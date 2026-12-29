@@ -216,15 +216,17 @@
      `cycle` is one whole round (1 for a flicker that steps every beat, 2 for one that goes on and off, TAU for a sine).
      In a film it is the same animation going round a whole number of times in n frames, so frame n is frame 0. ---- */
   const TAU = Math.PI * 2;
-  const FAST = 8; // the most a thing may speed up to come round once in a short film
+  const FAST = 4; // the most a thing may speed up to come round once in a short film
   let film = null; // { i, n, phase, span } while a film is being drawn
   function beat(rate, cycle = 1, clock = state.t) {
     if (!film) return clock * rate;
+    // `clock * rate` stays what the live party had (a thing's own start, its place in a crowd), and the film's turn is added to it
     const live = (Math.abs(rate) * film.span) / cycle; // the rounds the live speed would make in the film
-    if (live < 1 / FAST) return 0; // it would have to race to come round once: it stands still instead
+    if (live < 1 / FAST) return clock * rate; // it would have to race to come round once: it stands still instead
     const rounds = Math.max(1, Math.round(live)); // the nearest whole number of rounds to the live speed
-    return (rate < 0 ? -1 : 1) * rounds * cycle * film.phase;
+    return clock * rate + (rate < 0 ? -1 : 1) * rounds * cycle * film.phase;
   }
+
   /* What a pack's `film(on)` hook may use (see section 9). It has no pack words in it. */
   HB.filmKit = {
     /**
