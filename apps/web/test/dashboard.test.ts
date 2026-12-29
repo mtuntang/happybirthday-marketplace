@@ -1,14 +1,16 @@
 import { describe, expect, test } from "bun:test";
 import { formatDate } from "../lib/dates";
-import { formatMoney, isLive, newestFirst, occasionName, orderSummary, receiptHref, stateLabel } from "../lib/dashboard";
+import { cardStatus, formatMoney, isLive, newestFirst, occasionName, orderSummary, receiptHref } from "../lib/dashboard";
 
 describe("dashboard state", () => {
   const until = new Date("2026-12-17T09:30:00.000Z");
 
   test("labels", () => {
-    expect(stateLabel({ kind: "draft" })).toBe("Draft");
-    expect(stateLabel({ kind: "open", until })).toBe("Live");
-    expect(stateLabel({ kind: "closed" })).toBe("Live");
+    expect(cardStatus({ kind: "draft" }, null)).toBe("Draft");
+    expect(cardStatus({ kind: "draft" }, until), "refunded after it was opened").toBe("Draft");
+    expect(cardStatus({ kind: "open", until }, null)).toBe("Sent");
+    expect(cardStatus({ kind: "open", until }, until)).toBe("Opened");
+    expect(cardStatus({ kind: "closed" }, until)).toBe("Opened");
   });
 
   test("a deadline reads as the day and time on the reader's clock, not the UTC day", () => {

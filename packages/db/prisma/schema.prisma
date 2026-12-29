@@ -117,6 +117,8 @@ model Card {
   discardedKeys String[] @default([])
   /// Its maker came from the "Make a card" link at the end of a card they were sent.
   viaCard     Boolean  @default(false)
+  /// When someone other than its owner first pressed start on it. Nothing about that person is kept.
+  openedAt    DateTime?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
   orders      Order[]

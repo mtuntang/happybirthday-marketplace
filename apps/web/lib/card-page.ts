@@ -18,15 +18,18 @@ export function jsonForScript(value: unknown): string {
 
 /**
  * Counts, once for each browser and card, that the card was opened, was finished, and led to a "Make a card" tap. A link preview runs
- * no script, so it is not counted. The mark that says "counted" stays in the visitor's browser. Our server gets the event's name only.
+ * no script, so it is not counted. The mark that says "counted" stays in the visitor's browser. `/api/tally` gets the event's name only.
+ * When the party starts, `/api/opened` gets the card's slug, so its owner can see that it was opened.
  */
 const TALLY = `<script>(() => {
+    const post = (path, body) => fetch(path, { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => {});
     const tally = (event) => {
       const key = "hbm:tally:" + event + ":" + location.pathname;
       try { if (localStorage.getItem(key)) return; localStorage.setItem(key, "1"); } catch { /* storage is blocked: count it */ }
-      fetch("/api/tally", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ event }) }).catch(() => {});
+      post("/api/tally", { event });
     };
     tally("opened");
+    addEventListener("hb:started", () => post("/api/opened", { slug: location.pathname.split("/")[2] }));
     addEventListener("hb:reward", () => tally("finished"));
     addEventListener("click", (e) => { if (e.target instanceof Element && e.target.closest(".make-one")) tally("make_tapped"); });
   })();</script>`;
