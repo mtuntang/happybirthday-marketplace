@@ -264,7 +264,7 @@ window.HB = window.HB || {};
       }
 
       function drawWindows(ctx, t) {
-        const pic = PICTURES[M.picture], n = litT < 0 ? 0 : REDUCED ? ROWS : Math.floor((t - litT) * 8);
+        const pic = PICTURES[M.picture], n = litT < 0 ? 0 : REDUCED || env.film ? ROWS : Math.floor((t - litT) * 8);
         for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) {
           const inPicture = pic[r - 1] && pic[r - 1][c] === "#";
           const color = r < n ? (inPicture ? M.pictureColor : C("off")) : windowLit[r * COLS + c] ? C("lit") : C("off");
@@ -273,7 +273,9 @@ window.HB = window.HB || {};
       }
 
       function drawWheel(ctx, t) {
-        const { x, y, r, a } = wheel, chase = REDUCED ? 0 : Math.floor(t * (wheel.spin > 0 ? 14 : 5));
+        const { x, y, r } = wheel, chase = REDUCED ? 0 : Math.floor(env.beat(wheel.spin > 0 ? 14 : 5, 6, t));
+        // in a film it turns by half a turn: the four colours of its cabins stand again where they stood
+        const a = env.film ? wheel.a + env.beat(0.15, Math.PI, 0) : wheel.a;
         for (let d = 0; d < 34; d++) for (const s of [-1, 1]) if (y + d < CAP_Y) { dot(ctx, x + s * d * 0.45, y + d, "K"); dot(ctx, x + s * d * 0.45 + 1, y + d, C("frame")); }
         for (let k = 0; k < 8; k++) { const q = a + (k / 8) * Math.PI * 2; for (let d = 3; d < r; d++) dot(ctx, x + Math.cos(q) * d, y + Math.sin(q) * d, C("towerEdge")); }
         for (let i = 0; i < 126; i++) { const q = (i / 126) * Math.PI * 2; dot(ctx, x + Math.cos(q) * (r + 1), y + Math.sin(q) * (r + 1), "K"); dot(ctx, x + Math.cos(q) * r, y + Math.sin(q) * r, (i + chase) % 6 < 2 ? "W" : M.wheel[0]); }
@@ -307,27 +309,27 @@ window.HB = window.HB || {};
       function drawNeighbors(ctx, t) {
         const clock = REDUCED ? 0 : t;
         for (let i = 0; i < 6; i++) {
-          const w = winAt(i), hop = busy[i] > 0, f = Math.floor(clock * (hop ? 7 : 1.6) + i * 0.6) % 2;
+          const w = winAt(i), hop = busy[i] > 0 && !env.film, f = Math.floor(env.beat(hop ? 7 : 1.6, 2, clock) + i * 0.6) % 2;
           const dark = i === 5, glow = dark ? (Math.floor(env.beat(3, 3, clock)) % 3 ? C("tv") : C("track2")) : i % 2 ? C("room2") : C("room");
           for (let y = 0; y < WIN_H; y++) for (let x = 0; x < WIN_W; x++) dot(ctx, w.x + x, w.y + y, glow);
           const y = w.y + 1;
-          if (i === 0) draw(ctx, CAT[Math.floor(clock * (hop ? 6 : 1.2)) % 2], w.x + 1, y);
+          if (i === 0) draw(ctx, CAT[Math.floor(env.beat(hop ? 6 : 1.2, 2, clock)) % 2], w.x + 1, y);
           if (i === 1) draw(ctx, BEAR[f], w.x + 1, y);
           if (i === 2) draw(ctx, FOXES[f], w.x + 1, y);
           if (i === 3) {
             draw(ctx, FROG, w.x, y);
-            const u = REDUCED ? 0.3 : (t * (hop ? 1.6 : 0.8)) % 1, py = y + 5 - Math.sin(u * Math.PI) * (hop ? 16 : 5);
+            const u = REDUCED ? 0.3 : env.beat(hop ? 1.6 : 0.8, 1, t) % 1, py = y + 5 - Math.sin(u * Math.PI) * (hop ? 16 : 5);
             for (let k = 0; k < 4; k++) { dot(ctx, w.x + 6 + k, py, "Y"); dot(ctx, w.x + 6 + k, py + 1, "O"); }
           }
           if (i === 4) draw(ctx, OWL[hop ? f : Math.floor(env.beat(0.5, 5, clock)) % 5 === 4 ? 1 : 0], w.x, y);
-          if (i === 5) draw(ctx, MICE, w.x, y + (hop ? f : 0), { swaps: { s: Math.floor(clock * (hop ? 9 : 2)) % 2 ? "C" : "S" } });
+          if (i === 5) draw(ctx, MICE, w.x, y + (hop ? f : 0), { swaps: { s: Math.floor(env.beat(hop ? 9 : 2, 2, clock)) % 2 ? "C" : "S" } });
           if (met.has(i)) { const hx = w.x + WIN_W - 1, hy = w.y - 2; for (const [a, b] of [[0, 0], [2, 0], [0, 1], [1, 1], [2, 1], [1, 2]]) dot(ctx, hx + a, hy + b, "R"); }
         }
         for (const n of notes) { const x = n.x + n.t * 4 + Math.sin(env.beat(5, env.TAU, n.t)) * 2, y = n.y - n.t * 11; dot(ctx, x, y, "W"); dot(ctx, x + 1, y - 1, "W"); dot(ctx, x + 1, y - 2, "W"); dot(ctx, x + 1, y - 3, "W"); dot(ctx, x + 2, y - 3, "W"); dot(ctx, x + 1, y, "W"); }
       }
 
       function drawTankFace(ctx, t) {
-        const x = tank.x, y = tank.y + 8, awake = tank.wake > 0, blink = !REDUCED && t % 3.4 < 0.14;
+        const x = tank.x, y = tank.y + 8, awake = tank.wake > 0, blink = !REDUCED && env.beat(1, 3.4, t) % 3.4 < 0.14;
         for (const ex of [6, 13]) {
           if (awake && !blink) { for (let i = 0; i < 2; i++) for (let j = 0; j < 3; j++) dot(ctx, x + ex + i, y + j, "K"); dot(ctx, x + ex, y, "W"); }
           else { dot(ctx, x + ex - 1, y + 1, "K"); dot(ctx, x + ex, y + 2, "K"); dot(ctx, x + ex + 1, y + 2, "K"); dot(ctx, x + ex + 2, y + 1, "K"); }
@@ -347,7 +349,7 @@ window.HB = window.HB || {};
         }
         const wx = REDUCED ? Math.round(env.LW * 0.72) : whale.x, wy = whale.y + (REDUCED ? 0 : Math.round(Math.sin(env.beat(0.9, env.TAU, t)) * 2));
         drawWindows(ctx, t);
-        if (REDUCED || Math.floor(t) % 2) { dot(ctx, tower.x + (TOWER_W >> 1), tower.y - 14, "R"); dot(ctx, tower.x + (TOWER_W >> 1), tower.y - 13, "R"); }
+        if (REDUCED || Math.floor(env.beat(1, 2, t)) % 2) { dot(ctx, tower.x + (TOWER_W >> 1), tower.y - 14, "R"); dot(ctx, tower.x + (TOWER_W >> 1), tower.y - 13, "R"); }
         draw(ctx, WHALE, wx, wy, M.whale ? { swaps: M.whale } : undefined);
         if (whale.spout >= 0) for (let k = 0; k < 9; k++) { const u = (whale.spout * 1.3 + k / 9) % 1, s = (k % 3) - 1; dot(ctx, wx + 17 + s * u * 8, wy - Math.sin(u * Math.PI) * 9, k % 2 ? "C" : "W"); dot(ctx, wx + 18 + s * u * 8, wy - Math.sin(u * Math.PI) * 9, "S"); }
         drawWheel(ctx, t);
@@ -383,7 +385,7 @@ window.HB = window.HB || {};
         const rate = state.partyT > 0 ? 4 : 1.2;
         for (let x = 0; x < env.LW; x++) dot(ctx, x, wireY(x), "K");
         for (let x = 5, i = 0; x < env.LW - 3; x += 9, i++) {
-          const y = wireY(x), on = REDUCED || Math.floor(t * rate + i * 0.7) % 4 !== 0, c = on ? M.bulbs[i % M.bulbs.length] : C("off");
+          const y = wireY(x), on = REDUCED || Math.floor(env.beat(rate, 4, t) + i * 0.7) % 4 !== 0, c = on ? M.bulbs[i % M.bulbs.length] : C("off");
           if (on) { ctx.save(); ctx.globalAlpha = 0.24; for (let k = -2; k <= 3; k++) for (let j = -1; j <= 4; j++) if (Math.abs(k - 0.5) + Math.abs(j - 1.5) < 3.5) dot(ctx, x + k, y + 1 + j, c); ctx.restore(); }
           dot(ctx, x, y + 1, "K"); dot(ctx, x + 1, y + 1, "K");
           dot(ctx, x, y + 2, on ? "W" : c); dot(ctx, x + 1, y + 2, c); dot(ctx, x, y + 3, c); dot(ctx, x + 1, y + 3, c);
@@ -428,7 +430,21 @@ window.HB = window.HB || {};
         return false;
       }
 
-      return { layout, bake, update, drawBack, drawMid, drawFront() {}, click };
+      /* In a film (see party.js, section 9): the wheel turns by half a turn, the lights, the windows' animals and the tank's
+         breath go round, the notes rise from the second window in a steady stream, and the train, if the loop is long enough
+         to hold the whole of it, crosses once. The whale drifts too slowly to come round and stays where it is. */
+      let kept = null;
+      function film(on) {
+        if (!on) { if (kept) { train.t = kept.train; notes = kept.notes; } kept = null; return; }
+        if (!kept) kept = { train: train.t, notes };
+        const f = env.film, w = winAt(1), every = 0.9, rounds = Math.max(1, Math.round(f.span / every)), u = ((f.phase * rounds) % 1) * every;
+        notes = [{ x: w.x + 9, y: w.y + 2, t: u }, { x: w.x + 9, y: w.y + 2, t: u + every }];
+        notes.last = kept.notes.last;
+        const need = (env.LW + 24 * 5) / 46 + 0.6; // how long the train takes to cross
+        train.t = f.span >= need ? Math.min(f.phase * f.span, 16.9) : 0;
+      }
+
+      return { layout, bake, update, drawBack, drawMid, drawFront() {}, click, film };
     },
   };
 })(window.HB);
