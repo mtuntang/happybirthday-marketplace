@@ -2,6 +2,7 @@
 // functions, so `bun test` can throw hostile specs at them.
 import type { CardSpec } from "@hbm/spec";
 import { ENGINE_BASE, packScripts, preloadTags } from "./engine";
+import { SHARE_SIZE, sharePicture } from "./share";
 
 /** A slug is 22 base62 characters (see `generateSlug` in @hbm/db). Anything else cannot be a card, so it never reaches the database. */
 export const isSlug = (value: string): boolean => /^[0-9A-Za-z]{22}$/.test(value);
@@ -15,8 +16,37 @@ export function jsonForScript(value: unknown): string {
   return JSON.stringify(value).replace(/[<>&\u2028\u2029]/g, (ch) => `\\u${ch.charCodeAt(0).toString(16).padStart(4, "0")}`);
 }
 
+/**
+ * Counts, once for each browser and card, that the card was opened, was finished, and led to a "Make a card" tap. A link preview runs
+ * no script, so it is not counted. The mark that says "counted" stays in the visitor's browser. Our server gets the event's name only.
+ */
+const TALLY = `<script>(() => {
+    const tally = (event) => {
+      const key = "hbm:tally:" + event + ":" + location.pathname;
+      try { if (localStorage.getItem(key)) return; localStorage.setItem(key, "1"); } catch { /* storage is blocked: count it */ }
+      fetch("/api/tally", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify({ event }) }).catch(() => {});
+    };
+    tally("opened");
+    addEventListener("hb:reward", () => tally("finished"));
+    addEventListener("click", (e) => { if (e.target instanceof Element && e.target.closest(".make-one")) tally("make_tapped"); });
+  })();</script>`;
+
 const HEAD = "<head>";
 const BOOT = '<script src="js/boot.js"></script>';
+
+/**
+ * What a chat app shows for the link. Everyone in the chat sees it, so it says that there is a card and nothing from the card:
+ * no name, no words, no photo. `origin` is ours, never text from the card.
+ */
+function shareTags(spec: CardSpec, origin: string): string {
+  const title = "Someone made you a card you can play", text = "Meet a tiny pet, play its games and find what is hidden inside.";
+  const picture = `${origin}${sharePicture(spec.occasion)}`;
+  return [
+    ["property", "og:type", "website"], ["property", "og:site_name", "Pixel Party"], ["property", "og:title", title], ["property", "og:description", text],
+    ["property", "og:image", picture], ["property", "og:image:width", SHARE_SIZE.width], ["property", "og:image:height", SHARE_SIZE.height], ["property", "og:image:alt", "A pixel art party with a pet and a cake"],
+    ["name", "twitter:card", "summary_large_image"], ["name", "description", text],
+  ].map(([kind, key, value]) => `  <meta ${kind}="${key}" content="${value}" />`).join("\n");
+}
 
 /**
  * The engine page for one card. `<base>` goes first in `<head>`, so the engine's relative URLs
@@ -24,11 +54,11 @@ const BOOT = '<script src="js/boot.js"></script>';
  * `boot.js` prefers `window.CARD_SPEC` over `?spec=`, so the stored card wins.
  * Replacement strings are functions, because a `$&` in the spec would otherwise be expanded.
  */
-export function injectSpec(html: string, spec: CardSpec): string {
+export function injectSpec(html: string, spec: CardSpec, origin: string): string {
   if (!html.includes(HEAD) || !html.includes(BOOT)) throw new Error("public/play/index.html changed: injectSpec needs <head> and the boot.js script tag");
   return html
-    .replace(HEAD, () => `${HEAD}\n  <base href="${ENGINE_BASE}" />`)
-    .replace(BOOT, () => `${preloadTags(packScripts(spec))}\n  <script>window.CARD_SPEC = ${jsonForScript(spec)};</script>\n  ${BOOT}`);
+    .replace(HEAD, () => `${HEAD}\n  <base href="${ENGINE_BASE}" />\n${shareTags(spec, origin)}`)
+    .replace(BOOT, () => `${preloadTags(packScripts(spec))}\n  <script>window.CARD_SPEC = ${jsonForScript(spec)};</script>\n  ${TALLY}\n  ${BOOT}`);
 }
 
 /** The page for a slug that is not a live card. It does not say whether the card exists, is unpaid or was refunded. */

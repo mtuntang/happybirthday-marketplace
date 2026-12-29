@@ -3,6 +3,7 @@ export { QUERY_SECONDS, createDb, withQueryTimeout, type Db, type PrismaClient }
 export { createDraft, getLiveCard, getOwnedCard, giveUpAsset, listCards, saveSpec, type CardListing, type ListedCard, type SaveSpecResult } from "./cards";
 export { clearStalePhotos, findStaleCards } from "./stale-photos";
 export { takeTurn, type Limit, type Turn } from "./limits";
+export { TALLY_EVENTS, addTally, outreachSince, type Outreach, type TallyEvent } from "./tally";
 export {
   createPendingOrder,
   findOrderByPaymentIntent,

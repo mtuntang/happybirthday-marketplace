@@ -13,6 +13,7 @@ export const LIMITS = {
   upload: { max: 120, seconds: HOUR },
   discard: { max: 120, seconds: HOUR },
   zip: { max: 10, seconds: HOUR },
+  tally: { max: 60, seconds: HOUR }, // a visitor sends three for each card they open
 } as const satisfies Record<string, Limit>;
 
 /** Take one turn at `what` for `who`, or the failure to answer with. */
@@ -22,7 +23,7 @@ export async function limited(db: Db, what: keyof typeof LIMITS, who: string, no
 }
 
 /**
- * Who is downloading, for the zip limit: the visitor's IP from the header our proxy sets (`TRUSTED_IP_HEADER`), hashed so
+ * Who is asking, for the limits on people with no account: the visitor's IP from the header our proxy sets (`TRUSTED_IP_HEADER`), hashed so
  * that no address is stored. With no such header nobody can be told apart, so each card gets its own count instead of
  * one count for the whole site.
  */

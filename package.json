@@ -15,6 +15,7 @@
     "test:e2e": "playwright test",
     "serve": "bun scripts/serve.ts",
     "thumbs": "bun scripts/thumbs.ts",
+    "share-pictures": "bun scripts/share-pictures.ts",
     "postinstall": "bun run db:generate",
     "db:up": "docker compose up -d --wait",
     "db:generate": "bun run --filter @hbm/db generate",
@@ -23,6 +24,7 @@
     "storage:up": "docker compose up -d --wait minio minio-init",
     "storage:cors": "bun --env-file=.env scripts/bucket-cors.ts",
     "test:storage": "bun test packages/storage",
+    "outreach": "bun --env-file=.env scripts/outreach.ts",
     "check:payments": "bun --env-file=.env scripts/check-payments.ts",
     "clean:photos": "bun --env-file=.env scripts/clean-photos.ts",
     "db:migrate:dev": "bun --env-file=.env run --filter @hbm/db migrate:dev"
