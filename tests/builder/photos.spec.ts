@@ -337,8 +337,11 @@ test("the reward plays a clip in its polaroid, with a Save on each item and a Do
   await expect(video).toHaveCount(1);
   await expect(view.locator("#collage-grid img")).toHaveCount(2);
   await expect(view.locator("#collage-grid .polaroid").nth(1)).toHaveClass(/is-clip/);
-  expect(await video.evaluate((v: HTMLVideoElement) => [v.muted, v.loop, v.autoplay, v.controls, v.playsInline, v.getAttribute("aria-label")])).toEqual([true, true, true, false, true, "Photo 2"]);
+  expect(await video.evaluate((v: HTMLVideoElement) => [v.muted, v.loop, v.autoplay, v.controls, v.playsInline, v.getAttribute("aria-label")])).toEqual([true, false, true, false, true, "Photo 2"]); // it goes round by itself, see below
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => (v.videoWidth > 0 && !v.paused && v.currentTime > 0 ? "playing" : `waiting ${v.readyState}`)), { timeout: 20_000 }).toBe("playing");
+
+  const again = video.evaluate((v: HTMLVideoElement) => new Promise<number>((resolve) => v.addEventListener("ended", () => v.addEventListener("playing", () => resolve(v.currentTime), { once: true }), { once: true })));
+  expect(await again, "the clip starts again when it ends").toBeLessThan(1);
 
   // Each item saves under its own name, and one link takes the lot.
   const saves = view.locator("#collage-grid .polaroid-save");
@@ -407,6 +410,26 @@ test("the reward plays a clip in its polaroid, with a Save on each item and a Do
   await view.setViewportSize({ width: 1280, height: 900 });
   await view.waitForTimeout(1500);
   await view.screenshot({ path: `${SHOTS}/reward-media-desktop.png` });
+  await visitor.close();
+});
+
+test("when a device never gives a clip's picture, saving says so and the buttons come back", async ({ page, browser, baseURL }) => {
+  const { card } = await paidCollage(page, baseURL);
+  seed("pay", card.id);
+  const visitor = await freshContext(browser, baseURL);
+  const view = await visitor.newPage();
+  await view.addInitScript(() => {
+    // a copy of a clip, which is never in the page, ignores a seek: no "seeked" and no "error", like a phone with too many videos open
+    const time = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, "currentTime")!;
+    Object.defineProperty(HTMLMediaElement.prototype, "currentTime", { ...time, set(this: HTMLMediaElement, v: number) { if (this.isConnected) time.set!.call(this, v); } });
+  });
+  await view.goto(`/c/${card.slug}`);
+  await view.waitForFunction(() => Boolean((window as any).HB?.game));
+  await view.evaluate(() => (window as any).HB.ui.unlockReward());
+  await view.getByRole("button", { name: "Save GIF" }).click();
+  await expect(view.getByRole("button", { name: "Save GIF" })).toBeDisabled();
+  await expect(view.locator("#print-status")).toHaveText("that did not work. try download all instead.", { timeout: 25_000 });
+  await expect(view.getByRole("button", { name: "Save GIF" })).toBeEnabled();
   await visitor.close();
 });
 

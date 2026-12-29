@@ -183,6 +183,25 @@ window.HB = window.HB || {};
   // in its own storage gets a Save link, and the dialog a "Download all" for the whole set.
   const OWN_ASSET = /^\/assets\/cards\/([0-9a-f-]{36})\//;
   const PER_PRINT = 4;
+  /** Loop a clip with no jump and no blank frame: its last picture stays on top and fades while the clip starts again. */
+  function goRound(video) {
+    const last = document.createElement("canvas");
+    last.className = "clip-last";
+    last.hidden = true;
+    video.after(last);
+    video.addEventListener("ended", () => {
+      if (video.closest("[data-away]")) return; // `sets` starts it again when its turn comes
+      last.width = video.videoWidth; last.height = video.videoHeight;
+      last.getContext("2d").drawImage(video, 0, 0);
+      last.hidden = false;
+      // The browser can show a video's new frame before it paints the page, so go back only once the picture above is up.
+      requestAnimationFrame(() => requestAnimationFrame(() => {
+        last.animate([{ opacity: 1 }, { opacity: 0 }], 500).onfinish = () => { last.hidden = true; };
+        video.currentTime = 0;
+        if (!video.closest("[data-away]")) video.play().catch(() => {});
+      }));
+    });
+  }
   function buildCollage() {
     const grid = $("collage-grid");
     grid.hidden = false;
@@ -198,11 +217,10 @@ window.HB = window.HB || {};
         video.src = item.src;
         video.setAttribute("aria-label", item.alt);
         video.muted = true;
-        video.loop = true;
         video.playsInline = true;
         video.preload = "metadata";
-        if (reduced) video.controls = true; else video.autoplay = true;
         fig.appendChild(video);
+        if (reduced) { video.controls = true; video.loop = true; } else { video.autoplay = true; goRound(video); }
       } else {
         const img = document.createElement("img");
         img.src = item.src;
