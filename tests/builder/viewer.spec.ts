@@ -117,7 +117,7 @@ test("a refund takes the card down at once", async ({ page, browser, baseURL }) 
   await expect(view.getByRole("heading", { name: "404" })).toBeVisible();
 
   await page.goto("/dashboard"); // the owner's card is a draft again, and editable
-  await expect(page.locator(".card-row")).toContainText("draft");
+  await expect(page.locator(".card-row")).toContainText("Draft");
   await expect(page.locator(".card-row").getByRole("button", { name: "Copy link" })).toHaveCount(0);
   expect((await api(page.request, baseURL).put(card.id, specFor("Fixed"))).status()).toBe(200);
   await visitor.close();

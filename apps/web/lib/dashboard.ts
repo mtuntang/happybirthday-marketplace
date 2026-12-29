@@ -1,16 +1,7 @@
 import { CATALOG, type EditState, type OrderStatus } from "@hbm/spec";
 
-/** The state column on the dashboard. A card with a paid order is live: `open` while it can be edited (the page adds the deadline), `final` after. */
-export function stateLabel(state: EditState): string {
-  switch (state.kind) {
-    case "draft":
-      return "draft";
-    case "open":
-      return "editable until";
-    case "closed":
-      return "final";
-  }
-}
+/** The badge on a card. A card with a paid order is live, whether or not it can still be edited. */
+export const stateLabel = (state: EditState): string => (state.kind === "draft" ? "Draft" : "Live");
 
 export const isLive = (state: EditState): boolean => state.kind !== "draft";
 

@@ -6,9 +6,9 @@ describe("dashboard state", () => {
   const until = new Date("2026-12-17T09:30:00.000Z");
 
   test("labels", () => {
-    expect(stateLabel({ kind: "draft" })).toBe("draft");
-    expect(stateLabel({ kind: "open", until })).toBe("editable until");
-    expect(stateLabel({ kind: "closed" })).toBe("final");
+    expect(stateLabel({ kind: "draft" })).toBe("Draft");
+    expect(stateLabel({ kind: "open", until })).toBe("Live");
+    expect(stateLabel({ kind: "closed" })).toBe("Live");
   });
 
   test("a deadline reads as the day and time on the reader's clock, not the UTC day", () => {
