@@ -40,6 +40,12 @@ test("/c/<slug> is a 404 while unpaid, serves the stored card once paid, and ign
   expect(res.headers()["x-robots-tag"]).toBe("noindex");
   expect(res.headers()["referrer-policy"]).toBe("no-referrer");
 
+  // what a chat app reads: our picture, at a full address that answers, and nothing that names the card
+  const tag = (name: string) => view.locator(`meta[property="${name}"]`).getAttribute("content");
+  const picture = await visitor.request.get((await tag("og:image"))!);
+  expect([picture.status(), picture.headers()["content-type"]]).toEqual([200, "image/png"]);
+  expect(`${await tag("og:title")} ${await tag("og:description")}`).not.toMatch(/zed/i);
+
   await expect(view.locator("#greeting")).toContainText(/zed/i); // the stored card, not demo.json's "Sam"
   await expect(view.locator("#greeting")).not.toContainText(/sam/i);
   expect(await view.evaluate(() => (window as any).HB.spec.recipient.name)).toBe("Zed");
