@@ -5,10 +5,10 @@ import { redirect } from "next/navigation";
 import { SendCard } from "../../components/SendCard";
 import { LocalTime } from "../../components/LocalTime";
 import { db } from "../../lib/db";
-import { isLive, newestFirst, occasionName, orderSummary, receiptHref, stateLabel } from "../../lib/dashboard";
+import { cardStatus, isLive, newestFirst, occasionName, orderSummary, receiptHref } from "../../lib/dashboard";
 import { currentUser } from "../../lib/session";
 
-export const metadata: Metadata = { title: "My cards" };
+export const metadata: Metadata = { title: "My Cards" };
 
 export default async function Dashboard({ searchParams }: { searchParams: Promise<{ paid?: string | string[] }> }) {
   const paid = (await searchParams).paid;
@@ -18,12 +18,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   return (
     <main className="page">
-      <h1 className="form-title">My cards</h1>
-      <p className="dash-actions">
-        <Link href="/design" className="btn btn-pink">
+      <div className="dash-head">
+        <h1 className="form-title">My Cards</h1>
+        <Link href="/design" className="btn">
           New card
         </Link>
-      </p>
+      </div>
       {cards.length === 0 ? (
         <p className="lede">No cards yet. Design one and save it to your account.</p>
       ) : (
@@ -32,51 +32,53 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <li key={card.id} className="card-row" data-state={card.editState.kind} data-just-paid={paid === card.id && isLive(card.editState) ? "" : undefined}>
               <div className="card-main">
                 <strong className="card-name">{card.spec ? card.spec.recipient.name || "(no name)" : "This card can't be shown right now"}</strong>
-                {card.spec && <span className="card-occasion">{occasionName(card.spec.occasion)}</span>}
-                <span className="card-state">
-                  {stateLabel(card.editState)}
-                  {card.editState.kind === "open" && <> <LocalTime iso={card.editState.until.toISOString()} time /></>}
-                </span>
+                <span className="card-state" data-status={cardStatus(card.editState, card.openedAt)}>{cardStatus(card.editState, card.openedAt)}</span>
               </div>
-              {paid === card.id && card.editState.kind !== "draft" && (
+              <p className="card-about">
+                {card.spec && <>{occasionName(card.spec.occasion)}. </>}
+                {card.editState.kind === "draft" && "Not paid yet"}
+                {card.editState.kind === "open" && <>Edit until <LocalTime iso={card.editState.until.toISOString()} short /></>}
+                {card.editState.kind === "closed" && "It can't be changed any more"}
+              </p>
+              {paid === card.id && isLive(card.editState) && (
                 <p className="paid-notice" role="status">
-                  Payment received. Your card is live at <a href={`/c/${card.slug}`}>/c/{card.slug}</a>.{" "}
-                  {card.editState.kind === "open" ? <>You can edit it until <LocalTime iso={card.editState.until.toISOString()} time />.</> : "Its edit window has ended."}
+                  Payment received. Your card is ready to send!
                 </p>
               )}
-              {card.orders.length > 0 && (
-                <ul className="orders" aria-label="Orders">
-                  {newestFirst(card.orders).map((order) => {
-                    const { amount, status, date } = orderSummary(order);
-                    const receipt = receiptHref(order.receiptUrl);
-                    return (
-                      <li key={order.id} className="order" data-status={order.status}>
-                        <span>{amount}</span>
-                        <span className="order-status">{status}</span>
-                        <LocalTime iso={date.toISOString()} />
-                        {receipt && (
-                          <a href={receipt} target="_blank" rel="noopener noreferrer">
-                            Receipt
-                          </a>
-                        )}
-                      </li>
-                    );
-                  })}
-                </ul>
+              {isLive(card.editState) && (
+                <div className="card-actions">
+                  <SendCard path={`/c/${card.slug}`} />
+                </div>
               )}
-              <div className="card-actions">
-                {card.spec && (
-                  <Link href={`/design?card=${encodeURIComponent(card.id)}`} className="btn">
+              <div className="card-more">
+                {isLive(card.editState) && <a href={`/c/${card.slug}`}>See the card</a>}
+                {card.spec && card.editState.kind !== "closed" && (
+                  <Link href={`/design?card=${encodeURIComponent(card.id)}`} className={isLive(card.editState) ? undefined : "btn btn-pink"}>
                     Edit
                   </Link>
                 )}
-                {isLive(card.editState) && (
-                  <>
-                    <a href={`/c/${card.slug}`} className="card-link">
-                      /c/{card.slug}
-                    </a>
-                    <SendCard path={`/c/${card.slug}`} />
-                  </>
+                {card.orders.length > 0 && (
+                  <details>
+                    <summary>Payment</summary>
+                    <ul className="orders" aria-label="Orders">
+                      {newestFirst(card.orders).map((order) => {
+                        const { amount, status, date } = orderSummary(order);
+                        const receipt = receiptHref(order.receiptUrl);
+                        return (
+                          <li key={order.id} className="order" data-status={order.status}>
+                            <span>{amount}</span>
+                            <span className="order-status">{status}</span>
+                            <LocalTime iso={date.toISOString()} />
+                            {receipt && (
+                              <a href={receipt} target="_blank" rel="noopener noreferrer">
+                                Receipt
+                              </a>
+                            )}
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </details>
                 )}
               </div>
             </li>

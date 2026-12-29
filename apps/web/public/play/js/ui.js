@@ -65,6 +65,7 @@ window.HB = window.HB || {};
     // "hb:unlocked" only after it has fully faded out and removed itself)
     if (started || locked() || document.getElementById("lock")) return;
     started = true;
+    window.dispatchEvent(new Event("hb:started"));
     HB.audio.ensure();
     if (fadeMs) {
       start.classList.add("is-hidden");

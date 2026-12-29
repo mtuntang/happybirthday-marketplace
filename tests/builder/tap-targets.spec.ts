@@ -90,22 +90,23 @@ test("the site header, signed out and signed in: the logo, its links and Sign ou
   await signUpViaApi(page.request, baseURL);
   await page.goto("/dashboard");
   boxes = await measure(page, ".site-header");
-  for (const label of ["My cards", "Sign out"]) expect(boxes.some((b) => b.what.includes(label)), `${label} was measured`).toBe(true);
+  for (const label of ["My Cards", "Sign out"]) expect(boxes.some((b) => b.what.includes(label)), `${label} was measured`).toBe(true);
   expect(tooSmall(boxes)).toEqual([]);
 });
 
 test("the dashboard: New card, Edit and the buttons that send a card are 44 px", async ({ page, baseURL }) => {
   await page.addInitScript(() => { navigator.share = async () => {}; });
   await signUpViaApi(page.request, baseURL);
-  await createCard(page.request, baseURL, specFor("Draft")); // a draft shows New card and Edit
-  const live = await createCard(page.request, baseURL, specFor("Live"));
+  await createCard(page.request, baseURL, specFor("Mia")); // a draft shows New card and Edit
+  const live = await createCard(page.request, baseURL, specFor("Sam"));
   seed("pay", live.id, 0); // a live card adds the buttons that send it
 
   await page.goto("/dashboard");
   await expect(page.locator(".card-row")).toHaveCount(2);
   await expect(page.getByRole("link", { name: "Email it" })).toBeVisible();
   const boxes = await measure(page, "main");
-  for (const label of ["New card", "Edit", "Copy link", "Share", "Email it"]) expect(boxes.some((b) => b.what.includes(label)), `${label} was measured`).toBe(true);
+  for (const label of ["New card", "Edit", "Payment", "Copy link", "Share", "Email it"]) expect(boxes.some((b) => b.what.includes(label)), `${label} was measured`).toBe(true);
   expect(tooSmall(boxes)).toEqual([]);
+  for (const link of await page.locator(".card-more a").all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(MIN); // `measure` takes a link in a list for an inline one
   await shoot(page, "dashboard-phone");
 });

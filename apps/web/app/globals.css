@@ -206,28 +206,37 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .save-status.failed, .save-status.closed { color: #c2306d; }
 
 /* ---- dashboard ---- */
-.dash-actions { margin: 18px 0 22px; }
-.dash-actions .btn { text-decoration: none; display: inline-block; }
-.cards { list-style: none; display: grid; gap: 18px; }
-.card-row { display: grid; gap: 12px; padding: 16px 18px; background: var(--cream); box-shadow: var(--frame), inset -3px -3px 0 0 var(--lavender), inset 3px 3px 0 0 #fff; }
-.card-main { display: flex; flex-wrap: wrap; gap: 6px 18px; align-items: baseline; }
-.card-name { font: 14px/1.4 var(--font-display); overflow-wrap: anywhere; }
-.card-occasion { color: var(--ink-soft); }
-.card-state { padding: 2px 10px; background: var(--butter); box-shadow: var(--frame); font-size: var(--t-small); }
-.card-row[data-state="closed"] .card-state { background: var(--lavender); }
-.card-row[data-state="open"] .card-state { background: var(--pistachio); }
-.card-actions { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; min-width: 0; }
-.card-actions .btn { text-decoration: none; }
+.dash-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
+.dash-head .form-title { margin: 0; }
+.cards { list-style: none; display: grid; gap: 20px; }
+/* Who it is for, then how to send it. Everything else is a quiet line of links. */
+.card-row { display: grid; gap: 14px; padding: 18px; background: var(--cream); box-shadow: var(--frame), inset -3px -3px 0 0 var(--lavender), inset 3px 3px 0 0 #fff; }
+.card-main { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.card-name { font: 16px/1.4 var(--font-display); overflow-wrap: anywhere; min-width: 0; }
+.card-state { flex: none; padding: 2px 10px; background: var(--butter); font-size: var(--t-small); }
+.card-state[data-status="Sent"] { background: var(--pistachio); }
+.card-state[data-status="Opened"] { background: var(--salmon); color: var(--cream); }
+.card-about { margin: -8px 0 0; color: var(--ink-soft); font-size: var(--t-small); }
+.card-actions { display: flex; flex-wrap: wrap; gap: 12px 14px; align-items: center; min-width: 0; }
+.card-actions .btn, .card-more .btn { text-decoration: none; }
+.card-more { display: flex; flex-wrap: wrap; gap: 6px 22px; align-items: baseline; font-size: var(--t-small); }
+.card-more a:not(.btn), .card-more summary { color: var(--ink); text-underline-offset: 4px; }
+.card-more summary { cursor: pointer; text-decoration: underline; list-style: none; }
+.card-more summary::-webkit-details-marker { display: none; }
+.card-more summary:focus-visible, .card-more a:focus-visible { outline: 3px dashed var(--cornflower); outline-offset: 4px; }
+.card-more details[open] { flex-basis: 100%; }
+.card-more .orders { margin-top: 8px; }
 /* Phones: the header's links and button are 44 x 44 CSS px too. */
 @media (max-width: 560px) {
   .site-logo, .site-nav a, .site-nav .btn { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }
 }
 
-/* Phones: New card, Edit and the buttons that send a card are 44 x 44 CSS px like the builder's buttons (tests/builder/tap-targets.spec.ts). */
+/* Phones: every control here is 44 x 44 CSS px like the builder's buttons (tests/builder/tap-targets.spec.ts). */
 @media (max-width: 560px) {
-  .dash-actions .btn, .card-actions .btn { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+  .dash-head .btn, .card-actions .btn, .card-more a, .card-more summary { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; min-width: 44px; }
+  .card-more { margin-bottom: -8px; }
 }
-.card-link { color: var(--ink); font-size: var(--t-small); overflow-wrap: anywhere; min-width: 0; }
+.card-link { flex-basis: 100%; margin: 0; font-size: var(--t-small); overflow-wrap: anywhere; }
 
 /* ---- preview ---- */
 .preview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }
@@ -275,9 +284,7 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .order { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
 .order[data-status="expired"], .order[data-status="refunded"] { color: var(--ink-soft); }
 .order a { color: var(--ink); }
-.paid-notice { margin: 0; padding: 12px 14px; background: var(--pistachio); box-shadow: var(--frame); font-size: 16px; overflow-wrap: anywhere; }
-.paid-notice a { color: var(--ink); }
-.card-row[data-just-paid] { outline: 3px solid var(--ink); outline-offset: 6px; }
+.paid-notice { margin: 0; padding: 10px 14px; background: var(--pistachio); }
 
 /* ==========================================================================
    Landing: the overworld map. A night-sky title screen, a level window with the

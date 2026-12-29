@@ -8,6 +8,7 @@ import {
   getOwnedCard,
   listCards,
   listPendingSessionIds,
+  markOpened,
   markUnusedPaymentRefunded,
   markOrderExpired,
   markOrderPaid,
@@ -370,5 +371,23 @@ describe("getOwnedCard", () => {
     expect(await getOwnedCard(ctx.db, stranger.id, card.id)).toBeNull();
     expect(await getOwnedCard(ctx.db, stranger.id, crypto.randomUUID())).toBeNull();
     expect(await getOwnedCard(ctx.db, stranger.id, "not-a-uuid")).toBeNull();
+  });
+});
+
+describe("markOpened", () => {
+  test("counts the first start by someone else, once, and never the owner's or a draft's", async () => {
+    const { owner, card, pay } = await setup();
+    const openedAt = async () => (await listCards(ctx.db, owner.id))[0]!.openedAt;
+    expect(await markOpened(ctx.db, card.slug, null), "not paid").toBe(false);
+    await pay();
+    expect(await markOpened(ctx.db, card.slug, owner.id)).toBe(false);
+    expect(await openedAt()).toBeNull();
+
+    const first = new Date("2026-03-01T10:00:00Z");
+    const stranger = await makeUser(ctx.db);
+    const answers = await Promise.all([markOpened(ctx.db, card.slug, null, first), markOpened(ctx.db, card.slug, stranger.id, first)]);
+    expect(answers.filter(Boolean), "two people at the same moment").toHaveLength(1);
+    expect(await markOpened(ctx.db, card.slug, null, new Date("2026-03-05T10:00:00Z"))).toBe(false);
+    expect(await openedAt()).toEqual(first);
   });
 });

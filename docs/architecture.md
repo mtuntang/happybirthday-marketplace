@@ -456,6 +456,9 @@ The card's page sends `POST /api/tally {event}` once for each browser when it is
 tapped. `Tally` keeps one number for each day and event: no card, no visitor, no address. That link also carries `via=card`. The builder
 remembers it until the new card is saved, and `Card.viaCard` marks it, so a sale can be traced to word of mouth. `bun run outreach` prints the counts.
 
+When the party starts, the page also sends `POST /api/opened {slug}`. The first one that does not come from the signed-in owner sets
+`Card.openedAt`, and "My Cards" then says Opened in place of Sent. Only the time is kept, not who it was.
+
 ## Payment
 
 	POST /api/checkout   owner only; priceFor(country) on the server, country from a request header

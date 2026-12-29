@@ -117,7 +117,7 @@ test("a design saved to the account comes back from the server, not from localSt
   await expect(row).toHaveCount(1);
   await expect(row).toContainText("Maya");
   await expect(row).toContainText("Birthday");
-  await expect(row).toContainText("draft");
+  await expect(row).toContainText("Draft");
   await expect(row.getByRole("link", { name: "Edit" })).toHaveAttribute("href", /\/design\?card=/);
 });
 
@@ -322,8 +322,8 @@ test("a closed card is read-only in the builder, refused by the API, and final o
   await expect(page.getByRole("button", { name: "Save to my account" })).toHaveCount(0);
 
   await page.goto("/dashboard");
-  await expect(page.locator(".card-row")).toContainText("final");
-  await expect(page.locator(".card-row")).not.toContainText("editable until");
+  await expect(page.locator(".card-row")).toContainText("It can't be changed any more");
+  await expect(page.locator(".card-row").getByRole("link", { name: "Edit" })).toHaveCount(0);
 });
 
 test("while the window is open the builder keeps saving, and the dashboard shows the date and the link", async ({ page, context, baseURL }) => {
@@ -342,8 +342,8 @@ test("while the window is open the builder keeps saving, and the dashboard shows
 
   await page.goto("/dashboard");
   const row = page.locator(".card-row");
-  await expect(row).toContainText(/editable until \w{3}\.? \d+, \d{4}.*UTC/);
-  await expect(row.getByRole("link", { name: `/c/${card.slug}` })).toBeVisible();
+  await expect(row).toContainText(/Edit until \w{3}\.? \d+, \d+:\d{2}/);
+  await expect(row.getByRole("link", { name: "See the card" })).toHaveAttribute("href", `/c/${card.slug}`);
   await row.getByRole("button", { name: "Copy link" }).click();
   await expect(row.getByRole("button", { name: "Copied" })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(`${new URL(baseURL!).origin}/c/${card.slug}`);
@@ -371,6 +371,20 @@ test("a live card can be sent with the device's share menu or the buyer's own em
   expect(mail.searchParams.get("body")).toContain(link);
 });
 
+test("when the browser refuses the clipboard, the link is shown to copy by hand", async ({ page, baseURL }) => {
+  await page.addInitScript(() => {
+    navigator.clipboard.writeText = () => Promise.reject(new Error("blocked"));
+  });
+  await signUpViaApi(page.request, baseURL);
+  const card = await createCard(page.request, baseURL, specFor("Zed"));
+  seed("pay", card.id, 0);
+  await page.goto("/dashboard");
+  const link = `${new URL(baseURL!).origin}/c/${card.slug}`;
+  await expect(page.getByText(link)).toHaveCount(0);
+  await page.getByRole("button", { name: "Copy link" }).click();
+  await expect(page.getByText(link)).toBeVisible();
+});
+
 test("a browser with no share menu shows no Share button", async ({ page, baseURL }) => {
   await page.addInitScript(() => Object.defineProperty(Navigator.prototype, "share", { value: undefined }));
   await signUpViaApi(page.request, baseURL);
@@ -391,6 +405,10 @@ test.describe("a buyer in Vancouver", () => {
     const { editState } = await api(page.request, baseURL).get(card.id).then((r) => r.json());
     const day = new Intl.DateTimeFormat("en-US", { timeZone: "America/Vancouver", day: "numeric" }).format(new Date(editState.until));
     await page.goto("/dashboard");
-    await expect(page.locator(".card-state")).toHaveText(new RegExp(`editable until \\w{3}\\.? ${day}, \\d{4}.*(PST|PDT|MST)`));
+    const hour = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Vancouver", hour: "numeric", minute: "2-digit" }).format(new Date(editState.until));
+    const about = page.locator(".card-about");
+    await expect(about).not.toContainText("UTC"); // the server's guess is gone
+    await expect(about).toContainText(new RegExp(`until \\w{3}\\.? ${day}, `));
+    await expect(about).toContainText(hour);
   });
 });
