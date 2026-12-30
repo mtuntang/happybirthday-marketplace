@@ -29,3 +29,11 @@ test("a grey button, an error and a note can all be read", async ({ page }) => {
   expect(await page.locator("#name-error").evaluate(contrast, DARKEST_CHECK)).toBeGreaterThanOrEqual(4.5);
   expect(await page.locator("#checkout-note").evaluate(contrast, DARKEST_CHECK)).toBeGreaterThanOrEqual(4.5);
 });
+
+test("the locked reward button in the game can be read", async ({ page }) => {
+  await page.goto("/play/");
+  await page.locator("#btn-start").click();
+  const reward = page.locator(".btn-reward");
+  await expect(reward).toHaveAttribute("aria-disabled", "true");
+  expect(await reward.evaluate(contrast, null)).toBeGreaterThanOrEqual(4.5);
+});
