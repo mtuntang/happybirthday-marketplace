@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { blankParts, blankQuestion } from "../app/design/blank";
-import { defaultDraft, draftReducer, emptyCollage } from "../app/design/draft";
+import { activePacks, defaultDraft, defaultPicks, draftReducer, emptyCollage, type Picks } from "../app/design/draft";
 
 const fresh = defaultDraft();
 const named = draftReducer(fresh, { type: "name", name: "Mia" });
@@ -31,6 +31,23 @@ describe("blankParts", () => {
 
   test("photos and clips have no sample letter to leave", () => {
     expect(blankParts(draftReducer(wished, { type: "reward", reward: emptyCollage() }))).toEqual([]);
+  });
+});
+
+describe("blankParts and the starter letters", () => {
+  const filled = (draft: typeof fresh) => draftReducer(draftReducer(draft, { type: "name", name: "Mia" }), { type: "message", field: "body", text: "Hi." });
+
+  test("the starter letter of every occasion counts as untouched, and the buyer's own words do not", () => {
+    for (const { id } of activePacks("occasion")) {
+      const draft = filled(defaultDraft({ ...defaultPicks(), occasion: id } as Picks));
+      expect(blankParts(draft).map((p) => p.kind), id).toEqual(["letter"]);
+      expect(blankParts(draftReducer(draft, { type: "paragraph", index: 0, text: "Thanks for everything." })), id).toEqual([]);
+    }
+  });
+
+  test("a letter saved with the first version's text counts as untouched on any occasion", () => {
+    const old = draftReducer(filled(defaultDraft()), { type: "paragraph", index: 0, text: "Happy day! I hope it is full of cake, friends and good surprises." });
+    expect(blankParts(draftReducer(old, { type: "pick", kind: "occasion", id: "christmas" })).map((p) => p.kind)).toEqual(["letter"]);
   });
 });
 
