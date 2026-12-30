@@ -14,7 +14,7 @@ Source: Noto Emoji, tag v2.051 (https://github.com/googlefonts/noto-emoji).
 Licences: apps/web/public/play/emoji/LICENSE.txt carries every notice that these sources ask for.
 
 Each picture becomes 11x11 px (three letter spaces of the 3x5 font: 3 * 4 - 1), a hard edge (alpha is on or
-off) and one shared palette of at most 63 colours. A skin tone falls back to the plain emoji: the sheet holds no
+off) and a few flat colours of its own, and one shared palette of at most 255 colours. A skin tone falls back to the plain emoji: the sheet holds no
 tone variants, and the font drops a tone modifier before it looks a sequence up.
 
 Writes:
@@ -34,7 +34,7 @@ import unicodedata
 import urllib.request
 from pathlib import Path
 
-from PIL import Image
+from PIL import Image, ImageEnhance
 
 TAG = "v2.051"
 RAW = f"https://raw.githubusercontent.com/googlefonts/noto-emoji/{TAG}/"
@@ -43,7 +43,9 @@ FLAG_LIST = "https://unicode.org/Public/emoji/15.1/emoji-sequences.txt"  # RGI_E
 
 SIZE = 11  # px per picture: three letter spaces, 3 * 4 - 1
 COLS = 48
-COLOURS = 63  # plus one transparent index
+COLOURS = 255  # plus one transparent index
+OWN_COLOURS = 8  # a picture keeps at most this many flat colours of its own before the shared palette
+BOOST = {"saturation": 1.25, "contrast": 1.3, "brightness": 0.96}  # at 11 px a face needs strong eyes and a mouth
 ALPHA_ON = 110  # source alpha above this is solid
 MIN_BOX = 96  # a small shape (a dot, a spark) is not blown up to fill the cell
 
@@ -125,7 +127,15 @@ def small(path, flag):
     sq = Image.new("RGBA", (side, side))
     sq.paste(im, ((side - im.width) // 2, (side - im.height) // 2))
     px = sq.convert("RGBa").resize((SIZE, SIZE), Image.BOX).convert("RGBA")
-    return px
+    alpha = px.getchannel("A").point(lambda v: 255 if v > ALPHA_ON else 0)
+    rgb = px.convert("RGB")
+    if not flag:  # a flag keeps its true colours; a picture gets stronger ones, so small features survive
+        rgb = ImageEnhance.Color(rgb).enhance(BOOST["saturation"])
+        rgb = ImageEnhance.Contrast(rgb).enhance(BOOST["contrast"])
+        rgb = ImageEnhance.Brightness(rgb).enhance(BOOST["brightness"])
+    rgb = rgb.quantize(OWN_COLOURS, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
+    rgb.putalpha(alpha)
+    return rgb
 
 
 def build(cache):

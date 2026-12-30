@@ -2,7 +2,7 @@ Pixel Party emoji sheet (sheet.png) and index (../js/emoji-index.js)
 
 The pictures are made by scripts/build-emoji.py from Noto Emoji, tag v2.051
 (https://github.com/googlefonts/noto-emoji/tree/v2.051). Each picture is
-shrunk to 11x11 pixels with a hard edge and a shared palette of 63 colours,
+shrunk to 11x11 pixels with a hard edge and a shared palette of at most 255 colours (each picture first keeps 8),
 which is a modified version of the original. The notices that the sources ask
 for follow.
 
