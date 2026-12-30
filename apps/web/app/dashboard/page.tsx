@@ -1,11 +1,14 @@
 import { listCards } from "@hbm/db";
+import { priceFor } from "@hbm/spec";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SendCard } from "../../components/SendCard";
 import { LocalTime } from "../../components/LocalTime";
+import { countryFromHeaders } from "../../lib/country";
 import { db } from "../../lib/db";
-import { cardStatus, isLive, newestFirst, occasionName, orderSummary, receiptHref } from "../../lib/dashboard";
+import { cardStatus, formatMoney, isLive, newestFirst, occasionName, orderSummary, receiptHref } from "../../lib/dashboard";
 import { currentUser } from "../../lib/session";
 
 export const metadata: Metadata = { title: "My Cards" };
@@ -15,6 +18,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const user = await currentUser();
   if (!user) redirect(`/sign-in?next=${encodeURIComponent(typeof paid === "string" ? `/dashboard?paid=${paid}` : "/dashboard")}`);
   const cards = await listCards(db, user.id);
+  const price = priceFor(countryFromHeaders(await headers(), process.env));
 
   return (
     <main className="page">
@@ -55,6 +59,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 {card.spec && card.editState.kind !== "closed" && (
                   <Link href={`/design?card=${encodeURIComponent(card.id)}`} className={isLive(card.editState) ? undefined : "btn btn-pink"}>
                     Edit
+                  </Link>
+                )}
+                {/* A draft that can be read is complete: the builder only saves what passes its own checks. It pays through the builder's checkout, blank-card question and all. */}
+                {card.spec && card.editState.kind === "draft" && (
+                  <Link href={`/design?card=${encodeURIComponent(card.id)}&checkout=1`} className="btn">
+                    Pay {formatMoney(price.amountCents, price.currency)}
                   </Link>
                 )}
                 {card.orders.length > 0 && (
