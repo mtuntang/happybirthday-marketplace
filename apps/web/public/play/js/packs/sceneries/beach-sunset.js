@@ -758,7 +758,7 @@ window.HB = window.HB || {};
 
       /* In a film (see party.js, section 9): the waves run up the strip once if the loop is long enough, the motes that fall do so
          in whole stretches, the gulls flap where they are, and the pair of gulls and the clouds, too slow to come round, stay put. */
-      const fall = HB.filmKit.faller(env, () => motes, (m) => (AMBIENT[m.kind].falls ? m.kind : null));
+      const fall = env.faller(() => motes, (m) => (AMBIENT[m.kind].falls ? m.kind : null));
       let was = null;
       function film(on) {
         if (!on) {

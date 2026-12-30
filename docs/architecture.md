@@ -313,7 +313,7 @@ A pack takes part through two things, and nothing in the core names a pack:
   2 for a flicker that is on and off, `env.TAU` for a sine, a period in px for something that crosses). Something that would have to
   race to come round once (more than 4 times its live pace) stands still. `env.film` is `null` live, else `{ i, n, phase, span }`.
 - An optional `film(on)` on a scenery (also a game, a moment or a character's reactions) lays out what keeps its own state, such as
-  flakes and petals, for the current frame while `on` is true, and puts it back when `on` is false. `HB.filmKit.faller` does it for
+  flakes and petals, for the current frame while `on` is true, and puts it back when `on` is false. `env.faller` does it for
   things that fall: they fall in whole stretches, out of sight at both ends, at about their live pace.
 
 What a film shows: the pets on their spots, wagging, breathing and blinking on whole cycles; balloons rising through the whole

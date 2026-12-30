@@ -939,7 +939,7 @@ window.HB = window.HB || {};
 
       /* In a film (see party.js, section 9): the fallers fall by whole stretches, the rest flutter on the spot, the clouds and
          the haze, far too slow to come round, stay where they are, and no flock, balloon or geese crosses. */
-      const fall = HB.filmKit.faller(env, () => ambient, (f) => (f.kind.falls ? f.kind : null));
+      const fall = env.faller(() => ambient, (f) => (f.kind.falls ? f.kind : null));
       let wandering = null;
       function film(on) {
         if (!on) {

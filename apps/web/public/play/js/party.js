@@ -227,51 +227,48 @@
     return clock * rate + (rate < 0 ? -1 : 1) * rounds * cycle * film.phase;
   }
 
-  /* What a pack's `film(on)` hook may use (see section 9). It has no pack words in it. */
-  HB.filmKit = {
-    /**
-     * Things that fall (flakes, petals, specks) at about their live pace. A thing that fell the whole height in a short loop
-     * would race, so the fall is cut into `size` equal stretches: a chain is one thing seen `size` times, a stretch apart, and each
-     * falls to where the next began. They leave at the bottom and come in at the top, out of sight, and drift a little sideways from
-     * one stretch to the next. `items()` is the live array of { x, y, vy, ... }, `group(p)` names the kind of each (null: not one
-     * of these), and things of a kind share a pace. Spare ones are added to the array for the film and taken away again by `end()`.
-     * `place(p, proto, x, y)` sets what a frame needs on `p`; `proto` is the chain's first thing, whose look the others copy.
-     */
-    faller(env, items, group = () => "") {
-      let kept = null, chains = null;
-      return {
-        place(place) {
-          const f = env.film, parts = items(), top = -env.SKY - 2, height = env.LH + 2 - top;
-          if (!kept) {
-            kept = parts.map((p) => ({ ...p }));
-            chains = [];
-            const classes = new Map();
-            kept.forEach((p, k) => { const g = group(p); if (g !== null) classes.set(g, [...(classes.get(g) || []), k]); });
-            let seed = 31;
-            for (const list of classes.values()) {
-              const pace = list.reduce((sum, k) => sum + kept[k].vy, 0) / list.length;
-              const size = Math.max(1, Math.round(height / (pace * f.span))), per = Math.max(Math.round(list.length / size), Math.round(env.LW / 30));
-              const r = env.seeded(seed++), pool = list.map((k) => parts[k]);
-              for (let j = 0; j < per; j++) {
-                const proto = kept[list[j % list.length]], members = [];
-                for (let c = 0; c < size; c++) members.push(pool.length ? pool.shift() : parts[parts.push({ ...proto }) - 1]);
-                chains.push({ proto, members, gap: height / size, x0: ((j + r()) * env.LW) / per, y0: r() * height, u: members.map((_, c) => (c ? r() * 12 - 6 : 0)) });
-              }
-              for (const spare of pool) spare.y = -999; // more of them than the film needs: the rest wait out of sight
+  /**
+   * Things that fall (flakes, petals, specks) at about their live pace. A thing that fell the whole height in a short loop
+   * would race, so the fall is cut into `size` equal stretches: a chain is one thing seen `size` times, a stretch apart, and each
+   * falls to where the next began. They leave at the bottom and come in at the top, out of sight, and drift a little sideways from
+   * one stretch to the next. `items()` is the live array of { x, y, vy, ... }, `group(p)` names the kind of each (null: not one
+   * of these), and things of a kind share a pace. Spare ones are added to the array for the film and taken away again by `end()`.
+   * `place(p, proto, x, y)` sets what a frame needs on `p`; `proto` is the chain's first thing, whose look the others copy.
+   */
+  function faller(items, group = () => "") {
+    let kept = null, chains = null;
+    return {
+      place(place) {
+        const f = env.film, parts = items(), top = -env.SKY - 2, height = env.LH + 2 - top;
+        if (!kept) {
+          kept = parts.map((p) => ({ ...p }));
+          chains = [];
+          const classes = new Map();
+          kept.forEach((p, k) => { const g = group(p); if (g !== null) classes.set(g, [...(classes.get(g) || []), k]); });
+          let seed = 31;
+          for (const list of classes.values()) {
+            const pace = list.reduce((sum, k) => sum + kept[k].vy, 0) / list.length;
+            const size = Math.max(1, Math.round(height / (pace * f.span))), per = Math.max(Math.round(list.length / size), Math.round(env.LW / 30));
+            const r = env.seeded(seed++), pool = list.map((k) => parts[k]);
+            for (let j = 0; j < per; j++) {
+              const proto = kept[list[j % list.length]], members = [];
+              for (let c = 0; c < size; c++) members.push(pool.length ? pool.shift() : parts[parts.push({ ...proto }) - 1]);
+              chains.push({ proto, members, gap: height / size, x0: ((j + r()) * env.LW) / per, y0: r() * height, u: members.map((_, c) => (c ? r() * 12 - 6 : 0)) });
             }
+            for (const spare of pool) spare.y = -999; // more of them than the film needs: the rest wait out of sight
           }
-          for (const { proto, members, gap, x0, y0, u } of chains) {
-            members.forEach((p, c) => place(p, proto, x0 + u[c] + (u[(c + 1) % u.length] - u[c]) * f.phase, top + ((((y0 + (c + f.phase) * gap) % height) + height) % height)));
-          }
-        },
-        end() { if (kept) { const parts = items(); parts.length = kept.length; parts.forEach((p, k) => Object.assign(p, kept[k])); } kept = chains = null; },
-      };
-    },
-  };
+        }
+        for (const { proto, members, gap, x0, y0, u } of chains) {
+          members.forEach((p, c) => place(p, proto, x0 + u[c] + (u[(c + 1) % u.length] - u[c]) * f.phase, top + ((((y0 + (c + f.phase) * gap) % height) + height) % height)));
+        }
+      },
+      end() { if (kept) { const parts = items(); parts.length = kept.length; parts.forEach((p, k) => Object.assign(p, kept[k])); } kept = chains = null; },
+    };
+  }
 
   const env = Object.freeze({
     get LW() { return LW; }, get SKY() { return SKY; },
-    beat, TAU, get film() { return film; }, // film: null in live play, else { i, n, phase 0-1, span seconds }
+    beat, faller, TAU, get film() { return film; }, // film: null in live play, else { i, n, phase 0-1, span seconds }
     occasion: occasion.id, // a scenery dresses itself for the occasion (its `moods` table)
     LH, GROUND, FEET, REDUCED, TARGET, state, P, draw, dot, rand, pick, seeded, clamp, inBox,
     particles, sfx, floatText, burst, rebake: bakeBackground,

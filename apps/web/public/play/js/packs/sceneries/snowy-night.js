@@ -674,7 +674,7 @@ window.HB = window.HB || {};
       }
 
       /* In a film (see party.js, section 9) the snow falls at about its live pace and sways on whole rounds. */
-      const fall = HB.filmKit.faller(env, () => parts, (p) => `${p.kind}${p.near}`);
+      const fall = env.faller(() => parts, (p) => `${p.kind}${p.near}`);
       function film(on) {
         if (!on || REDUCED) { fall.end(); return; }
         const sway = env.beat(1, env.TAU);
