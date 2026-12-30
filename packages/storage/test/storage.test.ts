@@ -175,7 +175,7 @@ describe("headAsset and deleteAssets", () => {
     const keys = [newAssetKey(a, "image/png"), newAssetKey(a, "image/png"), newAssetKey(b, "image/png")];
     const before = Date.now() - 5000;
     for (const key of keys) expect((await put(await storage.presignUpload(key, { contentType: "image/png", contentLength: 3 }), bytes(3), "image/png")).status).toBe(200);
-    const folders = (await storage.listCardFolders()).filter((f) => [a, b].includes(f.prefix.split("/")[1]!));
+    const folders = (await storage.listCardFolders()).filter((f) => [a as string, b as string].includes(f.prefix.split("/")[1]!));
     expect(folders.map((f) => f.prefix).sort()).toEqual([cardPrefix(a), cardPrefix(b)].sort());
     for (const f of folders) {
       expect(f.newest.getTime()).toBeGreaterThanOrEqual(before);
