@@ -230,9 +230,9 @@ describe("validate", () => {
   });
 
   test("an emoji the sheet does not have is named whole, like a letter the font does not have", () => {
-    const result = validate(run(base, { type: "name", name: "Leo 🇲🇽 Ω" }));
-    expect(!result.ok && result.errors["recipient.name"]).toBe('The pixel font cannot draw "🇲🇽", "Ω"');
-    expect(unsupportedChars("a😀b🇲🇽")).toEqual(["🇲🇽"]);
+    const result = validate(run(base, { type: "name", name: "Leo 🇽🇽 Ω" }));
+    expect(!result.ok && result.errors["recipient.name"]).toBe('The pixel font cannot draw "🇽🇽", "Ω"');
+    expect(unsupportedChars("a😀b🇽🇽")).toEqual(["🇽🇽"]);
   });
 
   test("unsupportedChars lists each character once", () => {
