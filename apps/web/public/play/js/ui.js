@@ -38,6 +38,13 @@ window.HB = window.HB || {};
   document.title = title;
   $("subtitle").textContent = copy.subtitle(params.age);
   $("start-name").textContent = params.name ? `for ${params.name}` : "a pixel party";
+  /* Who the card is from, small, under the name. A card with a password has no title screen (the lock is the first thing, and the party
+     follows it), so there the line stands in the header, which the player sees as soon as the password is in. */
+  if (params.from) {
+    const fromLine = (id) => { $(id).textContent = `from ${params.from}`; $(id).hidden = false; };
+    fromLine("start-from");
+    if (HB.lock) fromLine("from");
+  }
 
   /* ---------------- sound button */
   const soundBtn = $("btn-sound");
