@@ -1,5 +1,4 @@
-import { createCard, signUpViaApi, specFor } from "./accounts";
-import { expect, test } from "./helpers";
+import { createCard, expect, signUpViaApi, specFor, test } from "./accounts";
 
 for (const width of [320, 390, 1280])
   test(`at ${width} px, a payment's details stay beside its amount`, async ({ page, baseURL }) => {
