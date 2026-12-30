@@ -9,6 +9,8 @@ const headers = (baseURL: string | undefined) => ({ origin: origin(baseURL), "co
 const remove = (request: APIRequestContext, baseURL: string | undefined, id: string) => request.delete(`/api/cards/${id}`, { headers: headers(baseURL) });
 const rowOf = (page: import("@playwright/test").Page, name: string) => page.locator(".card-row", { hasText: name });
 const DARKEST_PINK = "#ff94bb"; // the darkest pink of the page behind the cards
+const PANEL = "#ffffff"; // the question's own background
+const CREAM = "#fff9eb"; // the card row
 
 /** WCAG contrast of an element's text on `background`, or on its own background colour. */
 const contrast = (el: Element, background: string | null) => {
@@ -194,7 +196,7 @@ test("the words are easy to read, and every control is 44 px at 390 and 320 wide
     // The same rules as every text of the page: 4.5:1 on its own panel, and on the darkest pink of the page behind the cards.
     const texts: Locator[] = [ask.locator("p").first(), ask.getByRole("button", { name: "Keep it" })];
     for (const text of texts) {
-      expect(await text.evaluate(contrast, null), `${width}px: own background`).toBeGreaterThanOrEqual(4.5);
+      expect(await text.evaluate(contrast, PANEL), `${width}px: on its panel`).toBeGreaterThanOrEqual(4.5);
       expect(await text.evaluate(contrast, DARKEST_PINK), `${width}px: on #ff94bb`).toBeGreaterThanOrEqual(4.5);
     }
     expect(await ask.getByRole("button", { name: "Delete", exact: true }).evaluate(contrast, null)).toBeGreaterThanOrEqual(4.5);
@@ -208,7 +210,7 @@ test("the words are easy to read, and every control is 44 px at 390 and 320 wide
     const box = (await link.boundingBox())!;
     expect(box.height, `${width}px link height`).toBeGreaterThanOrEqual(44);
     expect(box.width).toBeGreaterThanOrEqual(44);
-    expect(await link.evaluate(contrast, null)).toBeGreaterThanOrEqual(4.5);
+    expect(await link.evaluate(contrast, CREAM)).toBeGreaterThanOrEqual(4.5);
     expect(await link.evaluate(contrast, DARKEST_PINK)).toBeGreaterThanOrEqual(4.5);
   }
   // The error line too: it sits on the panel, and must read on the pink as well.
@@ -217,7 +219,7 @@ test("the words are easy to read, and every control is 44 px at 390 and 320 wide
   await row.getByRole("group").getByRole("button", { name: "Delete", exact: true }).click();
   const problem = row.getByRole("alert");
   await expect(problem).toBeVisible();
-  expect(await problem.evaluate(contrast, null)).toBeGreaterThanOrEqual(4.5);
+  expect(await problem.evaluate(contrast, PANEL)).toBeGreaterThanOrEqual(4.5);
   expect(await problem.evaluate(contrast, DARKEST_PINK)).toBeGreaterThanOrEqual(4.5);
 });
 
