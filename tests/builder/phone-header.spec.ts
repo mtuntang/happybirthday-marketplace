@@ -1,5 +1,4 @@
-import { signUpViaApi } from "./accounts";
-import { expect, test } from "./helpers";
+import { expect, signUpViaApi, test } from "./accounts";
 
 for (const width of [390, 360])
   test(`signed in at ${width} px, the header is one row`, async ({ page, baseURL }) => {
