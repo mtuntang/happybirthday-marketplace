@@ -2,7 +2,7 @@
 // WCAG 2.5.5 Target Size (Enhanced), https://www.w3.org/WAI/WCAG21/Understanding/target-size.html, asks for 44 by 44 CSS pixels,
 // and Apple's Human Interface Guidelines, https://developer.apple.com/design/human-interface-guidelines/accessibility#Buttons,
 // give 44 by 44 points. A link inside a sentence is exempt in WCAG ("Inline"), so those are not measured.
-import { mkdirSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import type { Page } from "@playwright/test";
 import { cardPrefix } from "../../packages/spec/src";
@@ -41,7 +41,8 @@ async function measure(page: Page, root = ".builder"): Promise<Box[]> {
   }, root);
 }
 
-const tooSmall = (boxes: Box[]) => boxes.filter((b) => b.width < MIN - 0.01 || b.height < MIN - 0.01).map((b) => `${b.what} is ${b.width.toFixed(1)} x ${b.height.toFixed(1)}`);
+const PROBE = 0.2; // what the reward's walk below can miss, in px: a tenth at each end
+const tooSmall = (boxes: Box[], slack = 0) => boxes.filter((b) => b.width < MIN - 0.01 - slack || b.height < MIN - 0.01 - slack).map((b) => `${b.what} is ${b.width.toFixed(1)} x ${b.height.toFixed(1)}`);
 
 async function shoot(page: Page, name: string) {
   mkdirSync(SHOTS, { recursive: true });
@@ -110,3 +111,60 @@ test("the dashboard: New card, Edit and the buttons that send a card are 44 px",
   for (const link of await page.locator(".card-more a").all()) expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(MIN); // `measure` takes a link in a list for an inline one
   await shoot(page, "dashboard-phone");
 });
+
+/**
+ * The reward screen of a card with `count` stored photos, the way a recipient meets it. The engine is the static page under /play,
+ * and its stored photos answer from the sample files.
+ */
+async function openReward(page: Page, reward: unknown) {
+  const spec = JSON.parse(readFileSync("apps/web/public/play/fixtures/demo.json", "utf8"));
+  await page.route("**/play/fixtures/inline.json", (route) => route.fulfill({ json: { ...spec, message: { body: "", from: "Mia" }, reward } }));
+  await page.route("**/assets/cards/**", (route) => route.fulfill({ body: readFileSync("apps/web/public/sample/dog.webp"), contentType: "image/webp" }));
+  await page.goto("/play/?spec=fixtures/inline.json");
+  await page.waitForFunction(() => Boolean((window as any).HB?.game));
+  await page.evaluate(() => (window as any).HB.ui.unlockReward());
+  await expect(page.locator("#collage")).toBeVisible();
+  await page.waitForTimeout(1500); // the print slides out of its slot
+}
+
+/**
+ * The part of the screen that really answers a tap on each control of the reward. A tap area may reach beyond what is drawn,
+ * but a neighbour's area takes its share, so measure what answers: walk out from the middle of the control, a tenth of a pixel
+ * at a time, along the row and along the column, for as long as `elementFromPoint` still gives that control.
+ */
+async function reachOf(page: Page): Promise<Box[]> {
+  return page.evaluate(() => {
+    const out: { what: string; width: number; height: number }[] = [];
+    for (const el of document.querySelectorAll<HTMLElement>("#collage :is(button, a[href])")) {
+      if (!el.offsetParent || el.closest("[data-away]")) continue;
+      const r = el.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+      const answers = (x: number, y: number) => { const hit = document.elementFromPoint(x, y); return !!hit && el.contains(hit); };
+      const run = (dx: number, dy: number) => { let n = 0; while (n < 1000 && answers(cx + dx * n / 10, cy + dy * n / 10)) n++; return Math.max(0, n - 1) / 10; };
+      out.push({ what: `${el.getAttribute("aria-label") ?? el.textContent?.trim()}`, width: run(-1, 0) + run(1, 0), height: run(0, -1) + run(0, 1) });
+    }
+    return out;
+  });
+}
+
+for (const width of [390, 320]) {
+  test.describe(`the reward screen at ${width} px wide`, () => {
+    test.use({ viewport: { width, height: 844 } });
+    const photos = (count: number) => ({ kind: "collage", items: Array.from({ length: count }, (_, i) => ({ src: `/assets/cards/e73dd888-75f6-4908-924e-168d9bd420ba/photo-${i}.webp`, alt: `Photo ${i + 1} for Sam` })) });
+
+    test("photos to keep: Save on each photo, the arrows, the shape buttons, Save print, Save GIF, Download all, Close and Make a card are 44 px", async ({ page }) => {
+      await openReward(page, photos(6));
+      const boxes = await reachOf(page);
+      for (const label of ["Save photo 1", "Earlier photos", "More photos", "Portrait", "Landscape", "Save print", "Save GIF", "Download all", "Close", "Make a card for someone"]) {
+        expect(boxes.some((b) => b.what.includes(label)), `${label} was measured`).toBe(true);
+      }
+      expect(tooSmall(boxes, PROBE)).toEqual([]);
+    });
+
+    test("a letter: the buttons are 44 px", async ({ page }) => {
+      await openReward(page, { kind: "letter", paragraphs: ["Happy birthday, Sam!"], sign: "with love" });
+      const boxes = await reachOf(page);
+      for (const label of ["Portrait", "Save print", "Save GIF", "Close"]) expect(boxes.some((b) => b.what.includes(label)), `${label} was measured`).toBe(true);
+      expect(tooSmall(boxes, PROBE)).toEqual([]);
+    });
+  });
+}
