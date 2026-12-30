@@ -15,6 +15,8 @@ import { Field } from "./fields";
 import { DRAFT_KEY, KINDS, MAX_PARAGRAPHS, applyPicks, applyText, defaultDraft, defaultLetter, draftReducer, emptyCollage, loadDraft, picksFromQuery, serializeDraft, textFromQuery, validate, type CollageReward, type Draft, type LetterReward, type PreviewMode } from "./draft";
 import { useAssetCleanup } from "./useAssetCleanup";
 import { checkoutBlock, requestCheckout } from "./checkout";
+import { SaveBadge } from "./SaveBadge";
+import { isWaiting, notSavedReason } from "./saveProblem";
 import { rememberVia } from "./saving";
 import { blankParts, blankQuestion, focusBox } from "./blank";
 import { useCardSave, type SaveStatus } from "./useCardSave";
@@ -84,9 +86,13 @@ export function Builder({ signedIn, card, price, repair }: { signedIn: boolean; 
     baseRev: card?.rev ?? null,
     readOnly: card?.editState.kind === "closed",
     spec: loaded && result.ok && (!repair || repaired) ? result.draft : null,
+    problem: result.ok ? null : notSavedReason(result.errors, ageLabelFor(draft.occasion) ?? "Age"),
     onCreated: forgetLocalDraft,
     ...(repair && { baseline: null }),
   });
+
+  // A repair that is not stored yet has no save on its way for a moment. It must not read as Saved.
+  const status: SaveStatus = repair && save.status.kind === "idle" ? { kind: "saving" } : save.status;
 
   // A card in the account lives on the server. Only a card that is not saved yet lives in this browser.
   useEffect(() => {
@@ -241,11 +247,11 @@ export function Builder({ signedIn, card, price, repair }: { signedIn: boolean; 
   return (
     <main className="page builder">
       {repair && <RepairNotice repair={repair} repaired={repaired} onRepair={() => setRepaired(true)} canSave={loaded && result.ok} paid={paidFor} status={save.status} />}
-      {loaded && lastValid && <Preview spec={lastValid} mode={mode} onMode={setMode} />}
+      {loaded && lastValid && <Preview spec={lastValid} mode={mode} onMode={setMode} badge={signedIn && save.cardId && (!repair || repaired) && <SaveBadge status={status} />} />}
 
       <form className="form" onSubmit={(e) => e.preventDefault()} noValidate>
         <h1 className="form-title">Design your card</h1>
-        {(!repair || repaired) && <AccountBar signedIn={signedIn} card={card} cardId={save.cardId} status={repair && save.status.kind === "idle" ? { kind: "saving" } : save.status} canSave={loaded && result.ok} onSave={save.saveNew} />}
+        {(!repair || repaired) && <AccountBar signedIn={signedIn} card={card} cardId={save.cardId} status={status} canSave={loaded && result.ok} onSave={save.saveNew} />}
 
         {/* Off until the draft is in: loading it replaces the form, so anything typed before that would be lost. */}
         <fieldset className="form-body" disabled={!loaded || save.closed}>
@@ -468,7 +474,7 @@ function AccountBar({ signedIn, card, cardId, status, canSave, onSave }: { signe
   }
   return (
     <div className={status.kind === "changed" ? "account-bar changed" : "account-bar"}>
-      <p className={`save-status ${status.kind}`} role={status.kind === "changed" ? "alert" : "status"}>
+      <p className={`save-status ${status.kind}${status.kind === "failed" && isWaiting(status.message) ? " waiting" : ""}`} role={status.kind === "changed" ? "alert" : "status"}>
         {statusText(status)}
       </p>
       {status.kind === "changed" && (
