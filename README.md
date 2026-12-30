@@ -25,6 +25,9 @@ For a production build, run `bun run build` and then `bun run start` (port 3000)
 typecheck` checks the app, the packages, the scripts and the tests. After you add a pack to the catalog, run
 `bun run thumbs` to render its thumbnails for the pick-lists (it redraws all of them from the pack
 data, and the output is the same every run), and commit the PNGs.
+Then run `bun run share-pictures` to draw the link picture and the email scenes of the new pack, and commit
+the result. A test fails until you do. To draw one scene again, add part of its name, as in
+`bun run share-pictures birthday-moon-cat`.
 
 Every card is a JSON `CardSpec` (schema in `packages/spec`). The engine reads
 one through `js/boot.js`: `window.CARD_SPEC`, else `?spec=fixtures/<name>.json`, else a
