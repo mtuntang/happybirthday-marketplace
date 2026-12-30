@@ -197,3 +197,35 @@ test("a card's page counts one open, one finish and one tap, sends nothing about
   expect((await send({ event: "opened" }, "https://evil.example")).status()).toBe(403);
   await visitor.close();
 });
+
+test("My Cards says Sent until someone other than the buyer starts the card, then Opened", async ({ page, browser, baseURL }) => {
+  await signUpViaApi(page.request, baseURL);
+  const card = await createCard(page.request, baseURL, specFor("Zed"));
+  seed("pay", card.id);
+  const badge = async () => {
+    await page.goto("/dashboard");
+    return page.locator(".card-state").textContent();
+  };
+  const start = async (view: import("@playwright/test").Page) => {
+    await view.goto(`/c/${card.slug}`);
+    await view.waitForFunction(() => Boolean((window as any).HB?.game));
+    expect(await badge()).toBe("Sent"); // looking at the title screen is not opening it
+    const told = view.waitForResponse((r) => new URL(r.url()).pathname === "/api/opened");
+    await view.locator("#btn-start").click();
+    expect((await told).status()).toBe(204);
+  };
+  const own = await page.context().newPage();
+  await start(own); // the buyer tries their own card
+  expect(await badge()).toBe("Sent");
+
+  const visitor = await freshContext(browser, baseURL);
+  await start(await visitor.newPage());
+  expect(await badge()).toBe("Opened");
+
+  // the answer does not tell which cards exist, and only a slug from our own pages is taken
+  const send = (data: unknown, origin = new URL(baseURL!).origin) => visitor.request.post("/api/opened", { headers: { origin }, data });
+  expect((await send({ slug: "A".repeat(card.slug.length) })).status()).toBe(204);
+  expect((await send({ slug: "../x" })).status()).toBe(422);
+  expect((await send({ slug: card.slug }, "https://evil.example")).status()).toBe(403);
+  await visitor.close();
+});
