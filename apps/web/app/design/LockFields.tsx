@@ -5,6 +5,15 @@ import { Field } from "./fields";
 import type { Action, Draft, FieldErrors } from "./draft";
 
 /**
+ * What the day does, which is only to change the words on the lock screen. The engine (lock.js) shows no lock at all without a
+ * password, so the day is never seen then, and with a password the key opens the card before the day too.
+ */
+function opensOnNote(hasPassword: boolean, hasDate: boolean): string {
+  if (!hasPassword) return hasDate ? "This day is not shown: the lock screen only shows with a password. The card opens right away." : "Needs a password. The lock screen then shows this day. It does not keep the card shut.";
+  return hasDate ? "The lock screen shows this day. It does not keep the card shut: anyone with the password can open it before then." : "Pick a day to show on the lock screen. It does not keep the card shut: anyone with the password can open it before then.";
+}
+
+/**
  * The lock: password, hint and date. The plain answer lives only in this component's state while the buyer types. It becomes a hash
  * on every keystroke, and only the hash and the hint reach the draft. After a reload the draft
  * has no answer to show, so the form says "set" and offers "change password".
@@ -82,7 +91,7 @@ export function LockFields({ lock, errors, dispatch }: { lock: Draft["lock"]; er
           </button>
         </>
       )}
-      <Field id="opens-on" label="Opens on (optional)" error={errors["lock.opensOn"]} note="Only changes the lock screen's wording. The password opens the card.">
+      <Field id="opens-on" label="Opens on (optional)" error={errors["lock.opensOn"]} note={opensOnNote(Boolean(password), lock.opensOn !== null)}>
         {(props) => <input {...props} type="date" value={lock.opensOn ?? ""} onChange={(e) => dispatch({ type: "opensOn", date: e.target.value || null })} />}
       </Field>
     </fieldset>
