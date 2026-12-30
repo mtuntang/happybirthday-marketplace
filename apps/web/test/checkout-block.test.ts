@@ -9,9 +9,9 @@ describe("checkoutBlock", () => {
   });
 
   test("each cause that is not a box says so in plain words and names no box", () => {
-    expect(checkoutBlock({ ...ready, loaded: false })).toEqual({ text: "Getting your card ready…" });
+    expect(checkoutBlock({ ...ready, loaded: false })).toEqual({ text: "Getting your card ready…", wait: true });
     expect(checkoutBlock({ ...ready, closed: true })?.text).toContain("can't be changed any more");
-    expect(checkoutBlock({ ...ready, uploading: true })).toEqual({ text: "Photos or clips are still uploading. Wait for them to finish." });
+    expect(checkoutBlock({ ...ready, uploading: true })).toEqual({ text: "Photos or clips are still uploading. Wait for them to finish.", wait: true });
   });
 
   test("a bad box is named with its error, and the button says where it goes", () => {

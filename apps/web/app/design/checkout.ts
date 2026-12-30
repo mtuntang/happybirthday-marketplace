@@ -34,7 +34,7 @@ export async function requestCheckout(cardId: string): Promise<CheckoutOutcome> 
 }
 
 /** Why "Continue to checkout" is grey, in words for the buyer. `fieldId` is the box to take them to, with `goTo` as the button's words. */
-export type CheckoutBlock = { text: string; fieldId?: string; goTo?: string };
+export type CheckoutBlock = { text: string; fieldId?: string; goTo?: string; /** Nothing is wrong and it passes by itself, so it is not shown as an error. */ wait?: true };
 
 // The form's boxes in the order the buyer meets them, so the first error found is the one nearest the top.
 const FIELD_ORDER: { key: string; id: string; label: string }[] = [
@@ -78,9 +78,9 @@ function firstBadField(errors: Record<string, string>, ageLabel: string): { id: 
  * running upload, then the first bad box from the top of the form.
  */
 export function checkoutBlock({ loaded, closed, uploading, errors, ageLabel = "Age" }: { loaded: boolean; closed: boolean; uploading: boolean; errors: Record<string, string>; ageLabel?: string }): CheckoutBlock | null {
-  if (!loaded) return { text: "Getting your card ready…" };
+  if (!loaded) return { text: "Getting your card ready…", wait: true };
   if (closed) return { text: "This card can't be changed any more, so it can't be paid for." };
-  if (uploading) return { text: "Photos or clips are still uploading. Wait for them to finish." };
+  if (uploading) return { text: "Photos or clips are still uploading. Wait for them to finish.", wait: true };
   if (Object.keys(errors).length === 0) return null;
   const bad = firstBadField(errors, ageLabel);
   if (!bad) return { text: "Something on the card needs fixing before you can pay." };

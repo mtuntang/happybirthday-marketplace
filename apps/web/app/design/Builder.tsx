@@ -323,7 +323,7 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
             </button>
             {block && (
               <div id="checkout-why" className="checkout-why" role="status">
-                <p className="field-error">{block.text}</p>
+                <p className={block.wait ? "note" : "field-error"}>{block.text}</p>
                 {block.fieldId && (
                   <button type="button" className="btn" onClick={() => goTo(block.fieldId!)}>
                     {block.goTo}
