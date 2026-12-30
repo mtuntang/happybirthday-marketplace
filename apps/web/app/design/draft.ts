@@ -1,6 +1,8 @@
+import { starterLetterFor, type OccasionId } from "@hbm/spec";
+
 // The builder's state: one CardSpec, changed by a reducer. Everything here is pure, so it
 // runs under `bun test`. The React components in this folder only dispatch actions.
-import { CATALOG, CardSpec, assetPolicy, ageLabelFor, fontSupports, starterLetterFor, toNfc, wordingsFor, type OccasionId, type PackEntry, type PackId, type PackKind, type PasswordHash } from "@hbm/spec";
+import { CATALOG, CardSpec, assetPolicy, ageLabelFor, fontSupports, toNfc, wordingsFor, type PackEntry, type PackId, type PackKind, type PasswordHash } from "@hbm/spec";
 
 /** `localStorage` key. The `v1` is the draft format, so a later format can ignore old drafts. */
 export const DRAFT_KEY = "hbm:draft:v1";
