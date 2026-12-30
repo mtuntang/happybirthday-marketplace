@@ -34,6 +34,8 @@ export type Storage = {
   listAssets(prefix: string): Promise<string[]>;
   /** Deletes every object under a card's prefix (`cards/<uuid>/`) and returns how many. Refuses any wider prefix. */
   deleteAssets(prefix: string): Promise<number>;
+  /** Every card folder in the bucket (`cards/<uuid>/`) and when its newest object was written. One listing of the whole prefix, for the daily sweep. */
+  listCardFolders(): Promise<{ prefix: string; newest: Date }[]>;
 };
 
 export const UPLOAD_URL_SECONDS = 10 * 60;
@@ -101,6 +103,22 @@ export function createStorage(config: StorageConfig): Storage {
       const keys: string[] = [];
       for await (const page of pages(prefix)) keys.push(...page);
       return keys;
+    },
+
+    async listCardFolders() {
+      const newest = new Map<string, Date>();
+      let ContinuationToken: string | undefined;
+      do {
+        const page = await client.send(new ListObjectsV2Command({ Bucket, Prefix: "cards/", ContinuationToken, MaxKeys: DELETE_BATCH }), limit());
+        for (const { Key, LastModified } of page.Contents ?? []) {
+          const prefix = `cards/${Key?.split("/")[1]}/`;
+          if (!isCardPrefix(prefix)) continue; // anything that is not a card's folder is not ours to list
+          const at = LastModified ?? new Date();
+          if (!((newest.get(prefix)?.getTime() ?? 0) >= at.getTime())) newest.set(prefix, at);
+        }
+        ContinuationToken = page.IsTruncated ? page.NextContinuationToken : undefined;
+      } while (ContinuationToken);
+      return [...newest].map(([prefix, at]) => ({ prefix, newest: at }));
     },
 
     async deleteAssets(prefix) {

@@ -29,7 +29,11 @@ export type ApiFailure =
   /** Too many of these from one account or visitor (`lib/limits.ts`). */
   | { kind: "rate_limited"; retryAfterSeconds: number }
   /** The saved card still shows this image, so deleting it would break the card. */
-  | { kind: "in_use" };
+  | { kind: "in_use" }
+  /** A card with a paid or refunded order is on record and is never deleted. */
+  | { kind: "has_payment"; reason: "paid" | "refunded" }
+  /** The bucket or Stripe did not answer, so nothing was changed that cannot be asked again. */
+  | { kind: "try_again" };
 
 const STATUS: Record<ApiFailure["kind"], number> = {
   forbidden_origin: 403,
@@ -47,6 +51,8 @@ const STATUS: Record<ApiFailure["kind"], number> = {
   upload_refused: 422,
   rate_limited: 429,
   in_use: 409,
+  has_payment: 409,
+  try_again: 503,
 };
 
 /** The status and JSON body for a failure. A `closed` card also says so as `reason`, which the builder reads. */

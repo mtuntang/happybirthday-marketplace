@@ -12,6 +12,7 @@ export const LIMITS = {
   checkout: { max: 10, seconds: 600 },
   upload: { max: 120, seconds: HOUR },
   discard: { max: 120, seconds: HOUR },
+  remove: { max: 30, seconds: HOUR }, // deleting a draft calls Stripe and the bucket
   zip: { max: 10, seconds: HOUR },
   tally: { max: 60, seconds: HOUR }, // a visitor sends three for each card they open
 } as const satisfies Record<string, Limit>;
