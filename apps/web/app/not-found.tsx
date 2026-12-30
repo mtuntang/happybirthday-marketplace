@@ -9,7 +9,7 @@ export default function NotFound() {
     <main className="page">
       <h1 className="form-title">We can&apos;t find that page</h1>
       <p className="lede">Check the address for a typing mistake. If you are looking for a card you made, sign in with the account you made it with.</p>
-      <p className="dash-head">
+      <p className="page-links">
         <Link href="/dashboard" className="btn btn-pink">
           Go to My Cards
         </Link>
