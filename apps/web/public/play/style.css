@@ -271,6 +271,7 @@ body {
 .start-name { font-size: 11px; color: var(--mauve); }
 .start-note { font-size: 8px; color: var(--mauve); }
 #btn-start { animation: blink 1.2s steps(1) infinite; }
+#btn-reopen { min-height: 44px; }
 
 @keyframes bob { 50% { transform: translateY(-4px); } }
 @keyframes blink { 50% { background: var(--bubblegum); } }

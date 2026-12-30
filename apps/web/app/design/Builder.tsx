@@ -58,7 +58,10 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
 
   // Drop the picks and text from the URL once they are in the draft, so a reload does not apply them again.
   useEffect(() => {
-    if (loaded && !card && location.search) history.replaceState(null, "", location.pathname);
+    if (!loaded || card || !location.search) return;
+    // The router takes the text after `#` for a place on this page, finds none, and leaves the page scrolled as the last one was.
+    if (location.hash) scrollTo({ top: 0, behavior: "instant" });
+    history.replaceState(null, "", location.pathname);
   }, [loaded, card]);
 
   const result = useMemo(() => validate(draft), [draft]);

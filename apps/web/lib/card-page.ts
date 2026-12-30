@@ -20,14 +20,18 @@ export function jsonForScript(value: unknown): string {
  * Counts, once for each browser and card, that the card was opened, was finished, and led to a "Make a card" tap. A link preview runs
  * no script, so it is not counted. The mark that says "counted" stays in the visitor's browser. `/api/tally` gets the event's name only.
  * When the party starts, `/api/opened` gets the card's slug, so its owner can see that it was opened.
+ * The "finished" mark is also how a card knows, on a later visit, that this browser won it: `HB.finishedBefore` (read before the engine loads).
  */
 const TALLY = `<script>(() => {
     const post = (path, body) => fetch(path, { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify(body) }).catch(() => {});
+    const keyOf = (event) => "hbm:tally:" + event + ":" + location.pathname;
     const tally = (event) => {
-      const key = "hbm:tally:" + event + ":" + location.pathname;
+      const key = keyOf(event);
       try { if (localStorage.getItem(key)) return; localStorage.setItem(key, "1"); } catch { /* storage is blocked: count it */ }
       post("/api/tally", { event });
     };
+    window.HB = window.HB || {};
+    try { HB.finishedBefore = !!localStorage.getItem(keyOf("finished")); } catch { /* storage is blocked: no way back to the reward */ }
     tally("opened");
     addEventListener("hb:started", () => post("/api/opened", { slug: location.pathname.split("/")[2] }));
     addEventListener("hb:reward", () => tally("finished"));
