@@ -106,7 +106,7 @@ window.HB = window.HB || {};
         drawMid(ctx) {
           // ripples: two rings that open and close on the water
           if (phase === "idle" || phase === "go" || phase === "wait") {
-            const k = REDUCED ? 0.5 : (t * 0.6) % 1, k2 = (k + 0.5) % 1;
+            const k = REDUCED ? 0.5 : env.beat(0.6, 1, t) % 1, k2 = (k + 0.5) % 1;
             for (const q of [k, k2]) {
               const r = 2 + Math.round(q * 8);
               const col = q < 0.5 ? "W" : "C";
@@ -117,7 +117,7 @@ window.HB = window.HB || {};
           if (laid) {
             // the fish at the partner's paws, a glint on its scale
             draw(ctx, FISH, laid.x - 4, laid.y - 2);
-            if (!REDUCED && Math.floor(t * 1.6) % 4 === 0) dot(ctx, laid.x - 2, laid.y - 2, "W");
+            if (!REDUCED && Math.floor(env.beat(1.6, 4, t)) % 4 === 0) dot(ctx, laid.x - 2, laid.y - 2, "W");
           }
         },
         drawFront(ctx) {

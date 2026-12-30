@@ -74,7 +74,7 @@ window.HB = window.HB || {};
 
       // where the bottle is now (its top-left)
       function pos() {
-        if (phase === "idle") return { x: bx0() + 8 - 6, y: WATER_Y - 2 + (REDUCED ? 0 : Math.round(Math.sin(t * 1.4) * 1.2)) };
+        if (phase === "idle") return { x: bx0() + 8 - 6, y: WATER_Y - 2 + (REDUCED ? 0 : Math.round(Math.sin(env.beat(1.4, env.TAU, t)) * 1.2)) };
         if (phase === "wash") { const k = clamp(washT / 2.2, 0, 1), e = k * k * (3 - 2 * k); return { x: bx0() + 2 - Math.round(6 * e), y: Math.round(WATER_Y - 2 + (SHORE_Y - WATER_Y) * e) }; }
         if (phase === "wait" || phase === "go") return { x: bx0() - 4, y: SHORE_Y };
         if (phase === "push") { const m = mouth(hero); return { x: m.x + 1, y: Math.round(SHORE_Y + (m.y - 2 - SHORE_Y) * clamp(push, 0, 1)) }; }
@@ -143,7 +143,7 @@ window.HB = window.HB || {};
             if (hero.state !== "jump" && (resend -= dt) <= 0) { resend = 0.3; hero.walkTo(heroEnd(), false); }
             hero.face(1); p.face(-1);
             push = clamp((hero.x - heroStart()) / (heroEnd() - heroStart()), 0, 1);
-            if (!REDUCED && Math.floor(t * 6) % 3 === 0 && Math.random() < dt * 6) env.particles.push({ kind: "pix", x: hero.x + 6, y: FEET, vx: env.rand(-10, -2), vy: env.rand(-18, -8), g: 70, drag: 1, life: 0.4, max: 0.4, color: "g" });
+            if (!REDUCED && Math.floor(env.beat(6, 3, t)) % 3 === 0 && Math.random() < dt * 6) env.particles.push({ kind: "pix", x: hero.x + 6, y: FEET, vx: env.rand(-10, -2), vy: env.rand(-18, -8), g: 70, drag: 1, life: 0.4, max: 0.4, color: "g" });
             if (near(hero, heroEnd())) {
               phase = "ready"; plink(sfx, BOX[4], 0, 0.07); hearts(hero.headX, hero.y - 2, 2);
               hero.say("♥", 1.4);
@@ -161,7 +161,7 @@ window.HB = window.HB || {};
             if (phase === "idle") {
               const f = REDUCED ? 0.1 : (t % 2.4);
               if (f < 0.5) { dot(ctx, b.x + 12, b.y - 1, f < 0.25 ? "W" : "Y"); dot(ctx, b.x + 11, b.y - 1, "W"); }
-              if (!REDUCED) for (let i = 0; i < 4; i++) dot(ctx, b.x + 1 + i * 3, b.y + 5 + (Math.floor(t * 2 + i) % 2), "C");
+              if (!REDUCED) for (let i = 0; i < 4; i++) dot(ctx, b.x + 1 + i * 3, b.y + 5 + (Math.floor(env.beat(2, 2, t) + i) % 2), "C");
             } else {
               const k = washT / 2.2;
               for (let i = 0; i < 6; i++) dot(ctx, bx0() - 8 + i * 4, Math.round(WATER_Y + (SHORE_Y - WATER_Y) * k) + 6 + (i % 2), i % 2 ? "W" : "C");

@@ -102,7 +102,7 @@ window.HB = window.HB || {};
         },
         drawFront(ctx) {
           for (const n of notes) {
-            const x = n.x + (REDUCED ? 0 : Math.sin(n.t * 4 + n.ph) * 3), y = n.y - n.t * 16;
+            const x = n.x + (REDUCED ? 0 : Math.sin(env.beat(4, env.TAU, n.t) + n.ph) * 3), y = n.y - n.t * 16;
             draw(ctx, n.t < 1.6 ? NOTE : NOTE_SMALL, x - 2, y - 6, { swaps: { c: n.color } });
           }
           if (boot) { const [x, y] = bonk(), u = boot.t; draw(ctx, BOOT, boot.x + (x - 4 - boot.x) * u, boot.y + (y - 5 - boot.y) * u - Math.sin(u * Math.PI) * 14, { flip: !REDUCED && Math.floor(u * 6) % 2 === 1 }); }

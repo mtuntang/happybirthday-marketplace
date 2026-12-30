@@ -131,7 +131,7 @@ window.HB = window.HB || {};
           for (let x = 0; x < GW; x++) dot(ctx, g0 + x, g1 + Math.floor(GH / 2), "W");
           for (let x = -3; x < GW + 3; x++) { dot(ctx, g0 + x, g1 + GH + 2, "W"); dot(ctx, g0 + x, g1 + GH + 3, "g"); dot(ctx, g0 + x, g1 + GH + 4, "K"); }
           // a warm halo on the snow below once the heart is done
-          if (glow > 0) for (let i = 0; i < 40; i++) { const hx = g0 + 2 + ((i * 7) % (GW - 4)); if (!REDUCED || i < 20) dot(ctx, hx, WALL_B + 1 + (i % 3), Math.floor(t * 2 + i) % 5 ? "Y" : "O"); }
+          if (glow > 0) for (let i = 0; i < 40; i++) { const hx = g0 + 2 + ((i * 7) % (GW - 4)); if (!REDUCED || i < 20) dot(ctx, hx, WALL_B + 1 + (i % 3), Math.floor(env.beat(2, 5, t) + i) % 5 ? "Y" : "O"); }
           // the glint that asks to be tapped
           if (phase === "idle") {
             const f = REDUCED ? 0.1 : (t % 2.8);

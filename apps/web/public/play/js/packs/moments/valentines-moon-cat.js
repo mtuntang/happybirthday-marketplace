@@ -66,7 +66,7 @@ window.HB = window.HB || {};
         drawMid(ctx) { draw(ctx, LAMP, TX - 4, FEET - 11); if (!kit.acting && pn()) kit.glint(ctx, TX + 6, FEET - 12); },
         drawFront(ctx) {
           if (!ride) return;
-          const sway = REDUCED ? 0 : Math.sin(state.t * 1.6) * 2, x = TX + sway, y = Math.round(ride.y), sx = 34 * ride.size, sy = 27 * ride.size, on = (i, j) => inHeart(i / sx, -j / sy);
+          const sway = REDUCED ? 0 : Math.sin(env.beat(1.6, env.TAU)) * 2, x = TX + sway, y = Math.round(ride.y), sx = 34 * ride.size, sy = 27 * ride.size, on = (i, j) => inHeart(i / sx, -j / sy);
           ctx.save();
           ctx.fillStyle = P.p; ctx.globalAlpha = 0.28;
           for (let j = -36; j <= 30; j++) for (let i = -42; i <= 42; i++) if (on(i, j)) ctx.fillRect(Math.round(x + i), y - 2 + j, 1, 1);

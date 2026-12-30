@@ -32,7 +32,7 @@
   const PARTNER_ON = occasion.partner === true;
 
   const canvas = document.getElementById("stage");
-  const ctx = canvas.getContext("2d");
+  let ctx = canvas.getContext("2d"); // the stage, or for a moment the private canvas of a film (section 9)
   const REDUCED = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const LH = 120;              // logical WORLD height (fixed; everything is laid out in it)
@@ -211,8 +211,64 @@
   // What a pack's runtime sees of the world: the scenery, every game and the character's reactions
   // get this one object. LW, SKY and the layout change on resize, so they are getters.
   // The hero is read-only here, plus the two things a game may ask of it.
+  /* ---- the film (section 9): the party drawn as frame i of n. `film` is null in live play, where a clock is just a clock.
+     `beat(rate, cycle, clock)` is every animation's one way to read time: how far it has got at `clock * rate`, in units where
+     `cycle` is one whole round (1 for a flicker that steps every beat, 2 for one that goes on and off, TAU for a sine).
+     In a film it is the same animation going round a whole number of times in n frames, so frame n is frame 0. ---- */
+  const TAU = Math.PI * 2;
+  const FAST = 4; // the most a thing may speed up to come round once in a short film
+  let film = null; // { i, n, phase, span } while a film is being drawn
+  function beat(rate, cycle = 1, clock = state.t) {
+    if (!film) return clock * rate;
+    // `clock * rate` stays what the live party had (a thing's own start, its place in a crowd), and the film's turn is added to it
+    const live = (Math.abs(rate) * film.span) / cycle; // the rounds the live speed would make in the film
+    if (live < 1 / FAST) return clock * rate; // it would have to race to come round once: it stands still instead
+    const rounds = Math.max(1, Math.round(live)); // the nearest whole number of rounds to the live speed
+    return clock * rate + (rate < 0 ? -1 : 1) * rounds * cycle * film.phase;
+  }
+
+  /**
+   * Things that fall (flakes, petals, specks) at about their live pace. A thing that fell the whole height in a short loop
+   * would race, so the fall is cut into `size` equal stretches: a chain is one thing seen `size` times, a stretch apart, and each
+   * falls to where the next began. They leave at the bottom and come in at the top, out of sight, and drift a little sideways from
+   * one stretch to the next. `items()` is the live array of { x, y, vy, ... }, `group(p)` names the kind of each (null: not one
+   * of these), and things of a kind share a pace. Spare ones are added to the array for the film and taken away again by `end()`.
+   * `place(p, proto, x, y)` sets what a frame needs on `p`; `proto` is the chain's first thing, whose look the others copy.
+   */
+  function faller(items, group = () => "") {
+    let kept = null, chains = null;
+    return {
+      place(place) {
+        const f = env.film, parts = items(), top = -env.SKY - 2, height = env.LH + 2 - top;
+        if (!kept) {
+          kept = parts.map((p) => ({ ...p }));
+          chains = [];
+          const classes = new Map();
+          kept.forEach((p, k) => { const g = group(p); if (g !== null) classes.set(g, [...(classes.get(g) || []), k]); });
+          let seed = 31;
+          for (const list of classes.values()) {
+            const pace = list.reduce((sum, k) => sum + kept[k].vy, 0) / list.length;
+            const size = Math.max(1, Math.round(height / (pace * f.span))), per = Math.max(Math.round(list.length / size), Math.round(env.LW / 30));
+            const r = env.seeded(seed++), pool = list.map((k) => parts[k]);
+            for (let j = 0; j < per; j++) {
+              const proto = kept[list[j % list.length]], members = [];
+              for (let c = 0; c < size; c++) members.push(pool.length ? pool.shift() : parts[parts.push({ ...proto }) - 1]);
+              chains.push({ proto, members, gap: height / size, x0: ((j + r()) * env.LW) / per, y0: r() * height, u: members.map((_, c) => (c ? r() * 12 - 6 : 0)) });
+            }
+            for (const spare of pool) spare.y = -999; // more of them than the film needs: the rest wait out of sight
+          }
+        }
+        for (const { proto, members, gap, x0, y0, u } of chains) {
+          members.forEach((p, c) => place(p, proto, x0 + u[c] + (u[(c + 1) % u.length] - u[c]) * f.phase, top + ((((y0 + (c + f.phase) * gap) % height) + height) % height)));
+        }
+      },
+      end() { if (kept) { const parts = items(); parts.length = kept.length; parts.forEach((p, k) => Object.assign(p, kept[k])); } kept = chains = null; },
+    };
+  }
+
   const env = Object.freeze({
     get LW() { return LW; }, get SKY() { return SKY; },
+    beat, faller, TAU, get film() { return film; }, // film: null in live play, else { i, n, phase 0-1, span seconds }
     occasion: occasion.id, // a scenery dresses itself for the occasion (its `moods` table)
     LH, GROUND, FEET, REDUCED, TARGET, state, P, draw, dot, rand, pick, seeded, clamp, inBox,
     particles, sfx, floatText, burst, rebake: bakeBackground,
@@ -974,7 +1030,7 @@
     // It returns null for the engine's own pose, or { body, legs?, legY?, tail?, dy?, face?, hat? } in sprite pixels:
     // `tail: null` hides the tail, `face: false` skips the eye/mouth overlay, `hat: false` hides the hat.
     // The partner always takes the engine's own pose (a pack's pose() is written for the hero's state).
-    const own = !isPartner && reactions.pose ? reactions.pose(d.state) : null;
+    const own = !isPartner && !film && reactions.pose ? reactions.pose(d.state) : null;
     if (own) {
       dy = own.dy ?? dy;
       draw(hctx, own.body, HOX, HOY + dy);
@@ -1189,8 +1245,7 @@
     if (moment && moment.drawBack) moment.drawBack(ctx, t);
     for (const { game } of games) if (game.drawBack) game.drawBack(ctx, t);
 
-    drawParticles("sky");
-    renderJet();
+    if (!film) { drawParticles("sky"); renderJet(); }
 
     scenery.drawMid(ctx, t);
     if (moment && moment.drawMid) moment.drawMid(ctx, t);
@@ -1198,11 +1253,11 @@
     drawPrints();
 
     for (const b of balloons) {
-      const x = b.x + (REDUCED ? 0 : Math.sin(t * 1.2 + b.ph) * 2);
+      const x = b.x + (REDUCED ? 0 : Math.sin(beat(1.2, TAU) + b.ph) * 2);
       // string
-      for (let k = 0; k < 10; k++) dot(ctx, x + 4 + Math.round(Math.sin(t * 2 + b.ph + k * 0.5) * 0.8), b.y + 9 + k, "g");
+      for (let k = 0; k < 10; k++) dot(ctx, x + 4 + Math.round(Math.sin(beat(2, TAU) + b.ph + k * 0.5) * 0.8), b.y + 9 + k, "g");
       draw(ctx, S.BALLOON, x, b.y, { swaps: b.sw });
-      if (b.gold && Math.sin(t * 6 + b.ph) > 0.5) { dot(ctx, x - 1, b.y + 1, "W"); dot(ctx, x + 9, b.y + 5, "C"); }
+      if (b.gold && Math.sin(beat(6, TAU) + b.ph) > 0.5) { dot(ctx, x - 1, b.y + 1, "W"); dot(ctx, x + 9, b.y + 5, "C"); }
     }
 
     // table, centerpiece, candles
@@ -1222,28 +1277,29 @@
     // presents
     for (const g of gifts) {
       draw(ctx, g.open ? S.GIFT_OPEN_BOX : S.GIFT_BOX, g.x, g.y + 5, { swaps: g.sw });
-      if (!g.open) draw(ctx, S.GIFT_LID, g.x, g.y + (REDUCED ? 0 : Math.round(Math.max(0, Math.sin(t * 3 + g.x)) * -1)), { swaps: g.sw });
-      else if (g.lid) drawSunk(S.GIFT_LID, g.lid.x, g.lid.y, g.lid.sink, { swaps: g.sw });
+      if (!g.open) draw(ctx, S.GIFT_LID, g.x, g.y + (REDUCED ? 0 : Math.round(Math.max(0, Math.sin(beat(3, TAU) + g.x)) * -1)), { swaps: g.sw });
+      else if (g.lid && (!film || g.lid.rest)) drawSunk(S.GIFT_LID, g.lid.x, g.lid.y, g.lid.sink, { swaps: g.sw });
     }
-    for (const pw of paws) if (pw.life > 0.4 || Math.floor(pw.life * 10) % 2) draw(ctx, S.PAW, pw.x - 2, pw.y);
-    for (const tr of treats) drawSunk(CS.treat, tr.x, tr.y, tr.sink);
-    for (const it of dropped) drawSunk(it.sprite, it.x, it.y, it.sink, it.swaps ? { swaps: it.swaps } : undefined);
-    for (const f of flyers) {
+    if (!film) for (const pw of paws) if (pw.life > 0.4 || Math.floor(pw.life * 10) % 2) draw(ctx, S.PAW, pw.x - 2, pw.y);
+    for (const tr of treats) if (!film || tr.landed) drawSunk(CS.treat, tr.x, tr.y, tr.sink);
+    for (const it of dropped) if (!film || it.landed) drawSunk(it.sprite, it.x, it.y, it.sink, it.swaps ? { swaps: it.swaps } : undefined);
+    if (!film) for (const f of flyers) {
       const k = f.t / f.dur, tx = headX() + A.hatLanding.dx, ty = heroY() + A.hatLanding.dy;
       draw(ctx, f.def.hat.sprite, f.x + (tx - f.x) * k, f.y + (ty - f.y) * k - Math.sin(k * Math.PI) * 24);
     }
 
-    if (HAS_FETCH && ball.state !== "held") draw(ctx, fetchBall, ball.x, ball.y);
+    if (HAS_FETCH && (film ? ball.state === "rest" : ball.state !== "held")) draw(ctx, fetchBall, ball.x, ball.y);
     if (pn && pn.present) renderActor(pn);
     renderHero();
-    if (ball.state === "held") draw(ctx, fetchBall, hero.x + (hero.facing > 0 ? A.carry.right : A.carry.left), heroY() + A.carry.y);
-    if (reactions.drawFront) reactions.drawFront(ctx, t);
-    drawParticles("front");
+    if (!film && ball.state === "held") draw(ctx, fetchBall, hero.x + (hero.facing > 0 ? A.carry.right : A.carry.left), heroY() + A.carry.y);
+    if (!film && reactions.drawFront) reactions.drawFront(ctx, t);
+    if (!film) drawParticles("front");
 
     scenery.drawFront(ctx, t);
     if (moment && moment.drawFront) moment.drawFront(ctx, t);
     for (const { game } of games) if (game.drawFront) game.drawFront(ctx, t);
 
+    if (film) return; // no words, bubbles, banners or counters on a film: they are what the player just did, not the party
     for (const f of floaters) {
       const fade = f.life / f.max;
       if (fade < 0.25 && Math.floor(f.life * 20) % 2) continue; // blink out
@@ -1471,6 +1527,85 @@
   if (pn) ball.y = FEET + 5;
   requestAnimationFrame(loop);
 
+  /* ------------------------------------------------------------------ 9 */
+  /* THE FILM. `film(n, skip)` draws THIS party, as the player left it (the opened presents, the lit candles, the hats worn),
+     as frames 0 to n-1 of a loop of n frames at 100 ms: frame n would be frame 0 pixel for pixel. The reward's moving print
+     is made of it. It is not a recording of the live party: everything that moves goes round a whole number of times in the
+     loop, the nearest whole number to its live speed, so there is no seam to hide. What is here:
+       - the pets stay on their spots and wag, breathe and blink on whole cycles; nothing else of theirs is drawn;
+       - balloons rise through the whole height and come in again from below, bobbing on whole cycles;
+       - the flames flicker, the lids on unopened presents bob;
+       - every pack animation that reads time through env.beat() goes round; a pack part that keeps its own state
+         (drifting flakes, crossing flocks) lays it out for the frame in its `film(on)` hook and puts it back when `on` is false.
+     What is not: speech, banners, counters, sparks, smoke, confetti, fireworks, a flyby and the pets' tricks. They are the
+     player's moment, not the party. Whatever a pack animates without beat() stands still. A film changes nothing of the live
+     party: it draws on a canvas of its own and puts back every field it set. Each canvas is the stage minus its top `skip` rows. */
+  const FILM_FRAME_S = 0.1;  // the length of a frame of the moving print (print.js FRAME_MS)
+  const FILM_BLINK_S = 3.5;  // a pet blinks about this often
+  const BALLOON_MAX_RISE = 20; // px/s: the fastest a balloon may rise in a film (the live ones do 7-13)
+  // The engine draws a pet's tail from floor(anim / 0.22) and its breath from floor(anim / 0.6): the `anim` that shows a wanted pair
+  const animOf = {};
+  for (let a = 0.005; a < 13.2; a += 0.01) animOf[`${Math.floor(a / 0.22) % 2}${Math.floor(a / 0.6) % 2}`] ??= a;
+  let filmCanvas = null;
+  function filmFrames(n, skip = 0, count = n) {
+    if (!(n >= 1)) throw new Error("film(n): n is the number of frames, 1 or more");
+    if (!filmCanvas) filmCanvas = document.createElement("canvas");
+    filmCanvas.width = LW; filmCanvas.height = CH;
+    const mine = filmCanvas.getContext("2d");
+    mine.imageSmoothingEnabled = false;
+    const was = { ctx, hero: { ...hero }, pn: pn && { ...pn }, partyT: state.partyT, balloons: balloons.map((b) => b.y), candles: candles.map((c) => c.ph) };
+    const parts = [scenery, moment, ...games.map((g) => g.game), reactions].filter((x) => x && x.film);
+    const top = -24 - SKY, drop = LH + 44, height = drop - top; // a balloon leaves above `top` and comes in below `drop`
+    const span = n * FILM_FRAME_S, blinks = Math.max(1, Math.round(span / FILM_BLINK_S)), frames = [];
+    try {
+      ctx = mine;
+      state.partyT = 0;
+      for (let at = 0; at < count; at++) {
+        const i = at % n; // frame n is frame 0 again: it is the same moment of the loop, and a sine of 0 or of a whole turn can round either way
+        film = { i, n, phase: i / n, span };
+        balloons.forEach((b, k) => {
+          if (REDUCED) return;
+          // A balloon rises through the whole height and comes in again from below when that is a pace near its own (the live
+          // ones rise 7-13 px/s); a loop too short for that holds the balloon where it floats, bobbing on whole cycles. A balloon
+          // that raced across the picture in two seconds would be a rocket, and one cannot be told from a dissolve.
+          if (height / span <= BALLOON_MAX_RISE) {
+            const rounds = Math.max(1, Math.round((Math.abs(b.vy) * span) / height));
+            b.y = top + ((((was.balloons[k] - top - film.phase * rounds * height) % height) + height) % height);
+          } else {
+            const room = LH - 50, y = 10 + ((((was.balloons[k] - 10) % room) + room) % room); // somewhere in view
+            b.y = y + 2 * Math.sin(beat(1, TAU) + b.ph);
+          }
+        });
+        candles.forEach((c, k) => { const len = OS.flame.length, k0 = Math.floor(was.candles[k] * 8) % len; c.ph = (((k0 + Math.floor(beat(8, len))) % len) + 0.5) / 8; });
+        [[hero, pn ? L.heroSpot : Math.round(LW * 0.3), 1, 0], [pn && pn.present ? pn : null, pn && L.partnerSpot, -1, 1]].forEach(([d, spot, facing, k]) => {
+          if (!d) return;
+          const off = n - Math.round(n * 0.55) + k * Math.round(n / 3); // the hero blinks past the middle of the loop, the partner a third later
+          Object.assign(d, {
+            x: spot, facing, state: "idle", jy: 0, vy: 0, target: null, away: false, bubbleT: 0, mouthT: 0, happyT: 0,
+            anim: animOf[`${Math.floor(beat(1 / 0.22, 2) + k) % 2}${Math.floor(beat(1 / 0.6, 2) + k) % 2}`],
+            blinkT: ((i + off) * blinks) % n < 2 * blinks ? -1 : 1,
+          });
+        });
+        for (const x of parts) x.film(true);
+        render();
+        const c = document.createElement("canvas");
+        c.width = LW; c.height = CH - skip;
+        c.getContext("2d").drawImage(filmCanvas, 0, -skip);
+        frames.push(c);
+      }
+    } finally {
+      film = null;
+      ctx = was.ctx;
+      for (const x of parts) x.film(false);
+      Object.assign(hero, was.hero);
+      if (pn) Object.assign(pn, was.pn);
+      state.partyT = was.partyT;
+      balloons.forEach((b, k) => { b.y = was.balloons[k]; });
+      candles.forEach((c, k) => { c.ph = was.candles[k]; });
+    }
+    return frames;
+  }
+
   /* ---- next(): the world point a player taps to progress a goal, or null when there is nothing
      to tap (done, or waiting for the world to catch up). Every goal answers it, built-in or a
      pack's game, so a test (or a hint) can drive any card the same way. ---- */
@@ -1506,7 +1641,7 @@
 
   HB.game = {
     GOALS, goals: () => state.goals, next: nextTap,
-    blowAll, relight, snapshot, flyby,
+    blowAll, relight, snapshot, flyby, film: filmFrames,
     /** The pets hold still for the reward's print (true), or go about their party again (false). */
     pose: (on) => { posing = on; if (on) { holdPose(); render(); } },
     /** "portrait", "landscape", or null for the shape that fits the screen. */

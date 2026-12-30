@@ -82,7 +82,7 @@ window.HB = window.HB || {};
         },
         drawFront(ctx) {
           if (royals > 0) [-1, 1].forEach((side, i) => {
-            const x = CX - 5 + side * Math.round(4 + royals * 7), y = FEET + 3 + (REDUCED ? 0 : (Math.floor(state.t * 7) + i) % 2);
+            const x = CX - 5 + side * Math.round(4 + royals * 7), y = FEET + 3 + (REDUCED ? 0 : (Math.floor(env.beat(7, 2)) + i) % 2);
             draw(ctx, CRAB, x, y, i ? { swaps: { E: "p", p: "W" } } : undefined);
             draw(ctx, CROWN, x + 3, y - 2);
           });

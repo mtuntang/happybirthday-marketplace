@@ -96,7 +96,7 @@ window.HB = window.HB || {};
             draw(ctx, BAG, TX - 3, FEET - 3);
             const t = REDUCED ? 0 : state.t;
             RAMPS.forEach((name, i) => {
-              const [dx, dy] = SPREAD[i], sway = Math.round(Math.sin(t * 1.4 + i) * 1);
+              const [dx, dy] = SPREAD[i], sway = Math.round(Math.sin(env.beat(1.4, env.TAU, t) + i) * 1);
               for (let k = 0; k < 14 + (dy < 0 ? 6 : 0); k++) dot(ctx, TX + dx / 2 + sway * (k / 14) + 1, FEET - 4 - k, "g");
               draw(ctx, HB.SPRITES.BALLOON, TX + dx - 4 + sway, FEET - 30 + dy, { swaps: { a: HB.BALLOON_RAMPS[name][0], b: HB.BALLOON_RAMPS[name][1], c: HB.BALLOON_RAMPS[name][2] } });
             });

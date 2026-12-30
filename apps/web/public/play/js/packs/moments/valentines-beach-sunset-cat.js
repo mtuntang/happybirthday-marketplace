@@ -92,7 +92,7 @@ window.HB = window.HB || {};
             ctx.save(); ctx.fillStyle = env.P.W;
             for (const [r, alpha] of [[26, 0.1], [18, 0.14], [11, 0.2]]) {
               ctx.globalAlpha = alpha;
-              const size = r + (REDUCED ? 0 : Math.round(Math.sin(state.t * 3)));
+              const size = r + (REDUCED ? 0 : Math.round(Math.sin(env.beat(3, env.TAU))));
               for (let y = -size; y <= size; y++) { const half = Math.round(Math.sqrt(size * size - y * y)); ctx.fillRect(CX - half, SEAM - 6 + y, half * 2 + 1, 1); }
             }
             ctx.restore();

@@ -90,7 +90,7 @@ window.HB = window.HB || {};
           const gathering = phase === "gather" || phase === "tree";
           const u = !gathering ? 0 : REDUCED || phase === "tree" ? 1 : clamp(t / 2, 0, 1);
           // the finished tree wobbles slowly left and right along the sand
-          const walk = phase === "tree" && !REDUCED ? Math.round(Math.sin(t * 0.9) * 22) : 0;
+          const walk = phase === "tree" && !REDUCED ? Math.round(Math.sin(env.beat(0.9, env.TAU, t)) * 22) : 0;
           crabs.forEach((c, i) => {
             const slot = SLOTS[i], tx = cx + walk + slot[0] - 4, ty = Y0 + slot[1];
             const e = u * u * (3 - 2 * u);

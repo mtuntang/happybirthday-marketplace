@@ -58,7 +58,7 @@ window.HB = window.HB || {};
       }
 
       function drawMug(ctx) {
-        const bob = REDUCED ? 0 : Math.floor(state.t * 1.5) % 2, sink = Math.round(melt * 7);
+        const bob = REDUCED ? 0 : Math.floor(env.beat(1.5, 2)) % 2, sink = Math.round(melt * 7);
         for (const side of [-1, 1]) {
           const x = MX - 3 + side * Math.round(4 - Math.min(1, close)), y = TOP - 5 + sink + (side > 0 ? bob : 1 - bob);
           draw(ctx, (bliss ? BLISS : MALLOW).slice(0, Math.max(0, TOP + 2 - y)), x, y);
@@ -66,12 +66,12 @@ window.HB = window.HB || {};
         draw(ctx, MUG, MX - 7, TOP, { swaps: { c: melt > 0.7 ? "W" : "sn-cocoa" } });
         if (melting) {
           ctx.save(); ctx.globalAlpha = melt;
-          draw(ctx, STEAM_HEART, MX - 5 + (REDUCED ? 0 : Math.round(Math.sin(state.t * 1.5))), TOP - 10 - Math.round(melt * 26));
+          draw(ctx, STEAM_HEART, MX - 5 + (REDUCED ? 0 : Math.round(Math.sin(env.beat(1.5, env.TAU)))), TOP - 10 - Math.round(melt * 26));
           ctx.restore();
           return;
         }
         for (let k = 0; k < 3; k++) {
-          const u = REDUCED ? 0.5 : (state.t * 0.4 + k / 3) % 1, x = MX - 5 + k * 5 + Math.round(Math.sin(u * 7 + k) * 1.4), y = TOP - 6 - Math.round(u * 13);
+          const u = REDUCED ? 0.5 : (env.beat(0.4, 1) + k / 3) % 1, x = MX - 5 + k * 5 + Math.round(Math.sin(u * 7 + k) * 1.4), y = TOP - 6 - Math.round(u * 13);
           if (u < 0.85) { dot(ctx, x, y, "W"); dot(ctx, x, y - 1, "g"); dot(ctx, x + 1, y - 2, "g"); }
         }
       }

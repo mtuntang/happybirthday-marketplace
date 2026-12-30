@@ -105,11 +105,11 @@ window.HB = window.HB || {};
         },
         drawMid(ctx) {
           draw(ctx, BOOMBOX, FLOOR() - 6, FEET - 5);
-          if (phase === "ready" && (REDUCED || Math.floor(state.t * 1.5) % 3 === 0)) for (const [i, j] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) dot(ctx, FLOOR() + 9 + i, FEET - 8 + j, i || j ? "W" : "Y");
-          if (phase === "dance" && !REDUCED) { const k = Math.floor(state.t * 6) % 2; dot(ctx, FLOOR() - 3, FEET - 3 + k, "Y"); dot(ctx, FLOOR() + 3, FEET - 3 + k, "Y"); }
+          if (phase === "ready" && (REDUCED || Math.floor(env.beat(1.5, 3)) % 3 === 0)) for (const [i, j] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) dot(ctx, FLOOR() + 9 + i, FEET - 8 + j, i || j ? "W" : "Y");
+          if (phase === "dance" && !REDUCED) { const k = Math.floor(env.beat(6, 2)) % 2; dot(ctx, FLOOR() - 3, FEET - 3 + k, "Y"); dot(ctx, FLOOR() + 3, FEET - 3 + k, "Y"); }
         },
         drawFront(ctx) {
-          for (const n of notes) draw(ctx, NOTE, n.x + (REDUCED ? 0 : Math.round(Math.sin(n.t * 5) * 2)), n.y - n.t * 10, { swaps: { c: n.t < 1.2 ? "W" : "g" } });
+          for (const n of notes) draw(ctx, NOTE, n.x + (REDUCED ? 0 : Math.round(Math.sin(env.beat(5, env.TAU, n.t)) * 2)), n.y - n.t * 10, { swaps: { c: n.t < 1.2 ? "W" : "g" } });
         },
         next() { return phase === "ready" && pn() ? [FLOOR(), FEET - 2] : null; },
       };

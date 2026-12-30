@@ -150,7 +150,7 @@ window.HB = window.HB || {};
           if (shellT >= 0) {
             const drop = shellT < 0.5 && !REDUCED ? Math.round((0.5 - shellT) * 14) : 0;
             draw(ctx, SHELL, cx() - 3, TOP + 3 - drop);
-            if (!REDUCED && Math.floor(t * 1.5) % 4 === 0) dot(ctx, cx() + 5, TOP + 2, "W");
+            if (!REDUCED && Math.floor(env.beat(1.5, 4, t)) % 4 === 0) dot(ctx, cx() + 5, TOP + 2, "W");
           }
         },
         next() {

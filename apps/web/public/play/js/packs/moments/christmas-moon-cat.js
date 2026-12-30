@@ -75,7 +75,7 @@ window.HB = window.HB || {};
             for (let x = -half; x <= half; x++) {
               const y = earth.y + mid + Math.round(sag * (1 - (x / half) ** 2));
               dot(ctx, earth.x + x, y, "Y"); dot(ctx, earth.x + x, y + 1, "O");
-              if ((x + 60) % 7 === 0) { const n = (x + 63) / 7 | 0, on = REDUCED || (n + Math.floor(state.t * 3)) % 3; for (let k = 0; k < 9; k++) dot(ctx, earth.x + x - 1 + (k % 3), y + 1 + (k / 3 | 0), on ? LIGHTS[n % 4] : "K"); }
+              if ((x + 60) % 7 === 0) { const n = (x + 63) / 7 | 0, on = REDUCED || (n + Math.floor(env.beat(3, 3))) % 3; for (let k = 0; k < 9; k++) dot(ctx, earth.x + x - 1 + (k % 3), y + 1 + (k / 3 | 0), on ? LIGHTS[n % 4] : "K"); }
             }
           }
           draw(ctx, CAP, earth.x - 3, top - 5);

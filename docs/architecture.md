@@ -300,6 +300,28 @@ default first), which the builder offers as a choice and the pack reads from `HB
 A pack is `active` or `retired`. A retired pack leaves the builder but keeps
 rendering. Old links depend on that rule, so packs are never deleted.
 
+### The film: the party as frame i of n
+
+`HB.game.film(n, skip)` (party.js, section 9) draws THIS party, as the player left it (opened presents, blown or lit candles,
+hats worn, the partner and the occasion's props), as the `n` frames of a loop at 100 ms. Frame `n` is frame 0, so there is no seam to
+hide: the reward's moving print (`print.js`, `moving`) is made of it. It draws on a canvas of its own and puts back every field it
+set, so the live party is unchanged by it.
+
+A pack takes part through two things, and nothing in the core names a pack:
+- `env.beat(rate, cycle, clock = state.t)` is how an animation reads time. In live play it is `clock * rate`. In a film it is the same
+  animation going round a whole number of times in `n` frames, the nearest whole number to its live speed (`cycle` is one whole round:
+  2 for a flicker that is on and off, `env.TAU` for a sine, a period in px for something that crosses). Something that would have to
+  race to come round once (more than 4 times its live pace) stands still. `env.film` is `null` live, else `{ i, n, phase, span }`.
+- An optional `film(on)` on a scenery (also a game, a moment or a character's reactions) lays out what keeps its own state, such as
+  flakes and petals, for the current frame while `on` is true, and puts it back when `on` is false. `env.faller` does it for
+  things that fall: they fall in whole stretches, out of sight at both ends, at about their live pace.
+
+What a film shows: the pets on their spots, wagging, breathing and blinking on whole cycles; balloons rising through the whole
+height (or bobbing, when the loop is too short for a pace near their own); flames and lights; whatever the packs animate through
+`beat`. What it leaves out: words, bubbles, counters, sparks, confetti, fireworks, the flyby, the pets' tricks and hops, and anything
+that crosses the scene more slowly than a loop can hold (a flock, a train in a short loop, the satellite). Anything a pack animates
+without `beat` stands still.
+
 ## The builder
 
 `apps/web` is a Next.js App Router app around the engine. On `/`, visitors can pick packs,
@@ -587,9 +609,9 @@ The rules live in `apps/web/lib/uploads.ts`, which takes the database and the bu
   More than four photos share the four frames and take turns, a set at a time.
   The two shape buttons draw it tall or wide on any screen: `HB.game.shape()` gives the party that size while the reward is open.
   "Save GIF" (`js/gif.js`, encoder in `js/vendor/gifenc.js`) makes a loop of every set, 4 to 15 s at 10 frames a second,
-  in the recipient's browser. It uses the last seconds of the party, which the open print keeps filming.
-  The pets hold their spots meanwhile (`HB.game.pose()`), and nothing in the loop flashes or jumps:
-  photos fade into each other, and the end of the party and of each clip fades into its start.
+  in the recipient's browser. The party in it is `HB.game.film(n)`, drawn as a true cycle (see "The film" under Packs), not
+  a recording, so nothing in the loop flashes, dissolves or jumps: photos fade into each other, and the end of each clip
+  fades into its start. The party's own frame `n` is its frame 0.
   "Save print" draws the set on screen at about 2,048 px wide as a PNG in the browser, a clip as the frame on screen. Nothing is stored.
 
 Some uploads are never shown: the tab closed before the save, or before a removed photo was deleted. On a card that was

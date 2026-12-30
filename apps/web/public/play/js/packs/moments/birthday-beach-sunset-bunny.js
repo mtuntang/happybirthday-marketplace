@@ -94,7 +94,7 @@ window.HB = window.HB || {};
             for (let i = 0; i < 6; i++) dot(ctx, h.x + 5 + (i % 4), FEET + 2 - Math.floor(i / 4), i % 3 ? "H" : "Y");
           }
           if (phase === "final") { // the glowing hole under the table
-            const x = lastX(), a = REDUCED ? 1 : Math.floor(t * 4) % 2;
+            const x = lastX(), a = REDUCED ? 1 : Math.floor(env.beat(4, 2, t)) % 2;
             for (let i = -5; i <= 5; i++) { dot(ctx, x + i, FEET + 3, a && Math.abs(i) > 3 ? "Y" : "M"); dot(ctx, x + i, FEET + 2, Math.abs(i) < 4 ? "K" : "I"); }
             if (a) { dot(ctx, x - 6, FEET, "W"); dot(ctx, x + 6, FEET + 1, "Y"); }
             dot(ctx, x, FEET - 3 - a, "Y"); dot(ctx, x, FEET - 5 - a, "Y"); dot(ctx, x - 1, FEET - 4 - a, "W"); dot(ctx, x + 1, FEET - 4 - a, "W");

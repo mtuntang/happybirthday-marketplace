@@ -82,7 +82,7 @@ window.HB = window.HB || {};
         },
         drawFront(ctx) {
           if (!lost) return;
-          const [px, py] = home(1), sway = REDUCED ? 0 : Math.sin(state.t * 2), n = 70;
+          const [px, py] = home(1), sway = REDUCED ? 0 : Math.sin(env.beat(2, env.TAU)), n = 70;
           for (let i = 0; i <= n; i++) { const u = i / n; strand(ctx, lost.x + (px - 6 - lost.x) * u, lost.y + 4 + (py + 2 - lost.y - 4) * u + Math.sin(u * Math.PI) * (rope.sag + sway), i); }
           kit.drawPet(ctx, 1, px, py, { flip: true });
           kit.drawPet(ctx, 0, lost.x, lost.y, { turn: lost.turn });

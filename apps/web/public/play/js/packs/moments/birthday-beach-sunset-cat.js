@@ -93,10 +93,10 @@ window.HB = window.HB || {};
 
         drawFront(ctx) {
           if (!crab) return;
-          const f = REDUCED ? 0 : Math.floor(t * 8) % 2;
+          const f = REDUCED ? 0 : Math.floor(env.beat(8, 2, t)) % 2;
           const claw = phase === "pounce" || phase === "airborne" || phase === "pinch";
-          draw(ctx, f ? CRAB2 : CRAB, Math.round(crab.x), Math.round(crab.y) - 8 + (claw ? -(Math.floor(t * 14) % 2) : 0));
-          if (phase === "sidle" && Math.floor(t * 2) % 5 === 0) { dot(ctx, crab.x + 5, crab.y - 11, "Y"); }
+          draw(ctx, f ? CRAB2 : CRAB, Math.round(crab.x), Math.round(crab.y) - 8 + (claw ? -(Math.floor(env.beat(14, 2, t)) % 2) : 0));
+          if (phase === "sidle" && Math.floor(env.beat(2, 5, t)) % 5 === 0) { dot(ctx, crab.x + 5, crab.y - 11, "Y"); }
         },
 
         click(x, y) {

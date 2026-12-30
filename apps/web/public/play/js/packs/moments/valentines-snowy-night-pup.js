@@ -90,7 +90,7 @@ window.HB = window.HB || {};
           if (ACTS[phase] && seated()) ACTS[phase]();
         },
         drawMid(ctx) {
-          if (rise > 0) draw(ctx, YETI, DX - 8, TOP + 3 - Math.round(rise * 17) + (REDUCED ? 0 : Math.floor(state.t * 4) % 2));
+          if (rise > 0) draw(ctx, YETI, DX - 8, TOP + 3 - Math.round(rise * 17) + (REDUCED ? 0 : Math.floor(env.beat(4, 2)) % 2));
           if (scarf === "mouth") strip(ctx, DX + 6, FEET - 2, hero.x + (hero.facing > 0 ? 17 : 6), FEET - 8, out ? 1 : 0);
           if (scarf === "both") strip(ctx, DX + 6, FEET - 3, hero.x + 6, FEET - 5, 4);
           draw(ctx, DRIFT, DX - 11, TOP);

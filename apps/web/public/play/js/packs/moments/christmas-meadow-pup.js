@@ -89,7 +89,7 @@ window.HB = window.HB || {};
           // the loose end, until the pup has it
           if (phase === "idle") {
             draw(ctx, COIL, endX() - 4, FEET - 5);
-            if (REDUCED || Math.floor(env.state.t * 2) & 1) dot(ctx, endX() + 2, FEET - 8, "W");
+            if (REDUCED || Math.floor(env.beat(2, 2)) & 1) dot(ctx, endX() + 2, FEET - 8, "W");
           }
         },
         drawFront(ctx) {

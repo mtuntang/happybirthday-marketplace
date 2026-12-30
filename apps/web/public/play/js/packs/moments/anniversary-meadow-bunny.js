@@ -81,7 +81,7 @@ window.HB = window.HB || {};
             if (hero.state !== "jump" && (resend -= dt) <= 0) { resend = 0.3; walk(tx(u) - 12); p.walkTo(clamp(tx(u) + 22, 2, env.LW - 26), false); }
             if (Math.abs(hero.x - (tx(u) - 12)) < 2.5) { act.stage = "sniff"; act.t = 0; hero.face(1); p.face(-1); }
           } else if (act.stage === "sniff") {
-            if (!REDUCED && Math.floor(act.t * 6) % 2 === 0 && Math.random() < dt * 8) env.particles.push({ kind: "pix", x: tx(u) + env.rand(-4, 4), y: ty(u), vx: env.rand(-8, 8), vy: env.rand(-22, -10), g: 60, drag: 1, life: 0.4, max: 0.4, color: "L" });
+            if (!REDUCED && Math.floor(env.beat(6, 2, act.t)) % 2 === 0 && Math.random() < dt * 8) env.particles.push({ kind: "pix", x: tx(u) + env.rand(-4, 4), y: ty(u), vx: env.rand(-8, 8), vy: env.rand(-22, -10), g: 60, drag: 1, life: 0.4, max: 0.4, color: "L" });
             if (act.t > (REDUCED ? 0.1 : 1.1)) {
               act.stage = "reveal"; act.t = 0; u.state = "done"; searched++;
               if (act.n === 1) { bugs.push({ kind: "bug", x: tx(u), y: ty(u) + 1, t: 0, life: 3.4, dir: 1 }); p.say("?", 1.4); plink(sfx, BOX[2], 0, 0.06); }
@@ -116,21 +116,21 @@ window.HB = window.HB || {};
         },
         drawMid(ctx) {
           tufts.forEach((u, i) => {
-            const shake = act && act.u === u && act.stage === "sniff" && !REDUCED ? (Math.floor(act.t * 14) % 2 ? 1 : -1) : 0;
-            const sway = REDUCED || u.state !== "fresh" ? 0 : Math.round(Math.sin(t * 0.9 + i * 1.3) * 0.5);
+            const shake = act && act.u === u && act.stage === "sniff" && !REDUCED ? (Math.floor(env.beat(14, 2, act.t)) % 2 ? 1 : -1) : 0;
+            const sway = REDUCED || u.state !== "fresh" ? 0 : Math.round(Math.sin(env.beat(0.9, env.TAU, t) + i * 1.3) * 0.5);
             draw(ctx, TUFT, tx(u) - 3 + shake + sway, ty(u) - 4, u.state === "done" ? { swaps: { L: "G", G: "T" } } : undefined);
-            if (u.state === "fresh" && !REDUCED && Math.floor(t * 1.4 + i * 0.7) % 7 === 0) dot(ctx, tx(u) + 4, ty(u) - 5, "Y");
+            if (u.state === "fresh" && !REDUCED && Math.floor(env.beat(1.4, 7, t) + i * 0.7) % 7 === 0) dot(ctx, tx(u) + 4, ty(u) - 5, "Y");
           });
         },
         drawFront(ctx) {
           for (const b of bugs) {
             const k = b.t / b.life;
             if (b.kind === "bug") draw(ctx, LADYBUG, b.x + b.dir * Math.round(b.t * 9) - 2, b.y - 3);
-            else draw(ctx, BUTTERFLY, b.x + b.dir * Math.round(b.t * 10) - 2, b.y - Math.round(b.t * 9 + Math.sin(b.t * 6) * 2) - (Math.floor(b.t * 8) % 2));
-            if (k > 0.8 && Math.floor(b.t * 20) % 2) { /* blinks out */ }
+            else draw(ctx, BUTTERFLY, b.x + b.dir * Math.round(b.t * 10) - 2, b.y - Math.round(b.t * 9 + Math.sin(env.beat(6, env.TAU, b.t)) * 2) - (Math.floor(env.beat(8, 2, b.t)) % 2));
+            if (k > 0.8 && Math.floor(env.beat(20, 2, b.t)) % 2) { /* blinks out */ }
           }
           if (found) draw(ctx, FOUR, found.x - 4, found.y - 3 - Math.round(Math.min(1, found.t) * 2));
-          if (found) { found.t += 0.016; if (!REDUCED && Math.floor(t * 4) % 2) { dot(ctx, found.x - 7, found.y - 2, "Y"); dot(ctx, found.x + 7, found.y + 2, "W"); } }
+          if (found) { found.t += 0.016; if (!REDUCED && Math.floor(env.beat(4, 2, t)) % 2) { dot(ctx, found.x - 7, found.y - 2, "Y"); dot(ctx, found.x + 7, found.y + 2, "W"); } }
           const p = pn();
           if (carry) {
             const m = hero.x + (hero.facing > 0 ? 14 : 9);

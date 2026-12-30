@@ -78,7 +78,7 @@ window.HB = window.HB || {};
         drawFront(ctx, t2) {
           if (phase === "walk") {
             const cx = x0() + (x1() - x0()) * catU;
-            const f = REDUCED ? 0 : Math.floor(t * 6) & 1;
+            const f = REDUCED ? 0 : Math.floor(env.beat(6, 2, t)) & 1;
             draw(ctx, MINI[f], Math.round(cx) - 4, ropeY(Math.round(cx)) - 6);
             // tail up for balance
             dot(ctx, cx - 5, ropeY(Math.round(cx)) - 6 - f, "D"); dot(ctx, cx - 5, ropeY(Math.round(cx)) - 7 - f, "D");

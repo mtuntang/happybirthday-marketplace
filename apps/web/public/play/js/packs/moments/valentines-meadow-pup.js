@@ -139,7 +139,7 @@ window.HB = window.HB || {};
           if (ACTS[phase] && seated()) ACTS[phase]();
         },
         drawMid(ctx) {
-          if (peek > 0) draw(ctx, GARDENER, BX - 6 + (REDUCED ? 0 : Math.round(Math.sin(state.t * 9))), TOP + 4 - Math.round(peek * 18));
+          if (peek > 0) draw(ctx, GARDENER, BX - 6 + (REDUCED ? 0 : Math.round(Math.sin(env.beat(9, env.TAU)))), TOP + 4 - Math.round(peek * 18));
           if (rose === "bush") draw(ctx, ROSE, BX - 4, TOP - 11);
           draw(ctx, BUSH, BX - 9, TOP);
           for (const [x, y] of BLOOMS) draw(ctx, BLOOM, BX - 9 + x, TOP + y);

@@ -251,26 +251,27 @@ window.HB = window.HB || {};
 
   /* Ambient motes by kind: slow, sparse, stepped. `n` is motes per 200 px of width.
      init(r) gives a mote its fixed look; step(m, dt) moves it; draw(dot, m, x, t) paints it. */
+  const TAU = Math.PI * 2;
   const AMBIENT = {
-    confetti: { // slow tumbling paper bits
+    confetti: { falls: true, // slow tumbling paper bits
       init: (r, m, cols) => ({ u: r(), y: r() * 90, vy: 5 + r() * 4, ph: r() * 6, c: cols[Math.floor(r() * cols.length)] }),
       step: (m, dt) => { m.y += m.vy * dt; m.ph += dt; if (m.y > 92) m.y = -3; },
-      draw: (dot, m, x, t, still) => { const f = still ? 0 : Math.floor(m.ph * 2) % 2; dot(x + Math.round(Math.sin(m.ph) * 3), m.y, m.c); dot(x + Math.round(Math.sin(m.ph) * 3) + f, m.y + 1 - f, m.c); },
+      draw: (dot, m, x, t, still, beat) => { const f = still ? 0 : Math.floor(beat(2, 2, m.ph)) % 2, w = Math.round(Math.sin(beat(1, TAU, m.ph)) * 3); dot(x + w, m.y, m.c); dot(x + w + f, m.y + 1 - f, m.c); },
     },
     twinkle: { // stars that blink in turn
       init: (r, m, cols) => ({ u: r(), y: 4 + r() * 38, ph: r() * 6, c: cols[Math.floor(r() * cols.length)] }),
       step: (m, dt) => { m.ph += dt; },
-      draw: (dot, m, x, t, still) => { if (!still && Math.floor(m.ph * 1.2) % 3 === 0) return; dot(x, m.y, m.c); if (m.ph % 2 < 1 || still) { dot(x - 1, m.y, m.c + "88" ); dot(x + 1, m.y, m.c + "88"); } },
+      draw: (dot, m, x, t, still, beat) => { if (!still && Math.floor(beat(1.2, 3, m.ph)) % 3 === 0) return; dot(x, m.y, m.c); if (beat(1, 2, m.ph) % 2 < 1 || still) { dot(x - 1, m.y, m.c + "88" ); dot(x + 1, m.y, m.c + "88"); } },
     },
-    petals: { // rose petals drifting down and sideways
+    petals: { falls: true, // rose petals drifting down and sideways
       init: (r, m, cols) => ({ u: r(), y: r() * 90, vy: 4 + r() * 3, vx: -3 - r() * 3, ph: r() * 6, c: cols[Math.floor(r() * cols.length)] }),
       step: (m, dt, LW) => { m.y += m.vy * dt; m.u += (m.vx * dt) / LW; m.ph += dt; if (m.y > 94) m.y = -3; if (m.u < -0.02) m.u = 1.02; },
-      draw: (dot, m, x, t, still) => { const w = still ? 0 : Math.round(Math.sin(m.ph * 1.5) * 2); dot(x + w, m.y, m.c); dot(x + w + 1, m.y, m.c); },
+      draw: (dot, m, x, t, still, beat) => { const w = still ? 0 : Math.round(Math.sin(beat(1.5, TAU, m.ph)) * 2); dot(x + w, m.y, m.c); dot(x + w + 1, m.y, m.c); },
     },
     fireflies: { // a few warm blinks over the sea and the shore
       init: (r, m, cols) => ({ u: r(), y: 66 + r() * 28, ph: r() * 6, c: cols[0] }),
       step: (m, dt) => { m.ph += dt * 0.6; },
-      draw: (dot, m, x, t, still) => { const lit = still || Math.floor(m.ph * 2) % 3 !== 0; if (!lit) return; const w = still ? 0 : Math.round(Math.sin(m.ph * 1.3) * 3), h = still ? 0 : Math.round(Math.cos(m.ph) * 2); dot(x + w, m.y + h, m.c); dot(x + w + 1, m.y + h, m.c + "66"); dot(x + w - 1, m.y + h, m.c + "66"); },
+      draw: (dot, m, x, t, still, beat) => { const lit = still || Math.floor(beat(2, 3, m.ph)) % 3 !== 0; if (!lit) return; const w = still ? 0 : Math.round(Math.sin(beat(1.3, TAU, m.ph)) * 3), h = still ? 0 : Math.round(Math.cos(beat(1, TAU, m.ph)) * 2); dot(x + w, m.y + h, m.c); dot(x + w + 1, m.y + h, m.c + "66"); dot(x + w - 1, m.y + h, m.c + "66"); },
     },
   };
 
@@ -350,7 +351,7 @@ window.HB = window.HB || {};
       const n = Math.min(stars.length, Math.round(((LW * span()) / 420) * life.stars));
       for (let i = 0; i < n; i++) {
         const [u, v, ph] = stars[i], x = Math.round(u * (LW - 2)) + 1, y = Math.round(top() + v * span());
-        const beat = REDUCED ? 0 : (clock * 0.8 + ph) % 6;
+        const beat = REDUCED ? 0 : (env.beat(0.8, 6, clock) + ph) % 6;
         dot(ctx, x, y, i % 5 === 0 ? "Y" : i % 3 === 0 ? "C" : "W");
         if (beat < 0.5 && i % 2 === 0) { dot(ctx, x - 1, y, "W"); dot(ctx, x + 1, y, "W"); dot(ctx, x, y - 1, "W"); dot(ctx, x, y + 1, "W"); }
       }
@@ -367,20 +368,20 @@ window.HB = window.HB || {};
       }
       ctx.restore();
       // two gulls, flying as a pair, one a little behind and below the other
-      const pairX = (((clock * 7) % (LW + 60)) + (LW + 60)) % (LW + 60) - 30, bob = REDUCED ? 0 : Math.round(Math.sin(clock * 0.9) * 2);
+      const pairX = (((clock * 7) % (LW + 60)) + (LW + 60)) % (LW + 60) - 30, bob = REDUCED ? 0 : Math.round(Math.sin(env.beat(0.9, env.TAU, clock)) * 2);
       const gy = Math.round(top() + 12 + span() * 0.28) + bob;
       const flap = (k) => (REDUCED ? 0 : Math.floor(clock * 2.6 + k * 0.5) % 2);
       draw(ctx, GULL_PAIR[flap(0)], Math.round(pairX), gy);
       draw(ctx, GULL_PAIR[flap(1)], Math.round(pairX) - 7, gy + 3);
       // the kite, tied to the right palm and swaying on its string
-      const sway = REDUCED ? 0 : Math.round(Math.sin(clock * 0.7) * 2);
+      const sway = REDUCED ? 0 : Math.round(Math.sin(env.beat(0.7, env.TAU, clock)) * 2);
       const kx = Math.round(LW * 0.78) + sway, ky = Math.round(top() + 4 + span() * 0.1);
       const px = LW - 13, py = 22, kbx = kx + (kiteW >> 1), kby = ky + kiteH;
       const steps = Math.max(Math.abs(px - kbx), Math.abs(py - kby));
       for (let i = 2; i <= steps; i++) if (i % 2 === 0) dot(ctx, kbx + ((px - kbx) * i) / steps, kby + ((py - kby) * i) / steps, "W");
       draw(ctx, kite, kx, ky);
       for (let i = 0; i < tail.length; i++) {
-        const wob = REDUCED ? 0 : Math.round(Math.sin(clock * 3 - i * 0.9) * 1.3);
+        const wob = REDUCED ? 0 : Math.round(Math.sin(env.beat(3, env.TAU, clock) - i * 0.9) * 1.3);
         dot(ctx, kbx - 1 - Math.floor(i / 2) + wob, kby + i * 2, "K");
         dot(ctx, kbx - 1 - Math.floor(i / 2) + wob, kby + 1 + i * 2, tail[i]);
       }
@@ -449,7 +450,7 @@ window.HB = window.HB || {};
       };
       const waveY = (x, t) => { // the water's front edge at x
         const peak = env.FEET + 5, s = shoreY(x);
-        return Math.round(s + (peak - s) * wave.e * waveEdge(x) + (REDUCED ? 0 : Math.sin(x * 0.35 + t * 3) * 0.8));
+        return Math.round(s + (peak - s) * wave.e * waveEdge(x) + (REDUCED ? 0 : Math.sin(x * 0.35 + env.beat(3, env.TAU, t)) * 0.8));
       };
       const inReach = (x) => wave.t0 >= 0 && wave.e > 0.8 && waveEdge(x) > 0.5 && waveY(x, env.state.t) >= env.FEET;
       function waveStep(t) {
@@ -483,7 +484,7 @@ window.HB = window.HB || {};
           if (fy > top) ctx.fillRect(x, top, 1, fy - top + 1);
         }
         ctx.restore();
-        const roll = REDUCED ? 0 : Math.floor(t * 3);
+        const roll = REDUCED ? 0 : Math.floor(env.beat(3, 12, t));
         for (let x = Math.max(0, wave.x0); x <= Math.min(env.LW - 1, wave.x1); x++) {
           if (waveEdge(x) * wave.e < 0.05) continue;
           const fy = waveY(x, t);
@@ -517,7 +518,7 @@ window.HB = window.HB || {};
           const c = crabs[i], u = t - c.t0;
           if (REDUCED ? u > 1.6 : (c.x + c.dir * 26 * Math.max(0, u - 0.7) < -10 || c.x + c.dir * 26 * Math.max(0, u - 0.7) > env.LW + 10)) { crabs.splice(i, 1); continue; }
           const run = !REDUCED && u > 0.7, x = c.x + (run ? c.dir * 26 * (u - 0.7) : 0);
-          draw(ctx, CRAB[run ? Math.floor(t * 10) % 2 : 0], Math.round(x) - 4, c.y);
+          draw(ctx, CRAB[run ? Math.floor(env.beat(10, 2, t)) % 2 : 0], Math.round(x) - 4, c.y);
         }
       }
 
@@ -648,7 +649,7 @@ window.HB = window.HB || {};
       function drawDecor(ctx, t) {
         if (!mood.decor || HB.pack.moment?.ownsLights) return;
         const len = env.LW - 11, sag = Math.round(len * 0.06) + 2;
-        const beat = REDUCED ? 0 : Math.floor(t * 1.5);
+        const beat = REDUCED ? 0 : Math.floor(env.beat(1.5, 3, t));
         const wire = mood.decor === "fairy" ? "#8a6a7a" : "#3b2f55";
         for (let x = 0; x <= len; x++) {
           const u = x / len, y = Math.round(23 + sag * 4 * u * (1 - u));
@@ -680,7 +681,7 @@ window.HB = window.HB || {};
         }
 
         // its path on the water: short dashes that widen toward you and shimmer slowly
-        const beat = REDUCED ? 0 : Math.floor(t * 1.5);
+        const beat = REDUCED ? 0 : Math.floor(env.beat(1.5, 9, t));
         for (let y = HORIZON + 1; y < 86; y += 2) {
           const half = 7 + Math.round((y - HORIZON) * 0.42);
           for (let k = -half; k <= half; k++) {
@@ -690,19 +691,19 @@ window.HB = window.HB || {};
         }
 
         // ambient motes: a few, slow, with every mote in front of the sky but behind the party
-        for (const m of motes) AMBIENT[m.kind].draw((x, y, c) => dot(ctx, x, y, c), m, Math.round(m.u * env.LW), t, REDUCED);
+        for (const m of motes) AMBIENT[m.kind].draw((x, y, c) => dot(ctx, x, y, c), m, Math.round(m.u * env.LW), t, REDUCED, env.beat);
 
         for (const g of gulls) {
-          const frame = REDUCED ? 0 : Math.floor(g.ph * 2.5) % 2;
-          draw(ctx, GULL[frame], g.x, g.y + (REDUCED ? 0 : Math.round(Math.sin(g.ph * 1.1) * 2)), { flip: g.vx < 0 });
+          const frame = REDUCED ? 0 : Math.floor(env.beat(2.5, 2, g.ph)) % 2;
+          draw(ctx, GULL[frame], g.x, g.y + (REDUCED ? 0 : Math.round(Math.sin(env.beat(1.1, env.TAU, g.ph)) * 2)), { flip: g.vx < 0 });
         }
 
         drawSky(ctx, t, sunSet); // stars, clouds, the gull pair and the kite
 
         // the dolphin: an arc out of the sea and back in, hidden below the water line
         const u = (t - leapT0) / LEAP_T;
-        if (u >= 1 && !landed) { landed = true; splash(sun.x + 60, 76); env.floatText("SPLASH!", sun.x + 52, 66, "C"); }
-        if (u >= 0 && u <= 1) {
+        if (u >= 1 && !landed && !env.film) { landed = true; splash(sun.x + 60, 76); env.floatText("SPLASH!", sun.x + 52, 66, "C"); }
+        if (u >= 0 && u <= 1 && !env.film) {
           const lx = sun.x + 22 + u * 38, ly = 76 - 26 * 4 * u * (1 - u);
           ctx.save();
           ctx.beginPath();
@@ -714,11 +715,11 @@ window.HB = window.HB || {};
       }
       // the waves: foam creeps up the sand and slips back, a little differently every second
       function drawMid(ctx, t) {
-        waveStep(t);
+        if (!env.film) waveStep(t); // a film lays the wave out itself
         const tt = REDUCED ? 0 : t;
         for (let x = 0; x < env.LW; x++) {
-          const w = Math.sin(x * 0.09 + tt * 1.2), y = shoreY(x) + Math.round(w * 1.3);
-          if ((x + Math.floor(tt * 3)) % 7 < 5) dot(ctx, x, y, "W");
+          const w = Math.sin(x * 0.09 + env.beat(1.2, env.TAU, tt)), y = shoreY(x) + Math.round(w * 1.3);
+          if ((x + Math.floor(env.beat(3, 7, tt))) % 7 < 5) dot(ctx, x, y, "W");
           if (w > 0.4) dot(ctx, x, y - 1, "C");
         }
         drawWave(ctx, t);
@@ -755,7 +756,31 @@ window.HB = window.HB || {};
         return true;
       }
 
-      return { layout, bake, update, drawBack, drawMid, drawFront() {}, click };
+      /* In a film (see party.js, section 9): the waves run up the strip once if the loop is long enough, the motes that fall do so
+         in whole stretches, the gulls flap where they are, and the pair of gulls and the clouds, too slow to come round, stay put. */
+      const fall = env.faller(() => motes, (m) => (AMBIENT[m.kind].falls ? m.kind : null));
+      let was = null;
+      function film(on) {
+        if (!on) {
+          fall.end();
+          if (was) Object.assign(wave, was.wave);
+          was = null;
+          return;
+        }
+        if (REDUCED) return;
+        if (!was) was = { wave: { ...wave } };
+        fall.place((m, proto, x, y) => { m.c = proto.c; m.ph = proto.ph; m.y = y; m.u = x / env.LW; });
+        // one wave a loop (the live ones come every 8 s), running up and back inside it
+        const f = env.film, room = env.table.x - 30, u = f.phase * f.span - 0.6;
+        Object.assign(wave, { t0: 0, x0: Math.round(room * 0.15), x1: Math.round(room * 0.15 + room * 0.6), washed: true, e: 0 });
+        if (f.span >= 5.4 && u >= 0 && u < WAVE_LEN) {
+          if (u < WAVE_UP) { const a = u / WAVE_UP; wave.e = 1 - (1 - a) * (1 - a); }
+          else if (u < WAVE_UP + WAVE_HOLD) wave.e = 1;
+          else { const b = (u - WAVE_UP - WAVE_HOLD) / WAVE_BACK; wave.e = Math.max(0, 1 - b * b); }
+        }
+      }
+
+      return { layout, bake, update, drawBack, drawMid, drawFront() {}, click, film };
     },
   };
 })(window.HB);

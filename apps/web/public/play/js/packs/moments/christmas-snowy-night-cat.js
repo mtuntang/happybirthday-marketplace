@@ -115,7 +115,7 @@ window.HB = window.HB || {};
         },
         drawFront(ctx) {
           if (phase === "in" || phase === "wrapping" || phase === "wrapped" || phase === "wake") {
-            const wob = phase === "wake" && !REDUCED ? (Math.floor(t * 18) & 1 ? 1 : -1) : 0;
+            const wob = phase === "wake" && !REDUCED ? (Math.floor(env.beat(18, 2, t)) & 1 ? 1 : -1) : 0;
             const bx = boxX() + wob;
             if (phase === "wrapped" || phase === "wake") {
               box(ctx, bx, 22, 3);

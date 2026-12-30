@@ -108,7 +108,7 @@ window.HB = window.HB || {};
           const t = REDUCED ? 0 : sway;
           if (phase === "idle") {
             [[-9, 4], [-3, 1], [4, 3], [10, 0]].forEach(([dx, dy], i) => {
-              const b = Math.round(Math.sin(t * 1.3 + i * 1.7) * 0.6);
+              const b = Math.round(Math.sin(env.beat(1.3, env.TAU, t) + i * 1.7) * 0.6);
               draw(ctx, DAISY, cx() + dx - 3 + b, FEET + dy - 6);
             });
             const tw = REDUCED ? 0.1 : (t % 2.8);

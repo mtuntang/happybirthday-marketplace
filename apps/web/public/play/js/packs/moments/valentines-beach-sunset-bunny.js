@@ -147,12 +147,12 @@ window.HB = window.HB || {};
         },
         drawBack(ctx) {
           if (phase !== "sail") return;
-          const bob = REDUCED ? 0 : Math.round(Math.sin(state.t * 2.4)), x = Math.round(boat), y = WATER - SWAN.length + bob;
+          const bob = REDUCED ? 0 : Math.round(Math.sin(env.beat(2.4, env.TAU))), x = Math.round(boat), y = WATER - SWAN.length + bob;
           draw(ctx, RIDERS, x + 7, y + 2);
           draw(ctx, SWAN, x, y);
-          for (let k = 0; k < 16; k++) { const wx = x - 6 - k * 2 + (REDUCED ? 0 : Math.floor(state.t * 5 + k) % 3); if (k % 3) { dot(ctx, wx, WATER - 1, "W"); dot(ctx, wx, WATER + (k % 2), "C"); } }
-          for (let k = 3; k < 25; k += 3) dot(ctx, x + k + (REDUCED ? 0 : Math.floor(state.t * 4) % 2), WATER, "C");
-          draw(ctx, GULL, lens() - 6, 38 + (REDUCED ? 0 : Math.round(Math.sin(state.t * 3) * 1.4)), { flip: true });
+          for (let k = 0; k < 16; k++) { const wx = x - 6 - k * 2 + (REDUCED ? 0 : Math.floor(env.beat(5, 3) + k) % 3); if (k % 3) { dot(ctx, wx, WATER - 1, "W"); dot(ctx, wx, WATER + (k % 2), "C"); } }
+          for (let k = 3; k < 25; k += 3) dot(ctx, x + k + (REDUCED ? 0 : Math.floor(env.beat(4, 2)) % 2), WATER, "C");
+          draw(ctx, GULL, lens() - 6, 38 + (REDUCED ? 0 : Math.round(Math.sin(env.beat(3, env.TAU)) * 1.4)), { flip: true });
         },
         drawMid(ctx) {
           if (holes) for (const x of HOLES) for (let y = -2; y <= 2; y++) { const half = [6, 8, 9, 8, 6][y + 2]; for (let i = -half; i <= half; i++) dot(ctx, x + i, FEET + 2 + y, Math.abs(i) >= half - 1 || y === -2 ? "O" : "K"); }

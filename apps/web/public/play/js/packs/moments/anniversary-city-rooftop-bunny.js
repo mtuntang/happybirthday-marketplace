@@ -65,7 +65,7 @@ window.HB = window.HB || {};
         after(6.6, () => { hero.busy(0); pn().busy(0); bow = 0; phase = "ready"; });
       }
 
-      const rainbowLit = () => phase === "bow" || (phase === "fade" && (REDUCED || Math.floor(state.t * 10) % 2 === 0));
+      const rainbowLit = () => phase === "bow" || (phase === "fade" && (REDUCED || Math.floor(env.beat(10, 2)) % 2 === 0));
       /** Behind the bunnies, so it frames them. */
       function rainbow(ctx) {
         const cx = VX() + 4, end = Math.PI + Math.PI * bow;
@@ -102,14 +102,14 @@ window.HB = window.HB || {};
         drawMid(ctx) {
           const x = VX();
           for (let y = WALL - 3; y < WALL + 4; y++) { dot(ctx, x + 3, y, "K"); dot(ctx, x + 4, y, "g"); dot(ctx, x + 5, y, "K"); }
-          draw(ctx, WHEEL[wheel && !REDUCED ? Math.floor(state.t * 8) % 2 : 0], x + 1, WALL);
+          draw(ctx, WHEEL[wheel && !REDUCED ? Math.floor(env.beat(8, 2)) % 2 : 0], x + 1, WALL);
           for (let y = SPOUT; y < SPOUT + 2; y++) { dot(ctx, x + 3, y, "K"); dot(ctx, x + 4, y, "g"); dot(ctx, x + 5, y, "K"); }
-          if (phase === "ready" && (REDUCED || Math.floor(state.t * 1.5) % 3 === 0)) for (const [i, j] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) dot(ctx, x + 10 + i, WALL + 1 + j, i || j ? "W" : "Y");
-          if (stream) for (let y = SPOUT + 2; y < FEET; y++) { const on = REDUCED || (y + Math.floor(state.t * 30)) % 4 < 3; if (on) { dot(ctx, x + 4, y, "S"); dot(ctx, x + 5, y, y % 3 ? "C" : "W"); } }
+          if (phase === "ready" && (REDUCED || Math.floor(env.beat(1.5, 3)) % 3 === 0)) for (const [i, j] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1]]) dot(ctx, x + 10 + i, WALL + 1 + j, i || j ? "W" : "Y");
+          if (stream) for (let y = SPOUT + 2; y < FEET; y++) { const on = REDUCED || (y + Math.floor(env.beat(30, 4))) % 4 < 3; if (on) { dot(ctx, x + 4, y, "S"); dot(ctx, x + 5, y, y % 3 ? "C" : "W"); } }
           if (bow > 0 && rainbowLit()) rainbow(ctx);
         },
         drawFront(ctx) {
-          if (bow >= 1 && rainbowLit()) draw(ctx, HEART, VX() + 1, BASE - R - 9 - (REDUCED ? 0 : Math.round(Math.sin(state.t * 3))));
+          if (bow >= 1 && rainbowLit()) draw(ctx, HEART, VX() + 1, BASE - R - 9 - (REDUCED ? 0 : Math.round(Math.sin(env.beat(3, env.TAU)))));
         },
         next() { return phase === "ready" && pn() ? [VX() + 4, WALL + 4] : null; },
       };

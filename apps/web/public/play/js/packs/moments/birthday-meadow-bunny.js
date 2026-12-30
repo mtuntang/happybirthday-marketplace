@@ -116,7 +116,7 @@ window.HB = window.HB || {};
             for (let i = 0; i < d.h; i++) dot(ctx, d.x, FEET - i, i % 4 === 3 ? "K" : "T");
             dot(ctx, d.x - 1, FEET - 2, "L"); dot(ctx, d.x + 1, FEET - 3, "L");
             if (d.blown) draw(ctx, BARE, d.x - 3, y - 2);
-            else draw(ctx, PUFF, d.x - 3 + (REDUCED ? 0 : Math.round(Math.sin(t * 1.5 + d.x))), y - 6);
+            else draw(ctx, PUFF, d.x - 3 + (REDUCED ? 0 : Math.round(Math.sin(env.beat(1.5, env.TAU, t) + d.x))), y - 6);
           }
         },
 
@@ -126,7 +126,7 @@ window.HB = window.HB || {};
             if (s.loose) { dot(ctx, s.x, s.y, "W"); dot(ctx, s.x, s.y - 1, "g"); continue; }
             const x = s.home ? s.tx : s.cx, y = s.home ? s.ty : s.cy;
             if (x == null) continue;
-            const tw = !REDUCED && s.home && Math.floor(t * 3 + s.tx) % 5 === 0;
+            const tw = !REDUCED && s.home && Math.floor(env.beat(3, 5, t) + s.tx) % 5 === 0;
             const col = tw ? "Y" : "W";
             dot(ctx, x + 1, y + 1, "P"); dot(ctx, x, y, col); // a soft shadow keeps the white seeds readable on the pale sky
           }
