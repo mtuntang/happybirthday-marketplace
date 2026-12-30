@@ -369,8 +369,13 @@ active pack has no thumbnail, or when two thumbnails of one kind are identical. 
 renders them from the packs' own data: a headless page loads the engine's `sprites.js`, `font.js`
 and the pack files, and draws only the part that tells the pack apart, at a whole-number scale into
 a 384x216 PNG. A character is a close-up of its sprite, a scenery is its backdrop with no character,
-and an occasion is its table, centerpiece, lit candles and hat. A new pack needs no extra art, and
-the script fails when a character or centerpiece does not fit its frame.
+and an occasion is its table, centerpiece, lit candles and hat. A new pack needs no art of its own for
+its thumbnail, and the script fails when a character or centerpiece does not fit its frame.
+
+After a pack is added, run `bun run share-pictures` too. It draws the link picture of a new occasion. It also
+draws the email scene of every occasion, scenery and character in the catalog (retired packs too, because old
+cards still open): an 11 second loop in `apps/web/public/mail`, made of `HB.game.film` (see "The film"). Commit the result. A test fails until it is done.
+Pass part of a file name to draw one picture again: `bun run share-pictures birthday-moon-cat`.
 
 ## Persistence
 
