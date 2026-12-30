@@ -60,12 +60,13 @@ window.HB = window.HB || {};
   const TITLE_FADE_MS = 400; // matches .start transition in style.css
   let started = false;
   const locked = () => HB.lock && HB.lock.isLocked();
-  function begin(fadeMs = TITLE_FADE_MS) {
+  // `again`: this browser already won this card, and came for its reward (the title screen's second button).
+  function begin(fadeMs = TITLE_FADE_MS, again = false) {
     // never start while the lock screen is still in the page (it fires
     // "hb:unlocked" only after it has fully faded out and removed itself)
     if (started || locked() || document.getElementById("lock")) return;
     started = true;
-    window.dispatchEvent(new Event("hb:started"));
+    if (!again) window.dispatchEvent(new Event("hb:started")); // opening the reward again is not opening the card
     HB.audio.ensure();
     if (fadeMs) {
       start.classList.add("is-hidden");
@@ -73,6 +74,7 @@ window.HB = window.HB || {};
     } else start.hidden = true;
     $("stage").focus({ preventScroll: true });
     setTimeout(() => {
+      if (again) { markUnlocked(); openCollage(); return; }
       // the sender's own words: the pet says them as the party starts and keeps them up until the popup opens
       game().opening.show();
       if (params.line) announce(params.line);
@@ -87,10 +89,19 @@ window.HB = window.HB || {};
       }, 3000);
     }, fadeMs);
   }
-  window.addEventListener("hb:unlocked", () => begin(0));
+  // A card this browser has won (HB.finishedBefore, set by the card page; never in a preview, a fixture or a first visit)
+  // keeps its title screen, and offers the reward beside Press start. After a password it comes back for the same reason.
+  const finishedBefore = HB.finishedBefore === true && !HB.preview;
+  $("btn-reopen").hidden = !finishedBefore;
+  window.addEventListener("hb:unlocked", () => {
+    if (!finishedBefore) return begin(0);
+    start.hidden = false;
+    $("btn-start").focus();
+  });
   $("btn-start").addEventListener("click", () => begin());
+  $("btn-reopen").addEventListener("click", () => begin(TITLE_FADE_MS, true));
   window.addEventListener("keydown", (e) => {
-    if (started || start.hidden || (e.target.closest && e.target.closest("input, textarea, #lock"))) return;
+    if (started || start.hidden || (e.target.closest && e.target.closest("input, textarea, #lock, #btn-reopen"))) return;
     if (e.key === "Enter" || e.key === " ") { e.preventDefault(); begin(); }
   });
   // ?attract (the landing page's level window): skip the title screen and show the scene itself, silent until a
@@ -361,13 +372,16 @@ window.HB = window.HB || {};
   const gifBtn = $("print-gif");
   saveBtn.addEventListener("click", () => savePrint(saveBtn, "png", () => print.picture()));
   gifBtn.addEventListener("click", () => savePrint(gifBtn, "gif", (progress) => print.moving(progress)));
-  function unlockReward() {
+  function markUnlocked() {
     rewardOpen = true;
-    window.dispatchEvent(new Event("hb:reward"));
     rewardBtn.textContent = "♥ Open reward";
     rewardBtn.setAttribute("aria-disabled", "false");
     rewardBtn.classList.add("is-unlocked");
     updateGoals(game().GOALS, game().goals());
+  }
+  function unlockReward() {
+    window.dispatchEvent(new Event("hb:reward"));
+    markUnlocked();
     openCollage();
   }
   rewardBtn.addEventListener("click", () => {
