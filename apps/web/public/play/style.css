@@ -140,8 +140,9 @@ body {
 
 .hint {
   flex: none;
-  min-height: 1.6em;
-  font-size: clamp(7px, 1.2vw, 10px);
+  min-height: 1.4em; /* ui.js reserves the room of the tallest hint on the card, so the game does not move when the lines turn over */
+  font-size: 11px;
+  line-height: 1.4;
   color: var(--ink);
   opacity: 0.85;
   transition: opacity 200ms;
@@ -516,7 +517,6 @@ button, .btn, a, canvas { touch-action: manipulation; -webkit-tap-highlight-colo
   /* a lone button on the last row stretches across instead of hanging left */
   .toolbar .btn:last-child:nth-child(3n+1) { grid-column: 1 / -1; }
   .toolbar .btn:nth-last-child(2):nth-child(3n+1) { grid-column: span 1; }
-  .hint { font-size: 7px; min-height: 0; }
   .lock { gap: 6px; }
   #lock-canvas { margin: 9px; }
   #lock-canvas { box-shadow: 0 0 0 3px var(--ink), 0 0 0 6px var(--cream), 0 0 0 9px var(--ink); }

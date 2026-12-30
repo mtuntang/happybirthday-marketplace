@@ -423,6 +423,22 @@ window.HB = window.HB || {};
   const live = $("live");
   function announce(msg) { live.textContent = msg; }
 
+  /* A hint is 11 px, so on a phone a long one takes two or three lines. Room is kept for the tallest hint of this card (the
+     rotation and the surprise's own line), measured at this width, so the game does not move when one hint follows another. */
+  function reserveHint() {
+    const now = hint.textContent, before = hint.style.minHeight;
+    hint.style.minHeight = "0";
+    let tallest = 0;
+    for (const text of [...HINTS, HB.game && HB.game.moment && HB.game.moment.hint].filter(Boolean)) { hint.textContent = text; tallest = Math.max(tallest, Math.ceil(hint.getBoundingClientRect().height)); }
+    hint.textContent = now;
+    hint.style.minHeight = `${tallest}px`;
+    return hint.style.minHeight !== before;
+  }
+  reserveHint();
+  window.addEventListener("resize", reserveHint);
+  if (document.fonts) document.fonts.ready.then(() => { if (reserveHint()) window.dispatchEvent(new Event("resize")); });
+  window.addEventListener("load", () => { if (reserveHint()) window.dispatchEvent(new Event("resize")); }); // the game is there now: its surprise's line counts too
+
   /* ---------------- preview only: look at a screen without earning it -----
      The landing page's demo shows the reward on request, `still` (no entrance) when it only repaints. This only opens the dialog: no goal, count, sound or
      celebration changes (unlockReward does those). boot.js sets HB.preview only when the spec came from the parent
