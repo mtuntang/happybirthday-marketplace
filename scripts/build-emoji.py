@@ -56,8 +56,6 @@ OUT_TS = ROOT / "packages/spec/src/emoji-set.ts"
 
 TONES = range(0x1F3FB, 0x1F400)
 
-# Flags that region-flags lists as tagged by a national law and not as public domain (see its LICENSE). Left out.
-LEFT_OUT_FLAGS = {"AM", "AZ", "JE", "KG", "KZ", "MD", "MX", "MY", "RS", "YT"}
 SUBDIVISION_FLAGS = {"GB-ENG": "gbeng", "GB-SCT": "gbsct", "GB-WLS": "gbwls"}
 
 
@@ -111,8 +109,7 @@ def sources(cache):
             continue
         cps = [int(p, 16) for p in line.split(";")[0].split()]
         cc = "".join(chr(c - 0x1F1E6 + 65) for c in cps)
-        if cc not in LEFT_OUT_FLAGS:
-            out[key_of(cps)] = (f"third_party/region-flags/png/{cc}.png", True)
+        out[key_of(cps)] = (f"third_party/region-flags/png/{cc}.png", True)
     for code, tag in SUBDIVISION_FLAGS.items():
         cps = [0x1F3F4] + [0xE0000 + ord(c) for c in tag] + [0xE007F]
         out[key_of(cps)] = (f"third_party/region-flags/png/{code}.png", True)

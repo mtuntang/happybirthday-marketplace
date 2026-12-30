@@ -25,7 +25,7 @@ const CANADA = "🇨🇦";
 const KEYCAP = "5️⃣";
 const THUMB_TONE = "👍🏽";
 const HEART = "❤️";
-const LEFT_OUT_FLAG = "🇲🇽"; // its source file is not marked public domain (apps/web/public/play/emoji/LICENSE.txt)
+const NO_SUCH_FLAG = "🇽🇽"; // two flag letters that are no country
 
 describe("the emoji sheet", () => {
   const keys = EMOJI_KEYS.split(" ");
@@ -57,9 +57,9 @@ describe("the emoji sheet", () => {
     for (const s of [FACE, FAMILY, CANADA, KEYCAP, HEART, "🎂", "🎉", "🎁", "🐶", "🌈", "👑", "🇺🇸", "🇬🇧", "🏴󠁧󠁢󠁥󠁮󠁧󠁿", "🏳️‍🌈"]) expect(fontSupports(s), s).toBe(true);
   });
 
-  test("a flag whose source is not clearly free is left out, and says so to the buyer", () => {
-    expect(fontSupports(LEFT_OUT_FLAG)).toBe(false);
-    expect(unsupportedParts(`Leo ${LEFT_OUT_FLAG}`)).toEqual([LEFT_OUT_FLAG]);
+  test("a flag of no country is refused, and named to the buyer", () => {
+    expect(fontSupports(NO_SUCH_FLAG)).toBe(false);
+    expect(unsupportedParts(`Leo ${NO_SUCH_FLAG}`)).toEqual([NO_SUCH_FLAG]);
   });
 });
 
@@ -105,7 +105,7 @@ describe("one emoji as a person sees it is one picture", () => {
   test("the spec and the engine give the same answer for every string here", () => {
     const engine = engineFont();
     const strings = [
-      "Sam", "mia-rose", "I ♥ U", "Zoë", "Jose\u0301", `Sam ${FACE}`, `${FAMILY} Mia`, `Leo ${CANADA}`, `${FACE}${FACE}${FACE}`, "Ω", `Ω${FACE}`, "~", LEFT_OUT_FLAG,
+      "Sam", "mia-rose", "I ♥ U", "Zoë", "Jose\u0301", `Sam ${FACE}`, `${FAMILY} Mia`, `Leo ${CANADA}`, `${FACE}${FACE}${FACE}`, "Ω", `Ω${FACE}`, "~", NO_SUCH_FLAG,
       "©", "™", "❤", "☺", "5\u20E3", "🇨", "🏻", "\u200D", `${FACE}\u200D`, "a\uFE0F", "👋🏿", "🧑‍🎄", "𝄞", "日本",
     ];
     for (const s of strings) {
@@ -157,7 +157,7 @@ describe("the limits count width", () => {
   test("a letter the font lacks, and an emoji the sheet lacks, are still refused", () => {
     expect(name("Ω").success).toBe(false);
     expect(name("Sam~").success).toBe(false);
-    expect(name(`Leo ${LEFT_OUT_FLAG}`).success).toBe(false);
+    expect(name(`Leo ${NO_SUCH_FLAG}`).success).toBe(false);
     expect(name("Sam 😀").success).toBe(true);
   });
 

@@ -30,8 +30,8 @@ test("a name too wide for its emoji says so in plain words, and a letter or an e
   await expect(page.locator("#name-error")).toHaveText("At most 20 characters, and an emoji counts as 3");
   await nameField(page).fill("😀".repeat(6) + "AB");
   await expect(page.locator("#name-error")).toHaveText("");
-  await nameField(page).fill("Leo 🇲🇽");
-  await expect(page.locator("#name-error")).toHaveText('The pixel font cannot draw "🇲🇽"');
+  await nameField(page).fill("Leo 🇽🇽");
+  await expect(page.locator("#name-error")).toHaveText('The pixel font cannot draw "🇽🇽"');
   await nameField(page).fill("Mia Ω");
   await expect(page.locator("#name-error")).toHaveText('The pixel font cannot draw "Ω"');
 });
@@ -43,7 +43,7 @@ test("the server checks the same rule as the page", async ({ page, baseURL }) =>
   expect((await post("👨‍👩‍👧 Mia", "🎉".repeat(10))).status()).toBe(201);
   expect((await post("😀".repeat(7))).status()).toBe(422);
   expect((await post("Sam", "🎉".repeat(11))).status()).toBe(422);
-  expect((await post("Leo 🇲🇽")).status()).toBe(422);
+  expect((await post("Leo 🇽🇽")).status()).toBe(422);
   expect((await post("Mia Ω")).status()).toBe(422);
 });
 

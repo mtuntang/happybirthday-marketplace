@@ -107,8 +107,7 @@ the engine trusts the spec it is handed and does no validation of its own.
     `packages/spec/src/emoji-set.ts` for the schema). A key is the code points
     in hex without U+FE0F and, in a sequence, without skin tones: a tone falls
     back to the plain emoji. The script gives the same bytes twice. Licences:
-    `public/play/emoji/LICENSE.txt`. Ten flags whose source is not marked
-    public domain are left out (the script lists them).
+    `public/play/emoji/LICENSE.txt`.
   - The sheet loads only for a card whose own text (name, first words, sender)
     holds an emoji: `boot.js` loads the index and the picture, from the
     engine's own origin, before any engine script runs. A card without an emoji

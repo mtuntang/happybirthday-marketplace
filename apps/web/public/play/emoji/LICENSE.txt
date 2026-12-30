@@ -15,11 +15,10 @@ for follow.
 2. Flag pictures (third_party/region-flags/png)
    "The flags in this package were downloaded from Wikipedia and checked to be
    in Public Domain or otherwise exempt from Copyright." (third_party/region-
-   flags/LICENSE in the same tag.) That file names ten flags that Wikipedia tags
-   by a national law and not as public domain: AM, AZ, JE, KG, KZ, MD, MX, MY,
-   RS and YT. They are NOT in the sheet, so a buyer who types one of them
-   is told the pixel font cannot draw it. The three subdivision flags that
-   are emoji (England, Scotland, Wales) are in the sheet.
+   flags/LICENSE in the same tag.) That file names ten flags that are exempt
+   by a national law or have no explicit public domain tag: AM, AZ, JE, KG, KZ,
+   MD, MX, MY, RS and YT. The three subdivision flags that are emoji (England,
+   Scotland, Wales) are in the sheet.
 
 Skin tones are not drawn: the font draws the plain emoji in their place.
 

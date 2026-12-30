@@ -117,7 +117,8 @@ test("a family, a flag and a skin tone are one picture each, and an emoji the sh
     expect(img.cols.length, s).toBeLessThanOrEqual(11);
     expect(img.rows.length, s).toBeGreaterThanOrEqual(5);
   }
-  expect(await page.evaluate(() => (window as any).HB.font.supports("🇲🇽"))).toBe(false);
+  expect(await page.evaluate(() => (window as any).HB.font.supports("🇽🇽"))).toBe(false);
+  expect(await page.evaluate(() => (window as any).HB.font.supports("🇲🇽"))).toBe(true);
 });
 
 test("the plane's banner carries the name with its emoji, and the bar is made taller for it", { tag: "@safari" }, async ({ page }) => {
