@@ -249,7 +249,7 @@ test("a second checkout closes the first session at Stripe, so it can no longer 
 
   await page.goto("/dashboard");
   const statuses = await page.locator(".order .order-status").allTextContents();
-  expect(statuses.sort()).toEqual(["awaiting payment", "expired, not charged"]);
+  expect(statuses.sort()).toEqual(["expired, not charged", "not finished"]);
 });
 
 /** Two concurrent checkouts of one card both get an open session. Whether they do depends on timing, so a round that closed one is retried on a new card. */

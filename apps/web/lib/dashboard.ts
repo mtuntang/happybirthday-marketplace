@@ -18,7 +18,7 @@ export const formatMoney = (amountCents: number, currency: string): string => {
   return `${amount.format(amountCents / 100)} ${code}`;
 };
 
-const ORDER_LABEL: Record<OrderStatus, string> = { pending: "awaiting payment", paid: "paid", expired: "expired, not charged", refunded: "refunded" };
+const ORDER_LABEL: Record<OrderStatus, string> = { pending: "not finished", paid: "paid", expired: "expired, not charged", refunded: "refunded" };
 
 /** One line per order on a card: its amount, status and date. A paid order shows when it was paid, any other when it was started. */
 export function orderSummary(order: OrderRow): { amount: string; status: string; date: Date } {

@@ -43,7 +43,7 @@ describe("orders on the dashboard", () => {
 
   test("a paid order shows its payment date, any other the day it was started", () => {
     expect(orderSummary(order)).toEqual({ amount: "$5 CAD", status: "paid", date: order.paidAt });
-    expect(orderSummary({ ...order, status: "pending", paidAt: null })).toEqual({ amount: "$5 CAD", status: "awaiting payment", date: order.createdAt });
+    expect(orderSummary({ ...order, status: "pending", paidAt: null })).toEqual({ amount: "$5 CAD", status: "not finished", date: order.createdAt });
     expect(orderSummary({ ...order, status: "refunded" }).status).toBe("refunded");
     expect(orderSummary({ ...order, status: "expired", paidAt: null }).status).toBe("expired, not charged");
   });
