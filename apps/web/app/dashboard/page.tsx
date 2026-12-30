@@ -82,7 +82,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                     </ul>
                   </details>
                 )}
-                <CardTools cardId={card.id} who={card.spec?.recipient.name || "this card"} canDelete={canDelete(card.editState, card.orders)} />
+                <CardTools cardId={card.id} who={card.spec?.recipient.name || "this card"} canDelete={canDelete(card.editState, card.orders)} canCopy={card.spec !== null} />
               </div>
             </li>
           ))}
