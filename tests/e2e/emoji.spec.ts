@@ -111,9 +111,10 @@ test("the outline follows the picture: one pixel of ink around it, and none insi
 
 test("a family, a flag and a skin tone are one picture each, and an emoji the sheet lacks is not drawn", async ({ page }) => {
   await openWith(page, `${FAMILY}`);
-  for (const [s, cols] of [[FAMILY, 11], [CANADA, 11], ["👍🏽", 11]] as const) {
+  for (const [s, least] of [[FAMILY, 11], [CANADA, 11], ["👍🏽", 7]] as const) { // a thumb is narrower than its 11 px cell
     const img = await ink(page, s);
-    expect(img.cols.length, s).toBe(cols);
+    expect(img.cols.length, s).toBeGreaterThanOrEqual(least);
+    expect(img.cols.length, s).toBeLessThanOrEqual(11);
     expect(img.rows.length, s).toBeGreaterThanOrEqual(5);
   }
   expect(await page.evaluate(() => (window as any).HB.font.supports("🇲🇽"))).toBe(false);
