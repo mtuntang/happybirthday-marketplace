@@ -21,18 +21,21 @@ export interface PackEntry {
   ageLabel?: string | null;
   /** Occasions only: the wordings a buyer can choose between. The first is the default. */
   wordings?: readonly Wording[];
+  /** Occasions only: the letter a new card starts with. Short and warm, for a partner, a friend or a parent, and it fits every wording of the occasion. */
+  starterLetter?: string;
 }
 
 export const CATALOG = {
   occasion: [
-    { id: "birthday", name: "Birthday", status: "active" },
-    { id: "christmas", name: "Christmas", status: "active" },
-    { id: "anniversary", name: "Anniversary", status: "active", ageLabel: "Years together (optional)" },
+    { id: "birthday", name: "Birthday", status: "active", starterLetter: "Happy birthday! I hope your day is full of cake, friends and good surprises." },
+    { id: "christmas", name: "Christmas", status: "active", starterLetter: "Merry Christmas! I hope your days are warm, cosy and full of good things." },
+    { id: "anniversary", name: "Anniversary", status: "active", ageLabel: "Years together (optional)", starterLetter: "Happy anniversary! Thank you for every good day so far, and here is to many more." },
     {
       id: "valentines",
       name: "Valentine's",
       status: "active",
       ageLabel: null,
+      starterLetter: "I made this card just for you, because you make my days brighter. Wishing you a Valentine's Day full of hearts.",
       wordings: [
         { id: "happy", name: "Happy Valentine's Day", hint: "For a partner, a friend or family." },
         { id: "ask", name: "Be my Valentine", hint: "For a crush, or someone you're asking out." },
@@ -73,6 +76,9 @@ export const ageLabelFor = (occasion: OccasionId): string | null => {
 
 /** The wordings the occasion offers, the default first. Empty for an occasion with one wording only. */
 export const wordingsFor = (occasion: OccasionId): readonly Wording[] => occasionEntry(occasion)?.wordings ?? [];
+
+/** The letter a new card of the occasion starts with. */
+export const starterLetterFor = (occasion: OccasionId): string => occasionEntry(occasion)?.starterLetter ?? "";
 
 /** Every wording id of every occasion, shaped for `z.enum`. */
 export const wordingIds = [...new Set(CATALOG.occasion.flatMap((o) => ("wordings" in o ? o.wordings.map((w) => w.id) : [])))] as unknown as [WordingId, ...WordingId[]];

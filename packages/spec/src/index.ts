@@ -5,6 +5,7 @@ export {
   packIds,
   wordingIds,
   wordingsFor,
+  starterLetterFor,
   type CharacterId,
   type OccasionId,
   type PackEntry,
