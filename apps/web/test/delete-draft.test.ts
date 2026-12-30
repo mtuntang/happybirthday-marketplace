@@ -256,6 +256,14 @@ describe("a payment or a checkout at the same moment as the delete", () => {
     expect(seen.paid + seen.deleted).toBe(30);
   }, 120_000);
 
+  test("a checkout that is open at the moment of the lock stops the delete, so its payment can never land on a missing card", async () => {
+    const { user, id } = await draftWithFiles();
+    const { sessionId } = await buy(ctx.db, new FakeGateway(), { id, ownerId: user.id });
+    let filesTouched = false;
+    expect(await deleteDraftCard(ctx.db, { cardId: id, ownerId: user.id }, async () => void (filesTouched = true))).toEqual({ ok: false, reason: "pending" });
+    expect([filesTouched, await exists(id), (await orderOf(ctx.db, sessionId)).status]).toEqual([false, true, "pending"]);
+  });
+
   test("the database refuses to delete a card whose order was paid, even for a caller that skips the checks", async () => {
     const { user, id } = await draftWithFiles();
     const gateway = new FakeGateway();
