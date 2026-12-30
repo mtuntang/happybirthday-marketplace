@@ -35,7 +35,7 @@ const ink = (page: Page, str: string, opts: { scale?: number; color?: string; ou
     return { rows: [...rows].sort((a, b) => a - b), cols: [...cols].sort((a, b) => a - b), data: Array.from(px) };
   }, [str, opts] as const);
 
-test("a card with an emoji loads the sheet before the first frame; a card without one loads nothing more", async ({ page }) => {
+test("a card with an emoji loads the sheet before the first frame; a card without one loads nothing more", { tag: "@safari" }, async ({ page }) => {
   const seen = emojiRequests(page);
   await openWith(page, "Sam");
   expect(seen).toEqual([]);
@@ -61,7 +61,7 @@ test("each of the three fields loads the sheet, and a plain \"♥\" does not", a
   }
 });
 
-test("an emoji is 11 px across and 11 rows tall: 3 above and 3 below the capitals, three letter spaces wide", async ({ page }) => {
+test("an emoji is 11 px across and 11 rows tall: 3 above and 3 below the capitals, three letter spaces wide", { tag: "@safari" }, async ({ page }) => {
   await openWith(page, `Sam ${FACE}`);
   const one = await ink(page, FACE);
   expect(one.cols).toEqual([0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
@@ -80,7 +80,7 @@ test("the capitals keep their rows and columns when an emoji stands next to them
   for (let y = 20; y < 25; y++) for (let x = 4; x < 4 + 11; x++) expect(at(mixed, x, y), `${x},${y}`).toBe(at(plain, x, y));
 });
 
-test("an emoji keeps its own colours: the text colour does not apply, and it scales like the letters", async ({ page }) => {
+test("an emoji keeps its own colours: the text colour does not apply, and it scales like the letters", { tag: "@safari" }, async ({ page }) => {
   await openWith(page, `Sam ${FACE}`);
   const white = await ink(page, FACE, { color: "W" });
   const dark = await ink(page, FACE, { color: "K" });
@@ -120,7 +120,7 @@ test("a family, a flag and a skin tone are one picture each, and an emoji the sh
   expect(await page.evaluate(() => (window as any).HB.font.supports("🇲🇽"))).toBe(false);
 });
 
-test("the plane's banner carries the name with its emoji, and the bar is made taller for it", async ({ page }) => {
+test("the plane's banner carries the name with its emoji, and the bar is made taller for it", { tag: "@safari" }, async ({ page }) => {
   await openWith(page, `Sam ${FACE}`);
   await page.locator("#btn-start").click();
   await debug(page, (_d, game) => game.flyby());
@@ -138,7 +138,7 @@ test("the pet's first words can hold an emoji, and the bubble grows to hold it",
   expect(await debug(page, (d) => (d.hero.bubbleT > 0 ? d.hero.bubble : null))).toBe(`Happy day ${FACE}`);
 });
 
-test("a canvas with an emoji on it can still be saved: it is not tainted", async ({ page }) => {
+test("a canvas with an emoji on it can still be saved: it is not tainted", { tag: "@safari" }, async ({ page }) => {
   await openWith(page, `Sam ${FACE}`);
   const ok = await page.evaluate(async () => {
     const c = document.createElement("canvas");
@@ -163,7 +163,7 @@ async function savePrint(page: Page, kind: "png" | "gif") {
   return { file, status: await page.locator("#print-status").textContent() };
 }
 
-test("the saved print shows the name's emoji, and a name of emoji only still gives a good file name", async ({ page }, info) => {
+test("the saved print shows the name's emoji, and a name of emoji only still gives a good file name", { tag: "@safari" }, async ({ page }, info) => {
   await openWith(page, `Sam ${FACE}`);
   const named = await savePrint(page, "png");
   expect(named.status).toContain("saved");
