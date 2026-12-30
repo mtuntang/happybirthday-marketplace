@@ -15,8 +15,8 @@ describe("checkoutBlock", () => {
   });
 
   test("a bad box is named with its error, and the button says where it goes", () => {
-    expect(checkoutBlock({ ...ready, errors: { "recipient.name": 'The pixel font cannot draw "😀"' } })).toEqual({
-      text: 'Fix Name to continue: The pixel font cannot draw "😀"',
+    expect(checkoutBlock({ ...ready, errors: { "recipient.name": 'The pixel font cannot draw "~"' } })).toEqual({
+      text: 'Fix Name to continue: The pixel font cannot draw "~"',
       fieldId: "name",
       goTo: "Go to Name",
     });

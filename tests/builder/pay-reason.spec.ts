@@ -25,10 +25,10 @@ for (const [label, viewport] of [["a phone", { width: 390, height: 844 }], ["a s
   test.describe(label, () => {
     test.use({ viewport, isMobile: viewport.width < 700, hasTouch: viewport.width < 700 });
 
-    test("an emoji in the name: the button is grey, says which box, and the link goes to it", async ({ page, baseURL }) => {
+    test("a character that the game cannot draw: the button is grey, says which box, and the link goes to it", async ({ page, baseURL }) => {
       await signUpViaApi(page.request, baseURL, "Sam");
       await openDesign(page);
-      await nameField(page).fill("Sam😀");
+      await nameField(page).fill("Sam~");
       await expect(checkoutButton(page)).toBeDisabled();
       await expect(why(page)).toContainText("Fix Name to continue");
       await expect(why(page)).toContainText("The pixel font cannot draw");
@@ -70,7 +70,7 @@ test.describe("on a phone", () => {
     await signUpViaApi(page.request, baseURL, "Sam");
     await openDesign(page);
     await page.getByRole("button", { name: "Add paragraph" }).click();
-    await nameField(page).fill("Sam😀");
+    await nameField(page).fill("Sam~");
     await expect(why(page)).toContainText("Fix Name to continue");
     await nameField(page).fill("Sam");
     await expect(why(page)).toContainText("Fix Paragraph 2 to continue");
