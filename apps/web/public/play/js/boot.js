@@ -33,8 +33,40 @@ window.HB = window.HB || {};
     return [...BEFORE_PACKS, ...packs, moment, ...AFTER_PACKS];
   }
 
+  /* The emoji sheet (emoji/sheet.png with its index, js/emoji-index.js) loads only for a card whose own text holds an
+     emoji: the name, the pet's first words or the sender. It must be there before font.js runs, because the font reads
+     it then. The test is loose on purpose: font.js decides what is an emoji. "♥" without U+FE0F is a letter of the font. */
+  const hasEmoji = (spec) =>
+    [spec.recipient && spec.recipient.name, spec.message && spec.message.line, spec.message && spec.message.from]
+      .some((text) => typeof text === "string" && /[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u20E3]/u.test(text.replace(/♥(?!\uFE0F)/g, "")));
+  const loadEmoji = () =>
+    new Promise((resolve) => {
+      const index = document.createElement("script"), sheet = new Image();
+      let waiting = 2, failed = false;
+      const done = (ok) => {
+        failed = failed || !ok;
+        if (--waiting) return;
+        if (failed) delete HB.emojiIndex; // no sheet: font.js draws no emoji, and a name with one is dropped as it always was
+        else HB.emojiSheet = sheet;
+        resolve();
+      };
+      sheet.crossOrigin = "anonymous"; // a picture from another origin would stop the canvas from being saved; this one then fails to load
+      sheet.onload = () => done(true);
+      sheet.onerror = () => done(false);
+      sheet.src = "emoji/sheet.png";
+      index.src = "js/emoji-index.js";
+      index.onload = () => done(true);
+      index.onerror = () => done(false);
+      document.body.appendChild(index);
+    });
+
   function start(spec) {
     HB.spec = spec;
+    if (hasEmoji(spec)) loadEmoji().then(() => run(spec));
+    else run(spec);
+  }
+
+  function run(spec) {
     // async = false keeps dynamically added scripts executing in order
     for (const name of scripts(spec)) {
       const s = document.createElement("script");

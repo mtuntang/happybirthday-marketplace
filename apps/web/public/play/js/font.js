@@ -3,6 +3,7 @@
    In-canvas text is drawn from these glyphs so it lands exactly on the
    pixel grid (a web font would be anti-aliased and blurry when scaled).
    Unknown characters render as a blank. Lowercase is folded to uppercase.
+   An emoji is one 11x11 colour picture, three letter spaces wide (see "emoji" below).
    Accented capitals (Latin-1 and Latin Extended-A letters of the European
    languages, plus Romanian S/T with comma) draw their mark in 2 rows above the
    letter or 1 row below it. The letter itself keeps its 5 rows at the same y, so
@@ -124,24 +125,89 @@ window.HB = window.HB || {};
     }).join("");
   }
 
+  /* ---- emoji ----
+     An emoji is a colour picture of 11x11 px (three letter spaces, 3 * 4 - 1) from the sheet js/emoji-index.js and
+     emoji/sheet.png. Only a card whose own text holds an emoji loads them (boot.js), before any script that draws
+     text. With no sheet there are no emoji: the string is not supported and draws as blanks, as it always did.
+     It stands 3 rows above and 3 rows below the capitals, so `extent` reports those rows like it does for accents. */
+  const EMOJI_ROWS = 3, EMOJI_UNITS = 3, EMOJI_PX = 11;
+  const CELLS = new Map(); // key -> cell in the sheet
+  const sheet = HB.emojiIndex && HB.emojiSheet;
+  if (sheet) HB.emojiIndex.keys.split(" ").forEach((key, i) => CELLS.set(key, i));
+  /* One emoji as a person sees it: a keycap, a flag, or a pictograph with its tone, its U+FE0F and the ones joined to
+     it by U+200D. Mirrors `EMOJI` in packages/spec/src/font.ts. */
+  const EMOJI = /[0-9#*]\uFE0F?\u20E3|\p{Regional_Indicator}{2}|\u{1F3F4}[\u{E0020}-\u{E007E}]+\u{E007F}|(?:\p{Extended_Pictographic}|\p{Emoji_Modifier})(?:\uFE0F|\p{Emoji_Modifier})*(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})*)*/uy;
+
+  /* Text as the font reads it: each token is one letter (one code point) or one whole emoji. */
+  function tokens(str) {
+    const s = fold(str), out = [];
+    for (let i = 0; i < s.length;) {
+      EMOJI.lastIndex = i;
+      const m = EMOJI.exec(s);
+      const tok = m ? m[0] : String.fromCodePoint(s.codePointAt(i));
+      out.push(tok);
+      i += tok.length;
+    }
+    return out;
+  }
+
+  /* The cell of an emoji token in the sheet, or -1 for a letter or an emoji the sheet lacks. "♥" stays the letter and
+     "♥" with U+FE0F is the emoji. A key has no U+FE0F and, in a sequence, no skin tone: a tone draws the plain emoji. */
+  function emojiCell(tok) {
+    if (!sheet) return -1;
+    const cps = [...tok].map((c) => c.codePointAt(0));
+    if (cps.length === 1 && G[tok]) return -1;
+    let kept = cps.filter((c) => c !== 0xfe0f);
+    if (kept.length > 1) kept = kept.filter((c) => c < 0x1f3fb || c > 0x1f3ff);
+    const cell = CELLS.get(kept.map((c) => c.toString(16)).join("-"));
+    return cell === undefined ? -1 : cell;
+  }
+
+  /* The room a string takes in letter widths: a letter is 1 and an emoji is 3. */
+  function units(str) {
+    return tokens(str).reduce((sum, tok) => sum + (emojiCell(tok) >= 0 ? EMOJI_UNITS : 1), 0);
+  }
+
   /* Can this string be drawn with the font? (used for names) */
   function supports(str) {
-    return [...fold(str)].every((ch) => G[ch]);
+    return tokens(str).every((tok) => G[tok] || emojiCell(tok) >= 0);
   }
 
   function measure(str, scale = 1) {
-    const n = [...fold(str)].length;
+    const n = units(str);
     return n ? (n * 4 - 1) * scale : 0;
   }
 
   /* The pixels a string needs above the top of its capitals and below their foot, at `scale` (outline not counted).
-     0 and 0 for text with no accent. A caller that boxes text (a bubble, a banner) makes room for these. */
+     0 and 0 for text with no accent and no emoji. A caller that boxes text (a bubble, a banner) makes room for these. */
   function extent(str, scale = 1) {
-    const chars = [...fold(str)];
+    const toks = tokens(str);
+    const emoji = toks.some((tok) => emojiCell(tok) >= 0);
     return {
-      up: chars.some((ch) => M[ch] && M[ch].up) ? UP_ROWS * scale : 0,
-      down: chars.some((ch) => M[ch] && M[ch].down) ? DOWN_ROWS * scale : 0,
+      up: emoji || toks.some((ch) => M[ch] && M[ch].up) ? UP_ROWS * scale : 0,
+      down: emoji ? EMOJI_ROWS * scale : toks.some((ch) => M[ch] && M[ch].down) ? DOWN_ROWS * scale : 0,
     };
+  }
+
+  /* An emoji at `scale`, from the sheet, on its own canvas: in its own colours, or as a flat silhouette of `ink` for the outline. */
+  const pictures = new Map();
+  function picture(cell, scale, ink) {
+    const key = `${cell}|${scale}|${ink}`;
+    let c = pictures.get(key);
+    if (c) return c;
+    c = document.createElement("canvas");
+    c.width = c.height = EMOJI_PX * scale;
+    const x = c.getContext("2d");
+    x.imageSmoothingEnabled = false;
+    const { cols } = HB.emojiIndex;
+    x.drawImage(HB.emojiSheet, (cell % cols) * EMOJI_PX, Math.floor(cell / cols) * EMOJI_PX, EMOJI_PX, EMOJI_PX, 0, 0, c.width, c.height);
+    if (ink) {
+      x.globalCompositeOperation = "source-in";
+      x.fillStyle = ink;
+      x.fillRect(0, 0, c.width, c.height);
+    }
+    pictures.set(key, c);
+    return c;
   }
 
   /* A name made safe for a file name: letters of any language, digits, _ and -. */
@@ -157,7 +223,9 @@ window.HB = window.HB || {};
     let c = cache.get(key);
     if (c) return c;
     if (cache.size > 300) cache.clear();
-    const chars = [...fold(str)];
+    const chars = tokens(str);
+    const at = []; // where each token starts, in letter widths
+    chars.reduce((u, tok, i) => ((at[i] = u), u + (emojiCell(tok) >= 0 ? EMOJI_UNITS : 1)), 0);
     const pad = outline ? 1 : 0;
     const ext = extent(str, scale);
     c = document.createElement("canvas");
@@ -165,17 +233,23 @@ window.HB = window.HB || {};
     c.height = ext.up + 5 * scale + ext.down + pad * 2;
     c.up = ext.up; // px between the canvas top and the capitals' top, outline excluded
     const x = c.getContext("2d");
+    x.imageSmoothingEnabled = false;
     const P = HB.PALETTE;
-    const paint = (fill, ox, oy) => {
+    const paint = (fill, ox, oy, silhouette) => {
       x.fillStyle = fill;
       const row = (g, i, r0, n) => {
         for (let r = 0; r < n; r++)
           for (let q = 0; q < 3; q++)
             if (g[r][q] === "#")
-              x.fillRect(pad + ox + (i * 4 + q) * scale, pad + oy + (r0 + r) * scale, scale, scale);
+              x.fillRect(pad + ox + (at[i] * 4 + q) * scale, pad + oy + (r0 + r) * scale, scale, scale);
       };
       const upR = ext.up / scale; // rows over the capitals
       chars.forEach((ch, i) => {
+        const cell = emojiCell(ch);
+        if (cell >= 0) { // in its own colours: `color` does not apply; the outline passes draw its silhouette
+          x.drawImage(picture(cell, scale, silhouette ? fill : null), pad + ox + at[i] * 4 * scale, pad + oy + (upR - EMOJI_ROWS) * scale);
+          return;
+        }
         row(G[ch] || G[" "], i, upR, 5);
         const m = M[ch];
         if (m && m.up) row(m.up, i, 0, MARK_ROWS);
@@ -184,9 +258,9 @@ window.HB = window.HB || {};
     };
     if (outline) {
       for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1], [-1, -1], [1, -1], [-1, 1], [1, 1]])
-        paint(P[outline] || outline, ox, oy);
+        paint(P[outline] || outline, ox, oy, true);
     }
-    paint(P[color] || color, 0, 0);
+    paint(P[color] || color, 0, 0, false);
     cache.set(key, c);
     return c;
   }
@@ -201,5 +275,5 @@ window.HB = window.HB || {};
     ctx.drawImage(c, Math.round(dx), Math.round(y - (outline ? 1 : 0)) - c.up);
   }
 
-  HB.font = { glyphs: G, marks: M, text, measure, supports, extent, fold, fileSafe };
+  HB.font = { glyphs: G, marks: M, text, measure, supports, extent, fold, fileSafe, tokens, units, emojiCell };
 })(window.HB);

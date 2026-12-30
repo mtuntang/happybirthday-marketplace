@@ -1498,7 +1498,7 @@
       if (!blob) return;
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `${copy.snapshotFile}${params.name ? "-" + font.fileSafe(params.name) : ""}.png`;
+      a.download = `${copy.snapshotFile}${params.name && font.fileSafe(params.name) ? "-" + font.fileSafe(params.name) : ""}.png`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     });
