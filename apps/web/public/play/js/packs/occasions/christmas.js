@@ -490,6 +490,7 @@ window.HB = window.HB || {};
           draw(ctx, topper, t.x + TCX - 3, t.y, { swaps: blink ? undefined : STAR_GHOST });
         }
       },
+      progress: () => [hung.length + (starT >= 0 ? 1 : 0), ORNAMENTS + 1], // every bauble, then the star
       next() {
         const t = tree();
         if (starT >= 0) return null;
@@ -652,6 +653,7 @@ window.HB = window.HB || {};
           draw(ctx, figure.hat, X - 4, headTop() - 4 - drop + (hatT() > 0.25 && hatT() < 0.4 && !REDUCED ? 1 : 0));
         }
       },
+      progress: () => [landed, 3],
       next() {
         const z = zone();
         if (landed >= 3 || rolling.length >= 3 || rolling.some((r) => !r.landed)) return null;

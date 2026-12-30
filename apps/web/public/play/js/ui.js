@@ -175,7 +175,8 @@ window.HB = window.HB || {};
       const li = document.createElement("li");
       const got = done.has(g.id);
       li.className = got ? "done" : "";
-      li.textContent = `${got ? "★" : "☆"} ${g.secret && !got ? "???" : g.name} — ${g.desc}`;
+      const step = got ? null : game().progress(g.id); // [done, of] for a goal with a count; the count never breaks across two lines
+      li.textContent = `${got ? "★" : "☆"} ${g.secret && !got ? "???" : g.name} — ${g.desc}${step ? ` (${step[0]}\u00a0of\u00a0${step[1]})` : ""}`;
       ul.appendChild(li);
     }
   }

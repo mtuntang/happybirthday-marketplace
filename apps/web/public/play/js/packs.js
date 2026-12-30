@@ -18,7 +18,7 @@ window.HB = window.HB || {};
   // `fetch` is the one built-in trick: a character names it as `trick: "fetch"`.
   const BUILTIN_GOALS = ["wish", "pop", "pet", "gifts", "fw", "topgun"];
   const BUILTIN_TRICK = "fetch";
-  const GAME_KEYS = ["layout", "update", "drawBack", "drawMid", "drawFront", "click", "next"];
+  const GAME_KEYS = ["layout", "update", "drawBack", "drawMid", "drawFront", "click", "next", "progress"];
   HB.GAME_KEYS = GAME_KEYS;
   HB.REACTION_KEYS = ["update", "drawFront", "onPet", "onIdle", "pose"];
   // what an engine event carries is in docs/architecture.md; env.on(name, fn) rejects any other name

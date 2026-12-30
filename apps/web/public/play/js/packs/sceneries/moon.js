@@ -322,6 +322,7 @@ window.HB = window.HB || {};
         draw(ctx, HEART_SAT, b.x, b.y - 9 - (REDUCED ? 0 : Math.floor(env.beat(2, 2)) & 1));
         if (REDUCED || Math.floor(env.beat(2, 2)) % 2) { dot(ctx, b.x + 1, b.y - 11, "Y"); dot(ctx, b.x + 14, b.y - 12, "W"); }
       },
+      progress: () => [sats.length, ORBITERS],
       next() { return sats.length < ORBITERS ? [pad().x + 7, pad().y - 4] : null; },
     };
   }
@@ -395,6 +396,7 @@ window.HB = window.HB || {};
         draw(ctx, RAY, gx(), gy());
         if (zap < 0 && hits < ROCKS && (REDUCED || Math.floor(env.beat(1.6, 2)) & 1)) for (const [i, j] of [[0, -3], [-4, -2], [4, -2], [-5, 2], [5, 2]]) dot(ctx, gx() + 8 + i, gy() + j, "p");
       },
+      progress: () => [hits, ROCKS],
       next() { return zap >= 0 || hits >= ROCKS ? null : [gx() + 8, gy() + 11]; },
     };
   }

@@ -332,6 +332,7 @@ window.HB = window.HB || {};
           return false;
         },
 
+        progress: () => [phase === DONE ? 3 + WHACKS : Math.min(taps, 3) + hits, 3 + WHACKS], // three sky taps, then the whacks
         next() {
           if (phase === IDLE) return [Math.round(env.LW * 0.56) + taps * 6, 10];
           if (phase === HANGING) return [px(), pin.y + 11];
