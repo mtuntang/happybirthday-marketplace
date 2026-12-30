@@ -132,7 +132,7 @@ test.describe("on a phone", () => {
     await expect(checkoutButton(page)).toBeEnabled();
     seed("pay", card.id, 8); // paid 8 days ago: the 7 days are over
     await nameField(page).fill("Mia");
-    await expect(page.locator(".save-status")).toContainText("final");
+    await expect(page.locator(".save-status")).toHaveClass(/closed/);
     await expect(checkoutButton(page)).toBeDisabled();
     await expect(why(page)).toContainText("can't be changed any more");
   });
