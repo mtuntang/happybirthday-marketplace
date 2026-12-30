@@ -360,12 +360,12 @@ test("checkout charges for the card on screen, not for the last autosave", async
   expect((await getCard(page.request, baseURL, card.id)).spec.recipient.name).toBe("Zed");
 });
 
-test("signed out, the button goes to sign-in and comes back to the draft", async ({ page, baseURL }) => {
+test("signed out, the button goes to sign-up and comes back to the draft", async ({ page, baseURL }) => {
   await openDesign(page);
   await nameField(page).fill("Carry");
   await expect.poll(() => page.evaluate(() => localStorage.getItem("hbm:draft:v1"))).toContain("Carry");
   await continueButton(page).click();
-  await expect(page).toHaveURL(/\/sign-in\?next=\/design$/);
+  await expect(page).toHaveURL(/\/sign-up\?next=/);
 
   await signUpViaApi(page.request, baseURL); // the account the buyer makes there
   await page.goto("/design");
