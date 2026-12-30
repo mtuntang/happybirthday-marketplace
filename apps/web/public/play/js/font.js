@@ -136,7 +136,7 @@ window.HB = window.HB || {};
   if (sheet) HB.emojiIndex.keys.split(" ").forEach((key, i) => CELLS.set(key, i));
   /* One emoji as a person sees it: a keycap, a flag, or a pictograph with its tone, its U+FE0F and the ones joined to
      it by U+200D. Mirrors `EMOJI` in packages/spec/src/font.ts. */
-  const EMOJI = /[0-9#*]\uFE0F?\u20E3|\p{Regional_Indicator}{2}|\u{1F3F4}[\u{E0020}-\u{E007E}]+\u{E007F}|(?:\p{Extended_Pictographic}|\p{Emoji_Modifier})(?:\uFE0F|\p{Emoji_Modifier})*(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})*)*/uy;
+  const EMOJI = /[0-9#*]\uFE0F?\u20E3|\p{Regional_Indicator}{2}|\u{1F3F4}[\u{E0020}-\u{E007E}]+\u{E007F}|(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}(?=[\uFE0F\u200D]))(?:\uFE0F|\p{Emoji_Modifier})*(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})*)*/uy;
 
   /* Text as the font reads it: each token is one letter (one code point) or one whole emoji. */
   function tokens(str) {
@@ -151,12 +151,14 @@ window.HB = window.HB || {};
     return out;
   }
 
-  /* The cell of an emoji token in the sheet, or -1 for a letter or an emoji the sheet lacks. "♥" stays the letter and
-     "♥" with U+FE0F is the emoji. A key has no U+FE0F and, in a sequence, no skin tone: a tone draws the plain emoji. */
+  /* The cell of an emoji token in the sheet, or -1 for a letter or an emoji the sheet lacks. A character that has a text
+     style and an emoji style is the emoji only with U+FE0F after it: "♥" stays the letter and "♥" with U+FE0F is the emoji. A key has no U+FE0F and, in a sequence, no skin tone: a tone draws the plain emoji. */
   function emojiCell(tok) {
     if (!sheet) return -1;
+    EMOJI.lastIndex = 0;
+    const whole = EMOJI.exec(tok);
+    if (!whole || whole[0].length !== tok.length) return -1; // "♥", "©" and "❤" alone are plain characters, not emoji
     const cps = [...tok].map((c) => c.codePointAt(0));
-    if (cps.length === 1 && G[tok]) return -1;
     let kept = cps.filter((c) => c !== 0xfe0f);
     if (kept.length > 1) kept = kept.filter((c) => c < 0x1f3fb || c > 0x1f3ff);
     const cell = CELLS.get(kept.map((c) => c.toString(16)).join("-"));

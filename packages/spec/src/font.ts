@@ -52,7 +52,7 @@ export function foldForFont(text: string): string {
  * Mirrors `EMOJI` in font.js.
  */
 const EMOJI =
-  /[0-9#*]\uFE0F?\u20E3|\p{Regional_Indicator}{2}|\u{1F3F4}[\u{E0020}-\u{E007E}]+\u{E007F}|(?:\p{Extended_Pictographic}|\p{Emoji_Modifier})(?:\uFE0F|\p{Emoji_Modifier})*(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})*)*/uy;
+  /[0-9#*]\uFE0F?\u20E3|\p{Regional_Indicator}{2}|\u{1F3F4}[\u{E0020}-\u{E007E}]+\u{E007F}|(?:\p{Emoji_Presentation}|\p{Extended_Pictographic}(?=[\uFE0F\u200D]))(?:\uFE0F|\p{Emoji_Modifier})*(?:\u200D\p{Extended_Pictographic}(?:\uFE0F|\p{Emoji_Modifier})*)*/uy;
 
 function split(s: string): string[] {
   const out: string[] = [];
@@ -70,13 +70,15 @@ function split(s: string): string[] {
 export const fontTokens = (text: string): string[] => split(foldForFont(text));
 
 /**
- * The key of an emoji in the sheet, or null when the token is a letter of the font ("♥" stays the letter, "♥" followed by
- * U+FE0F is the emoji). A key is the code points in lower-case hex joined by "-", without U+FE0F and, in a sequence,
+ * The key of an emoji in the sheet, or null when the token is not an emoji. A character that has a text style and an
+ * emoji style is the emoji only with U+FE0F after it: "♥" stays the letter, "♥" followed by U+FE0F is the emoji. A key is the code points in lower-case hex joined by "-", without U+FE0F and, in a sequence,
  * without skin tones, because a tone falls back to the plain emoji. Mirrors `emojiKey` in font.js.
  */
 export function emojiKey(token: string): string | null {
+  EMOJI.lastIndex = 0;
+  const whole = EMOJI.exec(token);
+  if (!whole || whole[0].length !== token.length) return null; // "♥", "©" and "❤" alone are plain characters, not emoji
   const cps = [...token].map((c) => c.codePointAt(0)!);
-  if (cps.length === 1 && SUPPORTED.has(token)) return null;
   let kept = cps.filter((c) => c !== 0xfe0f);
   if (kept.length > 1) kept = kept.filter((c) => c < 0x1f3fb || c > 0x1f3ff);
   return kept.map((c) => c.toString(16)).join("-");

@@ -35,10 +35,11 @@ window.HB = window.HB || {};
 
   /* The emoji sheet (emoji/sheet.png with its index, js/emoji-index.js) loads only for a card whose own text holds an
      emoji: the name, the pet's first words or the sender. It must be there before font.js runs, because the font reads
-     it then. The test is loose on purpose: font.js decides what is an emoji. "♥" without U+FE0F is a letter of the font. */
+     it then. The test is loose on purpose: font.js decides which emoji the sheet has. A character that has a text style
+     and an emoji style counts only with U+FE0F, so a name with "♥" in it loads nothing. */
   const hasEmoji = (spec) =>
     [spec.recipient && spec.recipient.name, spec.message && spec.message.line, spec.message && spec.message.from]
-      .some((text) => typeof text === "string" && /[\p{Extended_Pictographic}\p{Emoji_Modifier}\p{Regional_Indicator}\u20E3]/u.test(text.replace(/♥(?!\uFE0F)/g, "")));
+      .some((text) => typeof text === "string" && /\p{Emoji_Presentation}|\p{Extended_Pictographic}[\uFE0F\u200D]|\u20E3/u.test(text));
   const loadEmoji = () =>
     new Promise((resolve) => {
       const index = document.createElement("script"), sheet = new Image();
