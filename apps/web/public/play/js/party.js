@@ -413,9 +413,12 @@
   function hearts(x, y, n = 3) {
     for (let i = 0; i < n; i++) floaters.push({ sprite: S.HEART, x: x + rand(-6, 6), y: y + rand(-2, 2), vy: rand(-16, -10), life: 1.2 + i * 0.15, max: 1.4 });
   }
+  /** Queue a banner. Give the returned banner a `then` and it is called once the banner has played to its end. */
   function banner(text, color = "Y", dur = 2.4, big = false) {
-    banners.push({ text, color, t: 0, dur, big });
+    const b = { text, color, t: 0, dur, big, then: null };
+    banners.push(b);
     if (ui.announce) ui.announce(text.replace(/\*/g, "").trim());
+    return b;
   }
   /* The sender's opening line (spec.message.line, "" for none) is the hero's bubble while it shows, held up with an
      infinite timer until ui.js ends it. Bubbles the player did not just cause (idle chatter, a remark on a flyby, the
@@ -428,21 +431,32 @@
     hero.bubble = text; hero.bubbleT = dur;
   }
 
+  /** Open the reward. The print copies the stage, so no banner may be across it. */
+  function openReward() {
+    banners.length = 0;
+    if (ui.unlockReward) ui.unlockReward();
+  }
+
+  /** Earn a goal. Returns true when it was the last one: the finish then starts at once, and the reward follows the celebration. */
   function unlock(id) {
     // A built-in still counts on a card whose occasion left its goal out (balloons pop, the sky sparkles):
     // reaching its target there unlocks nothing.
     const g = GOALS.find((x) => x.id === id);
-    if (!g || state.goals.has(id)) return;
+    if (!g || state.goals.has(id)) return false;
     state.goals.add(id);
-    banner(`* ${g.name} *`, "Y", 2.6);
+    const finishing = state.goals.size === GOALS.length && !state.rewarded;
+    // The last goal gives way to the celebration: a banner still queued from an earlier goal must not hold it back,
+    // and the goal's own line would only play ahead of it (the goals sheet shows the star).
+    if (finishing) banners.length = 0; else banner(`* ${g.name} *`, "Y", 2.6);
     sfx.unlock();
     if (ui.updateGoals) ui.updateGoals(GOALS, state.goals);
-    if (state.goals.size === GOALS.length && !state.rewarded) {
-      state.rewarded = true;
-      state.legend = true;
-      setTimeout(() => { banner("REWARD UNLOCKED!", "p", 3.5, true); party(8); }, 1800);
-      setTimeout(() => { banners.length = 0; if (ui.unlockReward) ui.unlockReward(); }, 4500); // the print copies the stage: no banner across it
-    }
+    if (!finishing) return false;
+    state.rewarded = true;
+    state.legend = true;
+    party(8);
+    // The wish has its own celebration (celebrate() below), which opens the card and then the reward.
+    if (id !== "wish") banner("REWARD UNLOCKED!", "p", 3.5, true).then = openReward;
+    return true;
   }
 
   function spawnBalloon(opts = {}) {
@@ -554,14 +568,16 @@
   function celebrate() {
     if (state.celebrated) return;
     state.celebrated = true;
-    unlock("wish");
-    banner(copy.celebrate, "p", 3, true);
+    const finishing = unlock("wish");
+    const cheer = banner(copy.celebrate, "p", 3, true);
     party(6);
     burst(4, FEET, 40, { angle: -Math.PI / 3, spread: 0.4, min: 50, max: 90, up: 0 });
     burst(LW - 4, FEET, 40, { angle: -Math.PI * 2 / 3, spread: 0.4, min: 50, max: 90, up: 0 });
     if (!HB.audio.isMuted()) HB.audio.playSong();
     setTimeout(flyby, 1200);
-    setTimeout(() => ui.openCard && ui.openCard(), 4200);
+    // The wish card follows the cheer. When the wish was the last goal the reward comes behind the card (one dialog at a time).
+    if (finishing) cheer.then = () => { if (ui.openCard) ui.openCard(); openReward(); };
+    else setTimeout(() => ui.openCard && ui.openCard(), 4200);
   }
   function party(sec) {
     state.partyT = Math.max(state.partyT, sec);
@@ -1176,7 +1192,7 @@
     for (let i = banners.length - 1; i >= 0; i--) {
       if (i > 0) continue; // banners queue: only the first one ticks
       banners[i].t += dt;
-      if (banners[i].t >= banners[i].dur) banners.splice(i, 1);
+      if (banners[i].t >= banners[i].dur) { const [done] = banners.splice(i, 1); if (done.then) done.then(); }
     }
 
     for (const tr of treats) {
@@ -1656,6 +1672,6 @@
       end: () => { if (openingShowing()) hero.bubbleT = 0; },
     },
     fireworks: () => { for (let i = 0; i < 4; i++) setTimeout(() => launch(rand(16, LW - 16), rand(10 - SKY * 0.7, 44)), i * 200); state.fireworks += 4; if (state.fireworks >= TARGET.fw) unlock("fw"); },
-    debug: { state, hero, ball, partner: pn, prints, dropped, emit, ground: env.ground, throwBall, jet: () => jet, rollJet, candles: () => candles, gifts: () => gifts, balloons, celebrate, unlock },
+    debug: { state, hero, ball, partner: pn, prints, dropped, emit, ground: env.ground, throwBall, jet: () => jet, rollJet, candles: () => candles, gifts: () => gifts, balloons, banners, celebrate, unlock },
   };
 })(window.HB);
