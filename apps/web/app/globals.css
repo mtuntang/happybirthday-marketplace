@@ -203,7 +203,9 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .account-bar { display: grid; gap: 8px; justify-items: start; }
 .save-status { font-size: var(--t-small); }
 .save-status.saving { color: var(--ink-soft); }
-.save-status.failed, .save-status.closed { color: #c2306d; }
+.save-status.failed, .save-status.closed, .save-status.changed { color: #c2306d; }
+/* Another tab saved the card. The message stays on screen, because the buyer may be typing far from the top of the form. */
+.account-bar.changed { position: fixed; inset: auto 0 0; z-index: 40; padding: 12px var(--gutter) calc(12px + env(safe-area-inset-bottom)); background: var(--cream); border-top: 3px solid var(--ink); box-shadow: 0 -3px 0 var(--rose); }
 
 /* ---- dashboard ---- */
 .dash-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }

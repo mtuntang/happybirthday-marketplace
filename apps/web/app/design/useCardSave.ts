@@ -1,28 +1,31 @@
 "use client";
 import type { CardSpec } from "@hbm/spec";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { createCard, updateCard, type SaveOutcome } from "./saving";
+import { checkRevision, createCard, updateCard, type SaveOutcome } from "./saving";
 
 export const AUTOSAVE_MS = 800;
 
-/** What the save indicator shows. `closed` is final: the edit window ended. */
-export type SaveStatus = { kind: "idle" } | { kind: "saving" } | { kind: "saved" } | { kind: "failed"; message: string } | { kind: "closed" };
+/** What the save indicator shows. `closed` is final: the edit window ended. `changed` stops saving until the page is loaded again: another tab saved the card. */
+export type SaveStatus = { kind: "idle" } | { kind: "saving" } | { kind: "saved" } | { kind: "failed"; message: string } | { kind: "closed" } | { kind: "changed" };
 
 const statusOf = (outcome: SaveOutcome): SaveStatus =>
-  outcome.kind === "saved" ? { kind: "saved" } : outcome.kind === "closed" ? { kind: "closed" } : outcome.kind === "signed_out" ? { kind: "failed", message: "You are signed out. Sign in again to keep saving." } : outcome;
+  outcome.kind === "saved" ? { kind: "saved" } : outcome.kind === "closed" ? { kind: "closed" } : outcome.kind === "changed" ? { kind: "changed" } : outcome.kind === "signed_out" ? { kind: "failed", message: "You are signed out. Sign in again to keep saving." } : outcome;
 
 /**
  * Keeps one card in sync with the server. `spec` is the builder's current valid spec, or null while the
  * form has errors, which is the same gate the preview uses. With a `cardId`, every change to `spec`
  * is saved after a pause. Without one, `saveNew` creates the card and adopts its id.
- * `baseline` is the spec the server already has, so loading a card does not save it again.
+ * `baseline` is the spec the server already has, so loading a card does not save it again, and `baseRev` is its revision.
+ * Every save names the revision this tab last saw, so a card saved from another tab is refused and not overwritten (`changed`).
  */
-export function useCardSave({ initialId, baseline, readOnly, spec, onCreated }: { initialId: string | null; baseline: string | null; readOnly: boolean; spec: CardSpec | null; onCreated: () => void }) {
+export function useCardSave({ initialId, baseline, baseRev, readOnly, spec, onCreated }: { initialId: string | null; baseline: string | null; baseRev: string | null; readOnly: boolean; spec: CardSpec | null; onCreated: () => void }) {
   const [cardId, setCardId] = useState(initialId);
   const [status, setStatus] = useState<SaveStatus>(readOnly ? { kind: "closed" } : { kind: "idle" });
   const body = spec && JSON.stringify(spec);
 
   const saved = useRef(baseline); // what the server has
+  const rev = useRef(baseRev); // its revision, as this tab last saw it
+  const stopped = useRef(false); // another tab saved the card: nothing from this tab goes out any more
   const [savedBody, setSavedBody] = useState(baseline); // the same, for the effects that follow it
   const latest = useRef(body); // what the form has
   latest.current = body;
@@ -31,12 +34,24 @@ export function useCardSave({ initialId, baseline, readOnly, spec, onCreated }: 
     setSavedBody(body);
   }, []);
 
-  /** Make the server's copy of the card equal `body`, and give whether it is. One request at a time, so saves land in order. */
+  /**
+   * Make the server's copy of the card equal `body`, and give whether it is. One request at a time, so saves land in order.
+   * An undone edit needs no save, except with `verify`: checkout charges for what the server holds, so it asks the server first.
+   */
   const queue = useRef<Promise<unknown>>(Promise.resolve());
-  const persist = useCallback((id: string, spec: CardSpec, body: string): Promise<boolean> => {
+  const persist = useCallback((id: string, spec: CardSpec, body: string, verify = false): Promise<boolean> => {
     const done = queue.current.then(async () => {
-      const outcome: SaveOutcome = saved.current === body ? { kind: "saved" } : await updateCard(id, spec);
-      if (outcome.kind === "saved") markSaved(body);
+      if (stopped.current) return false;
+      const outcome: SaveOutcome = saved.current === body ? (verify ? await checkRevision(id, rev.current) : { kind: "saved" }) : await updateCard(id, spec, rev.current);
+      if (outcome.kind === "changed") {
+        stopped.current = true;
+        setStatus({ kind: "changed" }); // even when the form has moved on: no later save is coming to say it
+        return false;
+      }
+      if (outcome.kind === "saved") {
+        if (outcome.rev) rev.current = outcome.rev;
+        markSaved(body);
+      }
       // When the form has moved on, the save of the newer edit reports instead.
       if (latest.current === body) setStatus((s) => (s.kind === "closed" ? s : statusOf(outcome)));
       return outcome.kind === "saved";
@@ -46,7 +61,7 @@ export function useCardSave({ initialId, baseline, readOnly, spec, onCreated }: 
   }, [markSaved]);
 
   useEffect(() => {
-    if (!cardId || status.kind === "closed") return;
+    if (!cardId || status.kind === "closed" || status.kind === "changed") return;
     // The form got an error before the last edit was sent, so that edit is not on its way any more.
     if (!spec || !body) return setStatus((s) => (s.kind === "saving" ? { kind: "failed", message: "Not saved yet. Fix the marked fields first." } : s));
     if (body !== saved.current) setStatus({ kind: "saving" });
@@ -66,6 +81,7 @@ export function useCardSave({ initialId, baseline, readOnly, spec, onCreated }: 
       return null;
     }
     markSaved(body);
+    rev.current = outcome.rev;
     setCardId(outcome.id);
     setStatus({ kind: "saved" });
     history.replaceState(null, "", `/design?card=${encodeURIComponent(outcome.id)}`);
@@ -87,8 +103,8 @@ export function useCardSave({ initialId, baseline, readOnly, spec, onCreated }: 
   const flush = useCallback(async (): Promise<string | null> => {
     if (!spec || !body) return null;
     const id = cardId ?? (await create());
-    return id && (await persist(id, spec, body)) ? id : null;
+    return id && (await persist(id, spec, body, true)) ? id : null;
   }, [spec, body, cardId, create, persist]);
 
-  return { cardId, status, saveNew, flush, savedBody, closed: status.kind === "closed" };
+  return { cardId, status, saveNew, flush, savedBody, closed: status.kind === "closed", changed: status.kind === "changed" };
 }
