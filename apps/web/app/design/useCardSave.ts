@@ -25,6 +25,7 @@ export function useCardSave({ initialId, baseline, baseRev, readOnly, spec, onCr
 
   const saved = useRef(baseline); // what the server has
   const rev = useRef(baseRev); // its revision, as this tab last saw it
+  const unsure = useRef<{ spec: CardSpec; body: string } | null>(null); // a save whose answer got lost: the server may hold it
   const stopped = useRef(false); // another tab saved the card: nothing from this tab goes out any more
   const [savedBody, setSavedBody] = useState(baseline); // the same, for the effects that follow it
   const latest = useRef(body); // what the form has
@@ -37,12 +38,26 @@ export function useCardSave({ initialId, baseline, baseRev, readOnly, spec, onCr
   /**
    * Make the server's copy of the card equal `body`, and give whether it is. One request at a time, so saves land in order.
    * An undone edit needs no save, except with `verify`: checkout charges for what the server holds, so it asks the server first.
+   * A save whose answer got lost goes out again before a newer one. The server takes the same content twice, and its answer gives
+   * the revision to build on. Without that, this tab's own save would look like one from another tab.
    */
   const queue = useRef<Promise<unknown>>(Promise.resolve());
   const persist = useCallback((id: string, spec: CardSpec, body: string, verify = false): Promise<boolean> => {
     const done = queue.current.then(async () => {
       if (stopped.current) return false;
-      const outcome: SaveOutcome = saved.current === body ? (verify ? await checkRevision(id, rev.current) : { kind: "saved" }) : await updateCard(id, spec, rev.current);
+      let outcome: SaveOutcome = { kind: "saved" };
+      const lost = unsure.current;
+      if (lost && lost.body !== body) {
+        outcome = await updateCard(id, lost.spec, rev.current);
+        if (outcome.kind === "saved") {
+          if (outcome.rev) rev.current = outcome.rev;
+          markSaved(lost.body);
+        }
+      }
+      if (outcome.kind !== "changed" && !(outcome.kind === "failed" && outcome.unsure)) {
+        outcome = saved.current === body ? (verify ? await checkRevision(id, rev.current) : { kind: "saved" }) : await updateCard(id, spec, rev.current);
+        if (outcome.kind === "failed" && outcome.unsure) unsure.current = { spec, body };
+      }
       if (outcome.kind === "changed") {
         stopped.current = true;
         setStatus({ kind: "changed" }); // even when the form has moved on: no later save is coming to say it
@@ -50,6 +65,7 @@ export function useCardSave({ initialId, baseline, baseRev, readOnly, spec, onCr
       }
       if (outcome.kind === "saved") {
         if (outcome.rev) rev.current = outcome.rev;
+        unsure.current = null;
         markSaved(body);
       }
       // When the form has moved on, the save of the newer edit reports instead.

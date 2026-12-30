@@ -10,7 +10,8 @@ export type SaveOutcome =
   /** The card's edit window ended. The form turns read-only. */
   | { kind: "closed" }
   | { kind: "signed_out" }
-  | { kind: "failed"; message: string };
+  /** `unsure`: no clear answer came back, so the server may have stored the save or not. */
+  | { kind: "failed"; message: string; unsure?: true };
 
 /** Map an API response to the outcome the builder reacts to. The status codes are the contract in `lib/api.ts`; a 409 is `closed` unless its body says `changed_elsewhere`. */
 export function outcomeOf(status: number, error?: unknown): SaveOutcome {
@@ -23,7 +24,7 @@ export function outcomeOf(status: number, error?: unknown): SaveOutcome {
   return NETWORK_FAILURE;
 }
 
-const NETWORK_FAILURE = { kind: "failed", message: "Could not save. Check your connection." } as const;
+const NETWORK_FAILURE = { kind: "failed", message: "Could not save. Check your connection.", unsure: true } as const;
 
 const send = (url: string, method: "POST" | "PUT", spec: CardSpec, baseRev?: string | null) =>
   fetch(url, { method, headers: { "content-type": "application/json", ...(baseRev ? { "x-base-rev": baseRev } : {}) }, body: JSON.stringify(spec) });
@@ -84,6 +85,7 @@ export async function updateCard(id: string, spec: CardSpec, baseRev: string | n
     const res = await send(`/api/cards/${encodeURIComponent(id)}`, "PUT", spec, baseRev);
     const body = (await res.json().catch(() => null)) as { error?: unknown; rev?: unknown } | null;
     const outcome = outcomeOf(res.status, body?.error);
+    if (outcome.kind === "failed" && res.status >= 500) return { ...outcome, unsure: true };
     return outcome.kind === "saved" && typeof body?.rev === "string" ? { kind: "saved", rev: body.rev } : outcome;
   } catch {
     return NETWORK_FAILURE;
