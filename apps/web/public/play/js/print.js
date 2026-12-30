@@ -26,6 +26,7 @@ window.HB = window.HB || {};
   const LEAD = 12;           // frames a change of photos takes: four frames, one after another
   const FADE = 5;            // frames in which one photo turns into the next, and a clip's end into its start
   const SAVE_WIDTH = 2048;   // px, about 300 dpi on a 7 inch print
+  const MAX_PIXELS = 16e6;   // px in one saved picture; Safari on an iPhone stops at 16 777 216
   const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 
   const colour = (c) => HB.PALETTE[c] || c;
@@ -239,10 +240,9 @@ window.HB = window.HB || {};
       x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
       x.drawImage(m.el, (m.w - sw) / 2, (m.h - sh) / 2, sw, sh, box.x * s, box.y * s, box.w * s, box.h * s);
     }
-    /** The print as a PNG blob. Rejects when a photo cannot be read. */
-    async function picture() {
-      const s = Math.max(1, Math.round(SAVE_WIDTH / w));
-      const media = await Promise.all(items().map(async (el) => { const m = el.querySelector("img, video"); return { el, m: m && (await readable(m)), box: m && boxOf(m) }; }));
+    /** One print on its white paper, as a canvas: `shot` is what its frames show, `s` canvas px per world px. */
+    async function sheetOf(shot, s) {
+      const media = await Promise.all(shot.map(async (el) => { const m = el.querySelector("img, video"); return { el, m: m && (await readable(m)), box: m && boxOf(m) }; }));
       const c = document.createElement("canvas");
       c.width = w * s; c.height = h * s;
       const x = c.getContext("2d");
@@ -262,7 +262,25 @@ window.HB = window.HB || {};
       const y = sheet.getContext("2d");
       y.fillStyle = colour("W"); y.fillRect(0, 0, sheet.width, sheet.height);
       y.drawImage(c, edge, edge);
-      return new Promise((resolve, reject) => sheet.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("picture"))), "image/png"));
+      return sheet;
+    }
+    const png = (canvas) => new Promise((resolve, reject) => canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("picture"))), "image/png"));
+    /**
+     * The print as a PNG blob. Rejects when a photo cannot be read. More than four photos are several prints (ui.js, `sets`):
+     * the file holds every one, the first on top, so what is saved does not depend on the page on show. One print is the
+     * same file as ever. Several are drawn smaller when they would not fit a canvas (an iPhone allows about 16.7 million px).
+     */
+    async function picture() {
+      const shot = shots(), s = Math.max(1, Math.round(SAVE_WIDTH / w));
+      if (shot.length === 1) return png(await sheetOf(items(), s));
+      const k = Math.max(1, Math.min(s, Math.floor(Math.sqrt(MAX_PIXELS / (shot.length * (w + PAPER * 2) * (h + PAPER * 2))))));
+      const page = (h + PAPER * 2) * k, all = layer((w + PAPER * 2) * k, page * shot.length), x = all.getContext("2d");
+      for (const [n, one] of shot.entries()) {
+        const sheet = await sheetOf(one, k);
+        x.drawImage(sheet, 0, n * page);
+        sheet.width = sheet.height = 0; // give the memory back before the next one
+      }
+      return png(all);
     }
 
     /* ---- the moving print: every set of photos in turn, over the party, as a GIF that loops ---- */
