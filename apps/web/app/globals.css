@@ -280,8 +280,11 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 }
 
 /* Orders on the dashboard, and the notice after a payment. */
-.orders { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: var(--t-small); font-variant-numeric: tabular-nums; }
-.order { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
+.orders { display: grid; grid-template-columns: max-content 1fr; gap: 10px 16px; margin: 0; padding: 0; list-style: none; font-size: var(--t-small); font-variant-numeric: tabular-nums; }
+/* Two columns, the amount and its details, so nothing wraps under the amount. The columns line up between payments. */
+.order { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; }
+.order-details { display: flex; flex-wrap: wrap; gap: 0 16px; }
+@media (max-width: 599px) { .order-details { flex-direction: column; align-items: flex-start; } }
 .order[data-status="expired"], .order[data-status="refunded"] { color: var(--ink-soft); }
 .order a { color: var(--ink); }
 .paid-notice { margin: 0; padding: 10px 14px; background: var(--pistachio); }
