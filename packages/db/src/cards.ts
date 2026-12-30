@@ -67,13 +67,23 @@ export async function giveUpAsset(db: PrismaClient, input: { cardId: string; key
   });
 }
 
-/** The spec behind `/c/<slug>`, or null when the card has no paid order. */
+/** A paid card whose stored content this version of the app cannot read. `reason` names the fields and the kind of fault, never their values. */
+export class UnreadableCardError extends Error {
+  constructor(readonly cardId: string, readonly reason: string) {
+    super(`card ${cardId} cannot be read: ${reason}`);
+  }
+}
+
+/** The spec behind `/c/<slug>`, or null when the card has no paid order. Throws `UnreadableCardError` for a paid card it cannot read. */
 export async function getLiveCard(db: Db, slug: string): Promise<CardSpec | null> {
   const card = await db.card.findFirst({
     where: { slug, orders: { some: { status: "paid" } } },
-    select: { spec: true },
+    select: { id: true, spec: true },
   });
-  return card ? parseCardSpec(card.spec) : null;
+  if (!card) return null;
+  const parsed = CardSpec.safeParse(card.spec);
+  if (parsed.success) return parsed.data;
+  throw new UnreadableCardError(card.id, parsed.error.issues.slice(0, 5).map((issue) => `${issue.path.join(".") || "(card)"}: ${issue.code}`).join("; "));
 }
 
 /** Remember that the card behind `slug` was started, by `viewerId` or by someone signed out. True only the first time, and never for its owner. */

@@ -29,29 +29,34 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       ) : (
         <ul className="cards">
           {cards.map((card) => (
-            <li key={card.id} className="card-row" data-state={card.editState.kind} data-just-paid={paid === card.id && isLive(card.editState) ? "" : undefined}>
+            <li key={card.id} className="card-row" data-state={card.editState.kind} data-problem={card.spec ? undefined : ""} data-just-paid={paid === card.id && isLive(card.editState) ? "" : undefined}>
               <div className="card-main">
-                <strong className="card-name">{card.spec ? card.spec.recipient.name || "(no name)" : "This card can't be shown right now"}</strong>
-                <span className="card-state" data-status={cardStatus(card.editState, card.openedAt)}>{cardStatus(card.editState, card.openedAt)}</span>
+                <strong className="card-name">{card.spec ? card.spec.recipient.name || "(no name)" : "There is a problem with this card"}</strong>
+                {card.spec && <span className="card-state" data-status={cardStatus(card.editState, card.openedAt)}>{cardStatus(card.editState, card.openedAt)}</span>}
               </div>
               <p className="card-about">
-                {card.spec && <>{occasionName(card.spec.occasion)}. </>}
-                {card.editState.kind === "draft" && "Not paid yet"}
-                {card.editState.kind === "open" && <>Edit until <LocalTime iso={card.editState.until.toISOString()} short /></>}
-                {card.editState.kind === "closed" && "It can't be changed any more"}
+                {card.spec ? (
+                  <>
+                    {occasionName(card.spec.occasion)}. {card.editState.kind === "draft" && "Not paid yet"}
+                    {card.editState.kind === "open" && <>Edit until <LocalTime iso={card.editState.until.toISOString()} short /></>}
+                    {card.editState.kind === "closed" && "It can't be changed any more"}
+                  </>
+                ) : (
+                  "It can't be opened or sent right now."
+                )}
               </p>
-              {paid === card.id && isLive(card.editState) && (
+              {card.spec && paid === card.id && isLive(card.editState) && (
                 <p className="paid-notice" role="status">
                   Payment received. Your card is ready to send!
                 </p>
               )}
-              {isLive(card.editState) && (
+              {card.spec && isLive(card.editState) && (
                 <div className="card-actions">
                   <SendCard path={`/c/${card.slug}`} />
                 </div>
               )}
               <div className="card-more">
-                {isLive(card.editState) && <a href={`/c/${card.slug}`}>See the card</a>}
+                {card.spec && isLive(card.editState) && <a href={`/c/${card.slug}`}>See the card</a>}
                 {card.spec && card.editState.kind !== "closed" && (
                   <Link href={`/design?card=${encodeURIComponent(card.id)}`} className={isLive(card.editState) ? undefined : "btn btn-pink"}>
                     Edit

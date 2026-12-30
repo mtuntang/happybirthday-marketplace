@@ -15,6 +15,7 @@ import {
   markOrderRefunded,
   saveSpec,
 } from "../src";
+import { UnreadableCardError } from "../src";
 import { demoCardSpec, demoSpec, makeUser, useTestDb } from "./helpers";
 
 const ctx = useTestDb();
@@ -157,6 +158,25 @@ describe("one paid order per card", () => {
         },
       })),
     ).rejects.toThrow();
+  });
+});
+
+describe("getLiveCard: a paid card that cannot be read", () => {
+  test("throws an error that names the card and the fault, and nothing the buyer wrote", async () => {
+    const { card, pay } = await setup();
+    await pay();
+    await ctx.db.card.update({ where: { id: card.id }, data: { spec: { ...demoSpec(), v: 99, recipient: { name: "QzSecretName", age: 7 } } } });
+    const error = await getLiveCard(ctx.db, card.slug).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(UnreadableCardError);
+    expect((error as UnreadableCardError).cardId).toBe(card.id);
+    expect((error as UnreadableCardError).reason).toMatch(/^v: /);
+    expect(String(error)).not.toContain("QzSecretName");
+  });
+
+  test("an unpaid card that cannot be read is still just null", async () => {
+    const { card } = await setup();
+    await ctx.db.card.update({ where: { id: card.id }, data: { spec: { v: 99 } } });
+    expect(await getLiveCard(ctx.db, card.slug)).toBeNull();
   });
 });
 

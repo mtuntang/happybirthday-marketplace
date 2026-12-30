@@ -27,7 +27,7 @@ const planted = (reward: object = { kind: "letter", paragraphs: [PLANTED.letter]
 type Broken = "STRIPE_API_BASE" | "S3_ENDPOINT" | "EMAIL_API_BASE";
 
 /** Run `body` against an app whose `broken` services hang, then check its log. */
-async function withApp(broken: Broken[], body: (origin: string) => Promise<{ email: string }>) {
+async function withApp(broken: Broken[], body: (origin: string, log: () => string) => Promise<{ email: string }>) {
   const hung = createServer(() => {}); // takes the connection and says nothing
   const deadUrl = `http://127.0.0.1:${await listen(hung)}`;
   const probe = createServer();
@@ -43,7 +43,7 @@ async function withApp(broken: Broken[], body: (origin: string) => Promise<{ ema
   for (const stream of [app.stdout, app.stderr]) stream.on("data", (chunk) => (log += chunk));
   try {
     await expect.poll(() => fetch(`${origin}/play/`).then((r) => r.status, () => 0), { timeout: 60_000 }).toBe(200);
-    const { email } = await body(origin);
+    const { email } = await body(origin, () => log);
     expect(log).toContain("Ready");
     for (const secret of [...Object.values(PLANTED), "qzsign", email]) expect(log.toLowerCase(), "the server's log").not.toContain(secret.toLowerCase());
   } finally {
@@ -127,15 +127,17 @@ test("a card nobody can read: its owner's dashboard and other cards work, and a 
   const bad = await createCard(request, baseURL, planted());
   seed("pay", bad.id);
   seed("corrupt", bad.id);
-  await withApp([], async (origin) => {
+  await withApp([], async (origin, log) => {
     const app = at(request, origin);
     const dashboard = await request.get(`${origin}/dashboard`);
     expect(dashboard.status()).toBe(200);
     const html = await dashboard.text();
-    expect(html).toContain("This card can&#x27;t be shown right now");
+    expect(html).toContain("There is a problem with this card");
     expect(html).toContain(PLANTED.name); // the readable ones are still listed
     expect(await app.page(`/c/${b.live.slug}`)).toBe(200);
-    expect(await app.page(`/c/${bad.slug}`)).toBeGreaterThanOrEqual(400);
+    expect(await app.page(`/c/${bad.slug}`)).toBe(500);
+    await expect.poll(log).toContain(`"card_unreadable","cardId":"${bad.id}"`); // the log names the card and the fault, and nothing the buyer typed (checked below)
+    expect(log()).toMatch(/"reason":"[^"]*: invalid_/);
     expect(await app.page(`/api/cards/${bad.id}`)).toBeGreaterThanOrEqual(400);
 
     // Everything that writes a log line: a purchase, a refund, and requests that fail.
