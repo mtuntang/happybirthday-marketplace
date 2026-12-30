@@ -170,17 +170,23 @@ export function Preview({ spec, mode, onMode, bare = false, request = NO_REQUEST
     giveFocusBack(before);
   }, [pending, booting, next, latest, settled]);
 
+  // The Party and Reward buttons. The reward is a screen of the game, so the game itself stays where it was: Party closes it and shows the game again.
+  const showScreen = (screen: Screen) => {
+    if (shown === "lock") onMode("party");
+    setPending(screen);
+  };
+
   // Whether the reward is on screen, read from the engine's own dialog so closing it inside the game keeps the switch right.
   const [rewardShown, setRewardShown] = useState(false);
   useEffect(() => {
     const dialog = (!booting && stage.current?.querySelector("iframe")?.contentDocument?.getElementById("collage")) || null;
-    if (!bare || !dialog) return;
+    if (!dialog) return;
     const sync = () => setRewardShown(dialog.hasAttribute("open"));
     sync();
     const watch = new MutationObserver(sync);
     watch.observe(dialog, { attributes: true, attributeFilter: ["open"] });
     return () => watch.disconnect();
-  }, [bare, booting, onScreen]);
+  }, [booting, onScreen]);
 
   useEffect(() => {
     let raf = 0;
@@ -191,10 +197,11 @@ export function Preview({ spec, mode, onMode, bare = false, request = NO_REQUEST
       if (!isBooted(frame)) return void (raf = requestAnimationFrame(tick));
       // The landing page's demo stays on its screen: the next card opens the same one while it is still hidden, so a change of
       // scenery repaints the reward in place and the party never flashes by. A request for another screen wins.
-      if (bare && next !== null && frame && carriedAt === 0) {
+      // The builder's preview does the same for the reward only, so an edit to the letter shows in place. The lock screen has no reward to carry to.
+      if ((bare || shown === "party") && next !== null && frame && carriedAt === 0) {
         carriedAt = performance.now();
         const now = stage.current?.querySelector("iframe"), screen = screenOf(now), ui = (frame.contentWindow as EngineWindow).HB?.ui;
-        if (screen !== "party" && (asked.current === null || asked.current === screen)) {
+        if (screen !== "party" && (bare || screen === "reward") && (asked.current === null || asked.current === screen)) {
           const before = document.activeElement;
           if (screen === "wish") ui?.openCard();
           else ui?.previewReward?.(true, (now?.contentWindow as EngineWindow | null)?.HB?.ui?.rewardView?.());
@@ -261,8 +268,11 @@ export function Preview({ spec, mode, onMode, bare = false, request = NO_REQUEST
           </>
         ) : (
           <div className="preview-modes" role="group" aria-label="Preview screen">
-            <button type="button" className="btn" aria-pressed={shown === "party"} onClick={() => onMode("party")}>
+            <button type="button" className="btn" aria-pressed={shown === "party" && !rewardShown} onClick={() => showScreen("party")}>
               Party
+            </button>
+            <button type="button" className="btn" aria-pressed={shown === "party" && rewardShown} onClick={() => showScreen("reward")}>
+              Reward
             </button>
             <button type="button" className="btn" aria-pressed={shown === "lock"} disabled={!canLock} onClick={() => onMode("lock")}>
               Lock screen

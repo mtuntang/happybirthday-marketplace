@@ -268,11 +268,15 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
   .builder .preview { position: sticky; top: 0; z-index: 5; gap: 10px; margin: 0 calc(-1 * var(--gutter)); padding: 6px var(--gutter) 0; background: var(--bubblegum); }
   .builder .preview::after { display: block; }
   .builder .device-slot { height: min(32dvh, 266px); }
-  .builder .preview-bar { gap: 10px; }
+  .builder .preview-bar, .builder .preview-modes, .builder .preview-bar .device-switch { gap: 6px; }
   .builder .preview-bar .btn { font-size: clamp(7px, 2vw, 9px); padding: 7px 6px; }
-  .builder .form :is(input, textarea, button, select) { scroll-margin-top: calc(min(32dvh, 266px) + 104px); }
+  /* Party, Reward, Lock screen, Phone and Desktop share one row down to 382px wide. Narrower, the bar wraps and is one button row taller. */
+  .builder .form :is(input, textarea, button, select) { scroll-margin-top: calc(min(32dvh, 266px) + 104px + var(--bar-wrap, 0px)); }
   .builder .preview .note { display: none; }
 }
+
+@media (max-width: 380px) { .builder .preview-bar .btn { padding-inline: 3px; } }
+@media (max-width: 329px) { .builder { --bar-wrap: 50px; } }
 
 @media (max-width: 560px) {
   .picker-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
