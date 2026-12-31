@@ -1,42 +1,28 @@
-// "Opens on" only changes the lock screen's words, and the note under it must say so plainly (tests/e2e/opens-on.spec.ts proves what the engine does).
-import { expect, test } from "./helpers";
-import { openDesign } from "./helpers";
+// The countdown date only changes the lock screen (tests/e2e/opens-on.spec.ts proves what the engine does), so the builder offers it with a password only.
+import { expect, openDesign, test } from "./helpers";
 
-const note = (page: import("@playwright/test").Page) => page.locator("#opens-on-note");
+const date = (page: import("@playwright/test").Page) => page.getByLabel("Countdown date (optional)");
 
 test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
 
-test("with no password the note says the day is not shown and the card opens right away", async ({ page }) => {
+test("with no password there is no countdown date, because no lock screen would show it", async ({ page }) => {
   await openDesign(page);
-  await expect(note(page)).toContainText("Needs a password");
-  await expect(note(page)).toContainText("does not keep the card shut");
-  await page.getByLabel("Opens on (optional)").fill("2027-03-14");
-  await expect(note(page)).toContainText("This day is not shown");
-  await expect(note(page)).toContainText("only shows with a password");
-  await expect(note(page)).toContainText("opens right away");
-  await expect(note(page)).not.toContainText("Only changes");
+  await expect(page.getByLabel("Password (optional)")).toBeVisible();
+  await expect(page.locator("#opens-on")).toHaveCount(0);
 });
 
-test("with a password the note says anyone with the password can open the card before the day", async ({ page }) => {
+test("with a password the date says what it is for, and that the password opens the card early", async ({ page }) => {
   await openDesign(page);
   await page.getByLabel("Password (optional)").fill("coconut");
-  await expect(note(page)).toContainText("Pick a day to show on the lock screen");
-  await page.getByLabel("Opens on (optional)").fill("2027-03-14");
-  await expect(note(page)).toContainText("The lock screen shows this day.");
-  await expect(note(page)).toContainText("It does not keep the card shut");
-  await expect(note(page)).toContainText("anyone with the password can open it before then");
+  await expect(date(page)).toHaveAccessibleDescription("The lock screen counts down to this date, to build excitement for the big day. The password still opens the card early.");
 });
 
-test("the note changes back when the password is removed", async ({ page }) => {
+test("a date comes back when a password is removed and set again", async ({ page }) => {
   await openDesign(page);
   await page.getByLabel("Password (optional)").fill("coconut");
-  await page.getByLabel("Opens on (optional)").fill("2027-03-14");
+  await date(page).fill("2027-03-14");
   await page.getByRole("button", { name: "Remove password" }).click();
-  await expect(note(page)).toContainText("This day is not shown");
-});
-
-test("the date box is described by its note, for a screen reader", async ({ page }) => {
-  await openDesign(page);
-  await page.getByLabel("Password (optional)").fill("coconut");
-  await expect(page.getByLabel("Opens on (optional)")).toHaveAccessibleDescription(/anyone with the password can open it before then/);
+  await expect(page.locator("#opens-on")).toHaveCount(0);
+  await page.getByLabel("Password (optional)").fill("banana");
+  await expect(date(page)).toHaveValue("2027-03-14");
 });

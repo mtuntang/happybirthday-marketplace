@@ -4,14 +4,8 @@ import { useState, type Dispatch } from "react";
 import { Field } from "./fields";
 import type { Action, Draft, FieldErrors } from "./draft";
 
-/**
- * What the day does, which is only to change the words on the lock screen. The engine (lock.js) shows no lock at all without a
- * password, so the day is never seen then, and with a password the key opens the card before the day too.
- */
-function opensOnNote(hasPassword: boolean, hasDate: boolean): string {
-  if (!hasPassword) return hasDate ? "This day is not shown: the lock screen only shows with a password. The card opens right away." : "Needs a password. The lock screen then shows this day. It does not keep the card shut.";
-  return hasDate ? "The lock screen shows this day. It does not keep the card shut: anyone with the password can open it before then." : "Pick a day to show on the lock screen. It does not keep the card shut: anyone with the password can open it before then.";
-}
+/** What the date is for. The engine (lock.js) counts down to it on the lock screen, and the password opens the card on any day. */
+const DATE_NOTE = "The lock screen counts down to this date, to build excitement for the big day. The password still opens the card early.";
 
 /**
  * The lock: password, hint and date. The plain answer lives only in this component's state while the buyer types. It becomes a hash
@@ -77,6 +71,10 @@ export function LockFields({ lock, errors, dispatch }: { lock: Draft["lock"]; er
           <Field id="password-hint" label="Hint" error={errors["lock.password.hint"]} note="Shown to the recipient on the key box.">
             {(props) => <input {...props} type="text" value={password.hint} onChange={(e) => dispatch({ type: "hint", hint: e.target.value })} />}
           </Field>
+          {/* Without a password there is no lock screen, so the date would do nothing. */}
+          <Field id="opens-on" label="Countdown date (optional)" error={errors["lock.opensOn"]} note={DATE_NOTE}>
+            {(props) => <input {...props} type="date" value={lock.opensOn ?? ""} onChange={(e) => dispatch({ type: "opensOn", date: e.target.value || null })} />}
+          </Field>
           <button
             type="button"
             className="btn"
@@ -91,9 +89,6 @@ export function LockFields({ lock, errors, dispatch }: { lock: Draft["lock"]; er
           </button>
         </>
       )}
-      <Field id="opens-on" label="Opens on (optional)" error={errors["lock.opensOn"]} note={opensOnNote(Boolean(password), lock.opensOn !== null)}>
-        {(props) => <input {...props} type="date" value={lock.opensOn ?? ""} onChange={(e) => dispatch({ type: "opensOn", date: e.target.value || null })} />}
-      </Field>
     </fieldset>
   );
 }

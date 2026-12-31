@@ -1,4 +1,4 @@
-// What "Opens on" really does, so the builder's note can say it plainly: it changes the lock screen's words and nothing else.
+// What the countdown date (`lock.opensOn`) really does, so the builder's note can say it plainly: it changes the lock screen's words and nothing else.
 import { expect, test, type Page } from "@playwright/test";
 import fixtures from "../../apps/web/public/play/fixtures/site.json" with { type: "json" };
 import { openCard } from "./card";
