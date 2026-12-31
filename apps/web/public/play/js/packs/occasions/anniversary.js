@@ -316,6 +316,7 @@ window.HB = window.HB || {};
         }
         draw(ctx, BASKET, b.x, b.y);
       },
+      progress: () => [arrived, LANTERN_GOAL],
       next() {
         return made < LANTERN_GOAL ? [basket().x + 7, basket().y - 7] : null;
       },
@@ -537,6 +538,7 @@ window.HB = window.HB || {};
       },
       // One tap per sip, and only once the last one is drunk: the pair walk over the glass on their way
       // to it, and a tap that lands on a face pats it (a hop) instead of ordering the next sip.
+      progress: () => [sips, SIPS],
       next() { return phase === "idle" && want === 0 ? [cx(), gy() + 8] : null; },
     };
   }
