@@ -152,36 +152,44 @@ test("a canvas with an emoji on it can still be saved: it is not tainted", { tag
   expect(ok).toBe(true);
 });
 
-/** Open the reward, pick the shape and save the print as `kind`; return the download and what the page said. */
-async function savePrint(page: Page, kind: "png" | "gif") {
+/** Open the reward and press its one button (Save video, or Save GIF where the browser cannot write video); return the download and what the page said. */
+async function saveVideo(page: Page) {
   await page.locator("#btn-start").click();
   await advance(page, 500);
   await page.evaluate(() => (window as any).HB.ui.unlockReward());
   await expect.poll(async () => { await advance(page, 500); return page.locator("#collage").evaluate((d: HTMLDialogElement) => d.open); }).toBe(true);
   const download = page.waitForEvent("download", { timeout: 60_000 });
-  await page.locator(kind === "png" ? "#print-save" : "#print-gif").click();
-  const file = await download;
+  await page.locator("#print-video").click();
+  // the clock of this page is paused, and making a video waits on a timer or two: let it run while the file is being made
+  let file: Awaited<typeof download> | undefined;
+  void download.then((d) => (file = d), () => {});
+  for (let waited = 0; !file && waited < 40_000; waited += 250) { await advance(page, 250); await page.waitForTimeout(50); }
+  if (!file) file = await download;
   return { file, status: await page.locator("#print-status").textContent() };
 }
 
-test("the saved print shows the name's emoji, and a name of emoji only still gives a good file name", { tag: "@safari" }, async ({ page }, info) => {
+test("the saved video is made with the name's emoji", { tag: "@safari" }, async ({ page }, info) => {
+  test.setTimeout(90_000); // CI has no video hardware: WebKit takes about 20 s there for one video
   await openWith(page, `Sam ${FACE}`);
-  const named = await savePrint(page, "png");
+  const named = await saveVideo(page);
   expect(named.status).toContain("saved");
-  expect(named.file.suggestedFilename()).toMatch(/-sam-print\.png$/i);
-  await named.file.saveAs(info.outputPath("print-sam.png"));
+  expect(named.file.suggestedFilename()).toMatch(/-sam-tall\.(mp4|gif)$/i);
+  await named.file.saveAs(info.outputPath(`video-sam.${named.file.suggestedFilename().slice(-3)}`));
+});
 
-  const only = await page.context().newPage();
-  await openWith(only, `${FACE}${FACE}`);
-  const bare = await savePrint(only, "png");
+test("a name of emoji only still gives the saved video a good file name", async ({ page }) => {
+  test.setTimeout(90_000);
+  await openWith(page, `${FACE}${FACE}`);
+  const bare = await saveVideo(page);
   expect(bare.status).toContain("saved");
-  expect(bare.file.suggestedFilename()).toMatch(/^[a-z-]+-print\.png$/i);
+  expect(bare.file.suggestedFilename()).toMatch(/^[a-z-]+-tall\.(mp4|gif)$/i);
   expect(bare.file.suggestedFilename()).not.toContain("--");
 });
 
 test("the saved GIF is made with the emoji on it, not refused", async ({ page }) => {
+  await page.addInitScript(() => { delete (window as any).VideoEncoder; }); // a browser that cannot write video: the same button saves the GIF
   await openWith(page, `Sam ${FACE}`);
-  const gif = await savePrint(page, "gif");
+  const gif = await saveVideo(page);
   expect(gif.status).toContain("saved");
   expect(gif.file.suggestedFilename()).toMatch(/\.gif$/);
 });

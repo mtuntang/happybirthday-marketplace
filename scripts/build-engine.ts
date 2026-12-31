@@ -6,7 +6,7 @@ import { BUNDLES, preloadTags } from "../apps/web/lib/engine";
 const PUBLIC = join(import.meta.dir, "../apps/web/public");
 const PLAY = join(PUBLIC, "play");
 const ENGINE = join(PUBLIC, "engine");
-const LOADED_ON_DEMAND = ["js/gif.js"];
+const LOADED_ON_DEMAND = ["js/gif.js", "js/video.js"];
 
 async function minify(file: string): Promise<string> {
   const built = await Bun.build({

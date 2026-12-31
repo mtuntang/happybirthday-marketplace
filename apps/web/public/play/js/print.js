@@ -18,14 +18,25 @@ window.HB = window.HB || {};
   const TOP_ROWS = 10;       // the stage's top rows hold the goal counter, so the copy starts below them
   const MARGIN = 10, GAP = 5, HEAD_PAD = 9;
   const FOOT = 64;           // rows of the party left clear under the photos: the tallest centerpiece, candles lit, is 61
-  const MIN_CELL = { tall: 60, wide: 40 }; // below this a face is too small for the print: the whole print gets smaller instead
+  const MIN_CELL = { tall: 56, wide: 40 }; // below this a face is too small for the print: the whole print gets smaller instead
   const SIDE = 270;          // css px for the buttons beside a tall print
   const PAPER = 3;           // the white edge of the print (.print in style.css draws it on the page)
   const GIF_SCALE = 3;       // px per world px in the moving print
   const FRAME_MS = 100;
   const LEAD = 12;           // frames a change of photos takes: four frames, one after another
   const FADE = 5;            // frames in which one photo turns into the next, and a clip's end into its start
-  const SAVE_WIDTH = 2048;   // px, about 300 dpi on a 7 inch print
+  /* The saved video. A frame is 1080x1920 (tall) or 1920x1080 (wide), the sizes an Instagram story takes. The print is drawn at a whole
+     number of frame px per world px, so its pixels stay hard, and sits where the apps leave the frame alone: `top` and `bottom` are the
+     px they cover with their own buttons. The room around it is the card's own sky and ground. `rows` is the tallest print that fits
+     (layout() keeps the print on screen to it, so the screen shows what the video shows): at 5 px a world px, the room less its paper edge. */
+  const SHAPE = {
+    tall: { w: 1080, h: 1920, top: 250, bottom: 340 },
+    wide: { w: 1920, h: 1080, top: 50, bottom: 50 },
+  };
+  const ROWS = Object.fromEntries(Object.entries(SHAPE).map(([name, f]) => [name, Math.floor((f.h - f.top - f.bottom) / 5) - 2 * PAPER]));
+  const VIDEO = { codec: "avc1.640029", bitrate: 10e6, megabytes: 14, fps: 30, seconds: 15, longest: 60, warm: 30 }; // H.264 High, level 4.1; 10 Mbit/s is the most it may use, and the file stays under 14 MB
+  const SLOW = VIDEO.fps / 10; // video frames to a 100 ms frame of the loop
+  const CHUNK = 30;            // video frames drawn by the party at one time, so the whole round is never held
   const MONTHS = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
 
   const colour = (c) => HB.PALETTE[c] || c;
@@ -83,11 +94,11 @@ window.HB = window.HB || {};
     }
     /** Lay the page out at `px` css px per world px. True when all of it fits in `free` css px. */
     function fit(px, free) {
-      const narrow = w < 200;
+      const narrow = w < 200, room = Math.min(free / px, ROWS[narrow ? "tall" : "wide"]);
       const n = items().reduce((sum, el) => sum + (el.classList.contains("wide") ? 2 : 1), 0);
       const cols = narrow ? Math.min(n, 2) : n === 5 || n === 6 ? 3 : Math.min(n, 4), rows = Math.ceil(n / cols);
       // As wide as the row allows, but no taller than there is room for, so the title, the photos and the party show at once.
-      const tall = Math.floor(((free / px - 8 - headHeight() - FOOT - GAP * (rows - 1)) / rows - 4) * 0.75) + 4;
+      const tall = Math.floor(((room - 8 - headHeight() - FOOT - GAP * (rows - 1)) / rows - 4) * 0.75) + 4;
       const cell = Math.max(narrow ? MIN_CELL.tall : MIN_CELL.wide, Math.min(narrow ? 90 : 62, Math.floor((w - MARGIN * 2 - GAP * (cols - 1)) / cols), tall));
       const set = (key, v) => root.style.setProperty(key, `${v * px}px`);
       set("--px", 1);
@@ -239,33 +250,7 @@ window.HB = window.HB || {};
       x.imageSmoothingEnabled = true; x.imageSmoothingQuality = "high";
       x.drawImage(m.el, (m.w - sw) / 2, (m.h - sh) / 2, sw, sh, box.x * s, box.y * s, box.w * s, box.h * s);
     }
-    /** The print as a PNG blob. Rejects when a photo cannot be read. */
-    async function picture() {
-      const s = Math.max(1, Math.round(SAVE_WIDTH / w));
-      const media = await Promise.all(items().map(async (el) => { const m = el.querySelector("img, video"); return { el, m: m && (await readable(m)), box: m && boxOf(m) }; }));
-      const c = document.createElement("canvas");
-      c.width = w * s; c.height = h * s;
-      const x = c.getContext("2d");
-      paintBack(x, s);
-      for (const { el, m, box } of media) {
-        if (!m) { paintLetter(x, el, s); continue; }
-        paintPaper(x, boxOf(el), s);
-        paintPhoto(x, m, box, s);
-        m.done();
-      }
-      const f = document.createElement("canvas");
-      f.width = c.width; f.height = c.height;
-      paintFront(f.getContext("2d"), s);
-      x.drawImage(f, 0, 0);
-      const sheet = document.createElement("canvas"), edge = PAPER * s;
-      sheet.width = c.width + edge * 2; sheet.height = c.height + edge * 2;
-      const y = sheet.getContext("2d");
-      y.fillStyle = colour("W"); y.fillRect(0, 0, sheet.width, sheet.height);
-      y.drawImage(c, edge, edge);
-      return new Promise((resolve, reject) => sheet.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("picture"))), "image/png"));
-    }
-
-    /* ---- the moving print: every set of photos in turn, over the party, as a GIF that loops ---- */
+    /* ---- the moving print: every set of photos in turn, over the party, as a loop ---- */
     /** What the frames show in each shot: one shot, or as many as the fullest frame has photos (ui.js, `sets`). */
     function shots() {
       const stacks = [...root.querySelectorAll(".print-stack")];
@@ -282,10 +267,14 @@ window.HB = window.HB || {};
       const all = Math.floor((seconds - 0.05) * 10), fade = Math.min(FADE, all >> 2);
       return all >= 2 ? { fade, round: all - fade } : null;
     }
-    /** Rejects when a photo cannot be read, or when the print is closed or changes shape meanwhile. `progress` gets 0 to 1. */
-    async function moving(progress) {
-      const { createGif } = await import("./gif.js");
-      const s = GIF_SCALE, edge = PAPER * s, W = w * s + edge * 2, H = h * s + edge * 2, width = w, all = shots();
+    /**
+     * The print as a loop of `total` frames of 100 ms, `s` px a world px: it loads every photo and clip, and works out when each
+     * frame of the print changes its photo. `paint(x, at, party)` draws the print at moment `at` (frames, so 1.5 is half way between two)
+     * on `x`, whose origin is the print's top left. Rejects when a photo cannot be read, or when the print is closed or changes shape
+     * meanwhile. `release()` lets go of the clips.
+     */
+    async function scene(s) {
+      const edge = PAPER * s, width = w, all = shots();
       const still = () => { if (stage.width !== width || !root.offsetWidth) throw new Error("the print changed"); };
       // Where everything is, read now: the page may move on while this works.
       const boxes = new Map(), pictures = new Map();
@@ -309,14 +298,7 @@ window.HB = window.HB || {};
       const base = all.length === 1 ? 40 : all.length <= 3 ? 30 : 20, most = Math.max(base, Math.floor(150 / all.length));
       const counts = all.map((shot) => Math.min(most, Math.max(base, ...shot.map((el) => pictures.get(el)?.clip?.round ?? 0))));
       const total = counts.reduce((a, b) => a + b, 0);
-      // The party as a true cycle: frame `total` would be frame 0, so there is no seam to hide. The engine draws it, whole, now.
       still();
-      const party = HB.game.film(total, TOP_ROWS);
-      progress(0.3);
-
-      const page = layer(W, H), x = page.getContext("2d", { willReadFrequently: true });
-      const photo = new Uint8Array(W * H);
-      for (const { photo: b } of boxes.values()) if (b) for (let y = Math.round(b.y * s); y < (b.y + b.h) * s; y++) photo.fill(1, (y + edge) * W + edge + Math.round(b.x * s), (y + edge) * W + edge + Math.round((b.x + b.w) * s));
 
       // When each frame of the print changes its photo. One that never does has no changes, and its clip must go round in `total`.
       const starts = counts.map((_, n) => counts.slice(0, n).reduce((a, b) => a + b, 0));
@@ -344,10 +326,48 @@ window.HB = window.HB || {};
         if (late >= 0) { x.globalAlpha = (late + 1) / (fade + 1); await clipAt(m, x, box, late); x.globalAlpha = 1; }
         return m.face;
       }
+      async function paint(x, at, party) {
+        x.imageSmoothingEnabled = false;
+        x.drawImage(sky, 0, 0);
+        x.save(); x.scale(s, s); paintParty(x, party, 0); x.restore();
+        x.drawImage(words, 0, 0);
+        x.drawImage(letters, 0, 0);
+        for (const [slot, cuts] of changes.entries()) {
+          const now = cuts.length ? (cuts.findLast((c) => c.at <= at) ?? cuts.at(-1)) : { el: all[0][slot], at: 0 };
+          const b = boxes.get(now.el), age = since(at, now.at);
+          if (!b.photo) continue;
+          const px = Math.round(b.photo.x * s), py = Math.round(b.photo.y * s);
+          paintPaper(x, b.paper, s);
+          if (cuts.length && age < FADE) { // the photo before it stays, still playing, until this one covers it
+            const old = cuts.at(cuts.indexOf(now) - 1);
+            x.drawImage(await pictureOf(old.el, since(at, old.at), false), px, py);
+            x.globalAlpha = (age + 1) / (FADE + 1);
+          }
+          x.drawImage(await pictureOf(now.el, age, !cuts.length), px, py);
+          x.globalAlpha = 1;
+        }
+        x.drawImage(top, 0, 0);
+      }
+      const release = () => { for (const m of pictures.values()) if (m.clip) m.done(); };
+      return { edge, boxes, counts, starts, total, still, paint, release, lead: all.length > 1 ? LEAD : 0 };
+    }
+
+    /** The loop as a GIF. Rejects like `scene`. `progress` gets 0 to 1. */
+    async function moving(progress) {
+      const { createGif } = await import("./gif.js");
+      const s = GIF_SCALE, edge = PAPER * s, W = w * s + edge * 2, H = h * s + edge * 2;
+      const sc = await scene(s), { boxes, counts, starts, total, still } = sc;
+      // The party as a true cycle: frame `total` would be frame 0, so there is no seam to hide. The engine draws it, whole, now.
+      const party = HB.game.film(total, TOP_ROWS);
+      progress(0.3);
+
+      const page = layer(W, H), x = page.getContext("2d", { willReadFrequently: true });
+      const photo = new Uint8Array(W * H);
+      for (const { photo: b } of boxes.values()) if (b) for (let y = Math.round(b.y * s); y < (b.y + b.h) * s; y++) photo.fill(1, (y + edge) * W + edge + Math.round(b.x * s), (y + edge) * W + edge + Math.round((b.x + b.w) * s));
 
       const gif = createGif(W, H, FRAME_MS);
       // The file opens on the first set at rest, because its first frame is the thumbnail. The change into that set closes the loop.
-      const lead = all.length > 1 ? LEAD : 0;
+      const lead = sc.lead;
       const runs = counts.map((count, n) => ({ from: starts[n] + (n ? 0 : lead), count: count - (n ? 0 : lead) }));
       if (lead) runs.push({ from: 0, count: lead });
       let made = 0;
@@ -360,35 +380,97 @@ window.HB = window.HB || {};
           x.setTransform(1, 0, 0, 1, 0, 0);
           x.fillStyle = colour("W"); x.fillRect(0, 0, W, H);
           x.translate(edge, edge);
-          x.imageSmoothingEnabled = false;
-          x.drawImage(sky, 0, 0);
-          x.save(); x.scale(s, s); paintParty(x, party[at], 0); x.restore();
-          x.drawImage(words, 0, 0);
-          x.drawImage(letters, 0, 0);
-          for (const [slot, cuts] of changes.entries()) {
-            const now = cuts.length ? (cuts.findLast((c) => c.at <= at) ?? cuts.at(-1)) : { el: all[0][slot], at: 0 };
-            const b = boxes.get(now.el), age = since(at, now.at);
-            if (!b.photo) continue;
-            const px = Math.round(b.photo.x * s), py = Math.round(b.photo.y * s);
-            paintPaper(x, b.paper, s);
-            if (cuts.length && age < FADE) { // the photo before it stays, still playing, until this one covers it
-              const old = cuts.at(cuts.indexOf(now) - 1);
-              x.drawImage(await pictureOf(old.el, since(at, old.at), false), px, py);
-              x.globalAlpha = (age + 1) / (FADE + 1);
-            }
-            x.drawImage(await pictureOf(now.el, age, !cuts.length), px, py);
-            x.globalAlpha = 1;
-          }
-          x.drawImage(top, 0, 0);
+          await sc.paint(x, at, party[at]);
           progress(0.3 + (0.7 * (made + j)) / total);
           return x.getImageData(0, 0, W, H).data;
         }, photo, scenes, closing);
         made += count;
       }
-      for (const m of pictures.values()) if (m.clip) m.done();
+      sc.release();
       return gif.finish();
     }
 
-    return { start, stop, layout, picture, moving };
+    /* ---- the same loop as an MP4 (video.js), in the shape on screen ---- */
+    /**
+     * What is round the print in the frame: the card's own sky above it and its own ground below it, and its
+     * scenery turned over beside it. Only the scenery: a second copy of a party thing, or half of one, beside the paper would look like a fault. The print itself is drawn over it in every frame.
+     * `at` is a world px grid of the whole frame; the print's content starts at (cx, cy).
+     */
+    function backdrop(f, s, cx, cy) {
+      const gw = f.w / s, gh = f.h / s, g = layer(gw, gh), x = g.getContext("2d");
+      x.imageSmoothingEnabled = false;
+      x.fillStyle = sky[0]; x.fillRect(0, 0, gw, gh);
+      for (let i = 0; i < (gw * cy) / 260; i++) { // the same still specks as the print's own sky
+        x.fillStyle = i % 4 ? "rgba(255,249,235,.4)" : "rgba(255,249,235,.85)";
+        x.fillRect((i * 73 + 17) % gw, (i * 41 + 7) % Math.max(1, cy - 2), 1, 1);
+      }
+      const base = layer(w, h), b = base.getContext("2d");
+      paintSky(b); paintParty(b, HB.game.bareScene(), TOP_ROWS);
+      x.drawImage(base, cx, cy);
+      for (const [edge, flip] of [[cx, 0], [cx + w, 1]]) {
+        x.save(); x.translate(edge + flip * w, cy); x.scale(-1, 1); x.drawImage(base, 0, 0); x.restore();
+      }
+      // the ground carries on to the bottom in the colour most of its last row has
+      const last = x.getImageData(cx, cy + h - 1, w, 1).data, seen = new Map();
+      for (let i = 0; i < last.length; i += 4) { const c = (last[i] << 16) | (last[i + 1] << 8) | last[i + 2]; seen.set(c, (seen.get(c) || 0) + 1); }
+      const [ground] = [...seen].sort((a, b) => b[1] - a[1])[0];
+      x.fillStyle = `#${ground.toString(16).padStart(6, "0")}`; x.fillRect(0, cy + h, gw, gh - cy - h);
+      x.fillStyle = colour("W"); x.fillRect(cx - PAPER, cy - PAPER, w + 2 * PAPER, h + 2 * PAPER);
+      const out = layer(f.w, f.h), o = out.getContext("2d");
+      o.imageSmoothingEnabled = false;
+      o.drawImage(g, 0, 0, f.w, f.h);
+      return out;
+    }
+    /** Rejects when a photo cannot be read, when the browser cannot write the video, or when the print is closed or changes shape meanwhile. */
+    async function video(progress) {
+      const f = SHAPE[w < 200 ? "tall" : "wide"];
+      const room = f.h - f.top - f.bottom;
+      const s = Math.max(1, Math.min(6, Math.floor(f.w / (w + 2 * PAPER)), Math.floor(room / (h + 2 * PAPER))));
+      const { createVideo } = await import("./video.js");
+      const sc = await scene(s);
+      try {
+        const frames = sc.total * SLOW, roundS = sc.total / 10;
+        // Whole rounds, as near 15 s as they come, and never more than a minute.
+        const few = Math.max(1, Math.floor(VIDEO.seconds / roundS));
+        const rounds = Math.max(1, [few, few + 1].filter((r) => r * roundS <= VIDEO.longest).sort((a, b) => Math.abs(a * roundS - VIDEO.seconds) - Math.abs(b * roundS - VIDEO.seconds))[0] ?? 1);
+        const gw = f.w / s, gh = f.h / s, cx = Math.floor((gw - w) / 2);
+        const cy = Math.floor((f.top + (room - (h + 2 * PAPER) * s) / 2) / s) + PAPER;
+        const lead = sc.lead * SLOW; // the file opens on the first set at rest: its last frame leads into the change
+        const base = HB.game.filmBase(), film = (from, count) => HB.game.film(frames, TOP_ROWS, count, 1 / VIDEO.fps, from, base);
+        const back = backdrop(f, s, cx, cy);
+        const bitrate = Math.min(VIDEO.bitrate, Math.floor((VIDEO.megabytes * 8e6) / (rounds * roundS)));
+        const out = createVideo([f.w, f.h], { ...VIDEO, bitrate, warm: Math.min(VIDEO.warm, frames) }), x = out.canvas.getContext("2d", { alpha: false });
+        progress(0.05);
+        const warm = Math.min(VIDEO.warm, frames); // the end of the round comes first, for the encoder to warm up on (video.js)
+        for (let v = -warm; v < frames; v += CHUNK) {
+          const n = Math.min(CHUNK, frames - v), party = film((lead + v + frames) % frames, n);
+          for (let k = 0; k < n; k++) {
+            sc.still();
+            x.setTransform(1, 0, 0, 1, 0, 0);
+            x.drawImage(back, 0, 0);
+            x.translate(cx * s, cy * s);
+            await sc.paint(x, ((lead + v + k + frames) % frames) / SLOW, party[k]);
+            await out.frame();
+            progress(0.05 + (0.9 * (v + k + 1 + warm)) / (frames + warm));
+          }
+        }
+        const blob = await out.finish(rounds);
+        progress(1);
+        return blob;
+      } finally {
+        sc.release();
+      }
+    }
+
+    return { start, stop, layout, moving, video };
+  };
+
+  /** Whether this browser can write H.264 at the size of both videos, asked without loading the video maker. */
+  HB.canMakeVideo = async function () {
+    try {
+      if (typeof VideoEncoder === "undefined" || typeof VideoFrame === "undefined") return false;
+      const check = ({ w, h }) => VideoEncoder.isConfigSupported({ codec: VIDEO.codec, width: w, height: h, bitrate: VIDEO.bitrate, framerate: VIDEO.fps, avc: { format: "avc" } });
+      return (await Promise.all(Object.values(SHAPE).map(check))).every((r) => r.supported);
+    } catch { return false; }
   };
 })(window.HB);

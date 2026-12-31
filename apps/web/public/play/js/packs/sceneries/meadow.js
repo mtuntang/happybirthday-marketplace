@@ -954,7 +954,7 @@ window.HB = window.HB || {};
         fall.place((p, proto, x, y) => p.kind.film(p, proto, env, x, y));
       }
 
-      return { layout, bake, update, drawBack, drawMid, drawFront, click, film };
+      return { layout, bake, update, drawStill: (ctx) => DECOR[M.deco.kind].draw(decor, ctx, 0, E, M.deco), drawBack, drawMid, drawFront, click, film };
     },
   };
 })(window.HB);

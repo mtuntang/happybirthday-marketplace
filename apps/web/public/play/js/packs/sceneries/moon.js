@@ -751,7 +751,7 @@ window.HB = window.HB || {};
         return false;
       }
 
-      return { layout, bake, update, drawBack, drawMid() {}, drawFront() {}, click };
+      return { layout, bake, update, drawStill: (ctx) => ctx.drawImage(still, 0, -env.SKY), drawBack, drawMid() {}, drawFront() {}, click };
     },
   };
 })(window.HB);
