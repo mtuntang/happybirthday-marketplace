@@ -78,7 +78,7 @@ body {
   color: var(--ink);
 }
 
-.from { max-width: 100%; margin-top: 2px; font-size: 10px; line-height: 1.2; color: var(--ink); overflow-wrap: anywhere; }
+.from { max-width: 100%; margin-top: 2px; font-size: 10px; line-height: 1.2; color: var(--ink); overflow-wrap: anywhere; text-align: center; text-wrap: balance; }
 .from[hidden] { display: none; }
 
 /* canvas frame: the JS sizes the canvas to an integer multiple inside it */
@@ -273,7 +273,7 @@ body {
     5px 5px 0 var(--salmon);
 }
 .start-name { font-size: 11px; color: var(--mauve); }
-.start-from { max-width: 100%; margin-top: -8px; font-size: 10px; line-height: 1.6; color: var(--mauve); overflow-wrap: anywhere; } /* the longest name is 24 letters: it wraps, never leaves the card */
+.start-from { max-width: 100%; margin-top: -8px; font-size: 10px; line-height: 1.6; color: var(--mauve); overflow-wrap: anywhere; text-align: center; text-wrap: balance; } /* the longest name is 24 letters: it wraps into even lines, never leaves the card */
 .start-from[hidden] { display: none; }
 .start-note { font-size: 8px; color: var(--mauve); }
 #btn-start { animation: blink 1.2s steps(1) infinite; }

@@ -23,6 +23,23 @@ test.describe("a card without a password", () => {
     expect(await page.locator("#start-from").evaluate((e) => parseFloat(getComputedStyle(e).fontSize)), "small, but readable").toBeGreaterThanOrEqual(10);
   });
 
+  test("a sender that needs two lines is centred, with no word alone on a line", async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    await openCombo(page, combo, { name: "Mia", age: 7 }, { ...OPEN, ...from("Grandma and Grandpa Leo") });
+    const rows = await page.locator("#start-from").evaluate((el) => {
+      const text = el.firstChild!, tops: number[] = [];
+      for (const m of text.textContent!.matchAll(/\S+/g)) {
+        const r = document.createRange();
+        r.setStart(text, m.index!);
+        r.setEnd(text, m.index! + m[0].length);
+        tops.push(Math.round(r.getBoundingClientRect().top));
+      }
+      return { words: [...new Set(tops)].map((t) => tops.filter((x) => x === t).length), align: getComputedStyle(el).textAlign };
+    });
+    expect(rows.align).toBe("center");
+    for (const words of rows.words) expect(words, "words on a line").toBeGreaterThan(1);
+  });
+
   test("a card with no sender shows no line and leaves no gap", async ({ page }) => {
     await openCombo(page, combo, { name: "Mia", age: 7 }, { ...OPEN, ...from("") });
     await expect(page.locator("#start-from")).toBeHidden();
