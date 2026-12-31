@@ -223,7 +223,7 @@ test.describe("the repair", () => {
     await row(page).getByRole("link", { name: "Repair this card" }).click();
     await expect(page).toHaveURL(/\/design\/repair\?card=/);
 
-    await expect(page.locator(".repair-note")).toContainText("We could not read the name. It is back at the start. Enter again what you want.");
+    await expect(page.locator(".repair-note")).toContainText("We could not read the name. Please set it again below, then save the card.");
     await expect(page.getByLabel("Wish")).toHaveValue("Cake, naps and zoomies."); // what could be read stays
     await expect(page.getByLabel("From")).toHaveValue("Alex");
     await expect(page.getByLabel("Name", { exact: true })).toHaveValue("");
@@ -293,7 +293,7 @@ test.describe("the repair", () => {
     await page.goto("/dashboard");
     await expect(row(page).locator(".damage-way")).toContainText("You enter the whole card again.");
     await row(page).getByRole("link", { name: "Repair this card" }).click();
-    await expect(page.locator(".repair-note")).toContainText("We could not read any of this card, so it starts again. Enter it again.");
+    await expect(page.locator(".repair-note")).toContainText("We could not read this card. Please make it again below, then save it.");
     await page.getByLabel("Name", { exact: true }).fill("Leo");
     await page.getByRole("button", { name: "Save the repaired card" }).click();
     await expect(page.locator(".save-status")).toHaveText("Saved to your account");
@@ -305,7 +305,7 @@ test.describe("the repair", () => {
     const card = await damaged(page, baseURL, "password", 1);
     await page.goto(`/design/repair?card=${card.id}`);
     await expect(page.locator(".repair-note")).toContainText("We could not read the password. Under Lock, type a new one or remove it. Until then the card can't be saved.");
-    await expect(page.locator(".repair-note")).not.toContainText("back at the start"); // it is not at the start: it waits for the buyer
+    await expect(page.locator(".repair-note")).not.toContainText("set it again"); // the password has its own words: it waits for the buyer to decide
     const save = page.getByRole("button", { name: "Save the repaired card" });
     await expect(save).toBeDisabled();
     await expect(page.getByText("Password is set")).toHaveCount(0); // it is not "set": it is lost

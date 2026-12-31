@@ -21,11 +21,11 @@ export function damageWay(state: EditState, lost: readonly DamagedPart[]): { rep
   return { repair: true, text: state.kind === "open" ? `You can repair it. ${rest} Your card stays paid, with the same link and time to edit.` : `You can repair it. ${rest}` };
 }
 
-/** What the builder says at the top of a repair. The password is not here: it is not at the start, it waits for the buyer (`repairPasswordNote`). */
+/** What the builder says at the top of a repair. The password is not here: it waits for the buyer to decide (`repairPasswordNote`). */
 export function repairIntro(lost: readonly DamagedPart[]): string {
-  if (lost.includes("card")) return "We could not read any of this card, so it starts again. Enter it again.";
+  if (lost.includes("card")) return "We could not read this card. Please make it again below, then save it.";
   const parts = lost.filter((part) => part !== "password");
-  if (parts.length) return `We could not read ${damagedWords(parts)}. ${parts.length > 1 ? "They are" : "It is"} back at the start. Enter again what you want.`;
+  if (parts.length) return `We could not read ${damagedWords(parts)}. Please set ${parts.length > 1 ? "them" : "it"} again below, then save the card.`;
   return lost.length ? "" : "Some of this card could not be read. Look it over.";
 }
 

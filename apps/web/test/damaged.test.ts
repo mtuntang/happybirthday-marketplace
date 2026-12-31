@@ -48,7 +48,7 @@ describe("what a buyer reads about a damaged card", () => {
     }
     expect(repairPasswordNote()).not.toMatch(/hash/i);
     expect(repairIntro(["password"])).toBe(""); // the password has its own sentence
-    expect(repairIntro(["name", "password"])).toBe("We could not read the name. It is back at the start. Enter again what you want.");
+    expect(repairIntro(["name", "password"])).toBe("We could not read the name. Please set it again below, then save the card.");
   });
 });
 

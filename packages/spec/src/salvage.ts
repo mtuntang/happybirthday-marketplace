@@ -13,7 +13,7 @@ export const DAMAGED_WORDS = {
   age: "the age",
   message: "the message",
   password: "the password",
-  opensOn: "the opening date",
+  opensOn: "the countdown date",
   letter: "the letter",
   photos: "a photo or clip",
   reward: "the reward",
