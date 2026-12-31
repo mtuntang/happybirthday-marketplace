@@ -1,8 +1,10 @@
 /* App styles. The palette, .btn, .sr-only and the page background come from /play/style.css (see layout.tsx). */
 
 :root {
-  /* Secondary text. The engine's --mauve reads 2.3:1 on the pink page; this keeps its hue at 4.7:1 on every app surface. */
-  --ink-soft: #6e4d7a;
+  /* Secondary text and errors, at least 5:1 on the darkest pink check of the page (#ff94bb) and more on every panel. */
+  --ink-soft: #4a2f57;
+  --error: #7d0c3a;
+  --disabled: #d9d0ee; /* behind --ink-soft on a control that cannot be used, 7.7:1 */
   --frame: 0 -3px 0 0 var(--ink), 0 3px 0 0 var(--ink), -3px 0 0 0 var(--ink), 3px 0 0 0 var(--ink);
   --gutter: clamp(16px, 4vw, 40px);
 
@@ -101,7 +103,7 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .field input:focus-visible, .field textarea:focus-visible { outline: 3px dashed var(--cornflower); outline-offset: 4px; }
 .field input[aria-invalid="true"], .field textarea[aria-invalid="true"] { background: #fff0f5; box-shadow: 0 -3px 0 0 var(--rose), 0 3px 0 0 var(--rose), -3px 0 0 0 var(--rose), 3px 0 0 0 var(--rose); }
 .field .btn { justify-self: start; margin-top: 4px; }
-.field-error { color: #c2306d; min-height: 1.5em; font-size: var(--t-small); }
+.field-error { color: var(--error); min-height: 1.5em; font-size: var(--t-small); }
 .field-error:empty { min-height: 0; }
 .note { color: var(--ink-soft); font-size: var(--t-small); text-wrap: pretty; }
 
@@ -111,11 +113,13 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .choice { gap: 14px 28px; align-items: start; }
 .choice-option { display: grid; gap: 4px; flex: 1 1 220px; max-width: 34ch; }
 .choice-hint { color: var(--ink-soft); font-size: var(--t-small); text-wrap: pretty; padding-left: 26px; }
+/* Small text on the pink checks is semibold: at 15 px the regular strokes are too thin to read. */
+.field-error, .note, .choice-hint, .save-status, .card-about { font-weight: 600; }
 .choice input { accent-color: var(--rose); width: 18px; height: 18px; }
 .choice input:focus-visible { outline: 3px dashed var(--cornflower); outline-offset: 3px; }
 
-.btn:disabled, .btn[aria-disabled="true"] { background: var(--lavender); color: var(--ink-soft); cursor: not-allowed; }
-.btn:disabled:hover { background: var(--lavender); }
+.btn:disabled, .btn[aria-disabled="true"] { background: var(--disabled); color: var(--ink-soft); cursor: not-allowed; }
+.btn:disabled:hover { background: var(--disabled); }
 .btn:disabled:active { transform: none; }
 .form .btn { justify-self: start; }
 .checkout-ask { display: grid; gap: 8px; padding: 10px 12px; border: 3px solid var(--ink); background: #fff; }
@@ -143,7 +147,7 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .file-pick { position: relative; justify-self: start; cursor: pointer; }
 .file-pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .file-pick:has(input:focus-visible) { outline: 3px dashed var(--cornflower); outline-offset: 5px; }
-.file-pick.is-disabled { background: var(--lavender); color: var(--ink-soft); cursor: not-allowed; }
+.file-pick.is-disabled { background: var(--disabled); color: var(--ink-soft); cursor: not-allowed; }
 .file-pick.is-disabled input { cursor: not-allowed; }
 .transfers, .photos { list-style: none; display: grid; gap: 10px; min-width: 0; }
 .transfer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }
@@ -221,7 +225,7 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .account-bar { display: grid; gap: 8px; justify-items: start; }
 .save-status { font-size: var(--t-small); }
 .save-status.saving { color: var(--ink-soft); }
-.save-status.failed, .save-status.closed { color: #c2306d; }
+.save-status.failed, .save-status.closed { color: var(--error); }
 
 /* ---- dashboard ---- */
 .form-title:has(~ .page-links) { margin-bottom: 20px; }
