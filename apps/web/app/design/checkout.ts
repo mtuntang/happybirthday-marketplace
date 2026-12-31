@@ -45,7 +45,7 @@ const FIELD_ORDER: { key: string; id: string; label: string }[] = [
   { key: "message.from", id: "from", label: "From" },
   { key: "lock.password", id: "password-answer", label: "Password" },
   { key: "lock.password.hint", id: "password-hint", label: "Hint" },
-  { key: "lock.opensOn", id: "opens-on", label: "Opens on" },
+  { key: "lock.opensOn", id: "opens-on", label: "Countdown date" },
   { key: "reward.items", id: "collage-add", label: "Photos & clips" },
   { key: "reward.sign", id: "sign", label: "Sign-off" },
 ];
