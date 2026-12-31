@@ -18,8 +18,14 @@ export async function createPendingOrder(
   if (card?.ownerId !== input.userId) return { ok: false, reason: "not_owner" };
   const live = await db.order.findFirst({ where: { cardId: input.cardId, status: "paid" }, select: { id: true } });
   if (live) return { ok: false, reason: "already_live" };
-  const order = await db.order.create({ data: { ...input, status: "pending" }, select: { id: true } });
-  return { ok: true, orderId: order.id };
+  try {
+    const order = await db.order.create({ data: { ...input, status: "pending" }, select: { id: true } });
+    return { ok: true, orderId: order.id };
+  } catch (error) {
+    // The card was deleted between the check above and this insert (`deleteDraftCard`): it is gone, like any card that is not the buyer's.
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") return { ok: false, reason: "not_owner" };
+    throw error;
+  }
 }
 
 export type Changed = { changed: boolean };

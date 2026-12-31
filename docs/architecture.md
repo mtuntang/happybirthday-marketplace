@@ -83,9 +83,43 @@ the engine trusts the spec it is handed and does no validation of its own.
   the buyer types. The font is capitals only and folds lowercase to them. It
   draws A-Z, digits, some punctuation and the letters of the Western, Central
   and Northern European languages and Turkish (Latin-1 Supplement, Latin
-  Extended-A, and Romanian S and T with comma). It does not draw Greek,
-  Cyrillic or emoji. `FONT_CHARS` in `packages/spec/src/font.ts` is the spec's
-  list, and a test in `spec.test.ts` proves it matches `font.js`.
+  Extended-A, and Romanian S and T with comma), and emoji (next item). It does
+  not draw Greek or Cyrillic. `FONT_CHARS` in `packages/spec/src/font.ts` is
+  the spec's list of letters, and a test in `spec.test.ts` proves it matches
+  `font.js`.
+- An emoji is one 11x11 colour picture with a hard edge, three letter spaces
+  wide (3 * 4 - 1), standing 3 rows above and 3 below the capitals.
+  `font.measure`, `extent`, `text` and the outline handle it, so a caller that
+  already makes room for accents needs no change. `color` does not apply to it,
+  and it scales like the letters. Limits count width: a letter is 1 and an
+  emoji is 3, so a name is at most 20 wide, the first words at most 30
+  (`fontWidth` in the spec, `HB.font.units` in the engine). The sender
+  (`message.from`) keeps its length limit and is not checked against the font.
+  - One emoji as a person sees it is one picture: a family or couple joined by
+    U+200D, a flag, a keycap, a trailing U+FE0F. `HB.font.tokens` and
+    `fontTokens` split a string into letters and whole emoji with one regular
+    expression, which both files carry and a test compares. A character that
+    has a text style and an emoji style (`♥`, `❤`, `©`) is the emoji only with
+    U+FE0F after it, so `♥` stays the letter and `❤️` is the emoji.
+  - The pictures are Noto Emoji at tag v2.051 (flags from its region-flags),
+    made by `scripts/build-emoji.py` into `public/play/emoji/sheet.png` and an
+    index of keys (`js/emoji-index.js` for the engine,
+    `packages/spec/src/emoji-set.ts` for the schema). A key is the code points
+    in hex without U+FE0F and, in a sequence, without skin tones: a tone falls
+    back to the plain emoji. The script gives the same bytes twice. Licences:
+    `public/play/emoji/LICENSE.txt`.
+  - The sheet loads only for a card whose own text (name, first words, sender)
+    holds an emoji: `boot.js` loads the index and the picture, from the
+    engine's own origin, before any engine script runs. A card without an emoji
+    downloads nothing more and draws as before. `crossOrigin` is set on the
+    picture, so a copy from another origin fails to load and never taints the
+    canvas that the print and the GIF are saved from. If the sheet fails to
+    load, `font.supports` is false for emoji and the engine drops the name as
+    it always did.
+  - Places that read letters one by one leave the emoji out: the names in the
+    sand (`anniversary-beach-sunset-pup`, which uses "US" when no letter is
+    left), the scroll's lines (`anniversary-beach-sunset-bunny`) and file names
+    (`fileSafe`, which drops them).
 - Text is composed (NFC) and upper-cased one letter at a time before it is
   checked, measured or drawn: `HB.font.fold` in the engine, `foldForFont` in the
   spec. A letter whose capital is not one letter stays as it is (`ß`, not `SS`),
@@ -273,7 +307,7 @@ The catalog today:
 | character | `pup`         | Pup         | A peach puppy with droopy ears. It fetches a ball, a snowball, a beach ball or a little star.                     |
 | character | `cat`         | Cat         | A lilac cat that stalks a butterfly, a jingle bell at Christmas in the meadow, a snowflake, a sea bubble or a comet. |
 | character | `bunny`       | Bunny       | A white bunny with a bent ear and gold bell. Plant carrots in grass, pot them on a rooftop, or dig them out of snow, dry sand or moondust. Every third carrot earns a binky. |
-| occasion  | `birthday`    | Birthday    | A strawberry shortcake with candles, a party hat, the F-14 flyby, "Happy Birthday". |
+| occasion  | `birthday`    | Birthday    | A strawberry shortcake with candles, a party hat, the jet flyby, "Happy Birthday". |
 | occasion  | `christmas`   | Christmas   | A snow-dusted Yule log. Decorate a tree and build a snowman. At the beach, use shells and a starfish on the tree and build a sand pal. |
 | occasion  | `anniversary` | Anniversary | A three-tier heart cake with candles for the years together, a gold heart tiara, five paper lanterns and a milkshake with two straws. |
 | occasion  | `valentines`  | Valentine's | A heart-shaped chocolate box with four candles at any age, a mailbox of love letters, Cupid's bow and a flying letter. Worded as a greeting or as a question. |
@@ -426,6 +460,8 @@ The card API takes a `CardSpec` as its JSON body:
 	POST /api/cards       createDraft -> {id, slug}
 	GET  /api/cards/:id   getOwnedCard -> {id, slug, spec, editState}, or 404
 	PUT  /api/cards/:id   saveSpec -> {ok}, 404, 409 {reason: "closed"}, or 422
+	DELETE /api/cards/:id deleteDraft -> {ok}, 404, or 409 {error: "has_payment" | "payment_in_progress"} (see [Deleting a draft](#deleting-a-draft))
+	POST /api/cards/:id/copy copyCard -> 201 {id}, 404, 409 {error: "cannot_copy"}, or 422 {error: "upload_refused"} (see [Making a copy](#making-a-copy))
 
 Photo uploads add two more routes under a card, described in [Asset storage](#asset-storage).
 
@@ -624,6 +660,40 @@ never paid, the cleanup job below takes them after 90 days. On a paid card they 
 limit: `reserveUpload` charges every presigned URL to the account when it is issued, up to `assetPolicy.accountUploadBytes` (300 MB)
 plus as much again per live card, and an account can ask for 120 an hour.
 
+### Deleting a draft
+
+`DELETE /api/cards/:id` (`lib/delete-card.ts`, `deleteDraftCard` in `@hbm/db`) removes a card that was never paid, with its files. My Cards offers
+it on drafts only, behind one question; the server decides again.
+
+- **What stops it.** A paid or a refunded order (the payment is on record), or a payment that is going through: 409. Someone else's card and a card
+  that is gone are the same 404, so asking twice is harmless.
+- **Open checkout.** Every pending order of the card is closed at Stripe first (`expireSession`). A session that turns out to be paid
+  settles through `fulfill` and the card stays. With no Stripe keys an open checkout keeps the card (503).
+- **Atomic.** One transaction locks the card row (`FOR UPDATE`), reads its orders, and deletes the card only when none is paid, refunded or
+  pending. A new order needs a share lock on the card row, so it waits and then finds no card (`createPendingOrder` answers `not_owner`).
+  If one still got in, the foreign key (Restrict) refuses the delete and the transaction is undone.
+- **Expired orders go with the card.** They were never charged, and an order cannot outlive its card (Restrict, and no migration for this).
+- **Files.** `deleteCardFiles` (`lib/card-files.ts`) is the one place that deletes a card's stored files; the draft delete and the photo cleanup both use
+  it. It runs before the commit: if the bucket fails, the card and its orders stay and the buyer can ask again.
+- **An upload on its way.** An upload URL issued before the delete can still be used for 10 minutes and lands as a file under a card that no
+  longer exists. Nobody can read it (no card, no access). `sweepOrphanFiles` (`lib/orphans.ts`, run by `clean:photos`) deletes the files of
+  cards with no row, once the newest one is an hour old, because a card that is being copied writes its files before its row.
+
+### Making a copy
+
+`POST /api/cards/:id/copy` (`lib/copy-card.ts`, `createCopiedCard` in `@hbm/db`) makes a new draft in the same account from a card the buyer
+owns, paid or not, open or closed: `201 {id}`, and My Cards opens it in the builder. Someone else's card and an unknown id are the same 404.
+
+- **What is copied.** Look, words, photos and clips. **Not copied:** the name (empty), the password and the date, orders, and the opened mark.
+- **Files are never shared.** Each file is copied inside the bucket (`copyAsset`) to a new key under the new card, because every card's files go with
+  that card (`deleteCardFiles`). A card whose stored content cannot be read, or that shows another card's photo, is not copied (409 `cannot_copy`),
+  and neither is a card with a file missing from the bucket. A damaged card that was never paid can still be deleted.
+- **Upload limit.** The copied bytes count like an upload: `createCopiedCard` checks `fitsAllowance` under the same lock on the user as
+  `reserveUpload`, and a copy that does not fit is refused (422 `upload_refused`) with nothing made.
+- **Half way.** The files come first, then the card in one statement, so a copy that stops has no card in My Cards. Every copy of a batch is waited
+  for before the files are deleted, so none lands afterwards. If the bucket is down for that too, `sweepOrphanFiles` takes them later.
+- **Limit.** 20 copies an hour per account.
+
 ## How the engine is served
 
 `next dev` serves `public/play` as it is. `bun run build` first runs `scripts/build-engine.ts`, which writes a minified copy to `public/engine/<version>/`, where `<version>` is a hash of its contents. Browsers keep those files for a year, because any change gets a new address.
@@ -668,7 +738,7 @@ How they are checked, beyond single cases:
 
 ## Limits and timeouts
 
-`lib/limits.ts` holds the limits: per account 30 new cards an hour, 60 saves a minute, 10 checkouts in 10 minutes, and 120 uploads and 120 photo deletes an hour,
+`lib/limits.ts` holds the limits: per account 30 new cards an hour, 60 saves a minute, 10 checkouts in 10 minutes, 120 uploads and 120 photo deletes an hour, 30 draft deletes and 20 copies an hour,
 and per visitor 10 "Download all" an hour (by hashed IP when `TRUSTED_IP_HEADER` is set, else per card). Counts are
 in the `Throttle` table, so all servers share them. Over the limit is a 429 with `Retry-After`.
 
@@ -686,6 +756,7 @@ Nothing schedules these yet. The host should run both once a day.
   line per mismatch, so the scheduler must alert on a failure.
 - `bun run clean:photos --delete` deletes the photos of cards that were never paid, have no open or refunded order, and that nobody
   touched for 90 days. The card stays, with the starter letter in place of its photos. Without `--delete` it only lists them.
+  The same run deletes the files of cards that no longer exist (`sweepOrphanFiles`).
 
 ## Build stages
 
