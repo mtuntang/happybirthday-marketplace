@@ -420,22 +420,7 @@ body.relocking .scene { opacity: 0; transition: opacity 400ms steps(4); }
 .print-shapes [data-shape="landscape"] i { width: 18px; height: 11px; }
 .print-shapes [aria-pressed="true"] { background: var(--baby); }
 #print-video { min-width: 112px; }
-#print-file { min-width: 60px; }
-#print-file[hidden] { display: none; }
 /* Save: a small plum-edged tab in the photo's corner. */
-.polaroid-save {
-  position: absolute;
-  z-index: 3;
-  left: calc(var(--px) * 2); bottom: calc(var(--px) * 2);
-  font: 8px/1 var(--font-pixel);
-  color: var(--ink);
-  background: var(--butter);
-  padding: 8px 9px;
-  text-decoration: none;
-  box-shadow: 0 0 0 2px var(--ink);
-}
-.polaroid-save:hover { background: var(--bubblegum); }
-.polaroid-save:focus-visible { outline: 3px dashed var(--cornflower); outline-offset: 4px; }
 
 .collage-note { text-align: center; font-size: 9px; line-height: 1.6; color: var(--cream); margin-top: 8px; }
 .frame-plaque { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin-top: 12px; }

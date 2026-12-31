@@ -152,7 +152,7 @@ test("a canvas with an emoji on it can still be saved: it is not tainted", { tag
   expect(ok).toBe(true);
 });
 
-/** Open the reward and press its one button (Save video, or Save GIF where the browser cannot write video); return the download and what the page said. */
+/** Open the reward and press its one Save button; return the download and what the page said. */
 async function saveVideo(page: Page) {
   await page.locator("#btn-start").click();
   await advance(page, 500);

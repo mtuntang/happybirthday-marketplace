@@ -642,7 +642,7 @@ The rules live in `apps/web/lib/uploads.ts`, which takes the database and the bu
   cannot decode, or a conversion that fails), a clip of 15 s and 25 MB or less goes up whole, rewritten
   without its sound and tags when it can be copied, and anything else is told what to do.
 - **CORS.** The browser PUTs to the bucket's origin, so the bucket must allow the site's origin to `PUT`
-  with a `Content-Type` header. "Save video" (and "Save GIF") also fetch the photos back to draw them, so allow `GET` too.
+  with a `Content-Type` header. "Save" on the reward also fetches the photos back to draw them, so allow `GET` too.
   MinIO allows every origin by default. On R2, `bun run storage:cors --set` adds the rule for the site and checks it.
 - **The reward ends with "Make a card for someone"**, a link to `/design?occasion=<this card's>` in a new tab. It carries
   nothing else about the card, and a preview hides it.
@@ -652,7 +652,7 @@ The rules live in `apps/web/lib/uploads.ts`, which takes the database and the bu
   The two shape buttons, "Tall" and "Wide" (a small picture of the shape and a word), draw it in that shape on any screen:
   `HB.game.shape()` gives the party that size while the reward is open. The reward opens on Tall on every device. What the screen
   shows is what the video shows, so `layout()` keeps the print no taller than the video's room (`ROWS` in print.js).
-  The reward is saved by ONE button. "Save video" (`js/video.js`) makes an MP4 of the loop of every set in the recipient's browser:
+  The reward is saved by ONE button. "Save" (`js/video.js`) makes an MP4 of the loop of every set in the recipient's browser:
   H.264 (High, level 4.1) through the browser's own encoder, 30 frames a second, no sound, no tags, the index (`moov`) first, no
   edit list. Tall is 1080x1920 and Wide is 1920x1080. The print is drawn at a whole number of video px per world px (5 or 6), so its pixels
   stay hard. In Tall it sits between the top 250 px and the bottom 340 px, where the apps put their own buttons. Round it are the
@@ -661,11 +661,10 @@ The rules live in `apps/web/lib/uploads.ts`, which takes the database and the bu
   drawn twice. The encoder first sees the last second of the round and throws it away, so the file does not open on a soft picture.
   Memory is one frame of 1080x1920 and 30 small party frames at a time. The video maker and Mediabunny
   (`js/vendor/mediabunny.js`, MPL-2.0, parts of it, built by `scripts/vendor-mediabunny.ts`, with its licence beside it) load only when
-  someone saves. Whether the browser can write H.264 is asked before the first tap (`HB.canMakeVideo()`), so the button says what it will
-  do: "Save video", or "Save GIF" where it cannot (`js/gif.js`, encoder in `js/vendor/gifenc.js`: a loop of every set, 4 to 15 s at
-  10 frames a second). On a phone that can share files (`navigator.canShare({ files })`) the finished video makes the button say
-  "Share video", which opens the phone's share menu on a fresh tap; "Save" beside it downloads the file. Anywhere else the file downloads
-  when it is ready. Each shape keeps its finished file until the reward closes. The party in the loop is `HB.game.film(n)`, drawn as a true cycle
+  someone saves. Whether the browser can write H.264 is asked before the first tap (`HB.canMakeVideo()`), and one that
+  cannot saves a GIF from the same button (`js/gif.js`, encoder in `js/vendor/gifenc.js`: a loop of every set, 4 to 15 s at
+  10 frames a second). The file downloads when it is ready. On an iPhone or iPad a download lands in
+  Files, so there a second tap on the same button opens the share menu, which can put the video in Photos. Each shape keeps its finished file until the reward closes. The party in the loop is `HB.game.film(n)`, drawn as a true cycle
   (see "The film" under Packs), not a recording, so nothing in the loop flashes, dissolves or jumps: photos fade into each other,
   and the end of each clip fades into its start. The party's own frame `n` is its frame 0. A long film may be drawn in parts
   (`count`, `from`) when every part gets the same `filmBase()`. Nothing is stored.
