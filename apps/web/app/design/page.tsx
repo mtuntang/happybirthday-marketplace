@@ -1,4 +1,4 @@
-import { getOwnedCard } from "@hbm/db";
+import { getOwnedCard, specRevision } from "@hbm/db";
 import { priceFor } from "@hbm/spec";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
@@ -31,7 +31,7 @@ export default async function DesignPage({ searchParams }: { searchParams: Promi
   if (!user) redirect(`/sign-in?next=${encodeURIComponent(`/design?card=${id}`)}`);
   const owned = await getOwnedCard(db, user.id, id);
   if (!owned) notFound();
-  const card: BuilderCard = { id: owned.id, spec: owned.spec as Draft, editState: toEditStateDTO(owned.editState) };
+  const card: BuilderCard = { id: owned.id, spec: owned.spec as Draft, rev: specRevision(owned.spec), editState: toEditStateDTO(owned.editState) };
   return (
     <>
       <FetchEngineEarly picks={card.spec} />

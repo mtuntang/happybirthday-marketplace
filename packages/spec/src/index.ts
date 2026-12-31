@@ -35,7 +35,7 @@ export {
   type UploadCheck,
 } from "./assets";
 export { CardSpec, collageKeys, parseCardSpec } from "./schema";
-export { FONT_CHARS, fontSupports, foldForFont, toNfc } from "./font";
+export { EMOJI_WIDTH, FONT_CHARS, fontSupports, fontTokens, fontWidth, foldForFont, toNfc, tooWideMessage, unsupportedParts } from "./font";
 export { MAX_ANSWER_LENGTH, fnv1a, hashAnswer, type Match, type PasswordHash } from "./hash";
 export {
   EDIT_WINDOW_DAYS,

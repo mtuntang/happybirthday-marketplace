@@ -1,11 +1,14 @@
 import { listCards } from "@hbm/db";
+import { priceFor } from "@hbm/spec";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { SendCard } from "../../components/SendCard";
 import { LocalTime } from "../../components/LocalTime";
+import { countryFromHeaders } from "../../lib/country";
 import { db } from "../../lib/db";
-import { cardStatus, isLive, newestFirst, occasionName, orderSummary, receiptHref } from "../../lib/dashboard";
+import { cardStatus, formatMoney, isLive, newestFirst, nextStep, occasionName, orderSummary, receiptHref } from "../../lib/dashboard";
 import { currentUser } from "../../lib/session";
 import { CardTools } from "../../components/CardTools";
 import { canDelete } from "../../lib/dashboard";
@@ -17,6 +20,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const user = await currentUser();
   if (!user) redirect(`/sign-in?next=${encodeURIComponent(typeof paid === "string" ? `/dashboard?paid=${paid}` : "/dashboard")}`);
   const cards = await listCards(db, user.id);
+  const price = priceFor(countryFromHeaders(await headers(), process.env));
 
   return (
     <main className="page">
@@ -59,23 +63,37 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                     Edit
                   </Link>
                 )}
+                {/* A draft that can be read is complete: the builder only saves what passes its own checks. It pays through the builder's checkout, blank-card question and all. */}
+                {card.spec && card.editState.kind === "draft" && (
+                  <Link href={`/design?card=${encodeURIComponent(card.id)}&checkout=1`} className="btn">
+                    Pay {formatMoney(price.amountCents, price.currency)}
+                  </Link>
+                )}
                 {card.orders.length > 0 && (
                   <details>
                     <summary>Payment</summary>
                     <ul className="orders" aria-label="Orders">
-                      {newestFirst(card.orders).map((order) => {
+                      {newestFirst(card.orders).map((order, i) => {
                         const { amount, status, date } = orderSummary(order);
                         const receipt = receiptHref(order.receiptUrl);
+                        const step = nextStep(order, i === 0, card.spec !== null && card.editState.kind === "draft");
                         return (
                           <li key={order.id} className="order" data-status={order.status}>
                             <span>{amount}</span>
-                            <span className="order-status">{status}</span>
-                            <LocalTime iso={date.toISOString()} />
-                            {receipt && (
-                              <a href={receipt} target="_blank" rel="noopener noreferrer">
-                                Receipt
-                              </a>
-                            )}
+                            <div className="order-details">
+                              <span className="order-status">{status}</span>
+                              <LocalTime iso={date.toISOString()} />
+                              {receipt && (
+                                <a href={receipt} target="_blank" rel="noopener noreferrer">
+                                  Receipt
+                                </a>
+                              )}
+                              {step && (
+                                <Link href={`/design?card=${encodeURIComponent(card.id)}&checkout=1`} className="btn order-step">
+                                  {step}
+                                </Link>
+                              )}
+                            </div>
                           </li>
                         );
                       })}

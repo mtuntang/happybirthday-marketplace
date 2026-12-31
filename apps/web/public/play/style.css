@@ -70,6 +70,7 @@ body {
     6px 6px 0 var(--rose);
   word-break: break-word;
 }
+.title-part { display: inline-block; max-width: 100%; text-wrap: balance; } /* a long name wraps into even lines */
 
 .subtitle {
   margin-top: 8px;
@@ -291,6 +292,7 @@ body {
 }
 .dialog::backdrop { background: rgba(185, 198, 255, 0.7); }
 .dialog h2 { font-size: 14px; margin-bottom: 14px; color: var(--rose); }
+#card-title { font-size: min(14px, max(10px, (100vw - 90px) / var(--longest, 15))); line-height: 1.5; }
 .dialog .btn { margin-top: 14px; }
 
 .card { text-align: center; box-shadow: 0 0 0 4px var(--ink), 0 0 0 8px var(--bubblegum), 0 0 0 12px var(--ink); }
@@ -305,6 +307,11 @@ body {
 
 .goal-intro { margin-bottom: 12px; color: var(--mauve); }
 .goal-intro b { color: var(--rose); }
+/* a way round the games, so it is quiet: plain text, not a second button beside the main one */
+.btn-quiet { display: block; margin: 6px auto 0; min-height: 44px; padding: 0 12px; border: 0; background: none; font: 8px/1.4 var(--font-pixel); color: var(--mauve); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.btn-quiet:hover { color: var(--rose); }
+.btn-quiet:focus-visible { outline: 3px dashed var(--cornflower); outline-offset: -3px; }
+.btn-quiet[hidden] { display: none; }
 
 /* little pixel present drawn with box-shadow (one 3px "pixel" per shadow) */
 .reward-row {
@@ -327,7 +334,7 @@ body {
 .btn-relock { background: var(--lilac); }
 .btn-relock:hover { background: var(--lavender); }
 body.relocking .scene { opacity: 0; transition: opacity 400ms steps(4); }
-.btn-reward[aria-disabled="true"] { background: var(--lavender); color: var(--mauve); }
+.btn-reward[aria-disabled="true"] { background: #d9d0ee; color: #4a2f57; } /* 7.7:1, the same as a grey button on the site */
 .btn-reward.is-unlocked { background: var(--bubblegum); animation: glow 1.2s steps(2) infinite; }
 @keyframes glow { 50% { background: var(--butter); } }
 
@@ -498,8 +505,11 @@ button, .btn, a, canvas { touch-action: manipulation; -webkit-tap-highlight-colo
 /* phones (portrait) */
 @media (max-width: 560px) {
   .scene { gap: 10px; padding-top: max(12px, env(safe-area-inset-top)); }
-  .greeting { font-size: clamp(16px, 6.4vw, 26px); }
-  .subtitle { margin-top: 4px; font-size: 8px; }
+  .greeting {
+    font-size: min(clamp(16px, 6.4vw, 26px), max(12px, (100vw - 34px) / var(--longest, 15))); /* a letter is 1em wide */
+    text-shadow: -2px 0 0 var(--ink), 2px 0 0 var(--ink), 0 -2px 0 var(--ink), 0 2px 0 var(--ink), 4px 4px 0 var(--rose);
+  }
+  .subtitle { margin-top: 9px; font-size: 8px; }
   #stage {
     margin: 9px;
     box-shadow: 0 0 0 3px var(--ink), 0 0 0 6px var(--cream), 0 0 0 9px var(--ink), 6px 6px 0 9px rgba(36, 28, 58, 0.25);
