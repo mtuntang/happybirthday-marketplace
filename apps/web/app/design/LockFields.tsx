@@ -6,6 +6,9 @@ import type { Action, Draft, FieldErrors } from "./draft";
 import { isLostPassword } from "./repair";
 import { lostPasswordNote } from "../../lib/damaged";
 
+/** What the date is for. The engine (lock.js) counts down to it on the lock screen, and the password opens the card on any day. */
+const DATE_NOTE = "The lock screen counts down to this date, to build excitement for the big day. The password still opens the card early.";
+
 /**
  * The lock: password, hint and date. The plain answer lives only in this component's state while the buyer types. It becomes a hash
  * on every keystroke, and only the hash and the hint reach the draft. After a reload the draft
@@ -70,6 +73,10 @@ export function LockFields({ lock, errors, dispatch }: { lock: Draft["lock"]; er
           <Field id="password-hint" label="Hint" error={errors["lock.password.hint"]} note="Shown to the recipient on the key box.">
             {(props) => <input {...props} type="text" value={password.hint} onChange={(e) => dispatch({ type: "hint", hint: e.target.value })} />}
           </Field>
+          {/* Without a password there is no lock screen, so the date would do nothing. */}
+          <Field id="opens-on" label="Countdown date (optional)" error={errors["lock.opensOn"]} note={DATE_NOTE}>
+            {(props) => <input {...props} type="date" value={lock.opensOn ?? ""} onChange={(e) => dispatch({ type: "opensOn", date: e.target.value || null })} />}
+          </Field>
           <button
             type="button"
             className="btn"
@@ -84,9 +91,6 @@ export function LockFields({ lock, errors, dispatch }: { lock: Draft["lock"]; er
           </button>
         </>
       )}
-      <Field id="opens-on" label="Opens on (optional)" error={errors["lock.opensOn"]} note="Only changes the lock screen's wording. The password opens the card.">
-        {(props) => <input {...props} type="date" value={lock.opensOn ?? ""} onChange={(e) => dispatch({ type: "opensOn", date: e.target.value || null })} />}
-      </Field>
     </fieldset>
   );
 }

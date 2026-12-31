@@ -41,7 +41,10 @@ export async function issueUpload(deps: Deps, userId: string, cardId: string, bo
   const items = spec?.reward.kind === "collage" ? spec.reward.items : [];
   const check = checkUpload({ contentType, bytes, currentCount: items.length, currentVideos: countVideos(items) });
   if (!check.ok) return { ok: false, failure: { kind: "upload_refused", reason: check.reason } };
-  if (!(await reserveUpload(deps.db, { ownerId: userId, cardId, bytes }))) return { ok: false, failure: { kind: "upload_refused", reason: "quota" } };
+  if (!(await reserveUpload(deps.db, { ownerId: userId, cardId, bytes }))) {
+    // Out of room, or the card was deleted a moment ago.
+    return { ok: false, failure: (await getOwnedCard(deps.db, userId, cardId, deps.now)) ? { kind: "upload_refused", reason: "quota" } : { kind: "not_found" } };
+  }
 
   const key = newAssetKey(cardId, contentType);
   const uploadUrl = await deps.storage.presignUpload(key, { contentType, contentLength: bytes, expiresIn });
