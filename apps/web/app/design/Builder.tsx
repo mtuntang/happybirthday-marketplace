@@ -35,7 +35,7 @@ const read = (): string | null => {
 };
 
 /** A card the server loaded for `/design?card=<id>`. Its spec is the source, so `localStorage` is not read. */
-export type BuilderCard = { id: string; spec: Draft; editState: EditStateDTO };
+export type BuilderCard = { id: string; spec: Draft; rev: string; editState: EditStateDTO };
 
 type Checkout = { kind: "idle" } | { kind: "working" } | { kind: "failed"; message: string } | { kind: "live"; link: string };
 
@@ -76,6 +76,7 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
   const save = useCardSave({
     initialId: card?.id ?? null,
     baseline: card && JSON.stringify(card.spec),
+    baseRev: card?.rev ?? null,
     readOnly: card?.editState.kind === "closed",
     spec: loaded && result.ok ? result.draft : null,
     onCreated: forgetLocalDraft,
@@ -413,6 +414,8 @@ function statusText(status: SaveStatus): string {
       return status.message;
     case "closed":
       return "This card is final: its edit window has ended, so it can't be changed.";
+    case "changed":
+      return "This card was changed in another tab. What you see here is not saved.";
   }
 }
 
@@ -437,10 +440,15 @@ function AccountBar({ signedIn, card, cardId, status, canSave, onSave }: { signe
     );
   }
   return (
-    <div className="account-bar">
-      <p className={`save-status ${status.kind}`} role="status">
+    <div className={status.kind === "changed" ? "account-bar changed" : "account-bar"}>
+      <p className={`save-status ${status.kind}`} role={status.kind === "changed" ? "alert" : "status"}>
         {statusText(status)}
       </p>
+      {status.kind === "changed" && (
+        <button type="button" className="btn" onClick={() => location.reload()}>
+          Load the newest version
+        </button>
+      )}
       {card?.editState.kind === "open" && status.kind !== "closed" && <p className="note">You can edit this card until <LocalTime iso={card.editState.until} time />.</p>}
     </div>
   );
