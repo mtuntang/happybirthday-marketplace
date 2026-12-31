@@ -34,7 +34,21 @@ window.HB = window.HB || {};
   $("btn-jet").textContent = copy.flyerButton;
   document.querySelector(".goal-intro").innerHTML = copy.goalsIntro;
   const title = copy.title(params.name);
-  $("greeting").textContent = title;
+  /* A title goes on the page in two parts, the greeting and the name. A narrow screen breaks between them first, and a last word
+     with no letter in it (a heart, an emoji, the "!") stays with the word before it, so nothing is left alone on a line. */
+  const keepEnd = (text) => text.replace(/ (?=[^\s\p{L}\p{N}]+$)/u, " ");
+  function setTitle(el, text) {
+    const cut = text.indexOf(", ") + 1;
+    const parts = cut ? [text.slice(0, cut), text.slice(cut + 1)] : [text];
+    el.style.setProperty("--longest", Math.max(...parts.map((part) => [...part].length))); // style.css sizes the title so that each part fits one line
+    el.replaceChildren(...parts.flatMap((part, i) => {
+      const span = document.createElement("span");
+      span.className = "title-part";
+      span.textContent = keepEnd(part);
+      return i ? [" ", span] : [span];
+    }));
+  }
+  setTitle($("greeting"), title);
   document.title = title;
   $("subtitle").textContent = copy.subtitle(params.age);
   $("start-name").textContent = params.name ? `for ${params.name}` : "a pixel party";
@@ -154,7 +168,7 @@ window.HB = window.HB || {};
 
   // wish card, opened after the candles go out
   function openCard() {
-    $("card-title").textContent = title;
+    setTitle($("card-title"), title);
     $("card-msg").textContent = params.msg || copy.cardMessage(character);
     $("card-from").textContent = params.from ? `with love, ${params.from}` : copy.cardFrom(character);
     openDialog($("card"));
