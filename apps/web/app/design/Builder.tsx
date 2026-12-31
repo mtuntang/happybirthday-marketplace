@@ -152,6 +152,22 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
     if (asking && blank.length > 0) askBox.current?.focus(); // moves the screen to the question, and a screen reader reads it
   }, [asking, blank.length]);
 
+  // "Pay" on a draft in My Cards opens the card here with `checkout=1`, and the button's own function, question included, takes it from there.
+  // The mark leaves the address at once, so a reload or Back does not start it again.
+  const [fromDashboard, setFromDashboard] = useState(false);
+  useEffect(() => {
+    const query = new URLSearchParams(location.search);
+    if (query.get("checkout") !== "1") return;
+    query.delete("checkout");
+    history.replaceState(null, "", query.toString() ? `${location.pathname}?${query}` : location.pathname);
+    setFromDashboard(true);
+  }, []);
+  useEffect(() => {
+    if (!fromDashboard || !loaded) return;
+    setFromDashboard(false);
+    if (signedIn && result.ok && !paidFor) askThenPay();
+  }, [fromDashboard, loaded]);
+
   const { recipient, message, reward } = draft;
   const petName = CATALOG.character.find((c) => c.id === draft.character)?.name.toLowerCase() ?? "pet";
   const discard = useAssetCleanup(save.cardId, save.savedBody);
