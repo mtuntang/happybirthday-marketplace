@@ -12,7 +12,7 @@ import { LockFields } from "./LockFields";
 import { Preview } from "./Preview";
 import { RepairNotice, type Repair } from "./RepairNotice";
 import { Field } from "./fields";
-import { DRAFT_KEY, KINDS, MAX_PARAGRAPHS, applyPicks, applyText, defaultDraft, defaultLetter, draftReducer, emptyCollage, loadDraft, picksFromQuery, serializeDraft, textFromQuery, validate, type CollageReward, type Draft, type LetterReward, type PreviewMode } from "./draft";
+import { DRAFT_KEY, KINDS, MAX_PARAGRAPHS, applyPicks, applyText, defaultDraft, defaultLetter, draftReducer, emptyCollage, letterFor, loadDraft, picksFromQuery, serializeDraft, textFromQuery, validate, type CollageReward, type Draft, type LetterReward, type PreviewMode } from "./draft";
 import { useAssetCleanup } from "./useAssetCleanup";
 import { checkoutBlock, requestCheckout } from "./checkout";
 import { SaveBadge } from "./SaveBadge";
@@ -206,7 +206,7 @@ export function Builder({ signedIn, card, price, repair }: { signedIn: boolean; 
     if (kind === draft.reward.kind) return;
     if (draft.reward.kind === "letter") stash.current.letter = draft.reward;
     else stash.current.collage = draft.reward;
-    dispatch({ type: "reward", reward: kind === "letter" ? (stash.current.letter ?? defaultLetter()) : (stash.current.collage ?? emptyCollage()) });
+    dispatch({ type: "reward", reward: kind === "letter" ? (stash.current.letter ? letterFor(stash.current.letter, draft.occasion) : defaultLetter(draft.occasion)) : (stash.current.collage ?? emptyCollage()) });
   };
   const onBusy = useCallback(setUploading, []);
   // Photos and clips are uploaded to a saved card, so a draft that lives only in this browser cannot hold a collage yet.
