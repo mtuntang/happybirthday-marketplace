@@ -233,12 +233,48 @@ test("a browser that cannot cut video still adds a clip that fits: played, rewri
   expect(pngSrc).toContain(".png");
 });
 
-test("the 11th video is refused with a reason, and the photo picked with it is still added", async ({ page, baseURL }) => {
+test("a photo, GIF or clip that is already on the card is refused, also when it was saved again or the page was opened again", async ({ page, baseURL }) => {
   await withoutEncoder(page);
   await startCollage(page, baseURL);
+  const input = page.getByLabel("Add photos & clips");
+  const refused = page.locator(".transfers").getByRole("alert");
+  const sky = await makeJpeg(page, 2400, 1200);
+  const skyAgain = await makeJpeg(page, 1200, 600); // the same picture in another file
+  const clip = { name: "dance.webm", mimeType: "video/webm", buffer: clipFile("clip-3s.webm") };
+  const gif = { name: "dance.gif", mimeType: "image/gif", buffer: makeGif() };
+  await input.setInputFiles([
+    { name: "sky.jpg", mimeType: "image/jpeg", buffer: sky },
+    { name: "sky-copy.jpg", mimeType: "image/jpeg", buffer: skyAgain },
+    { name: "pink.png", mimeType: "image/png", buffer: makePng() },
+    gif, gif, clip, clip,
+  ]);
+  await expect(refused).toHaveText(["This photo is already on the card.", "This photo is already on the card.", "This clip is already on the card."], { timeout: 30_000 });
+  await expect(photos(page)).toHaveCount(4);
+  await savedStatus(page);
+
+  await page.reload();
+  await expect(photos(page)).toHaveCount(4);
+  await input.setInputFiles([{ name: "sky-copy.jpg", mimeType: "image/jpeg", buffer: skyAgain }, gif, clip]);
+  await expect(refused).toHaveText(["This photo is already on the card.", "This photo is already on the card.", "This clip is already on the card."], { timeout: 30_000 });
+  await expect(photos(page)).toHaveCount(4);
+
+  await page.getByRole("button", { name: "Remove photo 1" }).click(); // once it is off the card, it can go on again
+  await expect(photos(page)).toHaveCount(3);
+  await input.setInputFiles({ name: "sky.jpg", mimeType: "image/jpeg", buffer: sky });
+  await expect(photos(page)).toHaveCount(4);
+});
+
+test("the 11th video is refused with a reason, and the photo picked with it is still added", async ({ page, baseURL }) => {
+  await withoutEncoder(page);
+  const card = await startCollage(page, baseURL);
   const clip = clipFile("clip-3s.webm");
+  const srcs: string[] = [];
+  for (let i = 0; i < assetPolicy.maxVideosPerCard; i++) srcs.push(await uploadFile(page.request, baseURL, card.id, clip, "video/webm"));
+  expect((await api(page.request, baseURL).put(card.id, collageSpec("Maya", srcs))).status()).toBe(200);
+  await page.reload();
+  await expect(photos(page)).toHaveCount(assetPolicy.maxVideosPerCard);
   await page.getByLabel("Add photos & clips").setInputFiles([
-    ...Array.from({ length: assetPolicy.maxVideosPerCard + 1 }, (_, i) => ({ name: `clip-${i}.webm`, mimeType: "video/webm", buffer: clip })),
+    { name: "one-more.webm", mimeType: "video/webm", buffer: clipFile("clip-12s.webm") },
     { name: "pink.png", mimeType: "image/png", buffer: makePng() },
   ]);
   await expect(photos(page)).toHaveCount(assetPolicy.maxVideosPerCard + 1, { timeout: 30_000 });

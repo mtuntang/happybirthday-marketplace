@@ -5,6 +5,7 @@ import type { Action, CollageReward } from "./draft";
 import { MAX_CLIP_SECONDS, MAX_SOURCE_MB, MAX_SOURCE_MINUTES, isClip, prepareClip } from "./clips";
 import { type Cut, clipCounter, makingText } from "./clipTrim";
 import { MAX_LONG_SIDE, MAX_MB, prepareImage } from "./images";
+import { type Look, lookOf, looksSame } from "./samePicture";
 import { TrimPanel } from "./TrimPanel";
 import { refusalMessage, uploadMedia } from "./uploads";
 
@@ -76,6 +77,15 @@ export function CollageEditor({
   latest.current = items;
   const nextId = useRef(0);
 
+  const looks = useRef(new Map<string, Look>()); // by `src`, so a photo is read back from the bucket once at most
+  const lookAt = async (src: string): Promise<Look> => {
+    const known = looks.current.get(src);
+    if (known) return known;
+    const look = await fetch(src).then((res) => (res.ok ? res.blob() : null)).then((blob) => (blob ? lookOf(blob, mediaKindOf(src)) : []), () => []);
+    if (look.length > 0) looks.current.set(src, look);
+    return look;
+  };
+
   const patch = (id: number, change: Partial<Transfer> | null) => setTransfers((all) => (change ? all.map((t) => (t.id === id ? { ...t, ...change } : t)) : all.filter((t) => t.id !== id)));
 
   async function addFiles(files: File[]) {
@@ -83,6 +93,7 @@ export function CollageEditor({
     setTransfers((all) => [...all, ...batch.map(({ file, id }) => ({ id, name: file.name, progress: 0 }))]);
     let count = latest.current.length;
     let videoCount = countVideos(latest.current);
+    const onCard = latest.current.map((item) => item.src);
     const videos = batch.filter((b) => isClip(b.file)).length;
     let videoIndex = 0;
     for (const { file, id } of batch) {
@@ -117,6 +128,13 @@ export function CollageEditor({
         patch(id, { error: refusalMessage[check.reason] });
         continue;
       }
+      const kind = isClip(file) ? "video" : "image";
+      const look = await lookOf(prepared.blob, kind);
+      const others = await Promise.all(onCard.filter((src) => mediaKindOf(src) === kind).map(lookAt));
+      if (others.some((other) => looksSame(look, other))) {
+        patch(id, { error: `This ${kind === "video" ? "clip" : "photo"} is already on the card.` });
+        continue;
+      }
       const outcome = await uploadMedia(cardId, prepared.blob, prepared.contentType, (progress) => patch(id, { progress }));
       if (!outcome.ok) {
         patch(id, { error: outcome.message });
@@ -124,6 +142,8 @@ export function CollageEditor({
       }
       count += 1;
       if (isClip(file)) videoCount += 1;
+      onCard.push(outcome.src);
+      looks.current.set(outcome.src, look);
       dispatch({ type: "addPhoto", src: outcome.src });
       patch(id, prepared.notice === undefined ? null : { progress: 1, note: prepared.notice });
     }
