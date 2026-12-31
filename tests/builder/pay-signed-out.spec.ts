@@ -1,5 +1,5 @@
 // A signed-out buyer who taps "Continue to checkout" lands on sign-up that says why, and payment carries on by itself, once.
-import type { Page } from "@playwright/test";
+import type { Page, Request } from "@playwright/test";
 import { PASSWORD, expect, freshContext, signUpViaApi, test, uniqueEmail } from "./accounts";
 import { openDesign } from "./helpers";
 import { fakeSession, fakeSessionsFor, sessionIdFromUrl } from "./stripe";
@@ -91,6 +91,8 @@ test.describe("on a phone", () => {
   test("a reload after it carried on starts no second payment", async ({ page }) => {
     await page.route("**/pay/cs_test_*", (route) => route.fulfill({ status: 204 })); // an empty answer: the browser stays on the builder
     const seen = countCheckouts(page);
+    const isPay = (r: Request) => r.url().includes("/pay/cs_test_");
+    const answered = Promise.race([page.waitForEvent("requestfailed", isPay), page.waitForEvent("requestfinished", isPay)]);
     await openDesign(page);
     await fillCard(page, "Mia");
     await checkoutButton(page).click();
@@ -98,6 +100,7 @@ test.describe("on a phone", () => {
     await fillSignUp(page, "Mia");
     await expect.poll(() => seen.n).toBe(1);
     await expect(page).toHaveURL(/\/design\?card=[0-9a-f-]+$/); // no pay mark left in the address
+    await answered; // a reload while the browser is still on its way to the pay page is cut off
     await page.reload();
     await expect(page.getByLabel("Name", { exact: true })).toHaveValue("Mia");
     await page.waitForTimeout(1500);
