@@ -605,19 +605,33 @@ The rules live in `apps/web/lib/uploads.ts`, which takes the database and the bu
   cannot decode, or a conversion that fails), a clip of 15 s and 25 MB or less goes up whole, rewritten
   without its sound and tags when it can be copied, and anything else is told what to do.
 - **CORS.** The browser PUTs to the bucket's origin, so the bucket must allow the site's origin to `PUT`
-  with a `Content-Type` header. "Save print" also fetches the photos back to draw them, so allow `GET` too.
+  with a `Content-Type` header. "Save video" (and "Save GIF") also fetch the photos back to draw them, so allow `GET` too.
   MinIO allows every origin by default. On R2, `bun run storage:cors --set` adds the rule for the site and checks it.
 - **The reward ends with "Make a card for someone"**, a link to `/design?occasion=<this card's>` in a new tab. It carries
   nothing else about the card, and a preview hides it.
 - **The reward is a photobooth print** (`play/js/print.js`). The live stage is copied behind the photos or the
   letter, so each mix of packs prints differently. A pack adds only corner stickers: `print: { stickers: [{ sprite, swaps? }] }`.
   More than four photos share the four frames and take turns, a set at a time.
-  The two shape buttons draw it tall or wide on any screen: `HB.game.shape()` gives the party that size while the reward is open.
-  "Save GIF" (`js/gif.js`, encoder in `js/vendor/gifenc.js`) makes a loop of every set, 4 to 15 s at 10 frames a second,
-  in the recipient's browser. The party in it is `HB.game.film(n)`, drawn as a true cycle (see "The film" under Packs), not
-  a recording, so nothing in the loop flashes, dissolves or jumps: photos fade into each other, and the end of each clip
-  fades into its start. The party's own frame `n` is its frame 0.
-  "Save print" draws the set on screen at about 2,048 px wide as a PNG in the browser, a clip as the frame on screen. Nothing is stored.
+  The two shape buttons, "Tall" and "Wide" (a small picture of the shape and a word), draw it in that shape on any screen:
+  `HB.game.shape()` gives the party that size while the reward is open. The reward opens on Tall on every device. What the screen
+  shows is what the video shows, so `layout()` keeps the print no taller than the video's room (`ROWS` in print.js).
+  The reward is saved by ONE button. "Save video" (`js/video.js`) makes an MP4 of the loop of every set in the recipient's browser:
+  H.264 (High, level 4.1) through the browser's own encoder, 30 frames a second, no sound, no tags, the index (`moov`) first, no
+  edit list. Tall is 1080x1920 and Wide is 1920x1080. The print is drawn at a whole number of video px per world px (5 or 6), so its pixels
+  stay hard. In Tall it sits between the top 250 px and the bottom 340 px, where the apps put their own buttons. Round it are the
+  card's own sky and ground, and its two edges turned over beside it. The file is whole rounds of the loop, as near 15 s as they come
+  and never over 60 s: the first round is drawn and encoded, and its packets are written again with new times, so a round is never
+  drawn twice. The encoder first sees the last second of the round and throws it away, so the file does not open on a soft picture.
+  Memory is one frame of 1080x1920 and 30 small party frames at a time. The video maker and Mediabunny
+  (`js/vendor/mediabunny.js`, MPL-2.0, parts of it, built by `scripts/vendor-mediabunny.ts`, with its licence beside it) load only when
+  someone saves. Whether the browser can write H.264 is asked before the first tap (`HB.canMakeVideo()`), so the button says what it will
+  do: "Save video", or "Save GIF" where it cannot (`js/gif.js`, encoder in `js/vendor/gifenc.js`: a loop of every set, 4 to 15 s at
+  10 frames a second). On a phone that can share files (`navigator.canShare({ files })`) the finished video makes the button say
+  "Share video", which opens the phone's share menu on a fresh tap; "Save" beside it downloads the file. Anywhere else the file downloads
+  when it is ready. Each shape keeps its finished file until the reward closes. The party in the loop is `HB.game.film(n)`, drawn as a true cycle
+  (see "The film" under Packs), not a recording, so nothing in the loop flashes, dissolves or jumps: photos fade into each other,
+  and the end of each clip fades into its start. The party's own frame `n` is its frame 0. A long film may be drawn in parts
+  (`count`, `from`) when every part gets the same `filmBase()`. Nothing is stored.
 
 Some uploads are never shown: the tab closed before the save, or before a removed photo was deleted. On a card that was
 never paid, the cleanup job below takes them after 90 days. On a paid card they stay. They cannot grow without
