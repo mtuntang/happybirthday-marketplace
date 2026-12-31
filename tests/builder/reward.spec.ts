@@ -59,12 +59,12 @@ test("more than four photos take turns in the four frames, by themselves and wit
   await expect.poll(shown).toEqual(["roadtrip", "hike", "watermelon", "selfie"]); // eleven photos: the last frame keeps its older one
 
   // another scenery repaints the same set, in the shape they chose
-  await view.getByRole("button", { name: "Portrait" }).click();
+  await view.getByRole("button", { name: "Tall" }).click();
   await expect.poll(() => readEngine(page, () => (document.getElementById("stage") as HTMLCanvasElement).width, null)).toBe(160);
   await page.getByRole("group", { name: "Scenery", exact: true }).locator("label.pack", { hasText: "Snowy night" }).click();
   await expect.poll(() => readEngine(page, () => (window as unknown as { HB: { pack: { scenery: { id: string } } } }).HB.pack.scenery.id, null)).toBe("snowy-night");
   await expect(set).toHaveText("3/3");
-  await expect(view.getByRole("button", { name: "Portrait" })).toHaveAttribute("aria-pressed", "true");
+  await expect(view.getByRole("button", { name: "Tall" })).toHaveAttribute("aria-pressed", "true");
   await next.click();
   await expect(set).toHaveText("1/3");
   await view.getByRole("button", { name: "Earlier photos" }).click();
@@ -76,7 +76,7 @@ test("a tall print is all on screen in the Desktop demo, with its buttons beside
   await landing(page);
   await page.getByRole("group", { name: "Preview on" }).getByRole("button", { name: "Desktop" }).click();
   await choice(page, "Photos & videos").click();
-  await preview(page).getByRole("button", { name: "Portrait" }).click();
+  await preview(page).getByRole("button", { name: "Tall" }).click();
   const fits = () => readEngine(page, () => {
     const tray = document.querySelector(".print-tray")!, print = document.getElementById("print")!.getBoundingClientRect(), close = document.querySelector("#collage [data-close]")!.getBoundingClientRect();
     return { tall: print.height > print.width, scrolls: tray.scrollHeight > tray.clientHeight, inside: print.top >= 0 && print.bottom <= innerHeight, beside: close.left > print.right && close.right <= innerWidth };

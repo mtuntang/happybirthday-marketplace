@@ -95,6 +95,7 @@
       <button id="btn-open-reward" class="btn btn-pink" type="button" hidden>♥ Open reward</button>
       <button class="btn" type="button" data-close>Let's party!</button>
     </div>
+    <button id="btn-skip" class="btn-quiet" type="button" hidden>Skip to your gift</button>
   </dialog>
 
   <!-- Final reward, a photobooth print: photos or a letter, per spec.reward.kind (see js/ui.js) -->
@@ -118,12 +119,12 @@
         <span id="print-set"></span>
         <button id="print-next" class="btn" type="button" aria-label="More photos">&gt;</button>
       </div>
-      <div class="print-shapes" role="group" aria-label="Print shape">
-        <button class="btn" type="button" data-shape="portrait" aria-label="Portrait" title="Portrait"><i></i></button>
-        <button class="btn" type="button" data-shape="landscape" aria-label="Landscape" title="Landscape"><i></i></button>
+      <div class="print-shapes" role="group" aria-label="Shape of the video">
+        <button class="btn" type="button" data-shape="portrait"><i></i>Tall</button>
+        <button class="btn" type="button" data-shape="landscape"><i></i>Wide</button>
       </div>
-      <button id="print-save" class="btn btn-gold" type="button">Save print</button>
-      <button id="print-gif" class="btn btn-gold" type="button">Save GIF</button>
+      <button id="print-video" class="btn btn-gold" type="button">Save video</button>
+      <button id="print-file" class="btn" type="button" hidden>Save</button>
       <a id="collage-download" class="btn" href="#" download hidden>Download all</a>
       <button class="btn btn-pink" type="button" data-close autofocus>Close</button>
     </div>
