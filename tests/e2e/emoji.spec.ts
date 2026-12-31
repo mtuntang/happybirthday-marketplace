@@ -168,16 +168,19 @@ async function saveVideo(page: Page) {
   return { file, status: await page.locator("#print-status").textContent() };
 }
 
-test("the saved video is made with the name's emoji, and a name of emoji only still gives a good file name", { tag: "@safari" }, async ({ page }, info) => {
+test("the saved video is made with the name's emoji", { tag: "@safari" }, async ({ page }, info) => {
+  test.setTimeout(90_000); // CI has no video hardware: WebKit takes about 20 s there for one video
   await openWith(page, `Sam ${FACE}`);
   const named = await saveVideo(page);
   expect(named.status).toContain("saved");
   expect(named.file.suggestedFilename()).toMatch(/-sam-tall\.(mp4|gif)$/i);
   await named.file.saveAs(info.outputPath(`video-sam.${named.file.suggestedFilename().slice(-3)}`));
+});
 
-  const only = await page.context().newPage();
-  await openWith(only, `${FACE}${FACE}`);
-  const bare = await saveVideo(only);
+test("a name of emoji only still gives the saved video a good file name", async ({ page }) => {
+  test.setTimeout(90_000);
+  await openWith(page, `${FACE}${FACE}`);
+  const bare = await saveVideo(page);
   expect(bare.status).toContain("saved");
   expect(bare.file.suggestedFilename()).toMatch(/^[a-z-]+-tall\.(mp4|gif)$/i);
   expect(bare.file.suggestedFilename()).not.toContain("--");
