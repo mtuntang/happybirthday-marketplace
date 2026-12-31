@@ -8,6 +8,12 @@ import type { APIRequestContext, APIResponse, Page } from "@playwright/test";
 const origin = (baseURL: string | undefined) => new URL(baseURL!).origin;
 const nameField = (page: Page) => page.getByLabel("Name", { exact: true });
 const continueButton = (page: Page) => page.getByRole("button", { name: "Continue to checkout" });
+/** A name, a wish and a letter of the buyer's own, so that checkout does not stop to ask about a blank card. */
+async function fillCard(page: Page, name: string) {
+  await nameField(page).fill(name);
+  await page.getByLabel("Wish", { exact: true }).fill("Cake, naps and zoomies.");
+  await page.getByLabel("Paragraph 1", { exact: true }).fill("You make every day better.");
+}
 // The app's COUNTRY_HEADER in playwright.config.ts. A real host sets it from the visitor's IP.
 const COUNTRY = "x-test-country";
 
@@ -33,7 +39,7 @@ const getCard = (request: APIRequestContext, baseURL: string | undefined, id: st
 test("Save and then Checkout, before the save has answered, make one card", async ({ page, baseURL }) => {
   await signUpViaApi(page.request, baseURL);
   await openDesign(page);
-  await nameField(page).fill("Once");
+  await fillCard(page, "Once");
   let creates = 0;
   await page.route("**/api/cards", async (route) => {
     creates++;
@@ -64,7 +70,7 @@ test("a buyer in Canada: design, pay 8 CAD at Stripe, and the webhook makes the 
   await expect(page.locator(".coin")).toContainText("$8 CAD");
   await expect(page.locator(".gate-terms")).toContainText("Pay once: $8 CAD.");
   await openDesign(page);
-  await nameField(page).fill("Maya");
+  await fillCard(page, "Maya");
   await expect(page.locator("#checkout-note")).toContainText("$8 CAD, paid once");
   await expect(page.locator("#checkout-note")).toContainText("7 days");
 
@@ -362,7 +368,7 @@ test("checkout charges for the card on screen, not for the last autosave", async
 
 test("signed out, the button goes to sign-in and comes back to the draft", async ({ page, baseURL }) => {
   await openDesign(page);
-  await nameField(page).fill("Carry");
+  await fillCard(page, "Carry");
   await expect.poll(() => page.evaluate(() => localStorage.getItem("hbm:draft:v1"))).toContain("Carry");
   await continueButton(page).click();
   await expect(page).toHaveURL(/\/sign-in\?next=\/design$/);
@@ -378,7 +384,7 @@ test("signed out, the button goes to sign-in and comes back to the draft", async
 test("a failing checkout call shows an error and leaves the form usable", async ({ page, baseURL }) => {
   await signUpViaApi(page.request, baseURL);
   await openDesign(page);
-  await nameField(page).fill("Oops");
+  await fillCard(page, "Oops");
   await page.route("**/api/checkout", (route) => route.fulfill({ status: 503, contentType: "application/json", body: JSON.stringify({ error: "payments_unavailable" }) }));
   await continueButton(page).click();
   await expect(page.getByRole("alert").filter({ hasText: "Payments are not available" })).toBeVisible();
