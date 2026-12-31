@@ -52,7 +52,9 @@ test("type Sam 😀, pay, open the link as the recipient: the name is on the pla
   await openDesign(page);
   await nameField(page).fill("Sam 😀");
   await lineField(page).fill("Hi Sam 🎉");
+  await page.getByLabel("Wish", { exact: true }).fill("Cake, naps and zoomies.");
   await page.getByLabel("From", { exact: true }).fill("Mia 🇨🇦");
+  await page.getByLabel("Paragraph 1", { exact: true }).fill("You make every day better.");
   await page.getByRole("button", { name: "Continue to checkout" }).click();
   await page.waitForURL(/\/pay\/cs_test_/);
   const sessionId = sessionIdFromUrl(page.url());
