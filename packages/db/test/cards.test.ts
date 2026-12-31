@@ -15,6 +15,7 @@ import {
   markOrderPaid,
   markOrderRefunded,
   saveSpec,
+  specRevision,
 } from "../src";
 import { UnreadableCardError } from "../src";
 import { demoCardSpec, demoSpec, makeUser, useTestDb } from "./helpers";
@@ -337,6 +338,37 @@ describe("saveSpec", () => {
       reason: "closed",
     });
     expect(await nameOf(owner.id, card.id)).toBe("Edited");
+  });
+
+  test("a save that names an old revision is refused and the stored card stays", async () => {
+    const { owner, card, pay } = await setup();
+    const first = specRevision(demoSpec());
+    const other = { ...demoSpec(), recipient: { name: "OtherTab", age: 9 } };
+    expect(await saveSpec(ctx.db, { cardId: card.id, ownerId: owner.id, spec: other, now: new Date(), baseRev: first })).toEqual({ ok: true });
+    expect(await saveSpec(ctx.db, { cardId: card.id, ownerId: owner.id, spec: edited(), now: new Date(), baseRev: first })).toEqual({ ok: false, reason: "changed" });
+    expect(await nameOf(owner.id, card.id)).toBe("OtherTab");
+    // The newest revision is accepted, and so is a save with no revision (an older page).
+    expect(await saveSpec(ctx.db, { cardId: card.id, ownerId: owner.id, spec: edited(), now: new Date(), baseRev: specRevision(other) })).toEqual({ ok: true });
+    expect(await saveSpec(ctx.db, { cardId: card.id, ownerId: owner.id, spec: other, now: new Date() })).toEqual({ ok: true });
+    // A payment or a recipient opening the card moves `updatedAt`, not the content, so it refuses nothing.
+    await pay();
+    await markOpened(ctx.db, card.slug, null);
+    expect(await saveSpec(ctx.db, { cardId: card.id, ownerId: owner.id, spec: edited(), now: new Date(paidAt.getTime() + DAY), baseRev: specRevision(other) })).toEqual({ ok: true });
+  });
+
+  test("a retry of a save that already landed is not refused", async () => {
+    const { owner, card } = await setup();
+    const first = specRevision(demoSpec());
+    for (let i = 0; i < 2; i++) expect(await saveSpec(ctx.db, { cardId: card.id, ownerId: owner.id, spec: edited(), now: new Date(), baseRev: first })).toEqual({ ok: true });
+    expect(await nameOf(owner.id, card.id)).toBe("Edited");
+  });
+
+  test("two saves at once from the same revision: one lands, the other is refused", async () => {
+    const { owner, card } = await setup();
+    const first = specRevision(demoSpec());
+    const results = await Promise.all(["A", "B", "C"].map((name) => saveSpec(ctx.db, { cardId: card.id, ownerId: owner.id, spec: { ...demoSpec(), recipient: { name, age: 9 } }, now: new Date(), baseRev: first })));
+    expect(results.filter((r) => r.ok)).toHaveLength(1);
+    expect(results.filter((r) => !r.ok && r.reason === "changed")).toHaveLength(2);
   });
 
   test("a refunded card is a draft again and editable", async () => {

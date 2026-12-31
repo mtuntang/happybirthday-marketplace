@@ -1,4 +1,4 @@
-import { getOwnedCard } from "@hbm/db";
+import { getOwnedCard, specRevision } from "@hbm/db";
 import { priceFor } from "@hbm/spec";
 import { UnreadableCardError } from "@hbm/db";
 import type { Metadata } from "next";
@@ -33,7 +33,7 @@ export default async function DesignPage({ searchParams }: { searchParams: Promi
   // A card this version cannot read opens in the repair page, so an old link or a bookmark does not end in an error.
   const owned = await getOwnedCard(db, user.id, id).catch((e: unknown) => (e instanceof UnreadableCardError ? redirect(`/design/repair?card=${encodeURIComponent(id)}`) : Promise.reject(e)));
   if (!owned) notFound();
-  const card: BuilderCard = { id: owned.id, spec: owned.spec as Draft, editState: toEditStateDTO(owned.editState) };
+  const card: BuilderCard = { id: owned.id, spec: owned.spec as Draft, rev: specRevision(owned.spec), editState: toEditStateDTO(owned.editState) };
   return (
     <>
       <FetchEngineEarly picks={card.spec} />
