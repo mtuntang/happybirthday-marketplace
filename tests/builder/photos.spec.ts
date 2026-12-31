@@ -329,6 +329,7 @@ test("the reward plays a clip in its polaroid, with a Save on each item and a Do
   seed("pay", card.id);
   const visitor = await freshContext(browser, baseURL);
   const view = await visitor.newPage();
+  await view.addInitScript(() => { delete (window as any).VideoEncoder; }); // the one button then saves the GIF, which is read apart below (tests/e2e/share-video.spec.ts saves the video)
   await view.goto(`/c/${card.slug}`);
   await view.waitForFunction(() => Boolean((window as any).HB?.game));
   await view.evaluate(() => (window as any).HB.ui.unlockReward());
@@ -353,29 +354,23 @@ test("the reward plays a clip in its polaroid, with a Save on each item and a Do
   expect(clipDownload.suggestedFilename()).toBe("maya-02.webm");
   expect(readFileSync((await clipDownload.path())!).equals(files[1]!)).toBe(true);
 
-  // The print is one picture of the lot. The photos are read back from the bucket, another origin, so this proves its CORS rule too.
-  const print = view.waitForEvent("download");
-  await view.getByRole("button", { name: "Save print" }).click();
-  const printDownload = await print;
-  expect(printDownload.suggestedFilename()).toBe("happy-birthday-Maya-print.png");
-  const picture = readFileSync((await printDownload.path())!);
-  expect(picture.subarray(1, 4).toString()).toBe("PNG");
-  expect(picture.readUInt32BE(16)).toBeGreaterThan(1900); // px wide, enough to print
-  await expect(view.locator("#print-status")).toHaveText("saved! look in your downloads.");
+  // The one button says what it saves. The photos are read back from the bucket, another origin, so the GIF below proves its CORS rule too.
+  await expect(view.getByRole("button", { name: "Save GIF" })).toBeVisible();
+  await expect(view.getByRole("button", { name: "Save print" })).toHaveCount(0);
 
   // The moving print: a GIF that loops for ever, in the shape they pick. The clip and photos are read back from the bucket here too.
-  await view.getByRole("button", { name: "Portrait" }).click();
-  await expect(view.getByRole("button", { name: "Portrait" })).toHaveAttribute("aria-pressed", "true");
+  await expect(view.getByRole("button", { name: "Tall" })).toHaveAttribute("aria-pressed", "true"); // the reward opens tall
   const tall = await saveGif(view);
-  expect(tall.name).toBe("happy-birthday-Maya-print.gif");
+  expect(tall.name).toBe("happy-birthday-Maya-tall.gif");
   expect(tall.height).toBeGreaterThan(tall.width);
   const motion = await motionOf(view, tall.file);
   if (motion) {
     expect(motion.flash, "no frame flashes").toBeLessThan(5);
     expect(motion.loop, "the last frame leads into the first").toBeLessThan(motion.step * 2 + 1);
   }
-  await view.getByRole("button", { name: "Landscape" }).click();
+  await view.getByRole("button", { name: "Wide" }).click();
   const wide = await saveGif(view);
+  expect(wide.name).toBe("happy-birthday-Maya-wide.gif");
   expect(wide.width).toBeGreaterThan(wide.height);
   for (const gif of [tall, wide]) {
     expect(gif.loops).toBe(true);
@@ -426,10 +421,36 @@ test("when a device never gives a clip's picture, saving says so and the buttons
   await view.goto(`/c/${card.slug}`);
   await view.waitForFunction(() => Boolean((window as any).HB?.game));
   await view.evaluate(() => (window as any).HB.ui.unlockReward());
-  await view.getByRole("button", { name: "Save GIF" }).click();
-  await expect(view.getByRole("button", { name: "Save GIF" })).toBeDisabled();
+  const save = view.locator("#print-video"); // "Save video" or "Save GIF", whichever this browser can write: the clips are read the same way
+  await save.click();
+  await expect(save).toBeDisabled();
   await expect(view.locator("#print-status")).toHaveText("that did not work. try download all instead.", { timeout: 25_000 });
-  await expect(view.getByRole("button", { name: "Save GIF" })).toBeEnabled();
+  await expect(save).toBeEnabled();
+  await visitor.close();
+});
+
+test("the one button saves an MP4 of the whole reward from the built engine, photos and clip read back from the bucket", async ({ page, browser, baseURL }) => {
+  test.setTimeout(150_000);
+  const { card } = await paidCollage(page, baseURL);
+  seed("pay", card.id);
+  const visitor = await freshContext(browser, baseURL);
+  const view = await visitor.newPage();
+  await view.goto(`/c/${card.slug}`);
+  await view.waitForFunction(() => Boolean((window as any).HB?.game));
+  await view.evaluate(() => (window as any).HB.ui.unlockReward());
+  test.skip(!(await view.evaluate(() => (window as any).HB.canMakeVideo())), "this browser cannot write H.264");
+  const save = view.locator("#print-video");
+  await expect(save).toHaveText("Save video");
+  const saved = view.waitForEvent("download", { timeout: 120_000 });
+  await save.click();
+  const download = await saved;
+  expect(download.suggestedFilename()).toBe("happy-birthday-Maya-tall.mp4");
+  const file = readFileSync((await download.path())!);
+  expect(file.subarray(4, 8).toString("latin1")).toBe("ftyp");
+  expect(file.indexOf("moov")).toBeLessThan(file.indexOf("mdat")); // the index comes first, so a phone can start at once
+  expect(file.includes("avc1")).toBe(true);
+  expect(file.length).toBeLessThan(15_000_000);
+  await expect(view.locator("#print-status")).toHaveText("saved! look in your downloads.");
   await visitor.close();
 });
 
