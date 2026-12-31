@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
-import { DAMAGED_WORDS, hashAnswer, salvageCardSpec, type DamagedPart } from "@hbm/spec";
-import { defaultDraft, draftReducer, validate } from "../app/design/draft";
+import { CATALOG, DAMAGED_WORDS, hashAnswer, salvageCardSpec, type DamagedPart } from "@hbm/spec";
+import { defaultDraft, defaultLetter, draftReducer, validate } from "../app/design/draft";
 import { LOST_PASSWORD_HASH, isLostPassword, repairDraft } from "../app/design/repair";
 import { DAMAGE_CAUSE, HELP_ADDRESS, damageWay, damageWhat, lostPasswordNote, repairIntro, repairPasswordNote } from "../lib/damaged";
 
@@ -55,6 +55,14 @@ describe("what a buyer reads about a damaged card", () => {
 describe("the repair page starts from the salvage", () => {
   test("the start values of a lost part are the builder's own, so a repaired card looks like a new one there", () => {
     expect(salvageCardSpec(null).spec).toEqual(defaultDraft());
+  });
+
+  test("a lost letter starts again with the starter letter of the card's own occasion", () => {
+    for (const { id } of CATALOG.occasion) {
+      const { spec, lost } = salvageCardSpec({ ...defaultDraft(), occasion: id, reward: { kind: "letter", paragraphs: 5 } });
+      expect(lost, id).toEqual(["letter"]);
+      expect(spec.reward, id).toEqual(defaultLetter(id));
+    }
   });
 
   const stored = (password: unknown) => ({ ...defaultDraft(), recipient: { name: "Mia", age: null }, lock: { opensOn: null, password } });
