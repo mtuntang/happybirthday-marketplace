@@ -83,9 +83,43 @@ the engine trusts the spec it is handed and does no validation of its own.
   the buyer types. The font is capitals only and folds lowercase to them. It
   draws A-Z, digits, some punctuation and the letters of the Western, Central
   and Northern European languages and Turkish (Latin-1 Supplement, Latin
-  Extended-A, and Romanian S and T with comma). It does not draw Greek,
-  Cyrillic or emoji. `FONT_CHARS` in `packages/spec/src/font.ts` is the spec's
-  list, and a test in `spec.test.ts` proves it matches `font.js`.
+  Extended-A, and Romanian S and T with comma), and emoji (next item). It does
+  not draw Greek or Cyrillic. `FONT_CHARS` in `packages/spec/src/font.ts` is
+  the spec's list of letters, and a test in `spec.test.ts` proves it matches
+  `font.js`.
+- An emoji is one 11x11 colour picture with a hard edge, three letter spaces
+  wide (3 * 4 - 1), standing 3 rows above and 3 below the capitals.
+  `font.measure`, `extent`, `text` and the outline handle it, so a caller that
+  already makes room for accents needs no change. `color` does not apply to it,
+  and it scales like the letters. Limits count width: a letter is 1 and an
+  emoji is 3, so a name is at most 20 wide, the first words at most 30
+  (`fontWidth` in the spec, `HB.font.units` in the engine). The sender
+  (`message.from`) keeps its length limit and is not checked against the font.
+  - One emoji as a person sees it is one picture: a family or couple joined by
+    U+200D, a flag, a keycap, a trailing U+FE0F. `HB.font.tokens` and
+    `fontTokens` split a string into letters and whole emoji with one regular
+    expression, which both files carry and a test compares. A character that
+    has a text style and an emoji style (`♥`, `❤`, `©`) is the emoji only with
+    U+FE0F after it, so `♥` stays the letter and `❤️` is the emoji.
+  - The pictures are Noto Emoji at tag v2.051 (flags from its region-flags),
+    made by `scripts/build-emoji.py` into `public/play/emoji/sheet.png` and an
+    index of keys (`js/emoji-index.js` for the engine,
+    `packages/spec/src/emoji-set.ts` for the schema). A key is the code points
+    in hex without U+FE0F and, in a sequence, without skin tones: a tone falls
+    back to the plain emoji. The script gives the same bytes twice. Licences:
+    `public/play/emoji/LICENSE.txt`.
+  - The sheet loads only for a card whose own text (name, first words, sender)
+    holds an emoji: `boot.js` loads the index and the picture, from the
+    engine's own origin, before any engine script runs. A card without an emoji
+    downloads nothing more and draws as before. `crossOrigin` is set on the
+    picture, so a copy from another origin fails to load and never taints the
+    canvas that the print and the GIF are saved from. If the sheet fails to
+    load, `font.supports` is false for emoji and the engine drops the name as
+    it always did.
+  - Places that read letters one by one leave the emoji out: the names in the
+    sand (`anniversary-beach-sunset-pup`, which uses "US" when no letter is
+    left), the scroll's lines (`anniversary-beach-sunset-bunny`) and file names
+    (`fileSafe`, which drops them).
 - Text is composed (NFC) and upper-cased one letter at a time before it is
   checked, measured or drawn: `HB.font.fold` in the engine, `foldForFont` in the
   spec. A letter whose capital is not one letter stays as it is (`ß`, not `SS`),

@@ -6,13 +6,14 @@ import type { EditStateDTO } from "../../lib/api";
 import { formatMoney } from "../../lib/dashboard";
 import { LocalTime } from "../../components/LocalTime";
 import { PackPicker } from "../../components/PackPicker";
+import { fontWidth } from "@hbm/spec";
 import { CollageEditor, MediaBeats } from "./CollageEditor";
 import { LockFields } from "./LockFields";
 import { Preview } from "./Preview";
 import { Field } from "./fields";
 import { DRAFT_KEY, KINDS, MAX_PARAGRAPHS, applyPicks, applyText, defaultDraft, defaultLetter, draftReducer, emptyCollage, loadDraft, picksFromQuery, serializeDraft, textFromQuery, validate, type CollageReward, type Draft, type LetterReward, type PreviewMode } from "./draft";
 import { useAssetCleanup } from "./useAssetCleanup";
-import { requestCheckout } from "./checkout";
+import { checkoutBlock, requestCheckout } from "./checkout";
 import { rememberVia } from "./saving";
 import { blankParts, blankQuestion, focusBox } from "./blank";
 import { useCardSave, type SaveStatus } from "./useCardSave";
@@ -35,7 +36,7 @@ const read = (): string | null => {
 };
 
 /** A card the server loaded for `/design?card=<id>`. Its spec is the source, so `localStorage` is not read. */
-export type BuilderCard = { id: string; spec: Draft; editState: EditStateDTO };
+export type BuilderCard = { id: string; spec: Draft; rev: string; editState: EditStateDTO };
 
 type Checkout = { kind: "idle" } | { kind: "working" } | { kind: "failed"; message: string } | { kind: "live"; link: string };
 
@@ -76,6 +77,7 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
   const save = useCardSave({
     initialId: card?.id ?? null,
     baseline: card && JSON.stringify(card.spec),
+    baseRev: card?.rev ?? null,
     readOnly: card?.editState.kind === "closed",
     spec: loaded && result.ok ? result.draft : null,
     onCreated: forgetLocalDraft,
@@ -221,6 +223,16 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
     chooseReward("letter");
   };
 
+  // The one reason the checkout button is grey, said next to it. It is null exactly when the button below is not disabled for these causes.
+  const block = checkoutBlock({ loaded, closed: save.closed, uploading, errors, ageLabel: ageLabel ?? "Age" });
+  const goTo = (id: string) => {
+    const box = document.getElementById(id);
+    if (!box) return;
+    // On a phone the preview is pinned to the top, and the box's scroll-margin-top keeps it clear of it.
+    box.scrollIntoView({ block: matchMedia("(max-width: 899px)").matches ? "start" : "center" });
+    box.focus({ preventScroll: true });
+  };
+
   return (
     <main className="page builder">
       {loaded && lastValid && <Preview spec={lastValid} mode={mode} onMode={setMode} />}
@@ -257,7 +269,7 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
 
           <fieldset className="group">
             <legend>For</legend>
-            <Field id="name" label="Name" error={errors["recipient.name"]} note="Drawn in the pixel font, in capitals: letters (accents such as José, Zoë and Łukasz are fine), digits and . , ! ? ' - + : / & * ♥">
+            <Field id="name" label="Name" error={errors["recipient.name"]} note={`Drawn in the pixel font, in capitals: letters (accents such as José, Zoë and Łukasz are fine), digits and . , ! ? ' - + : / & * ♥. An emoji is drawn too, and takes the room of 3 letters. ${fontWidth(recipient.name)}/20`}>
               {(props) => <input {...props} type="text" autoComplete="off" value={recipient.name} onChange={(e) => dispatch({ type: "name", name: e.target.value })} />}
             </Field>
             {ageLabel !== null && (
@@ -277,7 +289,7 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
 
           <fieldset className="group">
             <legend>Message</legend>
-            <Field id="line" label="First words" error={errors["message.line"]} note={`Your ${petName} says this as the party starts. Try an inside joke. ${[...message.line].length}/30`}>
+            <Field id="line" label="First words" error={errors["message.line"]} note={`Your ${petName} says this as the party starts. Try an inside joke. ${fontWidth(message.line)}/30`}>
               {(props) => <input {...props} type="text" autoComplete="off" value={message.line} onChange={(e) => dispatch({ type: "message", field: "line", text: e.target.value })} />}
             </Field>
             <Field id="body" label="Wish" error={errors["message.body"]} note={`${message.body.length}/240`}>
@@ -369,6 +381,16 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
             <button type="button" className="btn btn-big btn-pink" disabled={!loaded || !result.ok || save.closed || uploading || checkout.kind === "working"} aria-describedby="checkout-note" onClick={askThenPay}>
               {checkout.kind === "working" ? "Opening checkout…" : "Continue to checkout"}
             </button>
+            {block && (
+              <div id="checkout-why" className="checkout-why" role="status">
+                <p className={block.wait ? "note" : "field-error"}>{block.text}</p>
+                {block.fieldId && (
+                  <button type="button" className="btn" onClick={() => goTo(block.fieldId!)}>
+                    {block.goTo}
+                  </button>
+                )}
+              </div>
+            )}
             <p id="checkout-note" className="note">
               {formatMoney(price.amountCents, price.currency)}, paid once. You get a permanent link to your card, and {EDIT_WINDOW_DAYS} days after you pay to edit it.
             </p>
@@ -413,6 +435,8 @@ function statusText(status: SaveStatus): string {
       return status.message;
     case "closed":
       return "This card is final: its edit window has ended, so it can't be changed.";
+    case "changed":
+      return "This card was changed in another tab. What you see here is not saved.";
   }
 }
 
@@ -437,10 +461,15 @@ function AccountBar({ signedIn, card, cardId, status, canSave, onSave }: { signe
     );
   }
   return (
-    <div className="account-bar">
-      <p className={`save-status ${status.kind}`} role="status">
+    <div className={status.kind === "changed" ? "account-bar changed" : "account-bar"}>
+      <p className={`save-status ${status.kind}`} role={status.kind === "changed" ? "alert" : "status"}>
         {statusText(status)}
       </p>
+      {status.kind === "changed" && (
+        <button type="button" className="btn" onClick={() => location.reload()}>
+          Load the newest version
+        </button>
+      )}
       {card?.editState.kind === "open" && status.kind !== "closed" && <p className="note">You can edit this card until <LocalTime iso={card.editState.until} time />.</p>}
     </div>
   );
