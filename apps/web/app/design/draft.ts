@@ -3,7 +3,7 @@
 import { CATALOG, CardSpec, assetPolicy, ageLabelFor, unsupportedParts, wordingsFor, type PackEntry, type PackId, type PackKind, type PasswordHash } from "@hbm/spec";
 
 /** `localStorage` key. The `v1` is the draft format, so a later format can ignore old drafts. */
-export const DRAFT_KEY = "hbm:draft:v1";
+export { DRAFT_KEY } from "../../lib/draft-key";
 
 export const KINDS = Object.keys(CATALOG) as PackKind[];
 
