@@ -91,6 +91,9 @@ export function Builder({ signedIn, card, price, repair }: { signedIn: boolean; 
     ...(repair && { baseline: null }),
   });
 
+  // A repair that is not stored yet has no save on its way for a moment. It must not read as Saved.
+  const status: SaveStatus = repair && save.status.kind === "idle" ? { kind: "saving" } : save.status;
+
   // A card in the account lives on the server. Only a card that is not saved yet lives in this browser.
   useEffect(() => {
     if (!loaded || !result.ok || save.cardId) return;
@@ -244,11 +247,11 @@ export function Builder({ signedIn, card, price, repair }: { signedIn: boolean; 
   return (
     <main className="page builder">
       {repair && <RepairNotice repair={repair} repaired={repaired} onRepair={() => setRepaired(true)} canSave={loaded && result.ok} paid={paidFor} status={save.status} />}
-      {loaded && lastValid && <Preview spec={lastValid} mode={mode} onMode={setMode} badge={signedIn && save.cardId && (!repair || repaired) && <SaveBadge status={save.status} />} />}
+      {loaded && lastValid && <Preview spec={lastValid} mode={mode} onMode={setMode} badge={signedIn && save.cardId && (!repair || repaired) && <SaveBadge status={status} />} />}
 
       <form className="form" onSubmit={(e) => e.preventDefault()} noValidate>
         <h1 className="form-title">Design your card</h1>
-        {(!repair || repaired) && <AccountBar signedIn={signedIn} card={card} cardId={save.cardId} status={save.status} canSave={loaded && result.ok} onSave={save.saveNew} />}
+        {(!repair || repaired) && <AccountBar signedIn={signedIn} card={card} cardId={save.cardId} status={status} canSave={loaded && result.ok} onSave={save.saveNew} />}
 
         {/* Off until the draft is in: loading it replaces the form, so anything typed before that would be lost. */}
         <fieldset className="form-body" disabled={!loaded || save.closed}>
