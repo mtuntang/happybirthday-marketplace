@@ -200,7 +200,7 @@ test("an error typed before an edit is sent does not leave the Saving message", 
   await nameField(page).pressSequentially("x");
   await expect(page.locator(".save-status")).toHaveText("Saving…");
   await nameField(page).pressSequentially("~"); // the pixel font cannot draw it
-  await expect(page.locator(".save-status")).toHaveText("Not saved yet. Fix the marked fields first.");
+  await expect(page.locator(".save-status")).toHaveText("Latest change not saved. Name: The pixel font cannot draw \"~\"");
   await nameField(page).press("Backspace");
   await expect(page.locator(".save-status")).toHaveText("Saved to your account");
   expect((await api(page.request, baseURL).get(card.id).then((r) => r.json())).spec.recipient.name).toBe("Beforex");

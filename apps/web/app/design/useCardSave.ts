@@ -16,9 +16,10 @@ const statusOf = (outcome: SaveOutcome): SaveStatus =>
  * form has errors, which is the same gate the preview uses. With a `cardId`, every change to `spec`
  * is saved after a pause. Without one, `saveNew` creates the card and adopts its id.
  * `baseline` is the spec the server already has, so loading a card does not save it again, and `baseRev` is its revision.
+ * `problem` is why `spec` is null (the form's first error, in words), and is the status for as long as it is there.
  * Every save names the revision this tab last saw, so a card saved from another tab is refused and not overwritten (`changed`).
  */
-export function useCardSave({ initialId, baseline, baseRev, readOnly, spec, onCreated }: { initialId: string | null; baseline: string | null; baseRev: string | null; readOnly: boolean; spec: CardSpec | null; onCreated: () => void }) {
+export function useCardSave({ initialId, baseline, baseRev, readOnly, spec, problem, onCreated }: { initialId: string | null; baseline: string | null; baseRev: string | null; readOnly: boolean; spec: CardSpec | null; problem: string | null; onCreated: () => void }) {
   const [cardId, setCardId] = useState(initialId);
   const [status, setStatus] = useState<SaveStatus>(readOnly ? { kind: "closed" } : { kind: "idle" });
   const body = spec && JSON.stringify(spec);
@@ -78,8 +79,8 @@ export function useCardSave({ initialId, baseline, baseRev, readOnly, spec, onCr
 
   useEffect(() => {
     if (!cardId || status.kind === "closed" || status.kind === "changed") return;
-    // The form got an error before the last edit was sent, so that edit is not on its way any more.
-    if (!spec || !body) return setStatus((s) => (s.kind === "saving" ? { kind: "failed", message: "Not saved yet. Fix the marked fields first." } : s));
+    // The form has an error, so the last edit is not on its way. `shown` says so, whatever the status was before.
+    if (!spec || !body) return;
     if (body !== saved.current) setStatus({ kind: "saving" });
     // Even an undone edit goes through the pause and the queue: an earlier save can still be on its way and land the undone text.
     const timer = setTimeout(() => void persist(cardId, spec, body), AUTOSAVE_MS);
@@ -122,5 +123,8 @@ export function useCardSave({ initialId, baseline, baseRev, readOnly, spec, onCr
     return id && (await persist(id, spec, body, true)) ? id : null;
   }, [spec, body, cardId, create, persist]);
 
-  return { cardId, status, saveNew, flush, savedBody, closed: status.kind === "closed", changed: status.kind === "changed" };
+  // While the form has errors, the latest change is not saved, so the page must never say Saved or Saving. Only the end of editing and another tab's save say more.
+  const shown: SaveStatus = problem && status.kind !== "closed" && status.kind !== "changed" ? { kind: "failed", message: problem } : status;
+
+  return { cardId, status: shown, saveNew, flush, savedBody, closed: status.kind === "closed", changed: status.kind === "changed" };
 }
