@@ -414,6 +414,7 @@ body.relocking .scene { opacity: 0; transition: opacity 400ms steps(4); }
 .print-sets { display: flex; align-items: center; gap: 10px; font-size: 10px; color: var(--cream); }
 .print-sets .btn { min-width: 44px; }
 .print-shapes { display: flex; gap: 8px; }
+@media (max-width: 560px) { .print-sets[hidden] + .print-shapes { flex-basis: 100%; justify-content: center; } } /* Save and Close share the next row */
 .print-shapes .btn { display: flex; align-items: center; gap: 7px; min-height: 30px; padding: 0 10px; }
 .print-shapes i { display: block; flex: none; border: 2px solid var(--ink); background: var(--cream); }
 .print-shapes [data-shape="portrait"] i { width: 11px; height: 16px; }

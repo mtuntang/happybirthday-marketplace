@@ -365,9 +365,13 @@ window.HB = window.HB || {};
   for (const b of shapeBtns) b.addEventListener("click", () => { $("print").classList.add("is-still"); setShape(b.dataset.shape); });
 
   /* ONE button saves the reward, as an MP4 in the shape on show. It says Save, and Making 40% while it works. */
+  // On an iPhone or iPad a download goes to Files, and only the phone's own menu can put a video in Photos. So there the button asks
+  // for that once the video is ready. It needs a tap of its own: the phone forgets the first one after 5 seconds.
+  const apple = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   let making = false;
   function markVideo() {
-    if (!making) videoBtn.textContent = "Save";
+    const file = made[shapeKey()];
+    if (!making) videoBtn.textContent = file && file.forPhotos ? "Save to Photos" : "Save";
     videoBtn.disabled = making || canVideo === null;
     for (const b of shapeBtns) b.disabled = making;
   }
@@ -384,6 +388,12 @@ window.HB = window.HB || {};
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     say("saved! look in your downloads.");
   }
+  async function askPhotos(file) {
+    videoBtn.disabled = true;
+    try { await navigator.share({ files: [file.forPhotos] }); }
+    catch (e) { if (!e || e.name !== "AbortError") download(file); } // AbortError: the person closed the menu
+    markVideo();
+  }
   /** `Tall` or `Wide` ends the name, so the two files sit side by side. A name of emoji only has no letters to put in it. */
   function fileName(key, ending) {
     const who = params.name ? HB.font.fileSafe(params.name) : "";
@@ -399,19 +409,23 @@ window.HB = window.HB || {};
       const blob = await (gif ? print.moving(progress) : print.video(progress));
       if (!$("collage").open) throw new Error("closed");
       const file = { blob, name: fileName(key, gif ? "gif" : "mp4") };
+      const photo = !gif && apple && new File([blob], file.name, { type: "video/mp4" });
+      if (photo && navigator.canShare && navigator.canShare({ files: [photo] })) file.forPhotos = photo;
       made[key] = file;
-      download(file);
+      if (file.forPhotos) say("your video is ready. in the next menu, tap save video.");
+      else download(file);
     } catch {
       say("that did not work. try a screenshot instead.");
     }
     making = false;
     markVideo();
-    if ($("collage").open) sets.start();
+    if ($("collage").open) { sets.start(); print.layout(); } // the words on the button can take a row more
     function progress(done) { videoBtn.textContent = `Making ${Math.floor(done * 100)}%`; }
   }
   videoBtn.addEventListener("click", () => {
     const file = made[shapeKey()];
     if (!file) make();
+    else if (file.forPhotos) askPhotos(file);
     else download(file);
   });
   function markUnlocked() {

@@ -295,3 +295,40 @@ test.describe("on a phone", () => {
     await expect(buttons).toHaveText(["Save"]);
   });
 });
+
+test.describe("on an iPhone", () => {
+  test.use({
+    viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true,
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1",
+  });
+
+  test("when the video is ready, the one button asks to save it to Photos", async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.addInitScript(() => {
+      const shared: unknown[] = ((window as any).shared = []);
+      (navigator as any).canShare = (data: any) => !!data?.files?.length;
+      (navigator as any).share = async ({ files: [f] }: { files: File[] }) => {
+        shared.push({ name: f!.name, type: f!.type, tap: navigator.userActivation.isActive });
+        throw new DOMException("closed", "AbortError");
+      };
+    });
+    await openReward(page);
+    test.skip(!(await canWriteVideo(page)), "this browser cannot write H.264");
+    const buttons = page.locator("#collage button:visible, #collage a:visible").filter({ hasText: /save|share|download/i });
+    await expect(buttons).toHaveText(["Save"]);
+    await buttons.click();
+    await expect(buttons).toHaveText(["Save to Photos"], { timeout: 120_000 });
+    await expect(page.locator("#print-status")).toHaveText("your video is ready. in the next menu, tap save video.");
+    const shared = () => page.evaluate(() => (window as any).shared);
+    expect(await shared()).toEqual([]);
+    await page.screenshot({ path: "test-results/save-to-photos.png" });
+    await buttons.click();
+    await expect.poll(shared).toEqual([{ name: "happy-birthday-Mia-tall.mp4", type: "video/mp4", tap: true }]);
+    await expect(buttons).toBeEnabled(); // they closed the menu: the button still offers it
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: "test-results/save-to-photos-320.png" });
+    const low = await buttons.evaluate((el) => Math.round(el.getBoundingClientRect().bottom - innerHeight));
+    expect(low, "the button is on a small screen too").toBeLessThanOrEqual(0);
+  });
+});
