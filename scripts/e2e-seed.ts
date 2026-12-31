@@ -19,7 +19,7 @@ if (!command || !cardId) throw new Error("usage: e2e-seed.ts pay <cardId> [daysA
 /** What a stored card looks like when one part no longer passes: each edit is a value the schema refuses today. */
 const DAMAGE: Record<string, (spec: any) => void> = {
   look: (s) => (s.scenery = "retired-place"),
-  name: (s) => (s.recipient.name = "Mia 😀"),
+  name: (s) => (s.recipient.name = ["Mia"]),
   age: (s) => (s.recipient.age = 500),
   message: (s) => (s.message.from = "x".repeat(30)),
   password: (s) => (s.lock.password = { match: "exact", hint: "a hint", hash: "not-a-number" }),

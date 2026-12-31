@@ -417,7 +417,7 @@ describe("a card this version cannot read", () => {
   const damaged = async () => {
     const owner = await makeUser(ctx.db);
     const card = await createDraft(ctx.db, owner.id, demoSpec());
-    const stored = { ...demoSpec(), recipient: { name: "Mia \u{1F600}", age: 7 }, message: { body: "Cake.", from: "x".repeat(30) } };
+    const stored = { ...demoSpec(), recipient: { name: ["Mia"], age: 7 }, message: { body: "Cake.", from: "x".repeat(30) } };
     await ctx.db.card.update({ where: { id: card.id }, data: { spec: stored } });
     return { owner, card, stored };
   };

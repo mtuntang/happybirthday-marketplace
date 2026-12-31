@@ -417,7 +417,7 @@ describe("a card this version cannot read", () => {
     const deps = { db: ctx.db, storage, now: NOW };
     const owner = await makeUser(ctx.db);
     const { id } = await createDraft(ctx.db, owner.id, letter());
-    await ctx.db.card.update({ where: { id }, data: { spec: { ...letter(), recipient: { name: "Maya \u{1F600}", age: 7 } } } });
+    await ctx.db.card.update({ where: { id }, data: { spec: { ...letter(), recipient: { name: ["Maya"], age: 7 } } } });
 
     const issued = await issueUpload(deps, owner.id, id, { contentType: "image/png", bytes: 10 });
     expect(issued.ok).toBe(true);
