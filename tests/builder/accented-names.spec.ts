@@ -39,6 +39,6 @@ test("a name typed as a letter and a combining accent is saved as one letter", a
 test("the error still names a letter the font has no shape for", async ({ page }) => {
   await openDesign(page);
   await nameField(page).fill("José Ω");
-  await expect(page.getByText('The pixel font cannot draw "Ω"')).toBeVisible();
+  await expect(page.locator("#name-error")).toHaveText('The pixel font cannot draw "Ω"'); // the checkout button repeats it, so look in the box's own line
   await expect(nameField(page)).toHaveAttribute("aria-invalid", "true");
 });

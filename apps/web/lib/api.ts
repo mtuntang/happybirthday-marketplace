@@ -15,6 +15,8 @@ export type ApiFailure =
   /** Also the answer for a card that belongs to someone else, so ids cannot be probed. */
   | { kind: "not_found" }
   | { kind: "closed" }
+  /** The card holds something other than what the writer last saw: it was saved from another tab. */
+  | { kind: "changed_elsewhere" }
   | { kind: "payload_too_large" }
   /** The body is JSON but not the shape the route takes. */
   | { kind: "invalid_request" }
@@ -43,6 +45,7 @@ const STATUS: Record<ApiFailure["kind"], number> = {
   invalid_spec: 422,
   not_found: 404,
   closed: 409,
+  changed_elsewhere: 409,
   payload_too_large: 413,
   invalid_request: 422,
   already_live: 409,

@@ -1,8 +1,10 @@
 /* App styles. The palette, .btn, .sr-only and the page background come from /play/style.css (see layout.tsx). */
 
 :root {
-  /* Secondary text. The engine's --mauve reads 2.3:1 on the pink page; this keeps its hue at 4.7:1 on every app surface. */
-  --ink-soft: #6e4d7a;
+  /* Secondary text and errors, at least 5:1 on the darkest pink check of the page (#ff94bb) and more on every panel. */
+  --ink-soft: #4a2f57;
+  --error: #7d0c3a;
+  --disabled: #d9d0ee; /* behind --ink-soft on a control that cannot be used, 7.7:1 */
   --frame: 0 -3px 0 0 var(--ink), 0 3px 0 0 var(--ink), -3px 0 0 0 var(--ink), 3px 0 0 0 var(--ink);
   --gutter: clamp(16px, 4vw, 40px);
 
@@ -19,7 +21,7 @@
 }
 
 /* `html body`, because the engine's style.css loads later and sets its own font on `body`. */
-html body { font: var(--t-body) / 1.5 var(--font-body); overflow-x: hidden; -webkit-font-smoothing: auto; }
+html body { font: var(--t-body) / 1.5 var(--font-body); font-variant-ligatures: none; /* Pixelify Sans joins "fi" into a shape that reads as "A" */ overflow-x: hidden; -webkit-font-smoothing: auto; }
 ::selection { background: var(--butter); color: var(--ink); }
 .btn { font-family: var(--font-display); font-size: 11px; }
 .btn-big { font-size: clamp(12px, 1.5vw, 16px); padding: 16px 20px; }
@@ -35,8 +37,18 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .site-logo { color: var(--cream); text-decoration: none; font: 12px var(--font-display); }
 .site-logo:hover { color: var(--butter); }
 .site-logo:focus-visible, .site-nav a:focus-visible { outline: 3px dashed var(--butter); outline-offset: 5px; }
+/* A phone from 360 px wide shows the header on one row, so the name goes and the rest moves closer. */
+@media (max-width: 599px) {
+  .site-header { column-gap: 8px; }
+  .site-nav { column-gap: clamp(15px, calc(15px + (100vw - 360px) * 0.6), 24px); } /* the link and the button must not look like one thing */
+  .site-nav .who { display: none; }
+  .site-nav .btn { padding-inline: 6px; }
+  .site-logo { font-size: 11px; }
+}
 
 .auth { max-width: 560px; }
+.auth-switch { display: inline-flex; align-items: center; min-height: 44px; }
+.auth-form button[type="submit"] { min-height: 44px; }
 .note a { color: var(--ink); }
 .page { width: min(100%, 1120px); margin: 0 auto; padding: 28px var(--gutter) 64px; }
 .lede { max-width: 60ch; font-size: 18px; text-wrap: pretty; }
@@ -91,8 +103,12 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .field input:focus-visible, .field textarea:focus-visible { outline: 3px dashed var(--cornflower); outline-offset: 4px; }
 .field input[aria-invalid="true"], .field textarea[aria-invalid="true"] { background: #fff0f5; box-shadow: 0 -3px 0 0 var(--rose), 0 3px 0 0 var(--rose), -3px 0 0 0 var(--rose), 3px 0 0 0 var(--rose); }
 .field .btn { justify-self: start; margin-top: 4px; }
-.field-error { color: #c2306d; min-height: 1.5em; font-size: var(--t-small); }
+.field-error { color: var(--error); min-height: 1.5em; font-size: var(--t-small); }
 .field-error:empty { min-height: 0; }
+/* On a cream panel of its own: dark text on the pink checks was hard to read. */
+.checkout-why { display: grid; gap: 12px; justify-items: start; padding: 14px 16px; background: var(--cream); box-shadow: var(--frame); }
+.checkout-why :is(.field-error, .note) { margin: 0; min-height: 0; color: var(--ink); font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
+.checkout-why .btn { min-height: 44px; }
 .note { color: var(--ink-soft); font-size: var(--t-small); text-wrap: pretty; }
 
 .choice { display: flex; flex-wrap: wrap; gap: 8px 20px; }
@@ -101,13 +117,20 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .choice { gap: 14px 28px; align-items: start; }
 .choice-option { display: grid; gap: 4px; flex: 1 1 220px; max-width: 34ch; }
 .choice-hint { color: var(--ink-soft); font-size: var(--t-small); text-wrap: pretty; padding-left: 26px; }
+/* Small text on the pink checks is semibold: at 15 px the regular strokes are too thin to read. */
+.field-error, .note, .choice-hint, .save-status, .card-about { font-weight: 600; }
 .choice input { accent-color: var(--rose); width: 18px; height: 18px; }
 .choice input:focus-visible { outline: 3px dashed var(--cornflower); outline-offset: 3px; }
 
-.btn:disabled, .btn[aria-disabled="true"] { background: var(--lavender); color: var(--ink-soft); cursor: not-allowed; }
-.btn:disabled:hover { background: var(--lavender); }
+.btn:disabled, .btn[aria-disabled="true"] { background: var(--disabled); color: var(--ink-soft); cursor: not-allowed; }
+.btn:disabled:hover { background: var(--disabled); }
 .btn:disabled:active { transform: none; }
 .form .btn { justify-self: start; }
+.checkout-ask { display: grid; gap: 8px; padding: 10px 12px; border: 3px solid var(--ink); background: #fff; }
+.checkout-ask:focus { outline: none; }
+.checkout-ask p { margin: 0; }
+.checkout-ask-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.checkout-ask .btn { min-height: 44px; min-width: 44px; }
 
 /* ---- collage editor ---- */
 /* The loop in three beats, shown while the collage is empty: numbered pixel tiles, one line each. */
@@ -128,7 +151,7 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .file-pick { position: relative; justify-self: start; cursor: pointer; }
 .file-pick input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .file-pick:has(input:focus-visible) { outline: 3px dashed var(--cornflower); outline-offset: 5px; }
-.file-pick.is-disabled { background: var(--lavender); color: var(--ink-soft); cursor: not-allowed; }
+.file-pick.is-disabled { background: var(--disabled); color: var(--ink-soft); cursor: not-allowed; }
 .file-pick.is-disabled input { cursor: not-allowed; }
 .transfers, .photos { list-style: none; display: grid; gap: 10px; min-width: 0; }
 .transfer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; align-items: center; }
@@ -200,12 +223,18 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 }
 
 .form-body { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 24px; }
+/* Another tab saved the card. The message stays on screen, because the buyer may be typing far from the top of the form. */
+.account-bar.changed { position: fixed; inset: auto 0 0; z-index: 40; padding: 12px var(--gutter) calc(12px + env(safe-area-inset-bottom)); background: var(--cream); border-top: 3px solid var(--ink); box-shadow: 0 -3px 0 var(--rose); }
+.save-status.changed { color: var(--error, #c2306d); }
 .account-bar { display: grid; gap: 8px; justify-items: start; }
 .save-status { font-size: var(--t-small); }
 .save-status.saving { color: var(--ink-soft); }
-.save-status.failed, .save-status.closed { color: #c2306d; }
+.save-status.failed, .save-status.closed { color: var(--error); }
 
 /* ---- dashboard ---- */
+.form-title:has(~ .page-links) { margin-bottom: 20px; }
+.page-links { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 28px; }
+.page-links .btn { display: inline-flex; align-items: center; min-height: 44px; }
 .dash-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
 .dash-head .form-title { margin: 0; }
 .cards { list-style: none; display: grid; gap: 20px; }
@@ -280,11 +309,15 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
   .builder .preview { position: sticky; top: 0; z-index: 5; gap: 10px; margin: 0 calc(-1 * var(--gutter)); padding: 6px var(--gutter) 0; background: var(--bubblegum); }
   .builder .preview::after { display: block; }
   .builder .device-slot { height: min(32dvh, 266px); }
-  .builder .preview-bar { gap: 10px; }
+  .builder .preview-bar, .builder .preview-modes, .builder .preview-bar .device-switch { gap: 6px; }
   .builder .preview-bar .btn { font-size: clamp(7px, 2vw, 9px); padding: 7px 6px; }
-  .builder .form :is(input, textarea, button, select) { scroll-margin-top: calc(min(32dvh, 266px) + 104px); }
+  /* Party, Reward, Lock screen, Phone and Desktop share one row down to 382px wide. Narrower, the bar wraps and is one button row taller. */
+  .builder .form :is(input, textarea, button, select) { scroll-margin-top: calc(min(32dvh, 266px) + 104px + var(--bar-wrap, 0px)); }
   .builder .preview .note { display: none; }
 }
+
+@media (max-width: 380px) { .builder .preview-bar .btn { padding-inline: 3px; } }
+@media (max-width: 329px) { .builder { --bar-wrap: 50px; } }
 
 @media (max-width: 560px) {
   .picker-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
@@ -292,10 +325,13 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 }
 
 /* Orders on the dashboard, and the notice after a payment. */
-.orders { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; font-size: var(--t-small); font-variant-numeric: tabular-nums; }
-.order { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; }
-.order[data-status="expired"], .order[data-status="refunded"] { color: var(--ink-soft); }
+.orders { display: grid; grid-template-columns: max-content 1fr; gap: 10px 16px; margin: 0; padding: 0; list-style: none; font-size: var(--t-small); font-variant-numeric: tabular-nums; }
+/* Two columns, the amount and its details, so nothing wraps under the amount. The columns line up between payments. */
+.order { display: grid; grid-column: 1 / -1; grid-template-columns: subgrid; align-items: baseline; }
+.order-details { display: flex; flex-wrap: wrap; gap: 0 16px; }
+@media (max-width: 599px) { .order-details { flex-direction: column; align-items: flex-start; } }
 .order a { color: var(--ink); }
+.order .order-step { margin: 6px 0 4px; }
 .paid-notice { margin: 0; padding: 10px 14px; background: var(--pistachio); }
 
 /* ==========================================================================

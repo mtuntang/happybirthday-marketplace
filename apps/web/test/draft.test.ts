@@ -217,6 +217,24 @@ describe("validate", () => {
       });
   });
 
+  test("an emoji is drawn, so the name and the first words take it; the width counts an emoji as 3", () => {
+    expect(validate(run(base, { type: "name", name: "Sam 😀" })).ok).toBe(true);
+    expect(validate(run(base, { type: "name", name: "👨‍👩‍👧 Mia" })).ok).toBe(true);
+    expect(validate(run(base, { type: "name", name: "Leo 🇨🇦" })).ok).toBe(true);
+    expect(validate(run(base, { type: "name", name: "😀".repeat(6) + "AB" })).ok).toBe(true);
+    const wide = validate(run(base, { type: "name", name: "😀".repeat(7) }));
+    expect(!wide.ok && wide.errors["recipient.name"]).toBe("At most 20 characters, and an emoji counts as 3");
+    const line = validate(run(base, { type: "message", field: "line", text: "🎉".repeat(11) }));
+    expect(!line.ok && line.errors["message.line"]).toBe("At most 30 characters, and an emoji counts as 3");
+    expect(validate(run(base, { type: "message", field: "line", text: "🎉".repeat(10) })).ok).toBe(true);
+  });
+
+  test("an emoji the sheet does not have is named whole, like a letter the font does not have", () => {
+    const result = validate(run(base, { type: "name", name: "Leo 🇽🇽 Ω" }));
+    expect(!result.ok && result.errors["recipient.name"]).toBe('The pixel font cannot draw "🇽🇽", "Ω"');
+    expect(unsupportedChars("a😀b🇽🇽")).toEqual(["🇽🇽"]);
+  });
+
   test("unsupportedChars lists each character once", () => {
     expect(unsupportedChars("a~b~%")).toEqual(["~", "%"]);
   });
