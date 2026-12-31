@@ -2,6 +2,7 @@ export { canReadCardAssets, readableCardSpec, reserveUpload } from "./assets";
 export { QUERY_SECONDS, createDb, withQueryTimeout, type Db, type PrismaClient } from "./client";
 export { createDraft, getLiveCard, getOwnedCard, giveUpAsset, listCards, markOpened, saveSpec, specRevision, type CardListing, type ListedCard, type SaveSpecResult } from "./cards";
 export { clearStalePhotos, findStaleCards } from "./stale-photos";
+export { deleteDraftCard, type DeleteDraftResult } from "./delete-card";
 export { takeTurn, type Limit, type Turn } from "./limits";
 export { TALLY_EVENTS, addTally, outreachSince, type Outreach, type TallyEvent } from "./tally";
 export {

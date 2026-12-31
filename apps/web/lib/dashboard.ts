@@ -34,5 +34,8 @@ export function nextStep(order: Pick<OrderRow, "status">, newest: boolean, canPa
 /** A receipt link is shown only when it is plain https, so a bad value in the database cannot become a `javascript:` link. */
 export const receiptHref = (url: string | null): string | null => (url?.startsWith("https://") ? url : null);
 
+/** Whether My Cards offers Delete: a card with no paid order that was never refunded. The server decides again, because the page can be old. */
+export const canDelete = (state: EditState, orders: readonly { status: OrderStatus }[]): boolean => state.kind === "draft" && !orders.some((o) => o.status === "paid" || o.status === "refunded");
+
 /** Newest order first. */
 export const newestFirst = <T extends { createdAt: Date }>(orders: readonly T[]): T[] => [...orders].sort((a, b) => b.createdAt.getTime() - a.createdAt.getTime());

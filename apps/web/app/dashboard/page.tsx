@@ -10,6 +10,8 @@ import { countryFromHeaders } from "../../lib/country";
 import { db } from "../../lib/db";
 import { cardStatus, formatMoney, isLive, newestFirst, nextStep, occasionName, orderSummary, receiptHref } from "../../lib/dashboard";
 import { currentUser } from "../../lib/session";
+import { CardTools } from "../../components/CardTools";
+import { canDelete } from "../../lib/dashboard";
 
 export const metadata: Metadata = { title: "My Cards" };
 
@@ -98,6 +100,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                     </ul>
                   </details>
                 )}
+                <CardTools cardId={card.id} who={card.spec?.recipient.name || "this card"} canDelete={canDelete(card.editState, card.orders)} />
               </div>
             </li>
           ))}

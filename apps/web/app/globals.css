@@ -266,6 +266,18 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
   .card-more { margin-bottom: -8px; }
 }
 .card-link { flex-basis: 100%; margin: 0; font-size: var(--t-small); overflow-wrap: anywhere; }
+/* A button that reads like the links beside it (Delete, Keep it). Ink on cream, never pink, so it stays quiet and readable on every panel. */
+.link-button { padding: 0; border: 0; background: none; font: inherit; color: var(--ink); text-decoration: underline; text-underline-offset: 4px; text-decoration-thickness: 2px; cursor: pointer; }
+.link-button:focus-visible { outline: 3px dashed var(--cornflower); outline-offset: 4px; }
+.link-button:disabled { cursor: not-allowed; text-decoration: none; }
+/* The one question before a draft goes: it sits under the links, over their whole width. */
+.delete-ask { flex-basis: 100%; display: grid; gap: 10px; padding: 12px 14px; border: 3px solid var(--ink); background: #fff; }
+.delete-ask:focus { outline: none; }
+.delete-ask p { margin: 0; }
+.delete-ask-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
+.delete-ask .btn { min-height: 44px; min-width: 44px; }
+.delete-problem { color: var(--error, #7d0c3a); }
+@media (max-width: 560px) { .card-more .link-button { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; } }
 
 /* ---- preview ---- */
 .preview { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; min-width: 0; }

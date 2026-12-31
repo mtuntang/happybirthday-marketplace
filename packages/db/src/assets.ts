@@ -33,8 +33,9 @@ export async function reserveUpload(db: PrismaClient, input: { ownerId: string; 
     const used = await tx.card.aggregate({ where: { ownerId }, _sum: { uploadedKb: true } });
     const live = await tx.order.count({ where: { card: { ownerId }, status: "paid" } });
     if ((used._sum.uploadedKb ?? 0) + kb > (assetPolicy.accountUploadBytes / 1024) * (1 + live)) return false;
-    await tx.card.update({ where: { id: cardId }, data: { uploadedKb: { increment: kb } } });
-    return true;
+    // A card deleted since the caller looked (`deleteDraftCard`) has no row to count against.
+    const { count } = await tx.card.updateMany({ where: { id: cardId, ownerId }, data: { uploadedKb: { increment: kb } } });
+    return count === 1;
   });
 }
 

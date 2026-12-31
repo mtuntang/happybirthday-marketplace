@@ -460,6 +460,7 @@ The card API takes a `CardSpec` as its JSON body:
 	POST /api/cards       createDraft -> {id, slug}
 	GET  /api/cards/:id   getOwnedCard -> {id, slug, spec, editState}, or 404
 	PUT  /api/cards/:id   saveSpec -> {ok}, 404, 409 {reason: "closed"}, or 422
+	DELETE /api/cards/:id deleteDraft -> {ok}, 404, or 409 {error: "has_payment" | "payment_in_progress"} (see [Deleting a draft](#deleting-a-draft))
 
 Photo uploads add two more routes under a card, described in [Asset storage](#asset-storage).
 
@@ -658,6 +659,25 @@ never paid, the cleanup job below takes them after 90 days. On a paid card they 
 limit: `reserveUpload` charges every presigned URL to the account when it is issued, up to `assetPolicy.accountUploadBytes` (300 MB)
 plus as much again per live card, and an account can ask for 120 an hour.
 
+### Deleting a draft
+
+`DELETE /api/cards/:id` (`lib/delete-card.ts`, `deleteDraftCard` in `@hbm/db`) removes a card that was never paid, with its files. My Cards offers
+it on drafts only, behind one question; the server decides again.
+
+- **What stops it.** A paid or a refunded order (the payment is on record), or a payment that is going through: 409. Someone else's card and a card
+  that is gone are the same 404, so asking twice is harmless.
+- **Open checkout.** Every pending order of the card is closed at Stripe first (`expireSession`). A session that turns out to be paid
+  settles through `fulfill` and the card stays. With no Stripe keys an open checkout keeps the card (503).
+- **Atomic.** One transaction locks the card row (`FOR UPDATE`), reads its orders, and deletes the card only when none is paid, refunded or
+  pending. A new order needs a share lock on the card row, so it waits and then finds no card (`createPendingOrder` answers `not_owner`).
+  If one still got in, the foreign key (Restrict) refuses the delete and the transaction is undone.
+- **Expired orders go with the card.** They were never charged, and an order cannot outlive its card (Restrict, and no migration for this).
+- **Files.** `deleteCardFiles` (`lib/card-files.ts`) is the one place that deletes a card's stored files; the draft delete and the photo cleanup both use
+  it. It runs before the commit: if the bucket fails, the card and its orders stay and the buyer can ask again.
+- **An upload on its way.** An upload URL issued before the delete can still be used for 10 minutes and lands as a file under a card that no
+  longer exists. Nobody can read it (no card, no access). `sweepOrphanFiles` (`lib/orphans.ts`, run by `clean:photos`) deletes the files of
+  cards with no row, once the newest one is an hour old, because a card that is being copied writes its files before its row.
+
 ## How the engine is served
 
 `next dev` serves `public/play` as it is. `bun run build` first runs `scripts/build-engine.ts`, which writes a minified copy to `public/engine/<version>/`, where `<version>` is a hash of its contents. Browsers keep those files for a year, because any change gets a new address.
@@ -702,7 +722,7 @@ How they are checked, beyond single cases:
 
 ## Limits and timeouts
 
-`lib/limits.ts` holds the limits: per account 30 new cards an hour, 60 saves a minute, 10 checkouts in 10 minutes, and 120 uploads and 120 photo deletes an hour,
+`lib/limits.ts` holds the limits: per account 30 new cards an hour, 60 saves a minute, 10 checkouts in 10 minutes, 120 uploads and 120 photo deletes an hour, and 30 draft deletes an hour,
 and per visitor 10 "Download all" an hour (by hashed IP when `TRUSTED_IP_HEADER` is set, else per card). Counts are
 in the `Throttle` table, so all servers share them. Over the limit is a 429 with `Retry-After`.
 
@@ -720,6 +740,7 @@ Nothing schedules these yet. The host should run both once a day.
   line per mismatch, so the scheduler must alert on a failure.
 - `bun run clean:photos --delete` deletes the photos of cards that were never paid, have no open or refunded order, and that nobody
   touched for 90 days. The card stays, with the starter letter in place of its photos. Without `--delete` it only lists them.
+  The same run deletes the files of cards that no longer exist (`sweepOrphanFiles`).
 
 ## Build stages
 
