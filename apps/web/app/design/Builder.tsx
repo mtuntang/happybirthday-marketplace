@@ -14,7 +14,9 @@ import { DRAFT_KEY, KINDS, MAX_PARAGRAPHS, applyPicks, applyText, defaultDraft, 
 import { useAssetCleanup } from "./useAssetCleanup";
 import { requestCheckout } from "./checkout";
 import { rememberVia } from "./saving";
+import { blankParts, blankQuestion, focusBox } from "./blank";
 import { useCardSave, type SaveStatus } from "./useCardSave";
+import { PAY_PARAM, payNext, takePayMarker } from "./payResume";
 
 function forgetLocalDraft() {
   try {
@@ -98,17 +100,73 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
   }, []);
   const paidFor = card !== null && card.editState.kind !== "draft"; // already live: nothing to buy
 
+  // Back from signing up or in to pay: the button's own function carries on, once. The marker is set when a signed-out buyer taps
+  // the button and is used up here, so a reload or Back cannot start a payment again.
+  const [resume, setResume] = useState(false);
+  useEffect(() => {
+    const query = new URLSearchParams(location.search);
+    if (!query.has(PAY_PARAM)) return;
+    query.delete(PAY_PARAM);
+    history.replaceState(null, "", query.toString() ? `${location.pathname}?${query}` : location.pathname);
+    if (takePayMarker()) setResume(true);
+  }, []);
+  useEffect(() => {
+    if (!resume || !loaded) return;
+    setResume(false);
+    if (signedIn && result.ok && !paidFor) void continueToCheckout();
+  }, [resume, loaded]);
+
   async function continueToCheckout() {
-    if (!signedIn) return location.assign("/sign-in?next=/design"); // the draft stays in localStorage and is here when sign-in returns
+    if (!signedIn) return location.assign(`/sign-up?next=${encodeURIComponent(payNext("/design"))}`); // the draft stays in localStorage and is here when sign-up returns
     setCheckout({ kind: "working" });
     const id = await save.flush(); // checkout charges for the saved card, so save what is on screen first
     if (!id) return setCheckout({ kind: "idle" }); // the save status above the form says why
     const outcome = await requestCheckout(id);
     if (outcome.kind === "redirect") return location.assign(outcome.url);
     if (outcome.kind === "live") return setCheckout(outcome);
-    if (outcome.kind === "signed_out") return location.assign(`/sign-in?next=${encodeURIComponent(`/design?card=${id}`)}`);
+    if (outcome.kind === "signed_out") return location.assign(`/sign-in?next=${encodeURIComponent(payNext(`/design?card=${id}`))}`);
     setCheckout(outcome);
   }
+
+  // The first tap on a card with no name or wish, or with the sample letter, asks before it pays. "Pay anyway" is never refused.
+  const [asking, setAsking] = useState(false);
+  const [waived, setWaived] = useState(""); // what the buyer chose to pay without, so a failed payment does not ask again
+  const blank = blankParts(draft);
+  const blankKey = blank.map((p) => p.kind).join();
+  const askBox = useRef<HTMLDivElement>(null);
+  function askThenPay() {
+    if (blank.length === 0 || waived === blankKey) return void continueToCheckout();
+    setAsking(true); // a second tap while the question shows does not pay: a double tap must not skip it
+    askBox.current?.focus();
+  }
+  function payAnyway() {
+    setAsking(false);
+    setWaived(blankKey);
+    void continueToCheckout();
+  }
+  function addIt() {
+    setAsking(false);
+    focusBox(blank[0]!.fieldId);
+  }
+  useEffect(() => {
+    if (asking && blank.length > 0) askBox.current?.focus(); // moves the screen to the question, and a screen reader reads it
+  }, [asking, blank.length]);
+
+  // "Pay" on a draft in My Cards opens the card here with `checkout=1`, and the button's own function, question included, takes it from there.
+  // The mark leaves the address at once, so a reload or Back does not start it again.
+  const [fromDashboard, setFromDashboard] = useState(false);
+  useEffect(() => {
+    const query = new URLSearchParams(location.search);
+    if (query.get("checkout") !== "1") return;
+    query.delete("checkout");
+    history.replaceState(null, "", query.toString() ? `${location.pathname}?${query}` : location.pathname);
+    setFromDashboard(true);
+  }, []);
+  useEffect(() => {
+    if (!fromDashboard || !loaded) return;
+    setFromDashboard(false);
+    if (signedIn && result.ok && !paidFor) askThenPay();
+  }, [fromDashboard, loaded]);
 
   const { recipient, message, reward } = draft;
   const petName = CATALOG.character.find((c) => c.id === draft.character)?.name.toLowerCase() ?? "pet";
@@ -308,7 +366,7 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
 
         {!paidFor && (
           <>
-            <button type="button" className="btn btn-big btn-pink" disabled={!loaded || !result.ok || save.closed || uploading || checkout.kind === "working"} aria-describedby="checkout-note" onClick={continueToCheckout}>
+            <button type="button" className="btn btn-big btn-pink" disabled={!loaded || !result.ok || save.closed || uploading || checkout.kind === "working"} aria-describedby="checkout-note" onClick={askThenPay}>
               {checkout.kind === "working" ? "Opening checkout…" : "Continue to checkout"}
             </button>
             <p id="checkout-note" className="note">
@@ -318,6 +376,19 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
               <p className="field-error" role="alert">
                 {checkout.message}
               </p>
+            )}
+            {asking && blank.length > 0 && (
+              <div ref={askBox} className="checkout-ask" tabIndex={-1} role="group" aria-labelledby="checkout-ask-text">
+                <p id="checkout-ask-text">{blankQuestion(blank)}</p>
+                <div className="checkout-ask-actions">
+                  <button type="button" className="btn" onClick={addIt}>
+                    Add it
+                  </button>
+                  <button type="button" className="btn" onClick={payAnyway}>
+                    Pay anyway
+                  </button>
+                </div>
+              </div>
             )}
             {checkout.kind === "live" && (
               <p className="note" role="status">
