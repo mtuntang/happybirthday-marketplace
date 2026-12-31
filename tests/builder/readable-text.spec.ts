@@ -28,6 +28,7 @@ test("a grey button, an error and a note can all be read", async ({ page }) => {
   expect(await checkout.evaluate(contrast, null)).toBeGreaterThanOrEqual(4.5);
   expect(await page.locator("#name-error").evaluate(contrast, DARKEST_CHECK)).toBeGreaterThanOrEqual(4.5);
   expect(await page.locator("#checkout-note").evaluate(contrast, DARKEST_CHECK)).toBeGreaterThanOrEqual(4.5);
+  for (const small of ["#name-error", "#checkout-note"]) await expect(page.locator(small)).toHaveCSS("font-weight", "600");
 });
 
 test("the locked reward button in the game can be read", async ({ page }) => {
