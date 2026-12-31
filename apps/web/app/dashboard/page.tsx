@@ -8,7 +8,7 @@ import { SendCard } from "../../components/SendCard";
 import { LocalTime } from "../../components/LocalTime";
 import { countryFromHeaders } from "../../lib/country";
 import { db } from "../../lib/db";
-import { cardStatus, formatMoney, isLive, newestFirst, occasionName, orderSummary, receiptHref } from "../../lib/dashboard";
+import { cardStatus, formatMoney, isLive, newestFirst, nextStep, occasionName, orderSummary, receiptHref } from "../../lib/dashboard";
 import { currentUser } from "../../lib/session";
 
 export const metadata: Metadata = { title: "My Cards" };
@@ -71,9 +71,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   <details>
                     <summary>Payment</summary>
                     <ul className="orders" aria-label="Orders">
-                      {newestFirst(card.orders).map((order) => {
+                      {newestFirst(card.orders).map((order, i) => {
                         const { amount, status, date } = orderSummary(order);
                         const receipt = receiptHref(order.receiptUrl);
+                        const step = nextStep(order, i === 0, card.spec !== null && card.editState.kind === "draft");
                         return (
                           <li key={order.id} className="order" data-status={order.status}>
                             <span>{amount}</span>
@@ -84,6 +85,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                                 <a href={receipt} target="_blank" rel="noopener noreferrer">
                                   Receipt
                                 </a>
+                              )}
+                              {step && (
+                                <Link href={`/design?card=${encodeURIComponent(card.id)}&checkout=1`} className="btn order-step">
+                                  {step}
+                                </Link>
                               )}
                             </div>
                           </li>

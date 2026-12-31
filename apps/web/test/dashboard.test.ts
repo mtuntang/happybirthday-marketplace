@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { formatDate } from "../lib/dates";
-import { cardStatus, formatMoney, isLive, newestFirst, occasionName, orderSummary, receiptHref } from "../lib/dashboard";
+import { cardStatus, formatMoney, isLive, newestFirst, occasionName, nextStep, orderSummary, receiptHref } from "../lib/dashboard";
 
 describe("dashboard state", () => {
   const until = new Date("2026-12-17T09:30:00.000Z");
@@ -58,4 +58,12 @@ describe("orders on the dashboard", () => {
     const b = { id: "b", createdAt: new Date(2) };
     expect(newestFirst([a, b]).map((o) => o.id)).toEqual(["b", "a"]);
   });
+});
+
+test("a payment that did not go through offers a next step, but only the newest one on a card that can be paid", () => {
+  expect(nextStep({ status: "pending" }, true, true)).toBe("Finish paying");
+  expect(nextStep({ status: "expired" }, true, true)).toBe("Try again");
+  for (const status of ["paid", "refunded"] as const) expect(nextStep({ status }, true, true)).toBeNull();
+  expect(nextStep({ status: "expired" }, false, true)).toBeNull();
+  expect(nextStep({ status: "pending" }, true, false)).toBeNull();
 });
