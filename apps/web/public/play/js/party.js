@@ -413,9 +413,12 @@
   function hearts(x, y, n = 3) {
     for (let i = 0; i < n; i++) floaters.push({ sprite: S.HEART, x: x + rand(-6, 6), y: y + rand(-2, 2), vy: rand(-16, -10), life: 1.2 + i * 0.15, max: 1.4 });
   }
+  /** Queue a banner. Give the returned banner a `then` and it is called once the banner has played to its end. */
   function banner(text, color = "Y", dur = 2.4, big = false) {
-    banners.push({ text, color, t: 0, dur, big });
+    const b = { text, color, t: 0, dur, big, then: null };
+    banners.push(b);
     if (ui.announce) ui.announce(text.replace(/\*/g, "").trim());
+    return b;
   }
   /* The sender's opening line (spec.message.line, "" for none) is the hero's bubble while it shows, held up with an
      infinite timer until ui.js ends it. Bubbles the player did not just cause (idle chatter, a remark on a flyby, the
@@ -428,21 +431,32 @@
     hero.bubble = text; hero.bubbleT = dur;
   }
 
+  /** Open the reward. The print copies the stage, so no banner may be across it. */
+  function openReward() {
+    banners.length = 0;
+    if (ui.unlockReward) ui.unlockReward();
+  }
+
+  /** Earn a goal. Returns true when it was the last one: the finish then starts at once, and the reward follows the celebration. */
   function unlock(id) {
     // A built-in still counts on a card whose occasion left its goal out (balloons pop, the sky sparkles):
     // reaching its target there unlocks nothing.
     const g = GOALS.find((x) => x.id === id);
-    if (!g || state.goals.has(id)) return;
+    if (!g || state.goals.has(id)) return false;
     state.goals.add(id);
-    banner(`* ${g.name} *`, "Y", 2.6);
+    const finishing = state.goals.size === GOALS.length && !state.rewarded;
+    // The last goal gives way to the celebration: a banner still queued from an earlier goal must not hold it back,
+    // and the goal's own line would only play ahead of it (the goals sheet shows the star).
+    if (finishing) banners.length = 0; else banner(`* ${g.name} *`, "Y", 2.6);
     sfx.unlock();
     if (ui.updateGoals) ui.updateGoals(GOALS, state.goals);
-    if (state.goals.size === GOALS.length && !state.rewarded) {
-      state.rewarded = true;
-      state.legend = true;
-      setTimeout(() => { banner("REWARD UNLOCKED!", "p", 3.5, true); party(8); }, 1800);
-      setTimeout(() => { banners.length = 0; if (ui.unlockReward) ui.unlockReward(); }, 4500); // the print copies the stage: no banner across it
-    }
+    if (!finishing) return false;
+    state.rewarded = true;
+    state.legend = true;
+    party(8);
+    // The wish has its own celebration (celebrate() below), which opens the card and then the reward.
+    if (id !== "wish") banner("REWARD UNLOCKED!", "p", 3.5, true).then = openReward;
+    return true;
   }
 
   function spawnBalloon(opts = {}) {
@@ -554,14 +568,16 @@
   function celebrate() {
     if (state.celebrated) return;
     state.celebrated = true;
-    unlock("wish");
-    banner(copy.celebrate, "p", 3, true);
+    const finishing = unlock("wish");
+    const cheer = banner(copy.celebrate, "p", 3, true);
     party(6);
     burst(4, FEET, 40, { angle: -Math.PI / 3, spread: 0.4, min: 50, max: 90, up: 0 });
     burst(LW - 4, FEET, 40, { angle: -Math.PI * 2 / 3, spread: 0.4, min: 50, max: 90, up: 0 });
     if (!HB.audio.isMuted()) HB.audio.playSong();
     setTimeout(flyby, 1200);
-    setTimeout(() => ui.openCard && ui.openCard(), 4200);
+    // The wish card follows the cheer. When the wish was the last goal the reward comes behind the card (one dialog at a time).
+    if (finishing) cheer.then = () => { if (ui.openCard) ui.openCard(); openReward(); };
+    else setTimeout(() => ui.openCard && ui.openCard(), 4200);
   }
   function party(sec) {
     state.partyT = Math.max(state.partyT, sec);
@@ -1176,7 +1192,7 @@
     for (let i = banners.length - 1; i >= 0; i--) {
       if (i > 0) continue; // banners queue: only the first one ticks
       banners[i].t += dt;
-      if (banners[i].t >= banners[i].dur) banners.splice(i, 1);
+      if (banners[i].t >= banners[i].dur) { const [done] = banners.splice(i, 1); if (done.then) done.then(); }
     }
 
     for (const tr of treats) {
@@ -1498,7 +1514,7 @@
       if (!blob) return;
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `${copy.snapshotFile}${params.name ? "-" + font.fileSafe(params.name) : ""}.png`;
+      a.download = `${copy.snapshotFile}${params.name && font.fileSafe(params.name) ? "-" + font.fileSafe(params.name) : ""}.png`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     });
@@ -1528,8 +1544,10 @@
   requestAnimationFrame(loop);
 
   /* ------------------------------------------------------------------ 9 */
-  /* THE FILM. `film(n, skip)` draws THIS party, as the player left it (the opened presents, the lit candles, the hats worn),
-     as frames 0 to n-1 of a loop of n frames at 100 ms: frame n would be frame 0 pixel for pixel. The reward's moving print
+  /* THE FILM. `film(n, skip, count, step, from)` draws THIS party, as the player left it (the opened presents, the lit candles, the hats worn),
+     as frames 0 to n-1 of a loop of n frames of `step` seconds (100 ms): frame n would be frame 0 pixel for pixel.
+     `count` frames are made from frame `from` on, so a long loop can be drawn a part at a time: pass every part the same `base`
+     (`filmBase()`, taken once), because the live balloons and flames go on moving between two calls. The reward's moving print
      is made of it. It is not a recording of the live party: everything that moves goes round a whole number of times in the
      loop, the nearest whole number to its live speed, so there is no seam to hide. What is here:
        - the pets stay on their spots and wag, breathe and blink on whole cycles; nothing else of theirs is drawn;
@@ -1540,6 +1558,16 @@
      What is not: speech, banners, counters, sparks, smoke, confetti, fireworks, a flyby and the pets' tricks. They are the
      player's moment, not the party. Whatever a pack animates without beat() stands still. A film changes nothing of the live
      party: it draws on a canvas of its own and puts back every field it set. Each canvas is the stage minus its top `skip` rows. */
+  /** The scenery alone, as it is baked, with no one and nothing of the party on it. It is what goes on past the edges of the saved video's print. */
+  function bareScene() {
+    const c = document.createElement("canvas"), x = c.getContext("2d");
+    c.width = LW; c.height = CH;
+    if (SKY) { x.fillStyle = P[sceneryPack.skyTop]; x.fillRect(0, 0, LW, SKY); }
+    x.translate(0, SKY);
+    x.drawImage(bg, 0, 0);
+    if (scenery.drawStill) scenery.drawStill(x);
+    return c;
+  }
   const FILM_FRAME_S = 0.1;  // the length of a frame of the moving print (print.js FRAME_MS)
   const FILM_BLINK_S = 3.5;  // a pet blinks about this often
   const BALLOON_MAX_RISE = 20; // px/s: the fastest a balloon may rise in a film (the live ones do 7-13)
@@ -1547,21 +1575,27 @@
   const animOf = {};
   for (let a = 0.005; a < 13.2; a += 0.01) animOf[`${Math.floor(a / 0.22) % 2}${Math.floor(a / 0.6) % 2}`] ??= a;
   let filmCanvas = null;
-  function filmFrames(n, skip = 0, count = n) {
+  const filmBase = () => ({ t: state.t, balloons: balloons.map((b) => ({ ...b })), candles: candles.map((c) => c.ph) });
+  function filmFrames(n, skip = 0, count = n, step = FILM_FRAME_S, from = 0, base = null) {
     if (!(n >= 1)) throw new Error("film(n): n is the number of frames, 1 or more");
     if (!filmCanvas) filmCanvas = document.createElement("canvas");
     filmCanvas.width = LW; filmCanvas.height = CH;
     const mine = filmCanvas.getContext("2d");
     mine.imageSmoothingEnabled = false;
-    const was = { ctx, hero: { ...hero }, pn: pn && { ...pn }, partyT: state.partyT, balloons: balloons.map((b) => b.y), candles: candles.map((c) => c.ph) };
+    const was = { ctx, hero: { ...hero }, pn: pn && { ...pn }, partyT: state.partyT, t: state.t, candles: candles.map((c) => c.ph) };
+    // The clock, the balloons and the flames as they are now. A film drawn in parts takes this once (`filmBase`) and gives it to every part, or the parts
+    // would not meet: the live clock goes on, and live balloons rise away, are made new and change places while the parts are being drawn.
+    const start = base || filmBase();
+    const live = balloons.splice(0, balloons.length, ...start.balloons.map((b) => ({ ...b }))); // the film draws copies, and the live ones wait
     const parts = [scenery, moment, ...games.map((g) => g.game), reactions].filter((x) => x && x.film);
     const top = -24 - SKY, drop = LH + 44, height = drop - top; // a balloon leaves above `top` and comes in below `drop`
-    const span = n * FILM_FRAME_S, blinks = Math.max(1, Math.round(span / FILM_BLINK_S)), frames = [];
+    const span = n * step, blinks = Math.max(1, Math.round(span / FILM_BLINK_S)), frames = [];
     try {
       ctx = mine;
       state.partyT = 0;
+      state.t = start.t; // `beat()` adds the live clock to the film's turn
       for (let at = 0; at < count; at++) {
-        const i = at % n; // frame n is frame 0 again: it is the same moment of the loop, and a sine of 0 or of a whole turn can round either way
+        const i = (from + at) % n; // frame n is frame 0 again: it is the same moment of the loop, and a sine of 0 or of a whole turn can round either way
         film = { i, n, phase: i / n, span };
         balloons.forEach((b, k) => {
           if (REDUCED) return;
@@ -1570,20 +1604,20 @@
           // that raced across the picture in two seconds would be a rocket, and one cannot be told from a dissolve.
           if (height / span <= BALLOON_MAX_RISE) {
             const rounds = Math.max(1, Math.round((Math.abs(b.vy) * span) / height));
-            b.y = top + ((((was.balloons[k] - top - film.phase * rounds * height) % height) + height) % height);
+            b.y = top + ((((start.balloons[k].y - top - film.phase * rounds * height) % height) + height) % height);
           } else {
-            const room = LH - 50, y = 10 + ((((was.balloons[k] - 10) % room) + room) % room); // somewhere in view
+            const room = LH - 50, y = 10 + ((((start.balloons[k].y - 10) % room) + room) % room); // somewhere in view
             b.y = y + 2 * Math.sin(beat(1, TAU) + b.ph);
           }
         });
-        candles.forEach((c, k) => { const len = OS.flame.length, k0 = Math.floor(was.candles[k] * 8) % len; c.ph = (((k0 + Math.floor(beat(8, len))) % len) + 0.5) / 8; });
+        candles.forEach((c, k) => { const len = OS.flame.length, k0 = Math.floor(start.candles[k] * 8) % len; c.ph = (((k0 + Math.floor(beat(8, len))) % len) + 0.5) / 8; });
         [[hero, pn ? L.heroSpot : Math.round(LW * 0.3), 1, 0], [pn && pn.present ? pn : null, pn && L.partnerSpot, -1, 1]].forEach(([d, spot, facing, k]) => {
           if (!d) return;
           const off = n - Math.round(n * 0.55) + k * Math.round(n / 3); // the hero blinks past the middle of the loop, the partner a third later
           Object.assign(d, {
             x: spot, facing, state: "idle", jy: 0, vy: 0, target: null, away: false, bubbleT: 0, mouthT: 0, happyT: 0,
             anim: animOf[`${Math.floor(beat(1 / 0.22, 2) + k) % 2}${Math.floor(beat(1 / 0.6, 2) + k) % 2}`],
-            blinkT: ((i + off) * blinks) % n < 2 * blinks ? -1 : 1,
+            blinkT: ((i + off) * blinks) % n < 2 * blinks * Math.max(1, Math.round(FILM_FRAME_S / step)) ? -1 : 1, // a blink lasts the same 0.2 s however fast the frames come
           });
         });
         for (const x of parts) x.film(true);
@@ -1600,7 +1634,8 @@
       Object.assign(hero, was.hero);
       if (pn) Object.assign(pn, was.pn);
       state.partyT = was.partyT;
-      balloons.forEach((b, k) => { b.y = was.balloons[k]; });
+      state.t = was.t;
+      balloons.splice(0, balloons.length, ...live);
       candles.forEach((c, k) => { c.ph = was.candles[k]; });
     }
     return frames;
@@ -1641,7 +1676,9 @@
 
   HB.game = {
     GOALS, goals: () => state.goals, next: nextTap,
-    blowAll, relight, snapshot, flyby, film: filmFrames,
+    /** Seconds of play since the title screen went, on the game's own clock: a hidden tab, where the browser stops the frames, does not count. */
+    played: () => (state.begun ? state.t - state.beganAt : 0),
+    blowAll, relight, snapshot, flyby, film: filmFrames, filmBase, bareScene,
     /** The pets hold still for the reward's print (true), or go about their party again (false). */
     pose: (on) => { posing = on; if (on) { holdPose(); render(); } },
     /** "portrait", "landscape", or null for the shape that fits the screen. */
@@ -1656,6 +1693,6 @@
       end: () => { if (openingShowing()) hero.bubbleT = 0; },
     },
     fireworks: () => { for (let i = 0; i < 4; i++) setTimeout(() => launch(rand(16, LW - 16), rand(10 - SKY * 0.7, 44)), i * 200); state.fireworks += 4; if (state.fireworks >= TARGET.fw) unlock("fw"); },
-    debug: { state, hero, ball, partner: pn, prints, dropped, emit, ground: env.ground, throwBall, jet: () => jet, rollJet, candles: () => candles, gifts: () => gifts, balloons, celebrate, unlock },
+    debug: { state, hero, ball, partner: pn, prints, dropped, emit, ground: env.ground, throwBall, jet: () => jet, rollJet, candles: () => candles, gifts: () => gifts, balloons, banners, celebrate, unlock },
   };
 })(window.HB);

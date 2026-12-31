@@ -83,9 +83,43 @@ the engine trusts the spec it is handed and does no validation of its own.
   the buyer types. The font is capitals only and folds lowercase to them. It
   draws A-Z, digits, some punctuation and the letters of the Western, Central
   and Northern European languages and Turkish (Latin-1 Supplement, Latin
-  Extended-A, and Romanian S and T with comma). It does not draw Greek,
-  Cyrillic or emoji. `FONT_CHARS` in `packages/spec/src/font.ts` is the spec's
-  list, and a test in `spec.test.ts` proves it matches `font.js`.
+  Extended-A, and Romanian S and T with comma), and emoji (next item). It does
+  not draw Greek or Cyrillic. `FONT_CHARS` in `packages/spec/src/font.ts` is
+  the spec's list of letters, and a test in `spec.test.ts` proves it matches
+  `font.js`.
+- An emoji is one 11x11 colour picture with a hard edge, three letter spaces
+  wide (3 * 4 - 1), standing 3 rows above and 3 below the capitals.
+  `font.measure`, `extent`, `text` and the outline handle it, so a caller that
+  already makes room for accents needs no change. `color` does not apply to it,
+  and it scales like the letters. Limits count width: a letter is 1 and an
+  emoji is 3, so a name is at most 20 wide, the first words at most 30
+  (`fontWidth` in the spec, `HB.font.units` in the engine). The sender
+  (`message.from`) keeps its length limit and is not checked against the font.
+  - One emoji as a person sees it is one picture: a family or couple joined by
+    U+200D, a flag, a keycap, a trailing U+FE0F. `HB.font.tokens` and
+    `fontTokens` split a string into letters and whole emoji with one regular
+    expression, which both files carry and a test compares. A character that
+    has a text style and an emoji style (`♥`, `❤`, `©`) is the emoji only with
+    U+FE0F after it, so `♥` stays the letter and `❤️` is the emoji.
+  - The pictures are Noto Emoji at tag v2.051 (flags from its region-flags),
+    made by `scripts/build-emoji.py` into `public/play/emoji/sheet.png` and an
+    index of keys (`js/emoji-index.js` for the engine,
+    `packages/spec/src/emoji-set.ts` for the schema). A key is the code points
+    in hex without U+FE0F and, in a sequence, without skin tones: a tone falls
+    back to the plain emoji. The script gives the same bytes twice. Licences:
+    `public/play/emoji/LICENSE.txt`.
+  - The sheet loads only for a card whose own text (name, first words, sender)
+    holds an emoji: `boot.js` loads the index and the picture, from the
+    engine's own origin, before any engine script runs. A card without an emoji
+    downloads nothing more and draws as before. `crossOrigin` is set on the
+    picture, so a copy from another origin fails to load and never taints the
+    canvas that the print and the GIF are saved from. If the sheet fails to
+    load, `font.supports` is false for emoji and the engine drops the name as
+    it always did.
+  - Places that read letters one by one leave the emoji out: the names in the
+    sand (`anniversary-beach-sunset-pup`, which uses "US" when no letter is
+    left), the scroll's lines (`anniversary-beach-sunset-bunny`) and file names
+    (`fileSafe`, which drops them).
 - Text is composed (NFC) and upper-cased one letter at a time before it is
   checked, measured or drawn: `HB.font.fold` in the engine, `foldForFont` in the
   spec. A letter whose capital is not one letter stays as it is (`ß`, not `SS`),
@@ -156,6 +190,7 @@ occasion.games  = { <id>: { goal: (c, n, ground) => ({ name, desc }), create(env
 character.trick = "fetch" | { id, goal: (n, ground) => ({ name, desc }), create(env) => Game }
 character.trickHint(ground) => string
 scenery.lockColors = [sky, halo, light, floor]   // palette keys or hex colors
+scenery.create(env).drawStill?(ctx)   // what bake() does not hold and must go on beside the print of the saved video: flags, a floor. Never a party thing
 character.gait  = { period: { walk, run }, bob: [dy per frame], legs: [pose names], speed: [pace per frame] }   // optional
 character.create(env) => { update?(dt), drawFront?(ctx, t), onPet?(count) -> true replaces the default, onIdle?(), pose?(state) -> null | { body, legs?, ... } }   // optional
 Game = { layout?(), update?(dt), drawBack?/drawMid?/drawFront?(ctx, t),
@@ -273,7 +308,7 @@ The catalog today:
 | character | `pup`         | Pup         | A peach puppy with droopy ears. It fetches a ball, a snowball, a beach ball or a little star.                     |
 | character | `cat`         | Cat         | A lilac cat that stalks a butterfly, a jingle bell at Christmas in the meadow, a snowflake, a sea bubble or a comet. |
 | character | `bunny`       | Bunny       | A white bunny with a bent ear and gold bell. Plant carrots in grass, pot them on a rooftop, or dig them out of snow, dry sand or moondust. Every third carrot earns a binky. |
-| occasion  | `birthday`    | Birthday    | A strawberry shortcake with candles, a party hat, the F-14 flyby, "Happy Birthday". |
+| occasion  | `birthday`    | Birthday    | A strawberry shortcake with candles, a party hat, the jet flyby, "Happy Birthday". |
 | occasion  | `christmas`   | Christmas   | A snow-dusted Yule log. Decorate a tree and build a snowman. At the beach, use shells and a starfish on the tree and build a sand pal. |
 | occasion  | `anniversary` | Anniversary | A three-tier heart cake with candles for the years together, a gold heart tiara, five paper lanterns and a milkshake with two straws. |
 | occasion  | `valentines`  | Valentine's | A heart-shaped chocolate box with four candles at any age, a mailbox of love letters, Cupid's bow and a flying letter. Worded as a greeting or as a question. |
@@ -426,6 +461,8 @@ The card API takes a `CardSpec` as its JSON body:
 	POST /api/cards       createDraft -> {id, slug}
 	GET  /api/cards/:id   getOwnedCard -> {id, slug, spec, editState}, or 404
 	PUT  /api/cards/:id   saveSpec -> {ok}, 404, 409 {reason: "closed"}, or 422
+	DELETE /api/cards/:id deleteDraft -> {ok}, 404, or 409 {error: "has_payment" | "payment_in_progress"} (see [Deleting a draft](#deleting-a-draft))
+	POST /api/cards/:id/copy copyCard -> 201 {id}, 404, 409 {error: "cannot_copy"}, or 422 {error: "upload_refused"} (see [Making a copy](#making-a-copy))
 
 Photo uploads add two more routes under a card, described in [Asset storage](#asset-storage).
 
@@ -605,24 +642,72 @@ The rules live in `apps/web/lib/uploads.ts`, which takes the database and the bu
   cannot decode, or a conversion that fails), a clip of 15 s and 25 MB or less goes up whole, rewritten
   without its sound and tags when it can be copied, and anything else is told what to do.
 - **CORS.** The browser PUTs to the bucket's origin, so the bucket must allow the site's origin to `PUT`
-  with a `Content-Type` header. "Save print" also fetches the photos back to draw them, so allow `GET` too.
+  with a `Content-Type` header. "Save video" (and "Save GIF") also fetch the photos back to draw them, so allow `GET` too.
   MinIO allows every origin by default. On R2, `bun run storage:cors --set` adds the rule for the site and checks it.
 - **The reward ends with "Make a card for someone"**, a link to `/design?occasion=<this card's>` in a new tab. It carries
   nothing else about the card, and a preview hides it.
 - **The reward is a photobooth print** (`play/js/print.js`). The live stage is copied behind the photos or the
   letter, so each mix of packs prints differently. A pack adds only corner stickers: `print: { stickers: [{ sprite, swaps? }] }`.
   More than four photos share the four frames and take turns, a set at a time.
-  The two shape buttons draw it tall or wide on any screen: `HB.game.shape()` gives the party that size while the reward is open.
-  "Save GIF" (`js/gif.js`, encoder in `js/vendor/gifenc.js`) makes a loop of every set, 4 to 15 s at 10 frames a second,
-  in the recipient's browser. The party in it is `HB.game.film(n)`, drawn as a true cycle (see "The film" under Packs), not
-  a recording, so nothing in the loop flashes, dissolves or jumps: photos fade into each other, and the end of each clip
-  fades into its start. The party's own frame `n` is its frame 0.
-  "Save print" draws the set on screen at about 2,048 px wide as a PNG in the browser, a clip as the frame on screen. Nothing is stored.
+  The two shape buttons, "Tall" and "Wide" (a small picture of the shape and a word), draw it in that shape on any screen:
+  `HB.game.shape()` gives the party that size while the reward is open. The reward opens on Tall on every device. What the screen
+  shows is what the video shows, so `layout()` keeps the print no taller than the video's room (`ROWS` in print.js).
+  The reward is saved by ONE button. "Save video" (`js/video.js`) makes an MP4 of the loop of every set in the recipient's browser:
+  H.264 (High, level 4.1) through the browser's own encoder, 30 frames a second, no sound, no tags, the index (`moov`) first, no
+  edit list. Tall is 1080x1920 and Wide is 1920x1080. The print is drawn at a whole number of video px per world px (5 or 6), so its pixels
+  stay hard. In Tall it sits between the top 250 px and the bottom 340 px, where the apps put their own buttons. Round it are the
+  card's own sky and ground, and its two edges turned over beside it. The file is whole rounds of the loop, as near 15 s as they come
+  and never over 60 s: the first round is drawn and encoded, and its packets are written again with new times, so a round is never
+  drawn twice. The encoder first sees the last second of the round and throws it away, so the file does not open on a soft picture.
+  Memory is one frame of 1080x1920 and 30 small party frames at a time. The video maker and Mediabunny
+  (`js/vendor/mediabunny.js`, MPL-2.0, parts of it, built by `scripts/vendor-mediabunny.ts`, with its licence beside it) load only when
+  someone saves. Whether the browser can write H.264 is asked before the first tap (`HB.canMakeVideo()`), so the button says what it will
+  do: "Save video", or "Save GIF" where it cannot (`js/gif.js`, encoder in `js/vendor/gifenc.js`: a loop of every set, 4 to 15 s at
+  10 frames a second). On a phone that can share files (`navigator.canShare({ files })`) the finished video makes the button say
+  "Share video", which opens the phone's share menu on a fresh tap; "Save" beside it downloads the file. Anywhere else the file downloads
+  when it is ready. Each shape keeps its finished file until the reward closes. The party in the loop is `HB.game.film(n)`, drawn as a true cycle
+  (see "The film" under Packs), not a recording, so nothing in the loop flashes, dissolves or jumps: photos fade into each other,
+  and the end of each clip fades into its start. The party's own frame `n` is its frame 0. A long film may be drawn in parts
+  (`count`, `from`) when every part gets the same `filmBase()`. Nothing is stored.
 
 Some uploads are never shown: the tab closed before the save, or before a removed photo was deleted. On a card that was
 never paid, the cleanup job below takes them after 90 days. On a paid card they stay. They cannot grow without
 limit: `reserveUpload` charges every presigned URL to the account when it is issued, up to `assetPolicy.accountUploadBytes` (300 MB)
 plus as much again per live card, and an account can ask for 120 an hour.
+
+### Deleting a draft
+
+`DELETE /api/cards/:id` (`lib/delete-card.ts`, `deleteDraftCard` in `@hbm/db`) removes a card that was never paid, with its files. My Cards offers
+it on drafts only, behind one question; the server decides again.
+
+- **What stops it.** A paid or a refunded order (the payment is on record), or a payment that is going through: 409. Someone else's card and a card
+  that is gone are the same 404, so asking twice is harmless.
+- **Open checkout.** Every pending order of the card is closed at Stripe first (`expireSession`). A session that turns out to be paid
+  settles through `fulfill` and the card stays. With no Stripe keys an open checkout keeps the card (503).
+- **Atomic.** One transaction locks the card row (`FOR UPDATE`), reads its orders, and deletes the card only when none is paid, refunded or
+  pending. A new order needs a share lock on the card row, so it waits and then finds no card (`createPendingOrder` answers `not_owner`).
+  If one still got in, the foreign key (Restrict) refuses the delete and the transaction is undone.
+- **Expired orders go with the card.** They were never charged, and an order cannot outlive its card (Restrict, and no migration for this).
+- **Files.** `deleteCardFiles` (`lib/card-files.ts`) is the one place that deletes a card's stored files; the draft delete and the photo cleanup both use
+  it. It runs before the commit: if the bucket fails, the card and its orders stay and the buyer can ask again.
+- **An upload on its way.** An upload URL issued before the delete can still be used for 10 minutes and lands as a file under a card that no
+  longer exists. Nobody can read it (no card, no access). `sweepOrphanFiles` (`lib/orphans.ts`, run by `clean:photos`) deletes the files of
+  cards with no row, once the newest one is an hour old, because a card that is being copied writes its files before its row.
+
+### Making a copy
+
+`POST /api/cards/:id/copy` (`lib/copy-card.ts`, `createCopiedCard` in `@hbm/db`) makes a new draft in the same account from a card the buyer
+owns, paid or not, open or closed: `201 {id}`, and My Cards opens it in the builder. Someone else's card and an unknown id are the same 404.
+
+- **What is copied.** Look, words, photos and clips. **Not copied:** the name (empty), the password and the date, orders, and the opened mark.
+- **Files are never shared.** Each file is copied inside the bucket (`copyAsset`) to a new key under the new card, because every card's files go with
+  that card (`deleteCardFiles`). A card whose stored content cannot be read, or that shows another card's photo, is not copied (409 `cannot_copy`),
+  and neither is a card with a file missing from the bucket. A damaged card that was never paid can still be deleted.
+- **Upload limit.** The copied bytes count like an upload: `createCopiedCard` checks `fitsAllowance` under the same lock on the user as
+  `reserveUpload`, and a copy that does not fit is refused (422 `upload_refused`) with nothing made.
+- **Half way.** The files come first, then the card in one statement, so a copy that stops has no card in My Cards. Every copy of a batch is waited
+  for before the files are deleted, so none lands afterwards. If the bucket is down for that too, `sweepOrphanFiles` takes them later.
+- **Limit.** 20 copies an hour per account.
 
 ## How the engine is served
 
@@ -668,7 +753,7 @@ How they are checked, beyond single cases:
 
 ## Limits and timeouts
 
-`lib/limits.ts` holds the limits: per account 30 new cards an hour, 60 saves a minute, 10 checkouts in 10 minutes, and 120 uploads and 120 photo deletes an hour,
+`lib/limits.ts` holds the limits: per account 30 new cards an hour, 60 saves a minute, 10 checkouts in 10 minutes, 120 uploads and 120 photo deletes an hour, 30 draft deletes and 20 copies an hour,
 and per visitor 10 "Download all" an hour (by hashed IP when `TRUSTED_IP_HEADER` is set, else per card). Counts are
 in the `Throttle` table, so all servers share them. Over the limit is a 429 with `Retry-After`.
 
@@ -686,6 +771,7 @@ Nothing schedules these yet. The host should run both once a day.
   line per mismatch, so the scheduler must alert on a failure.
 - `bun run clean:photos --delete` deletes the photos of cards that were never paid, have no open or refunded order, and that nobody
   touched for 90 days. The card stays, with the starter letter in place of its photos. Without `--delete` it only lists them.
+  The same run deletes the files of cards that no longer exist (`sweepOrphanFiles`).
 
 ## Build stages
 

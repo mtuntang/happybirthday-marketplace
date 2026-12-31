@@ -444,7 +444,10 @@ window.HB = window.HB || {};
         train.t = f.span >= need ? Math.min(f.phase * f.span, 16.9) : 0;
       }
 
-      return { layout, bake, update, drawBack, drawMid, drawFront() {}, click, film };
+      // the wall and the deck, without the flat, the tank and the toys that stand on them
+      const drawStill = (ctx) => ctx.drawImage(near, 0, CAP_Y, env.LW, env.LH - CAP_Y, 0, CAP_Y, env.LW, env.LH - CAP_Y);
+
+      return { layout, bake, update, drawStill, drawBack, drawMid, drawFront() {}, click, film };
     },
   };
 })(window.HB);

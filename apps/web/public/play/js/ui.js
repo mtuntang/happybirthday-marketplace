@@ -34,7 +34,21 @@ window.HB = window.HB || {};
   $("btn-jet").textContent = copy.flyerButton;
   document.querySelector(".goal-intro").innerHTML = copy.goalsIntro;
   const title = copy.title(params.name);
-  $("greeting").textContent = title;
+  /* A title goes on the page in two parts, the greeting and the name. A narrow screen breaks between them first, and a last word
+     with no letter in it (a heart, an emoji, the "!") stays with the word before it, so nothing is left alone on a line. */
+  const keepEnd = (text) => text.replace(/ (?=[^\s\p{L}\p{N}]+$)/u, " ");
+  function setTitle(el, text) {
+    const cut = text.indexOf(", ") + 1;
+    const parts = cut ? [text.slice(0, cut), text.slice(cut + 1)] : [text];
+    el.style.setProperty("--longest", Math.max(...parts.map((part) => [...part].length))); // style.css sizes the title so that each part fits one line
+    el.replaceChildren(...parts.flatMap((part, i) => {
+      const span = document.createElement("span");
+      span.className = "title-part";
+      span.textContent = keepEnd(part);
+      return i ? [" ", span] : [span];
+    }));
+  }
+  setTitle($("greeting"), title);
   document.title = title;
   $("subtitle").textContent = copy.subtitle(params.age);
   $("start-name").textContent = params.name ? `for ${params.name}` : "a pixel party";
@@ -154,7 +168,7 @@ window.HB = window.HB || {};
 
   // wish card, opened after the candles go out
   function openCard() {
-    $("card-title").textContent = title;
+    setTitle($("card-title"), title);
     $("card-msg").textContent = params.msg || copy.cardMessage(character);
     $("card-from").textContent = params.from ? `with love, ${params.from}` : copy.cardFrom(character);
     openDialog($("card"));
@@ -162,6 +176,14 @@ window.HB = window.HB || {};
 
   // goals
   const goalsBtn = $("btn-goals");
+  /* A player who cannot finish a game has a way to the gift: after 10 minutes of play (the game's own clock, so a card left in a hidden tab
+     does not count) the goals list offers it. Not in a preview or the demo, which have no gift to earn, and not before the lock screen is open. */
+  const SKIP_AFTER_S = 10 * 60;
+  const skipBtn = $("btn-skip");
+  const canSkip = () => !HB.preview && !HB.demo && !attract && !locked() && !rewardOpen && game().played() >= SKIP_AFTER_S;
+  const showSkip = () => { skipBtn.hidden = !canSkip(); };
+  setInterval(() => { if ($("goals").open) showSkip(); }, 1000); // the list may be open when the time comes
+  skipBtn.addEventListener("click", () => { $("goals").close(); unlockReward(); });
   function updateGoals(list, done) {
     goalsBtn.textContent = `★ ${done.size}/${list.length}`;
     $("reward-status").textContent = rewardOpen
@@ -169,6 +191,7 @@ window.HB = window.HB || {};
       : `Reward: locked (${done.size}/${list.length})`;
     $("reward-row").classList.toggle("unlocked", rewardOpen);
     $("btn-open-reward").hidden = !rewardOpen;
+    showSkip();
     const ul = $("goal-list");
     ul.textContent = "";
     for (const g of list) {
@@ -323,55 +346,107 @@ window.HB = window.HB || {};
   $("make-one").hidden = !!HB.preview;
 
   // The print is drawn while its dialog is open: the dialog may wait its turn in the queue, so watch `open` itself.
-  let print = null;
-  const saveBtn = $("print-save"), printStatus = $("print-status");
+  let print = null, canVideo = null, nextShape = "portrait"; // the reward opens tall, on every screen; a preview may ask for the other
+  const videoBtn = $("print-video"), fileBtn = $("print-file"), printStatus = $("print-status");
+  const made = {}; // the finished file of each shape (tall, wide), kept until the reward closes
   new MutationObserver(() => {
-    if (!$("collage").open) { if (print) print.stop(); sets.stop(); game().pose(false); game().shape(null); return; }
+    if (!$("collage").open) { if (print) print.stop(); sets.stop(); game().pose(false); game().shape(null); for (const k in made) delete made[k]; return; }
     print ??= HB.createPrint({
       root: $("print"), stage: $("stage"), name: params.name, from: params.from,
       title: copy.collageTitle(params.name).replace(/ ♥$/, params.name ? " ♥" : "!"), lines: copy.startTitle,
     });
+    // Whether the button saves a video or a GIF must be known before the first tap, so its words are true.
+    HB.canMakeVideo().then((ok) => { canVideo = ok; markVideo(); });
     printStatus.hidden = true;
     game().pose(true);
+    game().shape(nextShape);
+    nextShape = "portrait";
+    sets.start(); // first: its "1/3" widens the buttons below the print, and the print is sized for the room that is left
     print.start();
-    sets.start();
     markShape();
   }).observe($("collage"), { attributes: true, attributeFilter: ["open"] });
   window.addEventListener("resize", () => { if (print && $("collage").open) print.layout(); });
-  /* Portrait or landscape, whatever the screen: the party is drawn in that shape, and the print follows. */
+  /* Tall or wide, whatever the screen: the party is drawn in that shape, the print follows, and the video is that print. */
   const shapeBtns = [...document.querySelectorAll("[data-shape]")];
   const shapeNow = () => ($("stage").width < 200 ? "portrait" : "landscape");
-  function markShape() { for (const b of shapeBtns) b.setAttribute("aria-pressed", String(b.dataset.shape === shapeNow())); }
+  const shapeKey = () => (shapeNow() === "portrait" ? "tall" : "wide");
+  function markShape() {
+    for (const b of shapeBtns) b.setAttribute("aria-pressed", String(b.dataset.shape === shapeNow()));
+    markVideo();
+  }
   function setShape(name) {
-    if (name !== shapeNow()) { game().shape(name); print.layout(); }
+    if (name !== shapeNow()) { printStatus.hidden = true; game().shape(name); print.layout(); } // what it said was about the other shape
     markShape();
   }
   for (const b of shapeBtns) b.addEventListener("click", () => { $("print").classList.add("is-still"); setShape(b.dataset.shape); });
 
-  /** Make a file from the print and save it. The set on show and the shape hold still meanwhile. */
-  async function savePrint(btn, ending, make) {
-    const label = btn.textContent, busy = [saveBtn, gifBtn, ...shapeBtns];
-    for (const b of busy) b.disabled = true;
+  /* ONE button saves the reward as a video. Its words follow what it will do for the shape on show: Save video (or Save GIF in a
+     browser that cannot write video), Making 40%, and on a phone that can share files Share video, with a quiet Save beside it. */
+  let making = false;
+  function markVideo() {
+    const file = made[shapeKey()];
+    if (!making) videoBtn.textContent = file && file.file ? "Share video" : canVideo === false ? "Save GIF" : "Save video";
+    videoBtn.disabled = making || canVideo === null;
+    const keep = !!(file && file.file);
+    if (fileBtn.hidden === keep) { fileBtn.hidden = !keep; if (print && $("collage").open) print.layout(); } // a button more can take a row
+    fileBtn.disabled = making;
+    for (const b of shapeBtns) b.disabled = making;
+  }
+  function say(text) {
+    printStatus.textContent = text;
+    printStatus.hidden = !$("collage").open;
+    if ($("collage").open) print.layout(); // the line takes room
+  }
+  function download(file) {
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(file.blob);
+    a.download = file.name;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    say("saved! look in your downloads.");
+  }
+  async function share(file) {
+    videoBtn.disabled = fileBtn.disabled = true;
+    try { await navigator.share({ files: [file.file] }); } // a closed menu rejects with AbortError: that is the person's choice, not a fault
+    catch (e) { if (!e || e.name !== "AbortError") say("that did not work. try save instead."); }
+    markVideo();
+  }
+  /** `Tall` or `Wide` ends the name, so the two files sit side by side. A name of emoji only has no letters to put in it. */
+  function fileName(key, ending) {
+    const who = params.name ? HB.font.fileSafe(params.name) : "";
+    return `${copy.snapshotFile}${who ? "-" + who : ""}-${key}.${ending}`;
+  }
+  async function make() {
+    const key = shapeKey(), gif = canVideo === false;
+    making = true;
+    markVideo();
+    progress(0);
     sets.stop();
     try {
-      const a = document.createElement("a");
-      a.href = URL.createObjectURL(await make((done) => { btn.textContent = `Making ${Math.floor(done * 100)}%`; }));
-      a.download = `${copy.snapshotFile}${params.name ? "-" + HB.font.fileSafe(params.name) : ""}-print.${ending}`;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
-      printStatus.textContent = "saved! look in your downloads.";
+      const blob = await (gif ? print.moving(progress) : print.video(progress));
+      if (!$("collage").open) throw new Error("closed");
+      const file = { blob, name: fileName(key, gif ? "gif" : "mp4") };
+      // A phone's share menu needs a fresh tap, and making the video took longer than the browser remembers the last one.
+      const one = !gif && window.matchMedia("(pointer: coarse)").matches && new File([blob], file.name, { type: "video/mp4" });
+      if (one && navigator.canShare && navigator.canShare({ files: [one] })) file.file = one;
+      made[key] = file;
+      if (file.file) say("your video is ready. tap share.");
+      else download(file);
     } catch {
-      printStatus.textContent = $("collage-download").hidden ? "that did not work. try a screenshot instead." : "that did not work. try download all instead.";
+      say($("collage-download").hidden ? "that did not work. try a screenshot instead." : "that did not work. try download all instead.");
     }
-    btn.textContent = label;
-    printStatus.hidden = !$("collage").open;
-    if ($("collage").open) print.layout(); // the line above takes room
-    for (const b of busy) b.disabled = false;
+    making = false;
+    markVideo();
     if ($("collage").open) sets.start();
+    function progress(done) { videoBtn.textContent = `Making ${Math.floor(done * 100)}%`; }
   }
-  const gifBtn = $("print-gif");
-  saveBtn.addEventListener("click", () => savePrint(saveBtn, "png", () => print.picture()));
-  gifBtn.addEventListener("click", () => savePrint(gifBtn, "gif", (progress) => print.moving(progress)));
+  videoBtn.addEventListener("click", () => {
+    const file = made[shapeKey()];
+    if (!file) make();
+    else if (file.file) share(file);
+    else download(file);
+  });
+  fileBtn.addEventListener("click", () => { const file = made[shapeKey()]; if (file) download(file); });
   function markUnlocked() {
     rewardOpen = true;
     rewardBtn.textContent = "♥ Open reward";
@@ -448,7 +523,7 @@ window.HB = window.HB || {};
     document.querySelectorAll("dialog[open]").forEach((d) => d.close());
   }
   const previewOnly = HB.preview
-    ? { closeDialogs, rewardView: () => ({ set: sets.at(), shape: shapeNow() }), previewReward(still = false, view = null) { closeDialogs(); sets.go(view ? view.set : 0); if (view && view.shape !== shapeNow()) game().shape(view.shape); $("print").classList.toggle("is-still", still); openCollage(); } }
+    ? { closeDialogs, rewardView: () => ({ set: sets.at(), shape: shapeNow() }), previewReward(still = false, view = null) { closeDialogs(); sets.go(view ? view.set : 0); nextShape = view ? view.shape : "portrait"; $("print").classList.toggle("is-still", still); openCollage(); } }
     : {};
 
   HB.ui = {

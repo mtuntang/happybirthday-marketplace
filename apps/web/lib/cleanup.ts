@@ -2,6 +2,7 @@ import { clearStalePhotos, findStaleCards, type PrismaClient } from "@hbm/db";
 import { cardPrefix } from "@hbm/spec";
 import type { Storage } from "@hbm/storage";
 import { defaultLetter } from "../app/design/draft";
+import { deleteCardFiles } from "./card-files";
 import { logEvent, type Logger } from "./log";
 
 /** How long a card that was never paid keeps its photos after it was last touched. */
@@ -20,7 +21,7 @@ export async function cleanUp({ db, storage, now, log = logEvent }: CleanupDeps,
   for (const { id, uploadedKb } of await findStaleCards(db, cutoff)) {
     try {
       const prefix = cardPrefix(id);
-      const done = dryRun || (await clearStalePhotos(db, { cardId: id, cutoff, reward: defaultLetter() }, { list: () => storage.listAssets(prefix), deleteAll: () => storage.deleteAssets(prefix) }));
+      const done = dryRun || (await clearStalePhotos(db, { cardId: id, cutoff, reward: defaultLetter() }, { list: () => storage.listAssets(prefix), deleteAll: () => deleteCardFiles(storage, id) }));
       if (!done) continue;
       total.cards++;
       total.kb += uploadedKb;

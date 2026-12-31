@@ -50,7 +50,7 @@ const goalCount = (page: Page) => debug(page, (_d, game) => game.goals().size);
 
 function playCombo(combo: Combo) {
   test(`plays: ${combo.id}`, { tag: SAFARI.has(combo.id) ? "@safari" : [] }, async ({ page }) => {
-    test.setTimeout(90_000);
+    test.setTimeout(SAFARI.has(combo.id) ? 180_000 : 90_000); // WebKit on CI needs up to 80 s, and more beside a test that makes a video
     const errors = watchErrors(page);
     await openCombo(page, combo);
 
