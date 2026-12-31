@@ -6,6 +6,7 @@ import type { EditStateDTO } from "../../lib/api";
 import { formatMoney } from "../../lib/dashboard";
 import { LocalTime } from "../../components/LocalTime";
 import { PackPicker } from "../../components/PackPicker";
+import { fontWidth } from "@hbm/spec";
 import { CollageEditor, MediaBeats } from "./CollageEditor";
 import { LockFields } from "./LockFields";
 import { Preview } from "./Preview";
@@ -258,7 +259,7 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
 
           <fieldset className="group">
             <legend>For</legend>
-            <Field id="name" label="Name" error={errors["recipient.name"]} note="Drawn in the pixel font, in capitals: letters (accents such as José, Zoë and Łukasz are fine), digits and . , ! ? ' - + : / & * ♥">
+            <Field id="name" label="Name" error={errors["recipient.name"]} note={`Drawn in the pixel font, in capitals: letters (accents such as José, Zoë and Łukasz are fine), digits and . , ! ? ' - + : / & * ♥. An emoji is drawn too, and takes the room of 3 letters. ${fontWidth(recipient.name)}/20`}>
               {(props) => <input {...props} type="text" autoComplete="off" value={recipient.name} onChange={(e) => dispatch({ type: "name", name: e.target.value })} />}
             </Field>
             {ageLabel !== null && (
@@ -278,7 +279,7 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
 
           <fieldset className="group">
             <legend>Message</legend>
-            <Field id="line" label="First words" error={errors["message.line"]} note={`Your ${petName} says this as the party starts. Try an inside joke. ${[...message.line].length}/30`}>
+            <Field id="line" label="First words" error={errors["message.line"]} note={`Your ${petName} says this as the party starts. Try an inside joke. ${fontWidth(message.line)}/30`}>
               {(props) => <input {...props} type="text" autoComplete="off" value={message.line} onChange={(e) => dispatch({ type: "message", field: "line", text: e.target.value })} />}
             </Field>
             <Field id="body" label="Wish" error={errors["message.body"]} note={`${message.body.length}/240`}>
