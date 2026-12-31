@@ -93,8 +93,9 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .field .btn { justify-self: start; margin-top: 4px; }
 .field-error { color: #c2306d; min-height: 1.5em; font-size: var(--t-small); }
 .field-error:empty { min-height: 0; }
-.checkout-why { display: grid; gap: 8px; justify-items: start; }
-.checkout-why .field-error { margin: 0; }
+/* On a cream panel of its own: dark text on the pink checks was hard to read. */
+.checkout-why { display: grid; gap: 12px; justify-items: start; padding: 14px 16px; background: var(--cream); box-shadow: var(--frame); }
+.checkout-why :is(.field-error, .note) { margin: 0; min-height: 0; color: var(--ink); font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
 .checkout-why .btn { min-height: 44px; }
 .note { color: var(--ink-soft); font-size: var(--t-small); text-wrap: pretty; }
 
