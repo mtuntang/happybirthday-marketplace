@@ -1,4 +1,4 @@
-import { getOwnedCardAsStored } from "@hbm/db";
+import { getOwnedCardAsStored, specRevision } from "@hbm/db";
 import { priceFor, salvageCardSpec } from "@hbm/spec";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
@@ -27,7 +27,7 @@ export default async function RepairPage({ searchParams }: { searchParams: Promi
   if (found.spec) redirect(`/design?card=${encodeURIComponent(id)}`); // it reads fine now: nothing to repair
   if (found.editState.kind === "closed") redirect("/dashboard"); // it cannot be changed, and My Cards says so
   const { spec, lost } = salvageCardSpec(found.stored, found.id);
-  const card = { id: found.id, spec: repairDraft(spec, lost), editState: toEditStateDTO(found.editState) };
+  const card = { id: found.id, spec: repairDraft(spec, lost), rev: specRevision(found.stored), editState: toEditStateDTO(found.editState) }; // the revision of what is stored, as stored: the first save of the repair names it as its base
   return (
     <>
       {scriptsFor(card.spec).map((src) => (
