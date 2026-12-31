@@ -255,7 +255,7 @@ test("a second checkout closes the first session at Stripe, so it can no longer 
 
   await page.goto("/dashboard");
   const statuses = await page.locator(".order .order-status").allTextContents();
-  expect(statuses.sort()).toEqual(["awaiting payment", "expired"]);
+  expect(statuses.sort()).toEqual(["expired, not charged", "not finished"]);
 });
 
 /** Two concurrent checkouts of one card both get an open session. Whether they do depends on timing, so a round that closed one is retried on a new card. */
@@ -353,7 +353,7 @@ test("Stripe's own expiry event marks the order expired", async ({ page, baseURL
   const hook = await sendWebhook(page.request, "checkout.session.expired", { id: sessionId, object: "checkout.session", status: "expired" });
   expect(await bodyOf(hook)).toEqual({ status: 200, body: { received: true, outcome: "expired" } });
   await page.goto("/dashboard");
-  await expect(page.locator(".order")).toContainText("expired");
+  await expect(page.locator(".order")).toContainText("expired, not charged");
 });
 
 test("checkout charges for the card on screen, not for the last autosave", async ({ page, baseURL }) => {
