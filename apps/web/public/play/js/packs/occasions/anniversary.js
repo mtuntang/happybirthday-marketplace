@@ -395,7 +395,9 @@ window.HB = window.HB || {};
     // left, and every combo's moment plays around the centre (the meadow pups' daisy patch starts 16 px left
     // of it), so the glass's tap box ends where that one begins.
     const cx = () => Math.round(env.LW / 2) - 20;
-    const gx = () => cx() - GLASS_C, gy = () => FEET - GLASS_H;
+    // The foot stands on the row the pup's and the cat's paws stand on (the bunny's sit one row higher), with the same ground
+    // shadow under it, so the glass is on the ground with them and not above it. Its tap band moves down the same one row.
+    const gx = () => cx() - GLASS_C, gy = () => FEET + 1 - GLASS_H;
     const partner = () => (env.partner && env.partner.present ? env.partner : null);
     // Where each stands for sip k; k = SIPS is the kiss, noses touching over the glass.
     const seats = (k) => {
@@ -512,6 +514,7 @@ window.HB = window.HB || {};
       },
       drawMid(ctx) {
         const x = gx(), y = gy();
+        for (let i = 2; i < GLASS_W - 2; i++) dot(ctx, x + i, FEET + 1, HB.pack.scenery.shadow);
         draw(ctx, GLASSES[sips], x, y);
         draw(ctx, CHERRY, x + 5, y - 2 - (REDUCED || begun ? 0 : Math.floor(env.beat(1.6, 2)) & 1)); // the cherry bobs: tap me
         drawStraw(ctx, -1, false);
