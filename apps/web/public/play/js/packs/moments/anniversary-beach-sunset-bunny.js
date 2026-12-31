@@ -57,7 +57,9 @@ window.HB = window.HB || {};
 
       // the message, once: params.msg, else the occasion's own card copy
       const msg = (HB.params && HB.params.msg) || HB.pack.occasion.copy.cardMessage(HB.pack.character);
-      const sender = HB.params && HB.params.from ? `WITH LOVE, ${HB.params.from}` : HB.pack.occasion.copy.cardFrom(HB.pack.character);
+      // an emoji has no place in the scroll's small lines, so a sender of emoji only reads as no sender
+      const named = HB.params && HB.params.from && HB.font.tokens(HB.params.from).some((c) => HB.font.glyphs[c] && c !== " ");
+      const sender = named ? `WITH LOVE, ${HB.params.from}` : HB.pack.occasion.copy.cardFrom(HB.pack.character);
       let lines = null, fromLine = "";
       const layout = () => {
         const n = clamp(Math.floor((env.LW - 36) / 4), 18, 30);
