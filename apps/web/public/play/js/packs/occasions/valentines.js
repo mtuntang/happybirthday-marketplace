@@ -204,6 +204,7 @@ window.HB = window.HB || {};
         const u = letter.state === "fly" ? Math.min(1, letter.t) : 1;
         draw(ctx, LETTER, letter.x0 + (letter.x1 - letter.x0) * u, letter.y0 + (FEET - 6 - letter.y0) * u - Math.sin(u * Math.PI) * 26);
       },
+      progress: () => [sent, WORDS.length],
       next() { return letter || sent >= WORDS.length ? null : [box().x + 7, box().y + 5]; },
     };
   }
@@ -258,6 +259,7 @@ window.HB = window.HB || {};
         const g = target(hits), u = shot.t / 0.5;
         draw(ctx, ARROW, bx() + 5 + (g.x + 3 - bx() - 5) * u, by() - 2 + (g.y - by() + 2) * u);
       },
+      progress: () => [hits, SHOTS],
       next() { return shot || hits >= SHOTS ? null : [bx() + 7, by() + 6]; },
     };
   }

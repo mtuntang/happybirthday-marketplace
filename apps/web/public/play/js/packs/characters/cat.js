@@ -489,6 +489,7 @@ window.HB = window.HB || {};
             for (let dx = -1; dx <= 1; dx++) env.dot(ctx, d.x + dx, d.y + 3, HB.pack.scenery.shadow);
           },
 
+          progress: () => [C.caught, TARGET_CATCHES],
           next() {
             if (env.state.goals.has("pounce") || C.target || C.phase !== "none") return null;
             const left = hero.x + hero.width / 2 < env.LW / 2;
