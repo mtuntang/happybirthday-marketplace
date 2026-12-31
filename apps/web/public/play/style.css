@@ -300,12 +300,13 @@ body {
 .card-from { margin-top: 12px; color: var(--mauve); }
 
 .goal-list { list-style: none; display: grid; gap: 8px; }
-.goal-list li { opacity: 0.55; }
+.goal-list li { display: flex; justify-content: space-between; gap: 12px; opacity: 0.55; text-wrap: balance; } /* no single word on a line of its own */
+.goal-count { flex: none; white-space: nowrap; }
 .goal-list li.done { opacity: 1; color: #3f8f6a; }
 
 .row { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
 
-.goal-intro { margin-bottom: 12px; color: var(--mauve); }
+.goal-intro { margin-bottom: 12px; color: var(--mauve); text-wrap: balance; }
 .goal-intro b { color: var(--rose); }
 /* a way round the games, so it is quiet: plain text, not a second button beside the main one */
 .btn-quiet { display: block; margin: 6px auto 0; min-height: 44px; padding: 0 12px; border: 0; background: none; font: 8px/1.4 var(--font-pixel); color: var(--mauve); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }

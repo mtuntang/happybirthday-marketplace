@@ -212,7 +212,7 @@ when the tap was taken. A game ends its goal with `env.unlock(id)`. `next()` ret
 world point a player taps to progress, or null when the goal is done or waiting. Every goal,
 built-in or not, answers it through `HB.game.next(id)`, and the plays test taps it until each
 goal unlocks. A game with a count ("light 5 lanterns") may answer `progress()` with `[done, of]`;
-the goals sheet then adds "(2 of 5)" to the goal while it is open (`HB.game.progress(id)`, which also knows the built-in counts). A gait absent means the engine's own walk; a missing reaction hook leaves
+the goals sheet then shows "2/5" on the right of the goal while it is open (`HB.game.progress(id)`, which also knows the built-in counts). A gait absent means the engine's own walk; a missing reaction hook leaves
 the engine's behaviour alone. `onIdle` may return true to replace the idle move.
 
 `env` is one frozen object shared by the scenery, every game and the character's

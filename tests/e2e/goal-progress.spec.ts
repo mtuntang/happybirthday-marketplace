@@ -1,4 +1,4 @@
-// The goals list says how far a goal that needs several steps has come: "Pet the pup 5 times (2 of 5)".
+// The goals list says how far a goal that needs several steps has come: "Pet the pup 5 times", and "2/5" on the right.
 // A goal with no count (the wish, the flyby) shows nothing, and a finished goal shows no count either.
 import { expect, test, type Page } from "@playwright/test";
 import { clickWorld, closeGoals, debug } from "./card";
@@ -19,9 +19,19 @@ const COUNTED: Record<string, Record<string, number>> = {
 async function readList(page: Page) {
   await page.locator("#btn-goals").click();
   await expect(page.locator("#goals")).toBeVisible();
-  const raw = await page.locator("#goal-list li").allInnerTexts();
-  expect(raw.join("\n"), "a count is one unit: it never breaks across two lines").not.toMatch(/\d of \d/);
-  const lines = raw.map((l) => l.replaceAll("\u00a0", " "));
+  const lines = await page.locator("#goal-list li").evaluateAll((all) => all.map((li) => [...li.children].map((c) => c.textContent).join(" | ")));
+  // every count stands on the first line of its goal, and they all end at the same right edge
+  const boxes = await page.locator("#goal-list li").evaluateAll((all) => all.flatMap((li) => {
+    const count = li.querySelector(".goal-count");
+    if (!count) return [];
+    const text = document.createRange();
+    text.selectNodeContents(li.firstElementChild!);
+    const c = count.getBoundingClientRect(), first = text.getClientRects()[0]!;
+    return [{ right: Math.round(c.right), off: Math.round(Math.abs(c.top - first.top)), lines: count.getClientRects().length, clear: c.left >= li.firstElementChild!.getBoundingClientRect().right }];
+  }));
+  expect(new Set(boxes.map((b) => b.right)).size).toBeLessThanOrEqual(1);
+  for (const b of boxes) expect(b).toMatchObject({ lines: 1, clear: true });
+  for (const b of boxes) expect(b.off).toBeLessThanOrEqual(4);
   await closeGoals(page);
   const ids = (await debug(page, (_d, game) => game.GOALS.map((g: any) => g.id))) as string[];
   return Object.fromEntries(ids.map((id, i) => [id, lines[i]]));
@@ -38,11 +48,11 @@ for (const id of Object.keys(COUNTED)) {
     const counted = COUNTED[id];
     const start = await readList(page);
     for (const [goal, line] of Object.entries(start)) {
-      const of = goal in counted ? counted[goal] : goal === "gifts" ? Number(/\(0 of (\d+)\)$/.exec(line)?.[1]) : null;
-      if (of === null) expect(line, `"${goal}" has no count to show`).not.toMatch(/\(\d+ of \d+\)/);
-      else expect(line, `"${goal}" shows what it counts to`).toMatch(new RegExp(`^☆ .* \\(0 of ${of}\\)$`));
+      const of = goal in counted ? counted[goal] : goal === "gifts" ? Number(/ \| 0\/(\d+)$/.exec(line)?.[1]) : null;
+      if (of === null) expect(line, `"${goal}" has no count to show`).not.toMatch(/\d+\/\d+$/);
+      else expect(line, `"${goal}" shows what it counts to`).toMatch(new RegExp(`^☆ .* \\| 0/${of}$`));
     }
-    expect(start.gifts, "presents are counted").toMatch(/\(0 of [2-9]\)$/);
+    expect(start.gifts, "presents are counted").toMatch(/ \| 0\/[2-9]$/);
 
     // one step of each counted goal, then the list shows the number the game itself reports
     for (const goal of Object.keys(counted)) {
@@ -55,7 +65,7 @@ for (const id of Object.keys(COUNTED)) {
       const [done, of] = (await now())!;
       expect(of, `"${goal}" counts to ${counted[goal]}`).toBe(counted[goal]);
       const list = await readList(page);
-      if (done < of) expect(list[goal]).toMatch(new RegExp(`^☆ .* \\(${done} of ${of}\\)$`));
+      if (done < of) expect(list[goal]).toMatch(new RegExp(`^☆ .* \\| ${done}/${of}$`));
     }
 
     // a goal that is finished shows no count
@@ -69,7 +79,7 @@ for (const id of Object.keys(COUNTED)) {
       return true;
     }, 90_000, 400);
     const end = await readList(page);
-    for (const goal of Object.keys(counted)) expect(end[goal], `"${goal}" is done`).toMatch(/^★ [^(]*$/);
+    for (const goal of Object.keys(counted)) expect(end[goal], `"${goal}" is done`).toMatch(/^★ [^|]*$/);
     expect(errors).toEqual([]);
   });
 }

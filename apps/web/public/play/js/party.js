@@ -1659,7 +1659,7 @@
   }
 
   /* ---- progress(): how far a goal that needs several steps has come, as [done, of], or null for a goal with no count
-     (the goals sheet shows "2 of 5"). A pack's game answers with its own optional progress(); the built-ins are this table. ---- */
+     (the goals sheet shows "2/5"). A pack's game answers with its own optional progress(); the built-ins are this table. ---- */
   const BUILTIN_PROGRESS = {
     pop: () => [state.pops, TARGET.pop],
     pet: () => [state.pets, TARGET.pet],
