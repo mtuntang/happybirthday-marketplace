@@ -53,7 +53,12 @@ export async function copyCard(deps: CopyCardDeps, input: { userId: string; card
   });
 
   try {
-    for (let i = 0; i < pairs.length; i += AT_A_TIME) await Promise.all(pairs.slice(i, i + AT_A_TIME).map((p) => storage.copyAsset(p.from, p.to)));
+    for (let i = 0; i < pairs.length; i += AT_A_TIME) {
+      // Wait for every copy of the batch to end, even after one fails: a copy still on its way would land after the cleanup and be left behind.
+      const ended = await Promise.allSettled(pairs.slice(i, i + AT_A_TIME).map((p) => storage.copyAsset(p.from, p.to)));
+      const failed = ended.find((r) => r.status === "rejected");
+      if (failed) throw failed.reason;
+    }
     const made = await createCopiedCard(db, { id, ownerId: input.userId, spec, kb });
     if (!made.ok) {
       await forget(storage, id, log);
