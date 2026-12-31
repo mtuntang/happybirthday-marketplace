@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { DAMAGED_WORDS, hashAnswer, salvageCardSpec, type DamagedPart } from "@hbm/spec";
 import { defaultDraft, draftReducer, validate } from "../app/design/draft";
 import { LOST_PASSWORD_HASH, isLostPassword, repairDraft } from "../app/design/repair";
-import { DAMAGE_CAUSE, HELP_ADDRESS, damageWay, damageWhat, repairIntro, repairPasswordNote } from "../lib/damaged";
+import { DAMAGE_CAUSE, HELP_ADDRESS, damageWay, damageWhat, lostPasswordNote, repairIntro, repairPasswordNote } from "../lib/damaged";
 
 const PARTS = Object.keys(DAMAGED_WORDS) as DamagedPart[];
 const until = new Date("2027-01-10T00:00:00Z");
@@ -19,11 +19,11 @@ describe("what a buyer reads about a damaged card", () => {
   });
 
   test("a draft, and a paid card inside its editing days, can be repaired", () => {
-    expect(damageWay({ kind: "draft" }, ["name"])).toEqual({ repair: true, text: "You can repair it. What we can still read stays. You fill in the rest." });
+    expect(damageWay({ kind: "draft" }, ["name"])).toEqual({ repair: true, text: "You can repair it. What we can still read stays. You enter the rest again." });
     const open = damageWay({ kind: "open", until }, ["name"]);
     expect(open.repair).toBe(true);
     expect(open.text).toContain("Your card stays paid, with the same link and time to edit.");
-    expect(damageWay({ kind: "draft" }, ["card"]).text).toContain("You fill in the whole card again.");
+    expect(damageWay({ kind: "draft" }, ["card"]).text).toContain("You enter the whole card again.");
   });
 
   test("a closed card says plainly that it cannot be repaired and that the payment is safe", () => {
@@ -35,11 +35,20 @@ describe("what a buyer reads about a damaged card", () => {
     for (const state of [{ kind: "draft" }, { kind: "open", until }, { kind: "closed" }] as const) expect(damageWay(state, ["name"]).text).not.toMatch(/@|write to|e-?mail/i);
   });
 
+  test("no sentence has \"fi\" or \"fl\", which the pixel body font draws as one garbled letter", () => {
+    const all = [DAMAGE_CAUSE, repairPasswordNote(), lostPasswordNote()];
+    for (const state of [{ kind: "draft" }, { kind: "open", until }, { kind: "closed" }] as const) for (const lost of [["card"], ["name"], []] as const) all.push(damageWay(state, lost).text);
+    for (const lost of [["card"], ["name", "message", "password"], ["look"], ["age"], []] as const) all.push(damageWhat(lost), repairIntro(lost));
+    for (const text of all) expect(text).not.toMatch(/f[il]/i);
+  });
+
   test("no sentence shows a field name, a fault code or a stored value", () => {
     for (const part of PARTS) {
       for (const text of [damageWhat([part]), repairIntro([part]), damageWay({ kind: "open", until }, [part]).text]) expect(text).not.toMatch(/recipient|\w\.\w|zod|invalid_|undefined|\bnull\b|\{|\}|\d{3,}/i);
     }
     expect(repairPasswordNote()).not.toMatch(/hash/i);
+    expect(repairIntro(["password"])).toBe(""); // the password has its own sentence
+    expect(repairIntro(["name", "password"])).toBe("We could not read the name. It is back at the start. Enter again what you want.");
   });
 });
 

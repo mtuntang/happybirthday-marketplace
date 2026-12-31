@@ -17,15 +17,20 @@ export function damageWhat(lost: readonly DamagedPart[]): string {
 /** What the buyer can do, by what the card allows. A card that is closed cannot be changed, so it cannot be repaired. */
 export function damageWay(state: EditState, lost: readonly DamagedPart[]): { repair: boolean; text: string } {
   if (state.kind === "closed") return { repair: false, text: "This card can't be changed any more, so it can't be repaired. Your payment is safe on record." };
-  const rest = lost.includes("card") ? "You fill in the whole card again." : "What we can still read stays. You fill in the rest.";
+  const rest = lost.includes("card") ? "You enter the whole card again." : "What we can still read stays. You enter the rest again.";
   return { repair: true, text: state.kind === "open" ? `You can repair it. ${rest} Your card stays paid, with the same link and time to edit.` : `You can repair it. ${rest}` };
 }
 
-/** What the builder says at the top of a repair. */
+/** What the builder says at the top of a repair. The password is not here: it is not at the start, it waits for the buyer (`repairPasswordNote`). */
 export function repairIntro(lost: readonly DamagedPart[]): string {
-  if (lost.includes("card")) return "We could not read any of this card, so it starts again. Fill it in.";
-  return lost.length ? `We could not read ${damagedWords(lost)}. ${lost.length > 1 ? "They are" : "It is"} back at the start. Fill in again what you want.` : "Some of this card could not be read. Look it over.";
+  if (lost.includes("card")) return "We could not read any of this card, so it starts again. Enter it again.";
+  const parts = lost.filter((part) => part !== "password");
+  if (parts.length) return `We could not read ${damagedWords(parts)}. ${parts.length > 1 ? "They are" : "It is"} back at the start. Enter again what you want.`;
+  return lost.length ? "" : "Some of this card could not be read. Look it over.";
 }
 
-/** Said beside the lock, where the buyer decides. */
-export const repairPasswordNote = (): string => "The password could not be read. Under Lock, type a new one or remove it. Until then the card can't be saved.";
+/** Said at the top of a repair when the password was lost. The card cannot be saved until the buyer decides. */
+export const repairPasswordNote = (): string => "We could not read the password. Under Lock, type a new one or remove it. Until then the card can't be saved.";
+
+/** Said beside the password box, where the buyer decides. */
+export const lostPasswordNote = (): string => "Type a new password, or choose Remove password.";

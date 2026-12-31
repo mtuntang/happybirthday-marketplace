@@ -198,7 +198,7 @@ test("a refunded damaged card is a draft again: it can be repaired, and its link
   seed("refund", card.id);
   await page.goto("/dashboard");
   await expect(row(page).locator(".damage-what")).toHaveText(WHAT.message);
-  await expect(row(page).locator(".damage-way")).toHaveText("You can repair it. What we can still read stays. You fill in the rest.");
+  await expect(row(page).locator(".damage-way")).toHaveText("You can repair it. What we can still read stays. You enter the rest again.");
   await expect(row(page).getByRole("link", { name: "Repair this card" })).toBeVisible();
   await row(page).getByText("Payment").click();
   await expect(row(page).locator(".order")).toContainText("refunded");
@@ -223,7 +223,7 @@ test.describe("the repair", () => {
     await row(page).getByRole("link", { name: "Repair this card" }).click();
     await expect(page).toHaveURL(/\/design\/repair\?card=/);
 
-    await expect(page.locator(".repair-note")).toContainText("We could not read the name. It is back at the start. Fill in again what you want.");
+    await expect(page.locator(".repair-note")).toContainText("We could not read the name. It is back at the start. Enter again what you want.");
     await expect(page.getByLabel("Wish")).toHaveValue("Cake, naps and zoomies."); // what could be read stays
     await expect(page.getByLabel("From")).toHaveValue("Alex");
     await expect(page.getByLabel("Name", { exact: true })).toHaveValue("");
@@ -291,9 +291,9 @@ test.describe("the repair", () => {
     await signUpViaApi(page.request, baseURL, "Sam");
     const card = await damaged(page, baseURL, "whole", 0);
     await page.goto("/dashboard");
-    await expect(row(page).locator(".damage-way")).toContainText("You fill in the whole card again.");
+    await expect(row(page).locator(".damage-way")).toContainText("You enter the whole card again.");
     await row(page).getByRole("link", { name: "Repair this card" }).click();
-    await expect(page.locator(".repair-note")).toContainText("We could not read any of this card, so it starts again. Fill it in.");
+    await expect(page.locator(".repair-note")).toContainText("We could not read any of this card, so it starts again. Enter it again.");
     await page.getByLabel("Name", { exact: true }).fill("Leo");
     await page.getByRole("button", { name: "Save the repaired card" }).click();
     await expect(page.locator(".save-status")).toHaveText("Saved to your account");
@@ -304,8 +304,8 @@ test.describe("the repair", () => {
     await signUpViaApi(page.request, baseURL, "Sam");
     const card = await damaged(page, baseURL, "password", 1);
     await page.goto(`/design/repair?card=${card.id}`);
-    await expect(page.locator(".repair-note")).toContainText("We could not read the password.");
-    await expect(page.locator(".repair-note")).toContainText("Under Lock, type a new one or remove it. Until then the card can't be saved.");
+    await expect(page.locator(".repair-note")).toContainText("We could not read the password. Under Lock, type a new one or remove it. Until then the card can't be saved.");
+    await expect(page.locator(".repair-note")).not.toContainText("back at the start"); // it is not at the start: it waits for the buyer
     const save = page.getByRole("button", { name: "Save the repaired card" });
     await expect(save).toBeDisabled();
     await expect(page.getByText("Password is set")).toHaveCount(0); // it is not "set": it is lost
@@ -359,10 +359,25 @@ test.describe("the repair", () => {
       await page.goto(`/design/repair?card=${card.id}`);
       await expect(page.locator(".repair-note")).toBeVisible();
       await expectNoLoneWords(page, ".repair-note p");
+      const note = (await page.locator(".repair-note").boundingBox())!;
+      expect(note.y + note.height, "the notice and its button are on the first screen, above the preview").toBeLessThanOrEqual(844);
+      expect(note.y).toBeLessThan((await page.locator(".preview, .form").first().boundingBox())!.y + 1);
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       expect((await page.getByRole("button", { name: "Save the repaired card" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
     }
   });
+});
+
+test("on a wide screen the notice runs across the top, above the preview and the form", async ({ page, baseURL }) => {
+  await signUpViaApi(page.request, baseURL, "Sam");
+  const card = await damaged(page, baseURL, "name", 1);
+  await page.goto(`/design/repair?card=${card.id}`);
+  await expect(page.locator(".repair-note")).toBeVisible();
+  await expect(page.locator(".builder .preview")).toBeVisible();
+  const [note, preview, form] = await Promise.all(["note", "preview", "form"].map(async (name) => (await page.locator(name === "note" ? ".repair-note" : `.builder .${name}`).boundingBox())!));
+  expect(note.y + note.height).toBeLessThanOrEqual(Math.min(preview.y, form.y) + 1);
+  expect(note.x).toBeLessThan(preview.x);
+  expect(preview.x).toBeGreaterThan(form.x); // the two columns keep their places
 });
 
 test("the recipient of any damaged card learns nothing about the damage: the same short page, with a 5xx status", async ({ page, browser, baseURL }) => {
