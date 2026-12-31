@@ -255,6 +255,17 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .card-more summary:focus-visible, .card-more a:focus-visible { outline: 3px dashed var(--cornflower); outline-offset: 4px; }
 .card-more details[open] { flex-basis: 100%; }
 .card-more .orders { margin-top: 8px; }
+.damage { display: grid; gap: 10px; margin-top: -4px; }
+.damage p { margin: 0; font-size: var(--t-small); text-wrap: balance; }
+.damage-what { color: var(--ink); font-weight: 700; }
+.damage-why, .damage-way, .damage-help { color: var(--ink-soft); }
+.damage-help a { color: var(--ink); text-underline-offset: 4px; }
+.repair-note { display: grid; gap: 10px; justify-items: start; padding: 12px 14px; border: 3px solid var(--ink); background: #fff; }
+.repair-note p { margin: 0; text-wrap: balance; }
+@media (min-width: 900px) {
+  .builder > .repair-note { grid-column: 1 / -1; grid-row: 1; max-width: 70ch; }
+  .builder:has(> .repair-note) > :is(.preview, .form) { grid-row: 2; }
+}
 /* Phones: the header's links and button are 44 x 44 CSS px too. */
 @media (max-width: 560px) {
   .site-logo, .site-nav a, .site-nav .btn { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; }

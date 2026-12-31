@@ -2,6 +2,7 @@
 // files only read the request and turn the result into a response, so `bun test` runs this with a
 // fake bucket.
 import { canReadCardAssets, getOwnedCard, giveUpAsset, readableCardSpec, reserveUpload, type PrismaClient } from "@hbm/db";
+import { getOwnedCardAsStored } from "@hbm/db";
 import { assetPath, checkUpload, collageKeys, countVideos, newAssetKey, parseAssetKey, parseAssetPath, type AssetKey, type CardSpec } from "@hbm/spec";
 import type { Storage } from "@hbm/storage";
 import type { ApiFailure } from "./api";
@@ -16,9 +17,9 @@ export const READ_REDIRECT_SECONDS = 60;
 /** How long an upload URL may be used, or until the card's edit window ends if that is sooner: the URL writes to the bucket without asking us again. */
 const UPLOAD_SECONDS = 10 * 60;
 
-/** The card, if it is this user's and its edit window is not over. Otherwise the failure to report. */
+/** The card, if it is this user's and its edit window is not over. Otherwise the failure to report. A card this version cannot read has a null `spec`: it shows no photo, and its owner can still repair it. */
 async function editableCard({ db, now }: Deps, userId: string, cardId: string) {
-  const card = await getOwnedCard(db, userId, cardId, now);
+  const card = await getOwnedCardAsStored(db, userId, cardId, now);
   if (!card) return { ok: false as const, failure: { kind: "not_found" } satisfies ApiFailure };
   if (card.editState.kind === "closed") return { ok: false as const, failure: { kind: "closed" } satisfies ApiFailure };
   return { ok: true as const, card };
@@ -37,7 +38,7 @@ export async function issueUpload(deps: Deps, userId: string, cardId: string, bo
   const { spec, editState } = found.card;
   const expiresIn = editState.kind === "open" ? Math.min(UPLOAD_SECONDS, Math.floor((editState.until.getTime() - deps.now.getTime()) / 1000)) : UPLOAD_SECONDS;
   if (expiresIn < 1) return { ok: false, failure: { kind: "closed" } };
-  const items = spec.reward.kind === "collage" ? spec.reward.items : [];
+  const items = spec?.reward.kind === "collage" ? spec.reward.items : [];
   const check = checkUpload({ contentType, bytes, currentCount: items.length, currentVideos: countVideos(items) });
   if (!check.ok) return { ok: false, failure: { kind: "upload_refused", reason: check.reason } };
   if (!(await reserveUpload(deps.db, { ownerId: userId, cardId, bytes }))) {
@@ -59,7 +60,7 @@ export async function issueUpload(deps: Deps, userId: string, cardId: string, bo
 export async function checkSpecAssets(deps: Deps, userId: string, cardId: string, spec: CardSpec): Promise<ApiFailure | null> {
   const found = await editableCard(deps, userId, cardId);
   if (!found.ok) return found.failure;
-  const problems = await assetProblems(deps.storage, cardId, spec, new Set(collageKeys(found.card.spec)));
+  const problems = await assetProblems(deps.storage, cardId, spec, new Set(found.card.spec ? collageKeys(found.card.spec) : []));
   return problems.length ? { kind: "invalid_spec", issues: problems } : null;
 }
 

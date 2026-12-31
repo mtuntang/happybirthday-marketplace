@@ -1,5 +1,6 @@
 import { getOwnedCard, specRevision } from "@hbm/db";
 import { priceFor } from "@hbm/spec";
+import { UnreadableCardError } from "@hbm/db";
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
@@ -29,7 +30,8 @@ export default async function DesignPage({ searchParams }: { searchParams: Promi
 
   // /design?card=<id> opens a saved card. Only its owner can, and everyone else sees the same 404 as for a missing id.
   if (!user) redirect(`/sign-in?next=${encodeURIComponent(`/design?card=${id}`)}`);
-  const owned = await getOwnedCard(db, user.id, id);
+  // A card this version cannot read opens in the repair page, so an old link or a bookmark does not end in an error.
+  const owned = await getOwnedCard(db, user.id, id).catch((e: unknown) => (e instanceof UnreadableCardError ? redirect(`/design/repair?card=${encodeURIComponent(id)}`) : Promise.reject(e)));
   if (!owned) notFound();
   const card: BuilderCard = { id: owned.id, spec: owned.spec as Draft, rev: specRevision(owned.spec), editState: toEditStateDTO(owned.editState) };
   return (

@@ -10,6 +10,7 @@ import { fontWidth } from "@hbm/spec";
 import { CollageEditor, MediaBeats } from "./CollageEditor";
 import { LockFields } from "./LockFields";
 import { Preview } from "./Preview";
+import { RepairNotice, type Repair } from "./RepairNotice";
 import { Field } from "./fields";
 import { DRAFT_KEY, KINDS, MAX_PARAGRAPHS, applyPicks, applyText, defaultDraft, defaultLetter, draftReducer, emptyCollage, loadDraft, picksFromQuery, serializeDraft, textFromQuery, validate, type CollageReward, type Draft, type LetterReward, type PreviewMode } from "./draft";
 import { useAssetCleanup } from "./useAssetCleanup";
@@ -41,7 +42,7 @@ export type BuilderCard = { id: string; spec: Draft; rev: string; editState: Edi
 type Checkout = { kind: "idle" } | { kind: "working" } | { kind: "failed"; message: string } | { kind: "live"; link: string };
 
 /** `price` is worked out on the server from the visitor's country. */
-export function Builder({ signedIn, card, price }: { signedIn: boolean; card: BuilderCard | null; price: Price }) {
+export function Builder({ signedIn, card, price, repair }: { signedIn: boolean; card: BuilderCard | null; price: Price; repair?: Repair }) {
   const [draft, dispatch] = useReducer(draftReducer, card, (c) => c?.spec ?? defaultDraft());
   const [loaded, setLoaded] = useState(false);
   const [mode, setMode] = useState<PreviewMode>("party");
@@ -67,6 +68,9 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
     history.replaceState(null, "", location.pathname);
   }, [loaded, card]);
 
+  // A card that was read in part stores nothing until the buyer says so. It is not what the server holds, so the first save is a real one.
+  const [repaired, setRepaired] = useState(false);
+
   const result = useMemo(() => validate(draft), [draft]);
   const errors = result.ok ? {} : result.errors;
 
@@ -79,8 +83,9 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
     baseline: card && JSON.stringify(card.spec),
     baseRev: card?.rev ?? null,
     readOnly: card?.editState.kind === "closed",
-    spec: loaded && result.ok ? result.draft : null,
+    spec: loaded && result.ok && (!repair || repaired) ? result.draft : null,
     onCreated: forgetLocalDraft,
+    ...(repair && { baseline: null }),
   });
 
   // A card in the account lives on the server. Only a card that is not saved yet lives in this browser.
@@ -235,11 +240,12 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
 
   return (
     <main className="page builder">
+      {repair && <RepairNotice repair={repair} repaired={repaired} onRepair={() => setRepaired(true)} canSave={loaded && result.ok} paid={paidFor} status={save.status} />}
       {loaded && lastValid && <Preview spec={lastValid} mode={mode} onMode={setMode} />}
 
       <form className="form" onSubmit={(e) => e.preventDefault()} noValidate>
         <h1 className="form-title">Design your card</h1>
-        <AccountBar signedIn={signedIn} card={card} cardId={save.cardId} status={save.status} canSave={loaded && result.ok} onSave={save.saveNew} />
+        {(!repair || repaired) && <AccountBar signedIn={signedIn} card={card} cardId={save.cardId} status={save.status} canSave={loaded && result.ok} onSave={save.saveNew} />}
 
         {/* Off until the draft is in: loading it replaces the form, so anything typed before that would be lost. */}
         <fieldset className="form-body" disabled={!loaded || save.closed}>
@@ -376,7 +382,7 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
           </fieldset>
         </fieldset>
 
-        {!paidFor && (
+        {!paidFor && (!repair || repaired) && (
           <>
             <button type="button" className="btn btn-big btn-pink" disabled={!loaded || !result.ok || save.closed || uploading || checkout.kind === "working"} aria-describedby="checkout-note" onClick={askThenPay}>
               {checkout.kind === "working" ? "Opening checkout…" : "Continue to checkout"}
