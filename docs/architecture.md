@@ -663,8 +663,7 @@ The rules live in `apps/web/lib/uploads.ts`, which takes the database and the bu
   (`js/vendor/mediabunny.js`, MPL-2.0, parts of it, built by `scripts/vendor-mediabunny.ts`, with its licence beside it) load only when
   someone saves. Whether the browser can write H.264 is asked before the first tap (`HB.canMakeVideo()`), and one that
   cannot saves a GIF from the same button (`js/gif.js`, encoder in `js/vendor/gifenc.js`: a loop of every set, 4 to 15 s at
-  10 frames a second). The file downloads when it is ready. On an iPhone or iPad a download lands in
-  Files, so there a second tap on the same button opens the share menu, which can put the video in Photos. Each shape keeps its finished file until the reward closes. The party in the loop is `HB.game.film(n)`, drawn as a true cycle
+  10 frames a second). The file downloads when it is ready. Each shape keeps its finished file until the reward closes. The party in the loop is `HB.game.film(n)`, drawn as a true cycle
   (see "The film" under Packs), not a recording, so nothing in the loop flashes, dissolves or jumps: photos fade into each other,
   and the end of each clip fades into its start. The party's own frame `n` is its frame 0. A long film may be drawn in parts
   (`count`, `from`) when every part gets the same `filmBase()`. Nothing is stored.

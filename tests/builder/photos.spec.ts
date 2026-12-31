@@ -323,7 +323,7 @@ async function paidCollage(page: Page, baseURL: string | undefined) {
   return { card, srcs, files: [png, clip, gif] };
 }
 
-test("the reward plays a clip in its polaroid, with one Save button and a Download all", async ({ page, browser, baseURL }) => {
+test("the reward plays a clip in its polaroid, with one Save button", async ({ page, browser, baseURL }) => {
   test.setTimeout(120_000); // it films two moving prints
   const { card, srcs, files } = await paidCollage(page, baseURL);
   seed("pay", card.id);
@@ -346,7 +346,7 @@ test("the reward plays a clip in its polaroid, with one Save button and a Downlo
 
   // One button saves, and no photo has one of its own. The photos are read back from the bucket, another origin, so the GIF below proves its CORS rule too.
   await expect(view.locator("#collage").getByText(/save/i)).toHaveText(["Save"]);
-  await expect(view.locator("#collage-grid").getByRole("link")).toHaveCount(0);
+  await expect(view.locator("#collage").getByText(/download/i)).toHaveCount(0);
 
   // The moving print: a GIF that loops for ever, in the shape they pick. The clip and photos are read back from the bucket here too.
   await expect(view.getByRole("button", { name: "Tall" })).toHaveAttribute("aria-pressed", "true"); // the reward opens tall
@@ -380,16 +380,6 @@ test("the reward plays a clip in its polaroid, with one Save button and a Downlo
   await expect(view.locator("#collage")).toBeVisible(); // the reward is still open behind it
 
   await expect(view.locator("#collage-keep")).toBeVisible();
-  const all = view.waitForEvent("download");
-  await view.getByRole("link", { name: "Download all" }).click();
-  const zipDownload = await all;
-  expect(zipDownload.suggestedFilename()).toBe("maya-pixel-party.zip");
-  const entries = zipEntries(readFileSync((await zipDownload.path())!));
-  expect(entries.map((e) => e.name)).toEqual(["01.png", "02.webm", "03.gif"]);
-  entries.forEach((e, i) => {
-    expect(e.data.equals(files[i]!)).toBe(true);
-    expect(e.crc).toBe(crc32(e.data));
-  });
 
   mkdirSync(SHOTS, { recursive: true });
   await view.setViewportSize({ width: 1280, height: 900 });
@@ -414,7 +404,7 @@ test("when a device never gives a clip's picture, saving says so and the buttons
   const save = view.locator("#print-video"); // a video or a GIF, whichever this browser can write: the clips are read the same way
   await save.click();
   await expect(save).toBeDisabled();
-  await expect(view.locator("#print-status")).toHaveText("that did not work. try download all instead.", { timeout: 25_000 });
+  await expect(view.locator("#print-status")).toHaveText("that did not work. try a screenshot instead.", { timeout: 25_000 });
   await expect(save).toBeEnabled();
   await visitor.close();
 });

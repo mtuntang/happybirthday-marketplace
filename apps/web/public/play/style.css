@@ -448,7 +448,7 @@ body.relocking .scene { opacity: 0; transition: opacity 400ms steps(4); }
 .is-side > .make-one { grid-row: 6; justify-self: center; }
 .is-side .print { margin-inline: calc(var(--px) * 4); } /* room for the paper edge */
 .is-side > .frame-plaque { display: grid; grid-template-columns: 1fr 1fr; }
-.is-side .print-sets, .is-side .print-shapes, .is-side #collage-download[hidden] + .btn { grid-column: 1 / -1; justify-content: center; }
+.is-side .print-sets, .is-side .print-shapes { grid-column: 1 / -1; justify-content: center; }
 .print.is-soft canvas { image-rendering: auto; }
 .make-one:focus-visible { outline: 3px dashed var(--baby); outline-offset: -4px; }
 

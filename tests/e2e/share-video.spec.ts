@@ -280,64 +280,18 @@ test.describe("with a browser that writes H.264", () => {
   });
 });
 
-const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1";
-const ANDROID = "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Mobile Safari/537.36";
-type Shared = { name: string; type: string; size: number; tap: boolean };
-/** A share menu that keeps what it was given, and that the person closes each time. */
-const stubShare = (page: Page) =>
-  page.addInitScript(() => {
-    const calls: unknown[] = ((window as any).__shares = []);
-    (navigator as any).canShare = (data: any) => !!data?.files?.length;
-    (navigator as any).share = async ({ files: [f] }: { files: File[] }) => {
-      calls.push({ name: f!.name, type: f!.type, size: f!.size, tap: navigator.userActivation.isActive });
-      throw new DOMException("Share canceled", "AbortError");
-    };
-  });
-const shares = (page: Page) => page.evaluate(() => (window as any).__shares as Shared[]);
-const saveWords = (page: Page) => page.locator("#collage button:visible, #collage a:visible").filter({ hasText: /save|share/i });
+test.describe("on a phone", () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
 
-test.describe("on an iPhone", () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, userAgent: IPHONE });
-
-  test("Save makes the video, and Save again opens the share menu, which can put it in Photos", async ({ page }) => {
+  test("one tap on the one Save button downloads the MP4", async ({ page }) => {
     test.setTimeout(150_000);
-    await countEncoders(page);
-    await stubShare(page);
     await openReward(page);
     test.skip(!(await canWriteVideo(page)), "this browser cannot write H.264");
-    const save = page.locator("#print-video"), status = page.locator("#print-status");
-    await save.click();
-    await expect(status).toHaveText("your video is ready. tap save again.", { timeout: 120_000 });
-    expect(await shares(page), "nothing is shared by itself").toEqual([]);
-    await expect(saveWords(page), "one button that saves").toHaveText(["Save"]);
-    const made = await encoders(page);
-    for (const n of [1, 2]) {
-      await save.click();
-      await expect.poll(async () => (await shares(page)).length).toBe(n);
-      await expect(save).toBeEnabled();
-    }
-    const [call] = await shares(page);
-    expect(call).toMatchObject({ name: "happy-birthday-Mia-tall.mp4", type: "video/mp4", tap: true });
-    expect(call!.size).toBeGreaterThan(10_000);
-    await expect(status).not.toContainText("did not work"); // the person closed the menu: not an error
-    expect(await encoders(page), "the same video, not a new one").toBe(made);
-    await page.getByRole("button", { name: "Wide" }).click();
-    await expect(status).toBeHidden(); // "your video is ready" was about the tall one
-  });
-});
-
-test.describe("on an Android phone", () => {
-  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, userAgent: ANDROID });
-
-  test("one tap on Save downloads the MP4, also when the phone can share files", async ({ page }) => {
-    test.setTimeout(150_000);
-    await stubShare(page);
-    await openReward(page);
-    test.skip(!(await canWriteVideo(page)), "this browser cannot write H.264");
+    const buttons = page.locator("#collage button:visible, #collage a:visible").filter({ hasText: /save|share|download/i });
+    await expect(buttons).toHaveText(["Save"]);
     const download = page.waitForEvent("download", { timeout: 120_000 });
-    await page.locator("#print-video").click();
+    await buttons.click();
     expect((await download).suggestedFilename()).toBe("happy-birthday-Mia-tall.mp4");
-    expect(await shares(page)).toEqual([]);
-    await expect(saveWords(page), "one button that saves").toHaveText(["Save"]);
+    await expect(buttons).toHaveText(["Save"]);
   });
 });
