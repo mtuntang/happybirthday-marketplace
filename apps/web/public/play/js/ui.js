@@ -342,8 +342,8 @@ window.HB = window.HB || {};
     });
     printStatus.hidden = true;
     game().pose(true);
+    sets.start(); // first: its "1/3" widens the buttons below the print, and the print is sized for the room that is left
     print.start();
-    sets.start();
     markShape();
   }).observe($("collage"), { attributes: true, attributeFilter: ["open"] });
   window.addEventListener("resize", () => { if (print && $("collage").open) print.layout(); });
