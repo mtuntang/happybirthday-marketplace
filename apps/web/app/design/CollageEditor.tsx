@@ -137,6 +137,7 @@ export function CollageEditor({
       <label className={`btn btn-pink file-pick${items.length === 0 ? " btn-big" : ""}${busy || full ? " is-disabled" : ""}`}>
         Add photos &amp; clips
         <input
+          id="collage-add"
           type="file"
           accept="image/*,video/*"
           multiple

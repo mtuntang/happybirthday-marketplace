@@ -13,7 +13,7 @@ import { Preview } from "./Preview";
 import { Field } from "./fields";
 import { DRAFT_KEY, KINDS, MAX_PARAGRAPHS, applyPicks, applyText, defaultDraft, defaultLetter, draftReducer, emptyCollage, loadDraft, picksFromQuery, serializeDraft, textFromQuery, validate, type CollageReward, type Draft, type LetterReward, type PreviewMode } from "./draft";
 import { useAssetCleanup } from "./useAssetCleanup";
-import { requestCheckout } from "./checkout";
+import { checkoutBlock, requestCheckout } from "./checkout";
 import { rememberVia } from "./saving";
 import { blankParts, blankQuestion, focusBox } from "./blank";
 import { useCardSave, type SaveStatus } from "./useCardSave";
@@ -223,6 +223,16 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
     chooseReward("letter");
   };
 
+  // The one reason the checkout button is grey, said next to it. It is null exactly when the button below is not disabled for these causes.
+  const block = checkoutBlock({ loaded, closed: save.closed, uploading, errors, ageLabel: ageLabel ?? "Age" });
+  const goTo = (id: string) => {
+    const box = document.getElementById(id);
+    if (!box) return;
+    // On a phone the preview is pinned to the top, and the box's scroll-margin-top keeps it clear of it.
+    box.scrollIntoView({ block: matchMedia("(max-width: 899px)").matches ? "start" : "center" });
+    box.focus({ preventScroll: true });
+  };
+
   return (
     <main className="page builder">
       {loaded && lastValid && <Preview spec={lastValid} mode={mode} onMode={setMode} />}
@@ -371,6 +381,16 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
             <button type="button" className="btn btn-big btn-pink" disabled={!loaded || !result.ok || save.closed || uploading || checkout.kind === "working"} aria-describedby="checkout-note" onClick={askThenPay}>
               {checkout.kind === "working" ? "Opening checkout…" : "Continue to checkout"}
             </button>
+            {block && (
+              <div id="checkout-why" className="checkout-why" role="status">
+                <p className={block.wait ? "note" : "field-error"}>{block.text}</p>
+                {block.fieldId && (
+                  <button type="button" className="btn" onClick={() => goTo(block.fieldId!)}>
+                    {block.goTo}
+                  </button>
+                )}
+              </div>
+            )}
             <p id="checkout-note" className="note">
               {formatMoney(price.amountCents, price.currency)}, paid once. You get a permanent link to your card, and {EDIT_WINDOW_DAYS} days after you pay to edit it.
             </p>
