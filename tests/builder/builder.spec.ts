@@ -107,7 +107,7 @@ test("a glyph the pixel font cannot draw shows an error and keeps the last valid
   await expect(greeting).toContainText(/zed/i);
 
   await name.fill("Zed~");
-  await expect(page.getByText('The pixel font cannot draw "~"')).toBeVisible();
+  await expect(page.locator("#name-error")).toHaveText('The pixel font cannot draw "~"'); // the checkout button repeats it, so look in the box's own line
   await expect(name).toHaveAttribute("aria-invalid", "true");
   await page.waitForTimeout(900); // longer than the 400 ms debounce: a bad spec must still not reach the engine
   await expect(greeting).toContainText(/zed/i);

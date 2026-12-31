@@ -25,6 +25,7 @@ export {
   isCardPrefix,
   mediaKindOf,
   newAssetKey,
+  newAssetKeyLike,
   parseAssetKey,
   parseAssetPath,
   type AssetContentType,
@@ -34,8 +35,9 @@ export {
   type UploadCheck,
 } from "./assets";
 export { CardSpec, collageKeys, parseCardSpec } from "./schema";
-export { FONT_CHARS, fontSupports, foldForFont, toNfc } from "./font";
+export { EMOJI_WIDTH, FONT_CHARS, fontSupports, fontTokens, fontWidth, foldForFont, toNfc, tooWideMessage, unsupportedParts } from "./font";
 export { MAX_ANSWER_LENGTH, fnv1a, hashAnswer, type Match, type PasswordHash } from "./hash";
+export { DAMAGED_WORDS, PART_OF_FIELD, damagedWords, salvageCardSpec, type DamagedPart, type Salvaged } from "./salvage";
 export {
   EDIT_WINDOW_DAYS,
   EDIT_WINDOW_MS,

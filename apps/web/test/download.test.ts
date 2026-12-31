@@ -40,6 +40,11 @@ describe("what a recipient saves", () => {
     expect(saveName(s, downloadItems(s)[0]!.key)).toBe("01.png");
   });
 
+  test("a name of emoji only falls back too, and a name with an emoji keeps its letters", () => {
+    expect(zipName(spec("😀🎂", ["png"]))).toBe("pixel-party.zip");
+    expect(zipName(spec("Sam 😀", ["png"]))).toBe("sam-pixel-party.zip");
+  });
+
   test("a key the card no longer shows keeps its own file name", () => {
     const s = spec("Maya", ["jpg"]);
     const gone = parseAssetKey(`cards/${CARD}/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.png`)!;

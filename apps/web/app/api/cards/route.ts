@@ -1,4 +1,4 @@
-import { createDraft } from "@hbm/db";
+import { createDraft, specRevision } from "@hbm/db";
 import { failureResponse } from "../../../lib/api";
 import { readMutation } from "../../../lib/card-route";
 import { db } from "../../../lib/db";
@@ -14,5 +14,5 @@ export async function POST(request: Request) {
   const tooMany = await limited(db, "card", mutation.userId);
   if (tooMany) return failureResponse(tooMany);
   const card = await createDraft(db, mutation.userId, mutation.spec, new URL(request.url).searchParams.get("via") === "card");
-  return Response.json(card, { status: 201 });
+  return Response.json({ ...card, rev: specRevision(mutation.spec) }, { status: 201 });
 }
