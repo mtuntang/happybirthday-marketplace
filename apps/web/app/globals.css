@@ -37,7 +37,8 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .site-logo:focus-visible, .site-nav a:focus-visible { outline: 3px dashed var(--butter); outline-offset: 5px; }
 /* A phone from 360 px wide shows the header on one row, so the name goes and the rest moves closer. */
 @media (max-width: 599px) {
-  .site-header, .site-nav { column-gap: 8px; }
+  .site-header { column-gap: 8px; }
+  .site-nav { column-gap: clamp(14px, 6vw, 24px); } /* the link and the button must not look like one thing */
   .site-nav .who { display: none; }
   .site-nav .btn { padding-inline: 6px; }
   .site-logo { font-size: 11px; }

@@ -12,6 +12,9 @@ for (const width of [390, 360])
     const logo = await middle("♥ Pixel Party", "link");
     expect(Math.abs((await middle("My Cards", "link")) - logo)).toBeLessThanOrEqual(2);
     expect(Math.abs((await middle("Sign out", "button")) - logo)).toBeLessThanOrEqual(2);
+    const cards = (await page.getByRole("banner").getByRole("link", { name: "My Cards" }).boundingBox())!;
+    const out = (await page.getByRole("banner").getByRole("button", { name: "Sign out" }).boundingBox())!;
+    expect(out.x - (cards.x + cards.width), "room between My Cards and Sign out").toBeGreaterThanOrEqual(width >= 390 ? 22 : 14);
   });
 
 test("on a desktop, the header still shows who is signed in", async ({ page, baseURL }) => {
