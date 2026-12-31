@@ -67,13 +67,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                         return (
                           <li key={order.id} className="order" data-status={order.status}>
                             <span>{amount}</span>
-                            <span className="order-status">{status}</span>
-                            <LocalTime iso={date.toISOString()} />
-                            {receipt && (
-                              <a href={receipt} target="_blank" rel="noopener noreferrer">
-                                Receipt
-                              </a>
-                            )}
+                            <div className="order-details">
+                              <span className="order-status">{status}</span>
+                              <LocalTime iso={date.toISOString()} />
+                              {receipt && (
+                                <a href={receipt} target="_blank" rel="noopener noreferrer">
+                                  Receipt
+                                </a>
+                              )}
+                            </div>
                           </li>
                         );
                       })}
