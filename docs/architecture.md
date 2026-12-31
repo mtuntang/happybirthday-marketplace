@@ -644,6 +644,21 @@ it on drafts only, behind one question; the server decides again.
   longer exists. Nobody can read it (no card, no access). `sweepOrphanFiles` (`lib/orphans.ts`, run by `clean:photos`) deletes the files of
   cards with no row, once the newest one is an hour old, because a card that is being copied writes its files before its row.
 
+### Making a copy
+
+`POST /api/cards/:id/copy` (`lib/copy-card.ts`, `createCopiedCard` in `@hbm/db`) makes a new draft in the same account from a card the buyer
+owns, paid or not, open or closed: `201 {id}`, and My Cards opens it in the builder. Someone else's card and an unknown id are the same 404.
+
+- **What is copied.** Look, words, photos and clips. **Not copied:** the name (empty), the password and the date, orders, and the opened mark.
+- **Files are never shared.** Each file is copied inside the bucket (`copyAsset`) to a new key under the new card, because every card's files go with
+  that card (`deleteCardFiles`). A card whose stored content cannot be read, or that shows another card's photo, is not copied (409 `cannot_copy`),
+  and neither is a card with a file missing from the bucket. A damaged card that was never paid can still be deleted.
+- **Upload limit.** The copied bytes count like an upload: `createCopiedCard` checks `fitsAllowance` under the same lock on the user as
+  `reserveUpload`, and a copy that does not fit is refused (422 `upload_refused`) with nothing made.
+- **Half way.** The files come first, then the card in one statement, so a copy that stops has no card in My Cards. Every copy of a batch is waited
+  for before the files are deleted, so none lands afterwards. If the bucket is down for that too, `sweepOrphanFiles` takes them later.
+- **Limit.** 20 copies an hour per account.
+
 ## How the engine is served
 
 `next dev` serves `public/play` as it is. `bun run build` first runs `scripts/build-engine.ts`, which writes a minified copy to `public/engine/<version>/`, where `<version>` is a hash of its contents. Browsers keep those files for a year, because any change gets a new address.
@@ -688,7 +703,7 @@ How they are checked, beyond single cases:
 
 ## Limits and timeouts
 
-`lib/limits.ts` holds the limits: per account 30 new cards an hour, 60 saves a minute, 10 checkouts in 10 minutes, 120 uploads and 120 photo deletes an hour, and 30 draft deletes an hour,
+`lib/limits.ts` holds the limits: per account 30 new cards an hour, 60 saves a minute, 10 checkouts in 10 minutes, 120 uploads and 120 photo deletes an hour, 30 draft deletes and 20 copies an hour,
 and per visitor 10 "Download all" an hour (by hashed IP when `TRUSTED_IP_HEADER` is set, else per card). Counts are
 in the `Throttle` table, so all servers share them. Over the limit is a 429 with `Retry-After`.
 
