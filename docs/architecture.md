@@ -427,6 +427,7 @@ The card API takes a `CardSpec` as its JSON body:
 	GET  /api/cards/:id   getOwnedCard -> {id, slug, spec, editState}, or 404
 	PUT  /api/cards/:id   saveSpec -> {ok}, 404, 409 {reason: "closed"}, or 422
 	DELETE /api/cards/:id deleteDraft -> {ok}, 404, or 409 {error: "has_payment" | "payment_in_progress"} (see [Deleting a draft](#deleting-a-draft))
+	POST /api/cards/:id/copy copyCard -> 201 {id}, 404, 409 {error: "cannot_copy"}, or 422 {error: "upload_refused"} (see [Making a copy](#making-a-copy))
 
 Photo uploads add two more routes under a card, described in [Asset storage](#asset-storage).
 
