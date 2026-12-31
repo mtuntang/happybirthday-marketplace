@@ -227,7 +227,7 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .account-bar.changed { position: fixed; inset: auto 0 0; z-index: 40; padding: 12px var(--gutter) calc(12px + env(safe-area-inset-bottom)); background: var(--cream); border-top: 3px solid var(--ink); box-shadow: 0 -3px 0 var(--rose); }
 .save-status.changed { color: var(--error, #c2306d); }
 .account-bar { display: grid; gap: 8px; justify-items: start; }
-.save-status { font-size: var(--t-small); }
+.save-status { font-size: var(--t-small); text-wrap: balance; }
 .save-status.saving { color: var(--ink-soft); }
 .save-status.failed, .save-status.closed { color: var(--error); }
 .save-status.waiting { color: var(--ink); }
