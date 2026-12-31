@@ -305,6 +305,11 @@ body {
 
 .goal-intro { margin-bottom: 12px; color: var(--mauve); }
 .goal-intro b { color: var(--rose); }
+/* a way round the games, so it is quiet: plain text, not a second button beside the main one */
+.btn-quiet { display: block; margin: 6px auto 0; min-height: 44px; padding: 0 12px; border: 0; background: none; font: 8px/1.4 var(--font-pixel); color: var(--mauve); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.btn-quiet:hover { color: var(--rose); }
+.btn-quiet:focus-visible { outline: 3px dashed var(--cornflower); outline-offset: -3px; }
+.btn-quiet[hidden] { display: none; }
 
 /* little pixel present drawn with box-shadow (one 3px "pixel" per shadow) */
 .reward-row {
@@ -327,7 +332,7 @@ body {
 .btn-relock { background: var(--lilac); }
 .btn-relock:hover { background: var(--lavender); }
 body.relocking .scene { opacity: 0; transition: opacity 400ms steps(4); }
-.btn-reward[aria-disabled="true"] { background: var(--lavender); color: var(--mauve); }
+.btn-reward[aria-disabled="true"] { background: #d9d0ee; color: #4a2f57; } /* 7.7:1, the same as a grey button on the site */
 .btn-reward.is-unlocked { background: var(--bubblegum); animation: glow 1.2s steps(2) infinite; }
 @keyframes glow { 50% { background: var(--butter); } }
 

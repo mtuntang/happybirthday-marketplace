@@ -393,7 +393,7 @@ window.HB = window.HB || {};
     /* ---- the same loop as an MP4 (video.js), in the shape on screen ---- */
     /**
      * What is round the print in the frame: the card's own sky above it and its own ground below it, and its
-     * scenery turned over beside it. Only the scenery: a second cake or half a present beside the paper would look like a fault. The print itself is drawn over it in every frame.
+     * scenery turned over beside it. Only the scenery: a second copy of a party thing, or half of one, beside the paper would look like a fault. The print itself is drawn over it in every frame.
      * `at` is a world px grid of the whole frame; the print's content starts at (cx, cy).
      */
     function backdrop(f, s, cx, cy) {

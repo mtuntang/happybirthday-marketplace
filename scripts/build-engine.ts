@@ -33,7 +33,7 @@ for (const name of scripts) if (!bundled.has(name)) files.set(name, await minify
 for (const [bundle, parts] of Object.entries(BUNDLES)) files.set(bundle, (await Promise.all(parts.map((part) => minify(`js/${part}.js`)))).join(";\n"));
 const css = readFileSync(join(PLAY, "style.css"), "utf8");
 files.set("style.css", css);
-for (const name of readdirSync(join(PLAY, "fonts"))) files.set(`fonts/${name}`, readFileSync(join(PLAY, "fonts", name)));
+for (const dir of ["fonts", "emoji"]) for (const name of readdirSync(join(PLAY, dir))) files.set(`${dir}/${name}`, readFileSync(join(PLAY, dir, name)));
 
 const digest = createHash("sha256").update(page);
 for (const [name, content] of files) digest.update(name).update(content);
