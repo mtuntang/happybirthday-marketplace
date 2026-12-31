@@ -14,11 +14,14 @@ import { withSampleReward, type RewardChoice } from "../lib/sample-reward";
 /** `price` is worked out on the server from the visitor's country. */
 export function Overworld({ price }: { price: Price }) {
   const cost = formatMoney(price.amountCents, price.currency);
-  const [picks, setPicks] = useState<Picks>(defaultPicks);
+  // What the visitor picked here. The demo shows the defaults for the rest, but only a real pick goes to the builder: the defaults would overwrite a draft already started there.
+  const [chosen, setChosen] = useState<Partial<Picks>>({});
+  const picks: Picks = { ...defaultPicks(), ...chosen };
   const [text, setText] = useState<Words>({ name: "", message: "" });
   // The card is always valid: a field that fails validation is blank in it and explained under its input.
   const { draft, errors } = textDraft(picks, text);
-  const query = new URLSearchParams(Object.fromEntries(KINDS.map((kind) => [kind, picks[kind]])));
+  // `via=home` keeps a query in the link when nothing was picked: the builder reads the words after `#` only next to one.
+  const query = new URLSearchParams({ via: "home", ...chosen });
   // Keep personal text out of server and prefetch logs. The builder clears this fragment on load.
   const words = new URLSearchParams();
   if (draft.recipient.name) words.set("name", draft.recipient.name);
@@ -69,7 +72,7 @@ export function Overworld({ price }: { price: Price }) {
               kind={kind}
               group="landing"
               value={picks[kind]}
-              onChange={(id) => setPicks({ ...picks, [kind]: id })}
+              onChange={(id) => setChosen({ ...chosen, [kind]: id })}
             />
           ))}
           <RewardPicker
