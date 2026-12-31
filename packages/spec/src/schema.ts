@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { assetPolicy, parseAssetPath, type AssetKey } from "./assets";
+import { parseAssetPath, type AssetKey } from "./assets";
 import { packIds, wordingIds } from "./catalog";
 import { fontSupports, fontWidth, toNfc, tooWideMessage } from "./font";
-import { MAX_ANSWER_LENGTH } from "./hash";
+import { CARD_LIMITS } from "./limits";
 
 /**
  * Free text a sender types or pastes. Postgres cannot store a NUL or half of an emoji (a paste or a cut-off at the length
@@ -25,11 +25,11 @@ const localDate = z
   }, "not a real date");
 
 const uint32 = z.number().int().min(0).max(0xffffffff);
-const hint = text(1, 80);
+const hint = text(1, CARD_LIMITS.hint);
 
 const password = z.discriminatedUnion("match", [
   z.strictObject({ match: z.literal("exact"), hint, hash: uint32 }),
-  z.strictObject({ match: z.literal("forgiving"), hint, hash: uint32, length: z.number().int().min(1).max(MAX_ANSWER_LENGTH) }),
+  z.strictObject({ match: z.literal("forgiving"), hint, hash: uint32, length: z.number().int().min(1).max(CARD_LIMITS.answer) }),
 ]);
 
 /** Our own asset route, `/assets/<AssetKey>`. This one rule rules out `data:`, remote hosts, `javascript:` and path tricks. */
@@ -41,8 +41,8 @@ const assetSrc = z
 const reward = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("letter"),
-    paragraphs: z.array(text(1, 500)).min(1).max(10),
-    sign: text(0, 40),
+    paragraphs: z.array(text(1, CARD_LIMITS.paragraph)).min(1).max(CARD_LIMITS.paragraphs),
+    sign: text(0, CARD_LIMITS.signOff),
   }),
   z.strictObject({
     kind: z.literal("collage"),
@@ -50,12 +50,12 @@ const reward = z.discriminatedUnion("kind", [
       .array(
         z.strictObject({
           src: assetSrc,
-          alt: text(0, 200),
+          alt: text(0, CARD_LIMITS.photoText),
           wide: z.boolean().optional(),
         }),
       )
       .min(1)
-      .max(assetPolicy.maxItemsPerCard),
+      .max(CARD_LIMITS.items),
   }),
 ]);
 
@@ -70,18 +70,18 @@ export const CardSpec = z.strictObject({
     name: z
       .string()
       .transform(toNfc)
-      .refine((s) => fontWidth(s) <= 20, { error: (issue) => tooWideMessage(String(issue.input), 20) })
+      .refine((s) => fontWidth(s) <= CARD_LIMITS.nameWidth, { error: (issue) => tooWideMessage(String(issue.input), CARD_LIMITS.nameWidth) })
       .refine(fontSupports, "contains a character the pixel font cannot draw"),
-    age: z.number().int().min(1).max(120).nullable(),
+    age: z.number().int().min(1).max(CARD_LIMITS.age).nullable(),
   }),
   message: z.strictObject({
-    body: text(0, 240),
-    from: text(0, 24),
+    body: text(0, CARD_LIMITS.wish),
+    from: text(0, CARD_LIMITS.from),
     /** What the pet says as the party starts. Optional: cards saved before it existed read as empty. */
     line: z
       .string()
       .transform(toNfc)
-      .refine((s) => fontWidth(s) <= 30, { error: (issue) => tooWideMessage(String(issue.input), 30) })
+      .refine((s) => fontWidth(s) <= CARD_LIMITS.firstWordsWidth, { error: (issue) => tooWideMessage(String(issue.input), CARD_LIMITS.firstWordsWidth) })
       .refine(fontSupports, "contains a character the pixel font cannot draw")
       .default(""),
   }),

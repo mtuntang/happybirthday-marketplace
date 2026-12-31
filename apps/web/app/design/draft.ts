@@ -1,6 +1,6 @@
 // The builder's state: one CardSpec, changed by a reducer. Everything here is pure, so it
 // runs under `bun test`. The React components in this folder only dispatch actions.
-import { CATALOG, CardSpec, assetPolicy, ageLabelFor, unsupportedParts, wordingsFor, type PackEntry, type PackId, type PackKind, type PasswordHash } from "@hbm/spec";
+import { CARD_LIMITS, CATALOG, CardSpec, assetPolicy, ageLabelFor, unsupportedParts, wordingsFor, type PackEntry, type PackId, type PackKind, type PasswordHash } from "@hbm/spec";
 
 /** `localStorage` key. The `v1` is the draft format, so a later format can ignore old drafts. */
 export { DRAFT_KEY } from "../../lib/draft-key";
@@ -126,7 +126,6 @@ export type Action =
   | { type: "movePhoto"; src: string; by: -1 | 1 }
   | { type: "removePhoto"; src: string };
 
-export const MAX_PARAGRAPHS = 10;
 
 type CollageItem = CollageReward["items"][number];
 
@@ -181,7 +180,7 @@ export function draftReducer(draft: Draft, action: Action): Draft {
     case "paragraph":
       return withLetter(draft, (r) => ({ ...r, paragraphs: r.paragraphs.map((p, i) => (i === action.index ? action.text : p)) }));
     case "addParagraph":
-      return withLetter(draft, (r) => (r.paragraphs.length >= MAX_PARAGRAPHS ? r : { ...r, paragraphs: [...r.paragraphs, ""] }));
+      return withLetter(draft, (r) => (r.paragraphs.length >= CARD_LIMITS.paragraphs ? r : { ...r, paragraphs: [...r.paragraphs, ""] }));
     case "removeParagraph":
       return withLetter(draft, (r) => (r.paragraphs.length <= 1 ? r : { ...r, paragraphs: r.paragraphs.filter((_, i) => i !== action.index) }));
     case "sign":

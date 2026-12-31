@@ -1,10 +1,9 @@
 import { describe, expect, test } from "bun:test";
-import { CATALOG, assetPolicy, hashAnswer, parseCardSpec, type PackKind } from "@hbm/spec";
+import { CARD_LIMITS, CATALOG, assetPolicy, hashAnswer, parseCardSpec, type PackKind } from "@hbm/spec";
 import {
   DRAFT_KEY,
   KINDS,
   applyPicks,
-  MAX_PARAGRAPHS,
   activePacks,
   defaultDraft,
   defaultPicks,
@@ -106,8 +105,8 @@ describe("draftReducer", () => {
     expect(paragraphsOf(next)).toEqual(["Two"]);
     expect(paragraphsOf(run(next, { type: "removeParagraph", index: 0 }))).toEqual(["Two"]); // keeps one
     let many = base;
-    for (let i = 0; i < MAX_PARAGRAPHS + 3; i++) many = run(many, { type: "addParagraph" });
-    expect(paragraphsOf(many)).toHaveLength(MAX_PARAGRAPHS);
+    for (let i = 0; i < CARD_LIMITS.paragraphs + 3; i++) many = run(many, { type: "addParagraph" });
+    expect(paragraphsOf(many)).toHaveLength(CARD_LIMITS.paragraphs);
   });
 });
 

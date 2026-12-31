@@ -140,6 +140,19 @@ the engine trusts the spec it is handed and does no validation of its own.
   `javascript:` and path tricks with that one rule, so the engine reads `src`
   unchanged and no card can make a viewer's browser fetch a third-party URL.
 
+### Saved cards always open
+
+A change must never make a saved card fail. The schema reads new cards and saved cards alike, so:
+
+- The numbers in `packages/spec/src/limits.ts` only go up. To allow less, check the smaller number where a new card or
+  upload is accepted. It then applies to new ones only.
+- Never remove an occasion, scenery, pet or wording. Set its `status` to `retired` in `catalog.ts`: new cards cannot pick it,
+  and saved cards keep it.
+- A new field is optional or has a default. Never rename or remove a field.
+- After a release that adds a field, repair a fault with a new release. Older code refuses cards that have the new field.
+
+`saved-cards.test.ts` opens a fixed set of saved cards. Add a card there for each new pack, and never change the others.
+
 The password is a game, not access control. The engine checks an FNV-1a hash
 in the browser. The 128-bit random slug in the link is the real secret.
 

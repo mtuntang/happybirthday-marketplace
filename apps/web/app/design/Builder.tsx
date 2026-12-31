@@ -1,5 +1,5 @@
 "use client";
-import { CATALOG, CardSpec, ageLabelFor, assetPolicy, wordingsFor, EDIT_WINDOW_DAYS, type PackKind, type Price } from "@hbm/spec";
+import { CARD_LIMITS, CATALOG, CardSpec, ageLabelFor, assetPolicy, wordingsFor, EDIT_WINDOW_DAYS, type PackKind, type Price } from "@hbm/spec";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from "react";
 import type { EditStateDTO } from "../../lib/api";
@@ -12,7 +12,7 @@ import { LockFields } from "./LockFields";
 import { Preview } from "./Preview";
 import { RepairNotice, type Repair } from "./RepairNotice";
 import { Field } from "./fields";
-import { DRAFT_KEY, KINDS, MAX_PARAGRAPHS, applyPicks, applyText, defaultDraft, defaultLetter, draftReducer, emptyCollage, loadDraft, picksFromQuery, serializeDraft, textFromQuery, validate, type CollageReward, type Draft, type LetterReward, type PreviewMode } from "./draft";
+import { DRAFT_KEY, KINDS, applyPicks, applyText, defaultDraft, defaultLetter, draftReducer, emptyCollage, loadDraft, picksFromQuery, serializeDraft, textFromQuery, validate, type CollageReward, type Draft, type LetterReward, type PreviewMode } from "./draft";
 import { useAssetCleanup } from "./useAssetCleanup";
 import { checkoutBlock, requestCheckout } from "./checkout";
 import { rememberVia } from "./saving";
@@ -275,7 +275,7 @@ export function Builder({ signedIn, card, price, repair }: { signedIn: boolean; 
 
           <fieldset className="group">
             <legend>For</legend>
-            <Field id="name" label="Name" error={errors["recipient.name"]} note={`Drawn in the pixel font, in capitals: letters (accents such as José, Zoë and Łukasz are fine), digits and . , ! ? ' - + : / & * ♥. An emoji is drawn too, and takes the room of 3 letters. ${fontWidth(recipient.name)}/20`}>
+            <Field id="name" label="Name" error={errors["recipient.name"]} note={`Drawn in the pixel font, in capitals: letters (accents such as José, Zoë and Łukasz are fine), digits and . , ! ? ' - + : / & * ♥. An emoji is drawn too, and takes the room of 3 letters. ${fontWidth(recipient.name)}/${CARD_LIMITS.nameWidth}`}>
               {(props) => <input {...props} type="text" autoComplete="off" value={recipient.name} onChange={(e) => dispatch({ type: "name", name: e.target.value })} />}
             </Field>
             {ageLabel !== null && (
@@ -295,7 +295,7 @@ export function Builder({ signedIn, card, price, repair }: { signedIn: boolean; 
 
           <fieldset className="group">
             <legend>Message</legend>
-            <Field id="line" label="First words" error={errors["message.line"]} note={`Your ${petName} says this as the party starts. Try an inside joke. ${fontWidth(message.line)}/30`}>
+            <Field id="line" label="First words" error={errors["message.line"]} note={`Your ${petName} says this as the party starts. Try an inside joke. ${fontWidth(message.line)}/${CARD_LIMITS.firstWordsWidth}`}>
               {(props) => <input {...props} type="text" autoComplete="off" value={message.line} onChange={(e) => dispatch({ type: "message", field: "line", text: e.target.value })} />}
             </Field>
             <Field id="body" label="Wish" error={errors["message.body"]} note={`${message.body.length}/240`}>
@@ -371,7 +371,7 @@ export function Builder({ signedIn, card, price, repair }: { signedIn: boolean; 
                     )}
                   </Field>
                 ))}
-                <button type="button" className="btn" disabled={reward.paragraphs.length >= MAX_PARAGRAPHS} onClick={() => dispatch({ type: "addParagraph" })}>
+                <button type="button" className="btn" disabled={reward.paragraphs.length >= CARD_LIMITS.paragraphs} onClick={() => dispatch({ type: "addParagraph" })}>
                   Add paragraph
                 </button>
                 <Field id="sign" label="Sign-off" error={errors["reward.sign"]}>

@@ -1,5 +1,5 @@
 "use client";
-import { assetPolicy, checkUpload, countVideos, mediaKindOf } from "@hbm/spec";
+import { CARD_LIMITS, assetPolicy, checkUpload, countVideos, mediaKindOf } from "@hbm/spec";
 import { useEffect, useRef, useState, type Dispatch } from "react";
 import type { Action, CollageReward } from "./draft";
 import { MAX_CLIP_SECONDS, MAX_SOURCE_MB, MAX_SOURCE_MINUTES, isClip, prepareClip } from "./clips";
@@ -209,7 +209,7 @@ export function CollageEditor({
               <div className="photo-fields">
                 <div className="field">
                   <label htmlFor={`photo-alt-${i}`}>Description of {noun} {i + 1}</label>
-                  <input id={`photo-alt-${i}`} type="text" autoComplete="off" maxLength={200} value={item.alt} onChange={(e) => dispatch({ type: "photoAlt", src: item.src, alt: e.target.value })} />
+                  <input id={`photo-alt-${i}`} type="text" autoComplete="off" maxLength={CARD_LIMITS.photoText} value={item.alt} onChange={(e) => dispatch({ type: "photoAlt", src: item.src, alt: e.target.value })} />
                 </div>
                 <div className="photo-actions">
                   <label className="photo-wide">

@@ -1,5 +1,5 @@
 "use client";
-import { MAX_ANSWER_LENGTH, hashAnswer, type Match, type PasswordHash } from "@hbm/spec";
+import { CARD_LIMITS, hashAnswer, type Match, type PasswordHash } from "@hbm/spec";
 import { useState, type Dispatch } from "react";
 import { Field } from "./fields";
 import type { Action, Draft, FieldErrors } from "./draft";
@@ -43,7 +43,7 @@ export function LockFields({ lock, errors, dispatch }: { lock: Draft["lock"]; er
       {typing ? (
         <>
           <Field id="password-answer" label={password ? "New password" : "Password (optional)"} error={problem} note={isLostPassword(password) ? lostPasswordNote() : "The recipient types this to open the card."}>
-            {(props) => <input {...props} type="text" autoComplete="off" maxLength={MAX_ANSWER_LENGTH} value={answer} onChange={(e) => apply(e.target.value, match)} />}
+            {(props) => <input {...props} type="text" autoComplete="off" maxLength={CARD_LIMITS.answer} value={answer} onChange={(e) => apply(e.target.value, match)} />}
           </Field>
           <div className="field">
             <span id="match-label" className="label">
