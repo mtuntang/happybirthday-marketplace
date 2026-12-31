@@ -277,6 +277,7 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .delete-ask-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 22px; }
 .delete-ask .btn { min-height: 44px; min-width: 44px; }
 .delete-problem { color: var(--error, #7d0c3a); }
+.tool-problem { flex-basis: 100%; margin: 0; }
 @media (max-width: 560px) { .card-more .link-button { display: inline-flex; align-items: center; min-height: 44px; min-width: 44px; } }
 
 /* ---- preview ---- */

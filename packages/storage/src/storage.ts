@@ -1,4 +1,5 @@
 import {
+  CopyObjectCommand,
   DeleteObjectCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
@@ -28,6 +29,8 @@ export type Storage = {
   presignRead(key: AssetKey, opts?: { expiresIn?: number; downloadAs?: string }): Promise<string>;
   /** Size and type of the stored object, or null when there is none. */
   headAsset(key: AssetKey): Promise<AssetHead | null>;
+  /** Copies one object to another key inside the bucket, type and all, without the bytes passing through us. Throws when `from` is missing. */
+  copyAsset(from: AssetKey, to: AssetKey): Promise<void>;
   /** Deletes one object. Deleting a key that is not there is not an error. Refuses anything that is not an exact `AssetKey`. */
   deleteAsset(key: AssetKey): Promise<void>;
   /** Every object under a card's prefix (`cards/<uuid>/`). Refuses any wider prefix. */
@@ -91,6 +94,11 @@ export function createStorage(config: StorageConfig): Storage {
         if (e instanceof NotFound) return null;
         throw e;
       }
+    },
+
+    async copyAsset(from, to) {
+      if (parseAssetKey(from) === null || parseAssetKey(to) === null) throw new Error(`refusing to copy a key that is not an asset key: ${from} -> ${to}`);
+      await client.send(new CopyObjectCommand({ Bucket, Key: to, CopySource: `${Bucket}/${from}` }), limit());
     },
 
     async deleteAsset(key) {

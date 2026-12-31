@@ -25,6 +25,7 @@ export {
   isCardPrefix,
   mediaKindOf,
   newAssetKey,
+  newAssetKeyLike,
   parseAssetKey,
   parseAssetPath,
   type AssetContentType,
