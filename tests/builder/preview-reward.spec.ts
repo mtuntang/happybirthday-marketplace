@@ -52,13 +52,14 @@ test("an edit while the reward is showing repaints it in place: the party never 
   await button(page, "Reward").click();
   await expect.poll(() => rewardOpen(page)).toBe(true);
   await page.evaluate(() => {
-    const w = window as unknown as { gaps: number; frames: number };
-    w.gaps = w.frames = 0;
+    const w = window as unknown as { gaps: number; titles: string[] };
+    w.gaps = 0;
+    w.titles = [];
     const look = () => {
       const shown = [...document.querySelectorAll<HTMLIFrameElement>(".preview iframe")].filter((f) => getComputedStyle(f).opacity !== "0" && !f.classList.contains("preview-next"));
-      const open = shown.some((f) => f.contentDocument?.querySelector("#collage[open]"));
-      w.frames++;
-      if (!open) w.gaps++;
+      const title = shown.map((f) => f.contentDocument?.querySelector("#collage[open] #collage-title")?.textContent).find((t) => t != null);
+      if (title == null) w.gaps++;
+      else if (w.titles.at(-1) !== title) w.titles.push(title);
       requestAnimationFrame(look);
     };
     look();
@@ -67,12 +68,11 @@ test("an edit while the reward is showing repaints it in place: the party never 
   await expect(preview(page).locator("#reward-letter")).toContainText("A new first line, typed while the reward shows.");
   await page.getByLabel("Name", { exact: true }).fill("Leo");
   await expect(preview(page).locator("#collage-title")).toContainText("Leo");
-  const { gaps, frames } = await page.evaluate(() => {
-    const w = window as unknown as { gaps: number; frames: number };
-    return { gaps: w.gaps, frames: w.frames };
-  });
-  expect(frames).toBeGreaterThan(50);
-  expect(gaps).toBe(0);
+  // the watcher saw the reward from before the edits until the new name, however few frames a slow machine draws
+  const titles = () => page.evaluate(() => (window as unknown as { titles: string[] }).titles);
+  await expect.poll(async () => (await titles()).at(-1)).toContain("Leo");
+  expect((await titles())[0]).not.toContain("Leo");
+  expect(await page.evaluate(() => (window as unknown as { gaps: number }).gaps)).toBe(0);
   await expect(button(page, "Reward")).toHaveAttribute("aria-pressed", "true");
 });
 
