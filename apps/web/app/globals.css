@@ -206,6 +206,9 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .save-status.failed, .save-status.closed { color: #c2306d; }
 
 /* ---- dashboard ---- */
+.form-title:has(~ .page-links) { margin-bottom: 20px; }
+.page-links { display: flex; flex-wrap: wrap; gap: 16px; margin-top: 28px; }
+.page-links .btn { display: inline-flex; align-items: center; min-height: 44px; }
 .dash-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px; margin-bottom: 24px; }
 .dash-head .form-title { margin: 0; }
 .cards { list-style: none; display: grid; gap: 20px; }
