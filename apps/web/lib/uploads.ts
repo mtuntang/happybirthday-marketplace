@@ -1,7 +1,8 @@
 // The collage image rules the routes apply, with the database and the bucket passed in. The route
 // files only read the request and turn the result into a response, so `bun test` runs this with a
 // fake bucket.
-import { canReadCardAssets, getOwnedCardAsStored, giveUpAsset, readableCardSpec, reserveUpload, type PrismaClient } from "@hbm/db";
+import { canReadCardAssets, getOwnedCard, giveUpAsset, readableCardSpec, reserveUpload, type PrismaClient } from "@hbm/db";
+import { getOwnedCardAsStored } from "@hbm/db";
 import { assetPath, checkUpload, collageKeys, countVideos, newAssetKey, parseAssetKey, parseAssetPath, type AssetKey, type CardSpec } from "@hbm/spec";
 import type { Storage } from "@hbm/storage";
 import type { ApiFailure } from "./api";
