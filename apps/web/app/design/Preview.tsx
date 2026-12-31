@@ -1,6 +1,6 @@
 "use client";
 import type { CardSpec } from "@hbm/spec";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { DeviceFrame, DeviceSwitch, type Device } from "../../components/DeviceFrame";
 import { previewSpec, type PreviewMode } from "./draft";
 
@@ -105,7 +105,7 @@ function useFullScreen() {
  * skips its title screen (`?attract`). `request` asks the card to show a screen once the right iframe has booted. A changed
  * card opens on the screen the last one was showing.
  */
-export function Preview({ spec, mode, onMode, bare = false, request = NO_REQUEST }: { spec: CardSpec; mode: PreviewMode; onMode: (mode: PreviewMode) => void; bare?: boolean; request?: ScreenRequest }) {
+export function Preview({ spec, mode, onMode, bare = false, request = NO_REQUEST, badge }: { spec: CardSpec; mode: PreviewMode; onMode: (mode: PreviewMode) => void; bare?: boolean; request?: ScreenRequest; badge?: ReactNode }) {
   const [device, setDevice] = useState<Device>("desktop");
   useEffect(() => {
     if (matchMedia("(max-width: 560px)").matches) setDevice("phone");
@@ -303,6 +303,7 @@ export function Preview({ spec, mode, onMode, bare = false, request = NO_REQUEST
           )}
         </div>
       </DeviceFrame>
+      {badge}
       {!bare && <p className="note">{canLock ? "Party skips the lock so you can see the card without typing the password." : "Set a password to preview the lock screen."}</p>}
     </section>
   );

@@ -1,4 +1,4 @@
-import { CATALOG } from "./catalog";
+import { CATALOG, starterLetterFor } from "./catalog";
 import { assetPolicy, cardPrefix, isCardId, parseAssetPath } from "./assets";
 import { CardSpec } from "./schema";
 
@@ -55,6 +55,8 @@ const first = <K extends keyof typeof CATALOG>(kind: K): (typeof CATALOG)[K][num
   return pack.id;
 };
 
+const startLetter = (occasion: CardSpec["occasion"]): CardSpec["reward"] => ({ kind: "letter", paragraphs: [starterLetterFor(occasion)], sign: "with love ♥" });
+
 /** The card a buyer starts from, which is what the builder shows for a new card. A test holds it equal to the builder's own. */
 const emptyCard = (): CardSpec => ({
   v: 1,
@@ -64,7 +66,7 @@ const emptyCard = (): CardSpec => ({
   recipient: { name: "", age: null },
   message: { body: "", from: "", line: "" },
   lock: { opensOn: null, password: null },
-  reward: { kind: "letter", paragraphs: ["Happy day! I hope it is full of cake, friends and good surprises."], sign: "with love ♥" },
+  reward: startLetter(first("occasion")),
 });
 
 export type Salvaged = {
@@ -158,7 +160,7 @@ function salvage(raw: unknown, cardId: string | undefined): Salvaged {
   }
 
   const reward = readReward(card.reward, cardId);
-  if (reward.kept) out.reward = reward.kept;
+  out.reward = reward.kept ?? startLetter(out.occasion);
   for (const field of reward.lost) lose(field);
 
   if (hasOther(card, ["v", "occasion", "scenery", "character", "wording", "recipient", "message", "lock", "reward"])) lost.add("extra");

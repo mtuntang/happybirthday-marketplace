@@ -1,5 +1,5 @@
 // What a buyer can leave as it came. The builder asks about it before it takes them to pay. Pure, so `bun test` covers it.
-import { defaultLetter, type Draft } from "./draft";
+import { isStarterLetter, type Draft } from "./draft";
 
 /** One thing the buyer has not made their own, and the box to take them to. */
 export type BlankPart = { kind: "name" | "wish" | "letter"; fieldId: string };
@@ -13,8 +13,7 @@ export function blankParts(draft: Draft): BlankPart[] {
   const parts: BlankPart[] = [];
   if (draft.recipient.name.trim() === "") parts.push({ kind: "name", fieldId: "name" });
   if (draft.message.body.trim() === "") parts.push({ kind: "wish", fieldId: "body" });
-  const [sample] = defaultLetter().paragraphs;
-  if (draft.reward.kind === "letter" && draft.reward.paragraphs.length === 1 && draft.reward.paragraphs[0]?.trim() === sample) parts.push({ kind: "letter", fieldId: "paragraph-0" });
+  if (isStarterLetter(draft.reward)) parts.push({ kind: "letter", fieldId: "paragraph-0" });
   return parts;
 }
 

@@ -1,3 +1,5 @@
+import { starterLetterFor, type OccasionId } from "@hbm/spec";
+
 // The builder's state: one CardSpec, changed by a reducer. Everything here is pure, so it
 // runs under `bun test`. The React components in this folder only dispatch actions.
 import { CARD_LIMITS, CATALOG, CardSpec, assetPolicy, ageLabelFor, unsupportedParts, wordingsFor, type PackEntry, type PackId, type PackKind, type PasswordHash } from "@hbm/spec";
@@ -16,11 +18,22 @@ export type CollageReward = Extract<CardSpec["reward"], { kind: "collage" }>;
  */
 export type Draft = Omit<CardSpec, "reward"> & { reward: LetterReward | CollageReward };
 
-export const defaultLetter = (): LetterReward => ({
+/** The one starter text every occasion had before each got its own. A draft saved then still holds it, and it counts as untouched. */
+const OLD_STARTER = "Happy day! I hope it is full of cake, friends and good surprises.";
+const STARTERS = new Set([OLD_STARTER, ...CATALOG.occasion.map((o) => starterLetterFor(o.id))]);
+
+/** The letter a new card of the occasion starts with. */
+export const defaultLetter = (occasion: OccasionId = defaultPicks().occasion): LetterReward => ({
   kind: "letter",
-  paragraphs: ["Happy day! I hope it is full of cake, friends and good surprises."],
+  paragraphs: [starterLetterFor(occasion)],
   sign: "with love ♥",
 });
+
+/** True while the buyer has not written their own letter: it is still one of the starter texts. */
+export const isStarterLetter = (reward: Draft["reward"]): reward is LetterReward => reward.kind === "letter" && reward.paragraphs.length === 1 && STARTERS.has(reward.paragraphs[0]!.trim());
+
+/** The letter for `occasion`: a starter text becomes that occasion's, the buyer's own words stay. */
+export const letterFor = (letter: LetterReward, occasion: OccasionId): LetterReward => (isStarterLetter(letter) ? { ...letter, paragraphs: [starterLetterFor(occasion)] } : letter);
 
 export const emptyCollage = (): CollageReward => ({ kind: "collage", items: [] });
 
@@ -94,7 +107,7 @@ export function defaultDraft(picks: Picks = defaultPicks()): Draft {
     recipient: { name: "", age: null },
     message: { body: "", from: "", line: "" },
     lock: { opensOn: null, password: null },
-    reward: defaultLetter(),
+    reward: defaultLetter(picks.occasion),
   };
 }
 
@@ -156,7 +169,9 @@ export function draftReducer(draft: Draft, action: Action): Draft {
     case "pick": {
       if (!isActive(action.kind, action.id)) return draft;
       const next = { ...draft, [action.kind]: action.id } as Draft;
-      return action.kind === "occasion" ? afterOccasionPick(next) : next;
+      if (action.kind !== "occasion") return next;
+      const kept = afterOccasionPick(next);
+      return kept.reward.kind === "letter" ? { ...kept, reward: letterFor(kept.reward, kept.occasion) } : kept;
     }
     case "wording":
       return wordingsFor(draft.occasion).some((w) => w.id === action.id) ? ({ ...draft, wording: action.id } as Draft) : draft;

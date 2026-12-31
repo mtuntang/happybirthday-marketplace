@@ -1,14 +1,17 @@
 import { describe, expect, test } from "bun:test";
-import { CARD_LIMITS, CATALOG, assetPolicy, hashAnswer, parseCardSpec, type PackKind } from "@hbm/spec";
+import { CATALOG, assetPolicy, hashAnswer, parseCardSpec, starterLetterFor, type PackKind, CARD_LIMITS } from "@hbm/spec";
 import {
   DRAFT_KEY,
   KINDS,
   applyPicks,
   activePacks,
   defaultDraft,
+  defaultLetter,
   defaultPicks,
   draftReducer,
   emptyCollage,
+  isStarterLetter,
+  letterFor,
   loadDraft,
   picksFromQuery,
   previewSpec,
@@ -353,5 +356,69 @@ describe("wording and the age field", () => {
   test("a saved Valentine's draft keeps its wording through storage", () => {
     const ask = run(valentines, { type: "wording", id: "ask" });
     expect(loadDraft(serializeDraft(ask)).wording).toBe("ask");
+  });
+});
+
+describe("starter letter", () => {
+  const occasions = activePacks("occasion").map((p) => p.id);
+  const draftOf = (occasion: string) => defaultDraft({ ...defaultPicks(), occasion } as Picks);
+  const sentences = (text: string) => text.split(/[.!?]+\s*/).filter(Boolean);
+
+  test("every occasion has its own short, warm text of two sentences at most", () => {
+    const texts = occasions.map((o) => starterLetterFor(o as never));
+    for (const text of texts) {
+      expect(text.length).toBeGreaterThan(20);
+      expect(sentences(text).length).toBeLessThanOrEqual(2);
+    }
+    expect(new Set(texts).size).toBe(occasions.length);
+    // The old one-for-all text must not be the text of any occasion that is not about cake.
+    expect(starterLetterFor("christmas")).not.toMatch(/cake|birthday/i);
+    expect(starterLetterFor("valentines")).not.toMatch(/cake|birthday|christmas/i);
+    expect(starterLetterFor("anniversary")).not.toMatch(/cake|birthday|christmas/i);
+  });
+
+  test("a new draft starts with the letter of its occasion, and it is a valid card", () => {
+    for (const occasion of occasions) {
+      const draft = draftOf(occasion);
+      expect(paragraphsOf(draft)).toEqual([starterLetterFor(occasion as never)]);
+      expect(defaultLetter(occasion as never).paragraphs).toEqual(paragraphsOf(draft));
+      expect(() => parseCardSpec(draft)).not.toThrow();
+    }
+  });
+
+  test("changing the occasion swaps a letter nobody wrote, from every occasion to every other", () => {
+    for (const from of occasions)
+      for (const to of occasions) {
+        const next = run(draftOf(from), { type: "pick", kind: "occasion", id: to });
+        expect(paragraphsOf(next), `${from} -> ${to}`).toEqual([starterLetterFor(to as never)]);
+      }
+  });
+
+  test("changing the occasion never touches the buyer's own words, one paragraph or several", () => {
+    const mine = run(draftOf("birthday"), { type: "paragraph", index: 0, text: "Thanks for the soup, Sam." });
+    expect(paragraphsOf(run(mine, { type: "pick", kind: "occasion", id: "christmas" }))).toEqual(["Thanks for the soup, Sam."]);
+    const two = run(draftOf("birthday"), { type: "addParagraph" });
+    expect(paragraphsOf(run(two, { type: "pick", kind: "occasion", id: "valentines" }))).toEqual([starterLetterFor("birthday"), ""]);
+    // an edit that is then undone is untouched again
+    const undone = run(mine, { type: "paragraph", index: 0, text: starterLetterFor("birthday") });
+    expect(paragraphsOf(run(undone, { type: "pick", kind: "occasion", id: "anniversary" }))).toEqual([starterLetterFor("anniversary")]);
+  });
+
+  test("a picture reward is left alone, and a stashed letter follows the occasion when it comes back", () => {
+    const withPhotos = run(draftOf("birthday"), { type: "reward", reward: emptyCollage() });
+    expect(run(withPhotos, { type: "pick", kind: "occasion", id: "christmas" }).reward).toEqual(emptyCollage());
+    const letter = defaultLetter("birthday");
+    expect(letterFor(letter, "christmas").paragraphs).toEqual([starterLetterFor("christmas")]);
+    const own = { ...letter, paragraphs: ["Mine."] };
+    expect(letterFor(own, "christmas")).toBe(own);
+  });
+
+  test("every starter text, and the one the first version had, counts as untouched", () => {
+    for (const occasion of occasions) expect(isStarterLetter(defaultLetter(occasion as never))).toBe(true);
+    expect(isStarterLetter({ ...defaultLetter(), paragraphs: ["Happy day! I hope it is full of cake, friends and good surprises."] })).toBe(true);
+    expect(isStarterLetter({ ...defaultLetter(), paragraphs: [` ${starterLetterFor("christmas")} `] })).toBe(true);
+    expect(isStarterLetter({ ...defaultLetter(), paragraphs: [`${starterLetterFor("christmas")} Love, Sam`] })).toBe(false);
+    expect(isStarterLetter({ ...defaultLetter(), paragraphs: [starterLetterFor("christmas"), ""] })).toBe(false);
+    expect(isStarterLetter(emptyCollage())).toBe(false);
   });
 });
