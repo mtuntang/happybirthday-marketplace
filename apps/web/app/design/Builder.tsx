@@ -16,6 +16,7 @@ import { requestCheckout } from "./checkout";
 import { rememberVia } from "./saving";
 import { blankParts, blankQuestion, focusBox } from "./blank";
 import { useCardSave, type SaveStatus } from "./useCardSave";
+import { PAY_PARAM, payNext, takePayMarker } from "./payResume";
 
 function forgetLocalDraft() {
   try {
@@ -99,15 +100,31 @@ export function Builder({ signedIn, card, price }: { signedIn: boolean; card: Bu
   }, []);
   const paidFor = card !== null && card.editState.kind !== "draft"; // already live: nothing to buy
 
+  // Back from signing up or in to pay: the button's own function carries on, once. The marker is set when a signed-out buyer taps
+  // the button and is used up here, so a reload or Back cannot start a payment again.
+  const [resume, setResume] = useState(false);
+  useEffect(() => {
+    const query = new URLSearchParams(location.search);
+    if (!query.has(PAY_PARAM)) return;
+    query.delete(PAY_PARAM);
+    history.replaceState(null, "", query.toString() ? `${location.pathname}?${query}` : location.pathname);
+    if (takePayMarker()) setResume(true);
+  }, []);
+  useEffect(() => {
+    if (!resume || !loaded) return;
+    setResume(false);
+    if (signedIn && result.ok && !paidFor) void continueToCheckout();
+  }, [resume, loaded]);
+
   async function continueToCheckout() {
-    if (!signedIn) return location.assign("/sign-in?next=/design"); // the draft stays in localStorage and is here when sign-in returns
+    if (!signedIn) return location.assign(`/sign-up?next=${encodeURIComponent(payNext("/design"))}`); // the draft stays in localStorage and is here when sign-up returns
     setCheckout({ kind: "working" });
     const id = await save.flush(); // checkout charges for the saved card, so save what is on screen first
     if (!id) return setCheckout({ kind: "idle" }); // the save status above the form says why
     const outcome = await requestCheckout(id);
     if (outcome.kind === "redirect") return location.assign(outcome.url);
     if (outcome.kind === "live") return setCheckout(outcome);
-    if (outcome.kind === "signed_out") return location.assign(`/sign-in?next=${encodeURIComponent(`/design?card=${id}`)}`);
+    if (outcome.kind === "signed_out") return location.assign(`/sign-in?next=${encodeURIComponent(payNext(`/design?card=${id}`))}`);
     setCheckout(outcome);
   }
 
