@@ -21,7 +21,7 @@
 }
 
 /* `html body`, because the engine's style.css loads later and sets its own font on `body`. */
-html body { font: var(--t-body) / 1.5 var(--font-body); overflow-x: hidden; -webkit-font-smoothing: auto; }
+html body { font: var(--t-body) / 1.5 var(--font-body); font-variant-ligatures: none; /* Pixelify Sans joins "fi" into a shape that reads as "A" */ overflow-x: hidden; -webkit-font-smoothing: auto; }
 ::selection { background: var(--butter); color: var(--ink); }
 .btn { font-family: var(--font-display); font-size: 11px; }
 .btn-big { font-size: clamp(12px, 1.5vw, 16px); padding: 16px 20px; }
