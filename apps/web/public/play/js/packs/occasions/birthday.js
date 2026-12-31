@@ -356,8 +356,8 @@ window.HB = window.HB || {};
       tone: { freq: 1500, type: "sawtooth", vol: 0.035, slide: -1100 },
     },
     words: {
-      goal: { name: "TOP GUN", desc: "Make the Tomcat do a barrel roll" }, label: "An F-14 Tomcat flies by", button: "F-14 flyby",
-      hint: "Tap the F-14 for a barrel roll!", call: "J calls the jet",
+      goal: { name: "TOP GUN", desc: "Make the jet do a barrel roll" }, label: "A jet flies by", button: "Jet flyby",
+      hint: "Tap the jet for a barrel roll!", call: "J calls the jet",
     },
   };
   // a scenery where a jet makes no sense brings a flyer of its own (scenery.flyers)
