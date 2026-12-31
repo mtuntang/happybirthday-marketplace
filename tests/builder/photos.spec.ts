@@ -198,7 +198,7 @@ test("picking Photos & clips with an unsaved draft saves the draft and opens the
 test("picking it with a draft that has errors says why and saves nothing", async ({ page, baseURL }) => {
   await signUpViaApi(page.request, baseURL);
   await page.goto("/design");
-  await page.getByLabel("Name", { exact: true }).fill("Maya \u{1F600}"); // the pixel font cannot draw it, so the draft is invalid
+  await page.getByLabel("Name", { exact: true }).fill("Maya ~"); // the pixel font cannot draw it, so the draft is invalid
   await page.getByRole("radio", { name: "Photos & clips" }).click(); // not .check(): the pick is refused, so the radio goes back
   await expect(page.getByRole("alert").filter({ hasText: "Fix the fields marked above first" })).toBeVisible();
   await expect(page.getByRole("radio", { name: "Letter" })).toBeChecked();

@@ -6,7 +6,12 @@ describe("outcomeOf: the API's status codes, as the builder sees them", () => {
     expect(outcomeOf(200)).toEqual({ kind: "saved" });
     expect(outcomeOf(201)).toEqual({ kind: "saved" });
     expect(outcomeOf(409)).toEqual({ kind: "closed" });
+    expect(outcomeOf(409, "closed")).toEqual({ kind: "closed" });
     expect(outcomeOf(401)).toEqual({ kind: "signed_out" });
+  });
+
+  test("a 409 that says the card changed elsewhere is not a closed card", () => {
+    expect(outcomeOf(409, "changed_elsewhere")).toEqual({ kind: "changed" });
   });
 
   test("every other status is a failure with a message", () => {

@@ -1,9 +1,27 @@
 import { CardSpec, collageKeys, editState, parseCardSpec, type AssetKey, type EditState } from "@hbm/spec";
 import type { Prisma, PrismaClient } from "@prisma/client";
+import { createHash } from "node:crypto";
 import type { Db } from "./client";
 import { generateSlug } from "./slug";
 
 const asJson = (spec: CardSpec) => spec as unknown as Prisma.InputJsonValue;
+
+/** The same text for the same content: object keys in order, because Postgres keeps JSON keys in an order of its own. */
+const canonical = (value: unknown): string =>
+  Array.isArray(value)
+    ? `[${value.map(canonical).join(",")}]`
+    : value !== null && typeof value === "object"
+      ? `{${Object.keys(value).sort().map((key) => `${JSON.stringify(key)}:${canonical((value as Record<string, unknown>)[key])}`).join(",")}}`
+      : (JSON.stringify(value) ?? "null");
+
+/**
+ * A short name for what a card says, not for when it was saved: a payment or a recipient opening the card changes `updatedAt`
+ * and not this. A spec this version cannot read still gets one, from the text as stored.
+ */
+export function specRevision(spec: unknown): string {
+  const parsed = CardSpec.safeParse(spec);
+  return createHash("sha256").update(canonical(parsed.success ? parsed.data : spec)).digest("hex").slice(0, 32);
+}
 
 /** Parse the spec first, so an invalid spec never reaches the database. */
 export async function createDraft(db: Db, ownerId: string, spec: unknown, viaCard = false): Promise<{ id: string; slug: string }> {
@@ -15,7 +33,7 @@ export async function createDraft(db: Db, ownerId: string, spec: unknown, viaCar
   return card;
 }
 
-export type SaveSpecResult = { ok: true } | { ok: false; reason: "not_found" | "not_owner" | "closed" | "photo_gone" };
+export type SaveSpecResult = { ok: true } | { ok: false; reason: "not_found" | "not_owner" | "closed" | "photo_gone" | "changed" };
 
 /** One writer of a card's spec or photos at a time. A payment does not wait for it: an order only needs the card to exist. */
 const lockCard = (tx: Prisma.TransactionClient, cardId: string) => tx.$queryRaw`SELECT "id" FROM "Card" WHERE "id" = ${cardId} FOR NO KEY UPDATE`;
@@ -23,21 +41,24 @@ const lockCard = (tx: Prisma.TransactionClient, cardId: string) => tx.$queryRaw`
 /**
  * Drafts are always editable. A paid card is editable until its order's `editableUntil`. A spec that shows a photo
  * `discardAsset` has given up is `photo_gone`: the caller looked in the bucket before this, and the photo may have gone since.
+ * `baseRev` is the `specRevision` the writer last saw stored. When the card holds something else, and not what is being
+ * written either (a retry of a save that did land), it is `changed`. Checked under the same lock as the write.
  */
 export async function saveSpec(
   db: PrismaClient,
-  input: { cardId: string; ownerId: string; spec: unknown; now: Date },
+  input: { cardId: string; ownerId: string; spec: unknown; now: Date; baseRev?: string },
 ): Promise<SaveSpecResult> {
   const parsed = parseCardSpec(input.spec);
   return db.$transaction(async (tx) => {
     await lockCard(tx, input.cardId);
     const card = await tx.card.findUnique({
       where: { id: input.cardId },
-      select: { ownerId: true, discardedKeys: true, orders: { select: { status: true, editableUntil: true } } },
+      select: { ownerId: true, spec: true, discardedKeys: true, orders: { select: { status: true, editableUntil: true } } },
     });
     if (!card) return { ok: false, reason: "not_found" };
     if (card.ownerId !== input.ownerId) return { ok: false, reason: "not_owner" };
     if (editState(card.orders, input.now).kind === "closed") return { ok: false, reason: "closed" };
+    if (input.baseRev !== undefined && input.baseRev !== specRevision(card.spec) && specRevision(parsed) !== specRevision(card.spec)) return { ok: false, reason: "changed" };
     if (collageKeys(parsed).some((key) => card.discardedKeys.includes(key))) return { ok: false, reason: "photo_gone" };
     await tx.card.update({
       where: { id: input.cardId },

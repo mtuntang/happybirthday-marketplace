@@ -27,8 +27,9 @@ window.HB = window.HB || {};
     create(env) {
       const { REDUCED, draw, dot, inBox, burst, sfx, hearts, banner, FEET, clamp } = env;
       const { BOX, plink, hero, pn, cx, after, tick } = HB.anniversaryKit(env);
-      const raw = HB.params && HB.params.name && HB.font.supports(HB.params.name) ? HB.font.fold(HB.params.name) : "US";
-      const NAME = [...raw].slice(0, 8).filter((c) => HB.font.glyphs[c]);
+      // the name's letters, in the sand: an emoji is left out (it is a colour picture, not a dent), and "US" stands in when no letter is left
+      const written = HB.params && HB.params.name && HB.font.supports(HB.params.name) ? HB.font.tokens(HB.params.name).filter((c) => HB.font.glyphs[c]).join("").trim() : "";
+      const NAME = [...(written || "US")].slice(0, 8);
       const left = () => cx() - Math.round((NAME.length * CELL - 2) / 2);
       const letters = NAME.map((ch, i) => ({ ch, i, reveal: 0 }));
       const half = Math.ceil(NAME.length / 2);
