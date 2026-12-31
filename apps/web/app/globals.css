@@ -231,17 +231,15 @@ a { text-underline-offset: 3px; text-decoration-thickness: 2px; }
 .save-status.saving { color: var(--ink-soft); }
 .save-status.failed, .save-status.closed { color: var(--error); }
 .save-status.waiting { color: var(--ink); }
-.field-error, .save-status { scroll-margin-bottom: 96px; }
 
 /* The save status beside the card. Phones: in the free corner of the pinned card, across from the full screen button. */
-.save-badge { justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: 3px; padding: 0 14px; border: 0; font: 600 17px/1 var(--font-body); white-space: nowrap; color: var(--ink); background: var(--pistachio); box-shadow: var(--frame); transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
+.save-badge { justify-self: start; display: inline-flex; align-items: center; gap: 8px; min-height: 44px; margin: 3px; padding: 0 14px; font: 600 17px/1 var(--font-body); white-space: nowrap; color: var(--ink); background: var(--pistachio); box-shadow: var(--frame); transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1); }
 @starting-style { .save-badge { transform: scale(0.92); } }
 .save-badge::before { content: ""; flex: none; width: 13px; height: 13px; background: currentColor; clip-path: polygon(0 45%, 18% 28%, 38% 52%, 82% 5%, 100% 24%, 40% 92%); }
 .save-badge.saving { background: var(--butter); }
 .save-badge.saving::before { content: none; }
-.save-badge.unsaved { color: var(--cream); background: var(--error); cursor: pointer; }
+.save-badge.unsaved { color: var(--cream); background: var(--error); }
 .save-badge.unsaved::before { width: 5px; height: 16px; clip-path: polygon(0 0, 100% 0, 100% 62%, 0 62%, 0 78%, 100% 78%, 100% 100%, 0 100%); }
-.save-badge.unsaved:focus-visible { outline: 3px dashed var(--cornflower); outline-offset: 5px; }
 .preview[data-full] .save-badge { display: none; }
 @media (max-width: 899px) { .builder .save-badge { position: absolute; z-index: 1; left: var(--gutter); bottom: 32px; margin: 0; gap: 6px; padding: 0 7px; font-size: 14px; } }
 @media (max-width: 380px) { .builder .save-badge { padding: 0 5px; font-size: 13px; } .builder .save-badge::before { content: none; } }

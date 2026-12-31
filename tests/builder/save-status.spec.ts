@@ -78,18 +78,6 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 360, height: 740 }
   });
 }
 
-test("a tap on Not saved goes to the field with the error", async ({ page, baseURL }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await savedCard(page, baseURL);
-  await nameField(page).fill("~");
-  await page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
-  await badge(page).click();
-  const error = page.locator(".field-error").first();
-  await expect(error).toBeInViewport();
-  const [text, pinned] = await Promise.all([error.boundingBox(), page.locator(".preview").boundingBox()]);
-  expect(apart(text!, pinned!)).toBe(true);
-});
-
 test("a draft that is only in this browser has no badge", async ({ page }) => {
   await openDesign(page, "/design");
   await expect(page.locator(".preview .device")).toBeVisible();
