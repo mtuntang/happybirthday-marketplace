@@ -103,6 +103,6 @@ window.HB = window.HB || {};
     // the engine has no teardown, so the parent reloads the iframe per spec
     window.parent.postMessage({ type: "hb:ready" }, location.origin);
   } else {
-    loadJson("/play/fixtures/demo.json").then(start, fail);
+    loadJson("/play/fixtures/demo.json").then((spec) => { HB.demo = true; start(spec); }, fail); // the page opened with no card: the sample
   }
 })(window.HB);

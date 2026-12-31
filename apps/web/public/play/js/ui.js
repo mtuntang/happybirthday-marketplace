@@ -162,6 +162,14 @@ window.HB = window.HB || {};
 
   // goals
   const goalsBtn = $("btn-goals");
+  /* A player who cannot finish a game has a way to the gift: after 10 minutes of play (the game's own clock, so a card left in a hidden tab
+     does not count) the goals list offers it. Not in a preview or the demo, which have no gift to earn, and not before the lock screen is open. */
+  const SKIP_AFTER_S = 10 * 60;
+  const skipBtn = $("btn-skip");
+  const canSkip = () => !HB.preview && !HB.demo && !attract && !locked() && !rewardOpen && game().played() >= SKIP_AFTER_S;
+  const showSkip = () => { skipBtn.hidden = !canSkip(); };
+  setInterval(() => { if ($("goals").open) showSkip(); }, 1000); // the list may be open when the time comes
+  skipBtn.addEventListener("click", () => { $("goals").close(); unlockReward(); });
   function updateGoals(list, done) {
     goalsBtn.textContent = `★ ${done.size}/${list.length}`;
     $("reward-status").textContent = rewardOpen
@@ -169,6 +177,7 @@ window.HB = window.HB || {};
       : `Reward: locked (${done.size}/${list.length})`;
     $("reward-row").classList.toggle("unlocked", rewardOpen);
     $("btn-open-reward").hidden = !rewardOpen;
+    showSkip();
     const ul = $("goal-list");
     ul.textContent = "";
     for (const g of list) {
@@ -333,8 +342,8 @@ window.HB = window.HB || {};
     });
     printStatus.hidden = true;
     game().pose(true);
+    sets.start(); // first: its "1/3" widens the buttons below the print, and the print is sized for the room that is left
     print.start();
-    sets.start();
     markShape();
   }).observe($("collage"), { attributes: true, attributeFilter: ["open"] });
   window.addEventListener("resize", () => { if (print && $("collage").open) print.layout(); });
