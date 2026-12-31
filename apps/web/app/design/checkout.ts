@@ -64,7 +64,7 @@ function locate(key: string, ageLabel: string): { rank: number; id: string; labe
 }
 
 /** The box with an error that comes first on the page, or null when no error names a box. */
-function firstBadField(errors: Record<string, string>, ageLabel: string): { id: string; label: string; error: string } | null {
+export function firstBadField(errors: Record<string, string>, ageLabel: string): { id: string; label: string; error: string } | null {
   const found = Object.entries(errors).flatMap(([key, error]) => {
     const at = locate(key, ageLabel);
     return at ? [{ ...at, error }] : [];
