@@ -3,6 +3,11 @@ import { MAX_ANSWER_LENGTH, hashAnswer, type Match, type PasswordHash } from "@h
 import { useState, type Dispatch } from "react";
 import { Field } from "./fields";
 import type { Action, Draft, FieldErrors } from "./draft";
+import { isLostPassword } from "./repair";
+import { lostPasswordNote } from "../../lib/damaged";
+
+/** What the date is for. The engine (lock.js) counts down to it on the lock screen, and the password opens the card on any day. */
+const DATE_NOTE = "The lock screen counts down to this date, to build excitement for the big day. The password still opens the card early.";
 
 /**
  * The lock: password, hint and date. The plain answer lives only in this component's state while the buyer types. It becomes a hash
@@ -14,7 +19,7 @@ export function LockFields({ lock, errors, dispatch }: { lock: Draft["lock"]; er
   const [answer, setAnswer] = useState("");
   const [match, setMatch] = useState<Match>(password?.match ?? "exact");
   // The password being changed. The card keeps it until the box holds a usable new one. Null while making a first password.
-  const [previous, setPrevious] = useState<Draft["lock"]["password"]>(null);
+  const [previous, setPrevious] = useState<Draft["lock"]["password"]>(isLostPassword(password) ? password : null); // a password that could not be read stays put until the buyer decides
   const [problem, setProblem] = useState<string>();
 
   const apply = (nextAnswer: string, nextMatch: Match) => {
@@ -37,7 +42,7 @@ export function LockFields({ lock, errors, dispatch }: { lock: Draft["lock"]; er
       <legend>Lock</legend>
       {typing ? (
         <>
-          <Field id="password-answer" label={password ? "New password" : "Password (optional)"} error={problem} note="The recipient types this to open the card.">
+          <Field id="password-answer" label={password ? "New password" : "Password (optional)"} error={problem} note={isLostPassword(password) ? lostPasswordNote() : "The recipient types this to open the card."}>
             {(props) => <input {...props} type="text" autoComplete="off" maxLength={MAX_ANSWER_LENGTH} value={answer} onChange={(e) => apply(e.target.value, match)} />}
           </Field>
           <div className="field">
@@ -68,6 +73,10 @@ export function LockFields({ lock, errors, dispatch }: { lock: Draft["lock"]; er
           <Field id="password-hint" label="Hint" error={errors["lock.password.hint"]} note="Shown to the recipient on the key box.">
             {(props) => <input {...props} type="text" value={password.hint} onChange={(e) => dispatch({ type: "hint", hint: e.target.value })} />}
           </Field>
+          {/* Without a password there is no lock screen, so the date would do nothing. */}
+          <Field id="opens-on" label="Countdown date (optional)" error={errors["lock.opensOn"]} note={DATE_NOTE}>
+            {(props) => <input {...props} type="date" value={lock.opensOn ?? ""} onChange={(e) => dispatch({ type: "opensOn", date: e.target.value || null })} />}
+          </Field>
           <button
             type="button"
             className="btn"
@@ -82,9 +91,6 @@ export function LockFields({ lock, errors, dispatch }: { lock: Draft["lock"]; er
           </button>
         </>
       )}
-      <Field id="opens-on" label="Opens on (optional)" error={errors["lock.opensOn"]} note="Only changes the lock screen's wording. The password opens the card.">
-        {(props) => <input {...props} type="date" value={lock.opensOn ?? ""} onChange={(e) => dispatch({ type: "opensOn", date: e.target.value || null })} />}
-      </Field>
     </fieldset>
   );
 }

@@ -34,7 +34,21 @@ window.HB = window.HB || {};
   $("btn-jet").textContent = copy.flyerButton;
   document.querySelector(".goal-intro").innerHTML = copy.goalsIntro;
   const title = copy.title(params.name);
-  $("greeting").textContent = title;
+  /* A title goes on the page in two parts, the greeting and the name. A narrow screen breaks between them first, and a last word
+     with no letter in it (a heart, an emoji, the "!") stays with the word before it, so nothing is left alone on a line. */
+  const keepEnd = (text) => text.replace(/ (?=[^\s\p{L}\p{N}]+$)/u, " ");
+  function setTitle(el, text) {
+    const cut = text.indexOf(", ") + 1;
+    const parts = cut ? [text.slice(0, cut), text.slice(cut + 1)] : [text];
+    el.style.setProperty("--longest", Math.max(...parts.map((part) => [...part].length))); // style.css sizes the title so that each part fits one line
+    el.replaceChildren(...parts.flatMap((part, i) => {
+      const span = document.createElement("span");
+      span.className = "title-part";
+      span.textContent = keepEnd(part);
+      return i ? [" ", span] : [span];
+    }));
+  }
+  setTitle($("greeting"), title);
   document.title = title;
   $("subtitle").textContent = copy.subtitle(params.age);
   $("start-name").textContent = params.name ? `for ${params.name}` : "a pixel party";
@@ -154,7 +168,7 @@ window.HB = window.HB || {};
 
   // wish card, opened after the candles go out
   function openCard() {
-    $("card-title").textContent = title;
+    setTitle($("card-title"), title);
     $("card-msg").textContent = params.msg || copy.cardMessage(character);
     $("card-from").textContent = params.from ? `with love, ${params.from}` : copy.cardFrom(character);
     openDialog($("card"));
@@ -162,6 +176,14 @@ window.HB = window.HB || {};
 
   // goals
   const goalsBtn = $("btn-goals");
+  /* A player who cannot finish a game has a way to the gift: after 10 minutes of play (the game's own clock, so a card left in a hidden tab
+     does not count) the goals list offers it. Not in a preview or the demo, which have no gift to earn, and not before the lock screen is open. */
+  const SKIP_AFTER_S = 10 * 60;
+  const skipBtn = $("btn-skip");
+  const canSkip = () => !HB.preview && !HB.demo && !attract && !locked() && !rewardOpen && game().played() >= SKIP_AFTER_S;
+  const showSkip = () => { skipBtn.hidden = !canSkip(); };
+  setInterval(() => { if ($("goals").open) showSkip(); }, 1000); // the list may be open when the time comes
+  skipBtn.addEventListener("click", () => { $("goals").close(); unlockReward(); });
   function updateGoals(list, done) {
     goalsBtn.textContent = `★ ${done.size}/${list.length}`;
     $("reward-status").textContent = rewardOpen
@@ -169,6 +191,7 @@ window.HB = window.HB || {};
       : `Reward: locked (${done.size}/${list.length})`;
     $("reward-row").classList.toggle("unlocked", rewardOpen);
     $("btn-open-reward").hidden = !rewardOpen;
+    showSkip();
     const ul = $("goal-list");
     ul.textContent = "";
     for (const g of list) {
@@ -334,8 +357,8 @@ window.HB = window.HB || {};
     });
     printStatus.hidden = true;
     game().pose(true);
+    sets.start(); // first: its "1/3" widens the buttons below the print, and the print is sized for the room that is left
     print.start();
-    sets.start();
     markShape();
   }).observe($("collage"), { attributes: true, attributeFilter: ["open"] });
   window.addEventListener("resize", () => { if (print && $("collage").open) print.layout(); });
@@ -357,7 +380,7 @@ window.HB = window.HB || {};
     try {
       const a = document.createElement("a");
       a.href = URL.createObjectURL(await make((done) => { btn.textContent = `Making ${Math.floor(done * 100)}%`; }));
-      a.download = `${copy.snapshotFile}${params.name ? "-" + HB.font.fileSafe(params.name) : ""}-print.${ending}`;
+      a.download = `${copy.snapshotFile}${params.name && HB.font.fileSafe(params.name) ? "-" + HB.font.fileSafe(params.name) : ""}-print.${ending}`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
       printStatus.textContent = "saved! look in your downloads.";

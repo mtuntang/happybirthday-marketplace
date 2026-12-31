@@ -1498,7 +1498,7 @@
       if (!blob) return;
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `${copy.snapshotFile}${params.name ? "-" + font.fileSafe(params.name) : ""}.png`;
+      a.download = `${copy.snapshotFile}${params.name && font.fileSafe(params.name) ? "-" + font.fileSafe(params.name) : ""}.png`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     });
@@ -1657,6 +1657,8 @@
 
   HB.game = {
     GOALS, goals: () => state.goals, next: nextTap,
+    /** Seconds of play since the title screen went, on the game's own clock: a hidden tab, where the browser stops the frames, does not count. */
+    played: () => (state.begun ? state.t - state.beganAt : 0),
     blowAll, relight, snapshot, flyby, film: filmFrames,
     /** The pets hold still for the reward's print (true), or go about their party again (false). */
     pose: (on) => { posing = on; if (on) { holdPose(); render(); } },

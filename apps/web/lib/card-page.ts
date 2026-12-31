@@ -68,6 +68,32 @@ export function injectSpec(html: string, spec: CardSpec, origin: string): string
     .replace(BOOT, () => `${preloadTags(packScripts(spec))}\n  <script>window.CARD_SPEC = ${jsonForScript(spec)};</script>\n  ${TALLY}\n  ${BOOT}`);
 }
 
+/** The page for a paid card that cannot be read. The recipient is told to ask the sender: there is no help address to give. */
+export const unreadableHtml = (): string => `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex" />
+  <title>This card can't be opened</title>
+  <link rel="stylesheet" href="${ENGINE_BASE}style.css" />
+  <style>
+    .nf { min-height: 100dvh; display: grid; place-content: center; justify-items: center; gap: 18px; padding: 24px; text-align: center; font-size: 11px; line-height: 1.8; }
+    .nf h1 { font-size: clamp(18px, 6vw, 36px); color: var(--cream); text-shadow: 3px 3px 0 var(--ink); }
+    .nf p { max-width: 36ch; }
+  </style>
+</head>
+<body>
+  <main class="nf">
+    <p aria-hidden="true">♥ ♥ ♥</p>
+    <h1>Sorry!</h1>
+    <p>This card can't be opened right now.</p>
+    <p>Please tell the person who sent it to you.</p>
+  </main>
+</body>
+</html>
+`;
+
 /** The page for a slug that is not a live card. It does not say whether the card exists, is unpaid or was refunded. */
 export const notFoundHtml = (): string => `<!DOCTYPE html>
 <html lang="en">
