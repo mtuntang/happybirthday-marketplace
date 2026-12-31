@@ -3,6 +3,8 @@ import { MAX_ANSWER_LENGTH, hashAnswer, type Match, type PasswordHash } from "@h
 import { useState, type Dispatch } from "react";
 import { Field } from "./fields";
 import type { Action, Draft, FieldErrors } from "./draft";
+import { isLostPassword } from "./repair";
+import { repairPasswordNote } from "../../lib/damaged";
 
 /**
  * The lock: password, hint and date. The plain answer lives only in this component's state while the buyer types. It becomes a hash
@@ -14,7 +16,7 @@ export function LockFields({ lock, errors, dispatch }: { lock: Draft["lock"]; er
   const [answer, setAnswer] = useState("");
   const [match, setMatch] = useState<Match>(password?.match ?? "exact");
   // The password being changed. The card keeps it until the box holds a usable new one. Null while making a first password.
-  const [previous, setPrevious] = useState<Draft["lock"]["password"]>(null);
+  const [previous, setPrevious] = useState<Draft["lock"]["password"]>(isLostPassword(password) ? password : null); // a password that could not be read stays put until the buyer decides
   const [problem, setProblem] = useState<string>();
 
   const apply = (nextAnswer: string, nextMatch: Match) => {
@@ -37,7 +39,7 @@ export function LockFields({ lock, errors, dispatch }: { lock: Draft["lock"]; er
       <legend>Lock</legend>
       {typing ? (
         <>
-          <Field id="password-answer" label={password ? "New password" : "Password (optional)"} error={problem} note="The recipient types this to open the card.">
+          <Field id="password-answer" label={password ? "New password" : "Password (optional)"} error={problem} note={isLostPassword(password) ? repairPasswordNote() : "The recipient types this to open the card."}>
             {(props) => <input {...props} type="text" autoComplete="off" maxLength={MAX_ANSWER_LENGTH} value={answer} onChange={(e) => apply(e.target.value, match)} />}
           </Field>
           <div className="field">

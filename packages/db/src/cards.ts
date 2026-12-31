@@ -1,4 +1,4 @@
-import { CardSpec, collageKeys, editState, parseCardSpec, type AssetKey, type EditState } from "@hbm/spec";
+import { CardSpec, collageKeys, editState, parseCardSpec, salvageCardSpec, type AssetKey, type DamagedPart, type EditState } from "@hbm/spec";
 import type { Prisma, PrismaClient } from "@prisma/client";
 import type { Db } from "./client";
 import { generateSlug } from "./slug";
@@ -81,9 +81,14 @@ export async function getLiveCard(db: Db, slug: string): Promise<CardSpec | null
     select: { id: true, spec: true },
   });
   if (!card) return null;
-  const parsed = CardSpec.safeParse(card.spec);
+  return readSpec(card.id, card.spec);
+}
+
+/** The stored spec, or `UnreadableCardError`. */
+function readSpec(cardId: string, stored: unknown): CardSpec {
+  const parsed = CardSpec.safeParse(stored);
   if (parsed.success) return parsed.data;
-  throw new UnreadableCardError(card.id, parsed.error.issues.slice(0, 5).map((issue) => `${issue.path.join(".") || "(card)"}: ${issue.code}`).join("; "));
+  throw new UnreadableCardError(cardId, parsed.error.issues.slice(0, 5).map((issue) => `${issue.path.join(".") || "(card)"}: ${issue.code}`).join("; "));
 }
 
 /** Remember that the card behind `slug` was started, by `viewerId` or by someone signed out. True only the first time, and never for its owner. */
@@ -113,10 +118,10 @@ type CardRow = Prisma.CardGetPayload<{ include: typeof withOrders }>;
 
 const withoutSpec = ({ spec: _spec, ownerId: _owner, uploadedKb: _kb, discardedKeys: _gone, ...card }: CardRow, now: Date) => ({ ...card, editState: editState(card.orders, now) });
 
-const toListing = (card: CardRow, now: Date): CardListing => ({ ...withoutSpec(card, now), spec: parseCardSpec(card.spec) });
+const toListing = (card: CardRow, now: Date): CardListing => ({ ...withoutSpec(card, now), spec: readSpec(card.id, card.spec) });
 
-/** `spec` is null for a card this version of the app cannot read. */
-export type ListedCard = Omit<CardListing, "spec"> & { spec: CardSpec | null };
+/** `spec` is null for a card this version of the app cannot read, and `lost` then names the parts that cannot be read. */
+export type ListedCard = Omit<CardListing, "spec"> & { spec: CardSpec | null; lost: DamagedPart[] };
 
 /** An owner's cards, newest first, each with its orders and derived `editState`. One that cannot be read does not take the others with it. */
 export async function listCards(db: Db, ownerId: string, now: Date = new Date()): Promise<ListedCard[]> {
@@ -125,7 +130,10 @@ export async function listCards(db: Db, ownerId: string, now: Date = new Date())
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
     include: withOrders,
   });
-  return cards.map((card) => ({ ...withoutSpec(card, now), spec: CardSpec.safeParse(card.spec).data ?? null }));
+  return cards.map((card) => {
+    const spec = CardSpec.safeParse(card.spec).data ?? null;
+    return { ...withoutSpec(card, now), spec, lost: spec ? [] : salvageCardSpec(card.spec, card.id).lost };
+  });
 }
 
 /**
@@ -135,4 +143,13 @@ export async function listCards(db: Db, ownerId: string, now: Date = new Date())
 export async function getOwnedCard(db: Db, ownerId: string, cardId: string, now: Date = new Date()): Promise<CardListing | null> {
   const card = await db.card.findFirst({ where: { id: cardId, ownerId }, include: withOrders });
   return card ? toListing(card, now) : null;
+}
+
+/**
+ * One card of this owner for repair: what is stored, as stored, and `spec` null when this version cannot read it. A card
+ * that does not exist and a card of someone else give the same null. Never throws for a card that cannot be read.
+ */
+export async function getOwnedCardAsStored(db: Db, ownerId: string, cardId: string, now: Date = new Date()): Promise<(Omit<CardListing, "spec"> & { spec: CardSpec | null; stored: unknown }) | null> {
+  const card = await db.card.findFirst({ where: { id: cardId, ownerId }, include: withOrders });
+  return card ? { ...withoutSpec(card, now), spec: CardSpec.safeParse(card.spec).data ?? null, stored: card.spec } : null;
 }

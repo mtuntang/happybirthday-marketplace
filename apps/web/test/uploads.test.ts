@@ -410,3 +410,23 @@ test("every key the routes hand out is an AssetKey", async () => {
   const key: AssetKey | null = parseAssetKey(res.upload.key);
   expect(key).toBe(res.upload.key);
 });
+
+describe("a card this version cannot read", () => {
+  test("its owner can still save a repaired card and add a photo, and nobody else can", async () => {
+    const { storage, objects } = fakeStorage();
+    const deps = { db: ctx.db, storage, now: NOW };
+    const owner = await makeUser(ctx.db);
+    const { id } = await createDraft(ctx.db, owner.id, letter());
+    await ctx.db.card.update({ where: { id }, data: { spec: { ...letter(), recipient: { name: "Maya \u{1F600}", age: 7 } } } });
+
+    const issued = await issueUpload(deps, owner.id, id, { contentType: "image/png", bytes: 10 });
+    expect(issued.ok).toBe(true);
+    if (!issued.ok) return;
+    objects.add(issued.upload.key);
+    expect(await checkSpecAssets(deps, owner.id, id, collage(issued.upload.src))).toBeNull();
+
+    const stranger = await makeUser(ctx.db);
+    expect(await checkSpecAssets(deps, stranger.id, id, collage(issued.upload.src))).toEqual({ kind: "not_found" });
+    expect(await issueUpload(deps, stranger.id, id, { contentType: "image/png", bytes: 10 })).toEqual({ ok: false, failure: { kind: "not_found" } });
+  });
+});

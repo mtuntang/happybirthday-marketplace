@@ -6,6 +6,7 @@ import {
   findOrderByPaymentIntent,
   getLiveCard,
   getOwnedCard,
+  getOwnedCardAsStored,
   listCards,
   listPendingSessionIds,
   markOpened,
@@ -409,5 +410,55 @@ describe("markOpened", () => {
     expect(answers.filter(Boolean), "two people at the same moment").toHaveLength(1);
     expect(await markOpened(ctx.db, card.slug, null, new Date("2026-03-05T10:00:00Z"))).toBe(false);
     expect(await openedAt()).toEqual(first);
+  });
+});
+
+describe("a card this version cannot read", () => {
+  const damaged = async () => {
+    const owner = await makeUser(ctx.db);
+    const card = await createDraft(ctx.db, owner.id, demoSpec());
+    const stored = { ...demoSpec(), recipient: { name: "Mia \u{1F600}", age: 7 }, message: { body: "Cake.", from: "x".repeat(30) } };
+    await ctx.db.card.update({ where: { id: card.id }, data: { spec: stored } });
+    return { owner, card, stored };
+  };
+
+  test("My Cards lists the parts that cannot be read, and none for a card that can be", async () => {
+    const { owner, card } = await damaged();
+    const fine = await createDraft(ctx.db, owner.id, demoSpec());
+    const cards = await listCards(ctx.db, owner.id);
+    expect(cards.find((c) => c.id === card.id)).toMatchObject({ spec: null, lost: ["name", "message"] });
+    expect(cards.find((c) => c.id === fine.id)).toMatchObject({ lost: [] });
+  });
+
+  test("a card with nothing readable is lost as a whole", async () => {
+    const { owner, card } = await damaged();
+    await ctx.db.card.update({ where: { id: card.id }, data: { spec: { v: 99 } } });
+    expect((await listCards(ctx.db, owner.id))[0]!.lost).toEqual(["card"]);
+  });
+
+  test("the owner gets it as stored, and a stranger gets what a missing card gives", async () => {
+    const { owner, card, stored } = await damaged();
+    const found = await getOwnedCardAsStored(ctx.db, owner.id, card.id);
+    expect(found).toMatchObject({ id: card.id, spec: null, stored, editState: { kind: "draft" } });
+    const stranger = await makeUser(ctx.db);
+    expect(await getOwnedCardAsStored(ctx.db, stranger.id, card.id)).toBeNull();
+    expect(await getOwnedCardAsStored(ctx.db, owner.id, crypto.randomUUID())).toBeNull();
+  });
+
+  test("the strict read names the card and the fault, so the caller can tell it from a missing card", async () => {
+    const { owner, card } = await damaged();
+    const error = await getOwnedCard(ctx.db, owner.id, card.id).catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(UnreadableCardError);
+    expect((error as UnreadableCardError).cardId).toBe(card.id);
+    expect(String(error)).not.toContain("x".repeat(30));
+  });
+
+  test("a repaired card is stored over it, and then reads", async () => {
+    const { owner, card } = await damaged();
+    const { salvageCardSpec } = await import("@hbm/spec");
+    const { spec, lost } = salvageCardSpec((await getOwnedCardAsStored(ctx.db, owner.id, card.id))!.stored, card.id);
+    expect(lost).toEqual(["name", "message"]);
+    expect(await saveSpec(ctx.db, { cardId: card.id, ownerId: owner.id, spec, now: new Date() })).toEqual({ ok: true });
+    expect((await getOwnedCard(ctx.db, owner.id, card.id))!.spec).toEqual(spec);
   });
 });

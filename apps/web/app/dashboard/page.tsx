@@ -2,6 +2,7 @@ import { listCards } from "@hbm/db";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Damage } from "../../components/Damage";
 import { SendCard } from "../../components/SendCard";
 import { LocalTime } from "../../components/LocalTime";
 import { db } from "../../lib/db";
@@ -34,17 +35,15 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 <strong className="card-name">{card.spec ? card.spec.recipient.name || "(no name)" : "There is a problem with this card"}</strong>
                 {card.spec && <span className="card-state" data-status={cardStatus(card.editState, card.openedAt)}>{cardStatus(card.editState, card.openedAt)}</span>}
               </div>
-              <p className="card-about">
-                {card.spec ? (
-                  <>
-                    {occasionName(card.spec.occasion)}. {card.editState.kind === "draft" && "Not paid yet"}
-                    {card.editState.kind === "open" && <>Edit until <LocalTime iso={card.editState.until.toISOString()} short /></>}
-                    {card.editState.kind === "closed" && "It can't be changed any more"}
-                  </>
-                ) : (
-                  "It can't be opened or sent right now."
-                )}
-              </p>
+              {card.spec ? (
+                <p className="card-about">
+                  {occasionName(card.spec.occasion)}. {card.editState.kind === "draft" && "Not paid yet"}
+                  {card.editState.kind === "open" && <>Edit until <LocalTime iso={card.editState.until.toISOString()} short /></>}
+                  {card.editState.kind === "closed" && "It can't be changed any more"}
+                </p>
+              ) : (
+                <Damage id={card.id} lost={card.lost} state={card.editState} />
+              )}
               {card.spec && paid === card.id && isLive(card.editState) && (
                 <p className="paid-notice" role="status">
                   Payment received. Your card is ready to send!
@@ -56,6 +55,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                 </div>
               )}
               <div className="card-more">
+                {!card.spec && <a href="/dashboard">Check again</a>}
                 {card.spec && isLive(card.editState) && <a href={`/c/${card.slug}`}>See the card</a>}
                 {card.spec && card.editState.kind !== "closed" && (
                   <Link href={`/design?card=${encodeURIComponent(card.id)}`} className={isLive(card.editState) ? undefined : "btn btn-pink"}>

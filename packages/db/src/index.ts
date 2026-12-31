@@ -19,4 +19,4 @@ export {
   type OrderRef,
 } from "./orders";
 export { SLUG_LENGTH, generateSlug } from "./slug";
-export { UnreadableCardError } from "./cards";
+export { UnreadableCardError, getOwnedCardAsStored } from "./cards";
