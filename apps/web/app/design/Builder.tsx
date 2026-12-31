@@ -245,7 +245,7 @@ export function Builder({ signedIn, card, price, repair }: { signedIn: boolean; 
 
       <form className="form" onSubmit={(e) => e.preventDefault()} noValidate>
         <h1 className="form-title">Design your card</h1>
-        {(!repair || repaired) && <AccountBar signedIn={signedIn} card={card} cardId={save.cardId} status={save.status} canSave={loaded && result.ok} onSave={save.saveNew} />}
+        {(!repair || repaired) && <AccountBar signedIn={signedIn} card={card} cardId={save.cardId} status={repair && save.status.kind === "idle" ? { kind: "saving" } : save.status} canSave={loaded && result.ok} onSave={save.saveNew} />}
 
         {/* Off until the draft is in: loading it replaces the form, so anything typed before that would be lost. */}
         <fieldset className="form-body" disabled={!loaded || save.closed}>

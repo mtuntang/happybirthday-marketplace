@@ -295,9 +295,19 @@ test.describe("the repair", () => {
     await row(page).getByRole("link", { name: "Repair this card" }).click();
     await expect(page.locator(".repair-note")).toContainText("We could not read this card. Please make it again below, then save it.");
     await page.getByLabel("Name", { exact: true }).fill("Leo");
+    // every text the status shows, however short: it must not say "Saved" before the card is stored
+    await page.evaluate(() => {
+      const seen: string[] = ((window as any).seen = []);
+      const look = () => {
+        const text = document.querySelector(".save-status")?.textContent;
+        if (text && seen.at(-1) !== text) seen.push(text);
+      };
+      new MutationObserver(look).observe(document.body, { childList: true, subtree: true, characterData: true });
+    });
     await page.getByRole("button", { name: "Save the repaired card" }).click();
     await expect(page.locator(".save-status")).toHaveText("Saved to your account");
     expect((await api(page.request, baseURL).get(card.id)).status()).toBe(200);
+    expect(await page.evaluate(() => (window as any).seen)).toEqual(["Saving…", "Saved to your account"]);
   });
 
   test("a password that cannot be read is never dropped on its own: the buyer types a new one or removes it", async ({ page, browser, baseURL }) => {
