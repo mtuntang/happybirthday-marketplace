@@ -1,10 +1,8 @@
 import { z } from "zod";
 import { assetPolicy, parseAssetPath, type AssetKey } from "./assets";
 import { packIds, wordingIds } from "./catalog";
-import { fontSupports, toNfc } from "./font";
+import { fontSupports, fontWidth, toNfc, tooWideMessage } from "./font";
 import { MAX_ANSWER_LENGTH } from "./hash";
-
-const codePoints = (s: string) => [...s].length;
 
 /**
  * Free text a sender types or pastes. Postgres cannot store a NUL or half of an emoji (a paste or a cut-off at the length
@@ -72,7 +70,7 @@ export const CardSpec = z.strictObject({
     name: z
       .string()
       .transform(toNfc)
-      .refine((s) => codePoints(s) <= 20, "at most 20 characters")
+      .refine((s) => fontWidth(s) <= 20, { error: (issue) => tooWideMessage(String(issue.input), 20) })
       .refine(fontSupports, "contains a character the pixel font cannot draw"),
     age: z.number().int().min(1).max(120).nullable(),
   }),
@@ -83,7 +81,7 @@ export const CardSpec = z.strictObject({
     line: z
       .string()
       .transform(toNfc)
-      .refine((s) => codePoints(s) <= 30, "at most 30 characters")
+      .refine((s) => fontWidth(s) <= 30, { error: (issue) => tooWideMessage(String(issue.input), 30) })
       .refine(fontSupports, "contains a character the pixel font cannot draw")
       .default(""),
   }),

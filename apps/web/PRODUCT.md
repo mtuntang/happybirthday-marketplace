@@ -34,7 +34,7 @@ The card is a small game, not a static e-card. The recipient presses start, blow
 - A full refund takes the card's link down.
 - Drafts are saved in the browser when the buyer is signed out, and to their account when signed in. Photos and clips need an account: picking them saves the draft for the buyer.
 - A buyer picks a video of up to 1 minute and chooses up to 15 seconds of it. The browser cuts and shrinks that part to a small MP4 before uploading it, and the location and other tags in the original never leave the buyer's device.
-- Cards render in the engine at `public/play/`, an iframe on the site. Text drawn on the canvas is limited to the pixel font's glyphs.
+- Cards render in the engine at `public/play/`, an iframe on the site. Text drawn on the canvas is limited to the pixel font's glyphs: letters, digits, some punctuation and the emoji of one picture sheet (an emoji takes the room of 3 letters).
 
 ## Brand Commitments
 
