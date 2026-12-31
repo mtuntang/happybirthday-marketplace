@@ -115,3 +115,9 @@ export const assetPath = (key: AssetKey): string => PATH_PREFIX + key;
 export function parseAssetPath(src: unknown): AssetKey | null {
   return typeof src === "string" && src.startsWith(PATH_PREFIX) ? parseAssetKey(src.slice(PATH_PREFIX.length)) : null;
 }
+
+/** A fresh key for `cardId` with the same extension, so the same kind of file, as `source`: where a copy of that file goes. */
+export function newAssetKeyLike(cardId: string, source: AssetKey): AssetKey {
+  if (!CARD_ID.test(cardId)) throw new Error("cardId must be a lower-case uuid v4");
+  return `cards/${cardId}/${crypto.randomUUID()}.${source.slice(source.lastIndexOf(".") + 1)}` as AssetKey;
+}

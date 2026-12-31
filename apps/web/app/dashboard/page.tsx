@@ -4,12 +4,15 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { Damage } from "../../components/Damage";
 import { SendCard } from "../../components/SendCard";
 import { LocalTime } from "../../components/LocalTime";
 import { countryFromHeaders } from "../../lib/country";
 import { db } from "../../lib/db";
-import { cardStatus, formatMoney, isLive, newestFirst, occasionName, orderSummary, receiptHref } from "../../lib/dashboard";
+import { cardStatus, formatMoney, isLive, newestFirst, nextStep, occasionName, orderSummary, receiptHref } from "../../lib/dashboard";
 import { currentUser } from "../../lib/session";
+import { CardTools } from "../../components/CardTools";
+import { canDelete } from "../../lib/dashboard";
 
 export const metadata: Metadata = { title: "My Cards" };
 
@@ -33,29 +36,33 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       ) : (
         <ul className="cards">
           {cards.map((card) => (
-            <li key={card.id} className="card-row" data-state={card.editState.kind} data-just-paid={paid === card.id && isLive(card.editState) ? "" : undefined}>
+            <li key={card.id} className="card-row" data-state={card.editState.kind} data-problem={card.spec ? undefined : ""} data-just-paid={paid === card.id && isLive(card.editState) ? "" : undefined}>
               <div className="card-main">
-                <strong className="card-name">{card.spec ? card.spec.recipient.name || "(no name)" : "This card can't be shown right now"}</strong>
-                <span className="card-state" data-status={cardStatus(card.editState, card.openedAt)}>{cardStatus(card.editState, card.openedAt)}</span>
+                <strong className="card-name">{card.spec ? card.spec.recipient.name || "(no name)" : "There is a problem with this card"}</strong>
+                {card.spec && <span className="card-state" data-status={cardStatus(card.editState, card.openedAt)}>{cardStatus(card.editState, card.openedAt)}</span>}
               </div>
-              <p className="card-about">
-                {card.spec && <>{occasionName(card.spec.occasion)}. </>}
-                {card.editState.kind === "draft" && "Not paid yet"}
-                {card.editState.kind === "open" && <>Edit until <LocalTime iso={card.editState.until.toISOString()} short /></>}
-                {card.editState.kind === "closed" && "It can't be changed any more"}
-              </p>
-              {paid === card.id && isLive(card.editState) && (
+              {card.spec ? (
+                <p className="card-about">
+                  {occasionName(card.spec.occasion)}. {card.editState.kind === "draft" && "Not paid yet"}
+                  {card.editState.kind === "open" && <>Edit until <LocalTime iso={card.editState.until.toISOString()} short /></>}
+                  {card.editState.kind === "closed" && "It can't be changed any more"}
+                </p>
+              ) : (
+                <Damage id={card.id} lost={card.lost} state={card.editState} />
+              )}
+              {card.spec && paid === card.id && isLive(card.editState) && (
                 <p className="paid-notice" role="status">
                   Payment received. Your card is ready to send!
                 </p>
               )}
-              {isLive(card.editState) && (
+              {card.spec && isLive(card.editState) && (
                 <div className="card-actions">
                   <SendCard path={`/c/${card.slug}`} />
                 </div>
               )}
               <div className="card-more">
-                {isLive(card.editState) && <a href={`/c/${card.slug}`}>See the card</a>}
+                {!card.spec && <a href="/dashboard">Check again</a>}
+                {card.spec && isLive(card.editState) && <a href={`/c/${card.slug}`}>See the card</a>}
                 {card.spec && card.editState.kind !== "closed" && (
                   <Link href={`/design?card=${encodeURIComponent(card.id)}`} className={isLive(card.editState) ? undefined : "btn btn-pink"}>
                     Edit
@@ -71,9 +78,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                   <details>
                     <summary>Payment</summary>
                     <ul className="orders" aria-label="Orders">
-                      {newestFirst(card.orders).map((order) => {
+                      {newestFirst(card.orders).map((order, i) => {
                         const { amount, status, date } = orderSummary(order);
                         const receipt = receiptHref(order.receiptUrl);
+                        const step = nextStep(order, i === 0, card.spec !== null && card.editState.kind === "draft");
                         return (
                           <li key={order.id} className="order" data-status={order.status}>
                             <span>{amount}</span>
@@ -85,6 +93,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                                   Receipt
                                 </a>
                               )}
+                              {step && (
+                                <Link href={`/design?card=${encodeURIComponent(card.id)}&checkout=1`} className="btn order-step">
+                                  {step}
+                                </Link>
+                              )}
                             </div>
                           </li>
                         );
@@ -92,6 +105,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                     </ul>
                   </details>
                 )}
+                <CardTools cardId={card.id} who={card.spec?.recipient.name || "this card"} canDelete={canDelete(card.editState, card.orders)} canCopy={card.spec !== null} />
               </div>
             </li>
           ))}
