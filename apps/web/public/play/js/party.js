@@ -1542,6 +1542,16 @@
      What is not: speech, banners, counters, sparks, smoke, confetti, fireworks, a flyby and the pets' tricks. They are the
      player's moment, not the party. Whatever a pack animates without beat() stands still. A film changes nothing of the live
      party: it draws on a canvas of its own and puts back every field it set. Each canvas is the stage minus its top `skip` rows. */
+  /** The scenery alone, as it is baked: no pet, cake, present, balloon or sun. It is what goes on past the edges of the saved video's print. */
+  function bareScene() {
+    const c = document.createElement("canvas"), x = c.getContext("2d");
+    c.width = LW; c.height = CH;
+    if (SKY) { x.fillStyle = P[sceneryPack.skyTop]; x.fillRect(0, 0, LW, SKY); }
+    x.translate(0, SKY);
+    x.drawImage(bg, 0, 0);
+    if (scenery.drawStill) scenery.drawStill(x);
+    return c;
+  }
   const FILM_FRAME_S = 0.1;  // the length of a frame of the moving print (print.js FRAME_MS)
   const FILM_BLINK_S = 3.5;  // a pet blinks about this often
   const BALLOON_MAX_RISE = 20; // px/s: the fastest a balloon may rise in a film (the live ones do 7-13)
@@ -1650,7 +1660,7 @@
 
   HB.game = {
     GOALS, goals: () => state.goals, next: nextTap,
-    blowAll, relight, snapshot, flyby, film: filmFrames, filmBase,
+    blowAll, relight, snapshot, flyby, film: filmFrames, filmBase, bareScene,
     /** The pets hold still for the reward's print (true), or go about their party again (false). */
     pose: (on) => { posing = on; if (on) { holdPose(); render(); } },
     /** "portrait", "landscape", or null for the shape that fits the screen. */

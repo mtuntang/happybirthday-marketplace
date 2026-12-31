@@ -758,7 +758,7 @@ window.HB = window.HB || {};
         return true;
       }
 
-      return { layout, bake, update, drawBack, drawMid, drawFront, click, film };
+      return { layout, bake, update, drawStill: (ctx) => drawMid(ctx, 0), drawBack, drawMid, drawFront, click, film };
     },
   };
 })(window.HB);

@@ -392,11 +392,11 @@ window.HB = window.HB || {};
 
     /* ---- the same loop as an MP4 (video.js), in the shape on screen ---- */
     /**
-     * What is round the print in the frame: the card's own sky above it and its own ground below it, and its two edges
-     * turned over beside it, so the party goes on past the paper. The print itself is drawn over it in every frame.
+     * What is round the print in the frame: the card's own sky above it and its own ground below it, and its
+     * scenery turned over beside it. Only the scenery: a second cake or half a present beside the paper would look like a fault. The print itself is drawn over it in every frame.
      * `at` is a world px grid of the whole frame; the print's content starts at (cx, cy).
      */
-    function backdrop(f, s, cx, cy, first) {
+    function backdrop(f, s, cx, cy) {
       const gw = f.w / s, gh = f.h / s, g = layer(gw, gh), x = g.getContext("2d");
       x.imageSmoothingEnabled = false;
       x.fillStyle = sky[0]; x.fillRect(0, 0, gw, gh);
@@ -405,7 +405,7 @@ window.HB = window.HB || {};
         x.fillRect((i * 73 + 17) % gw, (i * 41 + 7) % Math.max(1, cy - 2), 1, 1);
       }
       const base = layer(w, h), b = base.getContext("2d");
-      paintSky(b); paintParty(b, first, 0);
+      paintSky(b); paintParty(b, HB.game.bareScene(), TOP_ROWS);
       x.drawImage(base, cx, cy);
       for (const [edge, flip] of [[cx, 0], [cx + w, 1]]) {
         x.save(); x.translate(edge + flip * w, cy); x.scale(-1, 1); x.drawImage(base, 0, 0); x.restore();
@@ -437,7 +437,7 @@ window.HB = window.HB || {};
         const cy = Math.floor((f.top + (room - (h + 2 * PAPER) * s) / 2) / s) + PAPER;
         const lead = sc.lead * SLOW; // the file opens on the first set at rest: its last frame leads into the change
         const base = HB.game.filmBase(), film = (from, count) => HB.game.film(frames, TOP_ROWS, count, 1 / VIDEO.fps, from, base);
-        const back = backdrop(f, s, cx, cy, film(lead, 1)[0]);
+        const back = backdrop(f, s, cx, cy);
         const bitrate = Math.min(VIDEO.bitrate, Math.floor((VIDEO.megabytes * 8e6) / (rounds * roundS)));
         const out = createVideo([f.w, f.h], { ...VIDEO, bitrate, warm: Math.min(VIDEO.warm, frames) }), x = out.canvas.getContext("2d", { alpha: false });
         progress(0.05);

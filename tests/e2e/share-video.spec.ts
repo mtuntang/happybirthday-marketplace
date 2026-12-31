@@ -195,6 +195,30 @@ test("a film drawn in parts is the film drawn at once, whatever the live party d
   expect(r).toEqual({ frames: 120, same: true });
 });
 
+for (const scenery of ["meadow", "beach-sunset", "city-rooftop", "moon", "snowy-night"])
+  test(`beside the print, the video shows the scenery and nothing of the party: ${scenery}`, async ({ page }) => {
+    await page.route("**/play/fixtures/inline.json", (route) => route.fulfill({ json: { ...card(REWARDS.three, "Mia"), scenery } }));
+    await page.goto("/play/?spec=fixtures/inline.json");
+    await page.waitForFunction(() => Boolean((window as any).HB?.game));
+    const seen = await page.evaluate(() => {
+      const { game } = (window as any).HB;
+      const read = (c: HTMLCanvasElement) => c.getContext("2d")!.getImageData(0, 0, c.width, c.height).data;
+      const bare = read(game.bareScene()), party = read(game.film(20, 0, 1)[0]);
+      game.blowAll();
+      const later = read(game.bareScene());
+      let holes = 0, moved = 0, hidden = 0;
+      for (let i = 0; i < bare.length; i += 4) {
+        if (bare[i + 3] !== 255) holes++;
+        if (bare[i] !== later[i] || bare[i + 1] !== later[i + 1] || bare[i + 2] !== later[i + 2]) moved++;
+        if (bare[i] !== party[i] || bare[i + 1] !== party[i + 1] || bare[i + 2] !== party[i + 2]) hidden++;
+      }
+      return { holes, moved, hidden };
+    });
+    expect(seen.holes, "the scenery covers the whole picture").toBe(0);
+    expect(seen.moved, "it does not change with the party").toBe(0);
+    expect(seen.hidden, "the cake, the pet and the presents are left out").toBeGreaterThan(800);
+  });
+
 test.describe("with a browser that writes H.264", () => {
   test.beforeEach(async ({ page }) => {
     await countEncoders(page);

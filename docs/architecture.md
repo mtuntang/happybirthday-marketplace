@@ -156,6 +156,7 @@ occasion.games  = { <id>: { goal: (c, n, ground) => ({ name, desc }), create(env
 character.trick = "fetch" | { id, goal: (n, ground) => ({ name, desc }), create(env) => Game }
 character.trickHint(ground) => string
 scenery.lockColors = [sky, halo, light, floor]   // palette keys or hex colors
+scenery.create(env).drawStill?(ctx)   // what bake() does not hold and must go on beside the print of the saved video: flags, a floor. Never a party thing
 character.gait  = { period: { walk, run }, bob: [dy per frame], legs: [pose names], speed: [pace per frame] }   // optional
 character.create(env) => { update?(dt), drawFront?(ctx, t), onPet?(count) -> true replaces the default, onIdle?(), pose?(state) -> null | { body, legs?, ... } }   // optional
 Game = { layout?(), update?(dt), drawBack?/drawMid?/drawFront?(ctx, t),
