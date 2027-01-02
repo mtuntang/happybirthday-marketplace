@@ -198,7 +198,16 @@ window.HB = window.HB || {};
       const li = document.createElement("li");
       const got = done.has(g.id);
       li.className = got ? "done" : "";
-      li.textContent = `${got ? "★" : "☆"} ${g.secret && !got ? "???" : g.name} — ${g.desc}`;
+      const text = document.createElement("span");
+      text.textContent = `${got ? "★" : "☆"} ${g.secret && !got ? "???" : g.name} — ${g.desc}`; // the dash never starts a line
+      li.append(text);
+      const step = got ? null : game().progress(g.id); // [done, of] for a goal with a count, in a column of its own on the right
+      if (step) {
+        const count = document.createElement("span");
+        count.className = "goal-count";
+        count.textContent = `${step[0]}/${step[1]}`;
+        li.append(count);
+      }
       ul.appendChild(li);
     }
   }

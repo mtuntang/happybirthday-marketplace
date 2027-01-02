@@ -576,6 +576,7 @@ window.HB = window.HB || {};
             env.draw(ctx, crop, x, y, { flip: hero.facing < 0 });
           },
 
+          progress: () => [B.eaten, TARGET_CARROTS],
           next() {
             if (env.state.goals.has("patch") || B.patches.length || B.munch || B.job || B.burrow) return null;
             const left = hero.x + hero.width / 2 < env.LW / 2;
