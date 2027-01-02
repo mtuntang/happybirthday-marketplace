@@ -403,6 +403,7 @@ body.relocking .scene { opacity: 0; transition: opacity 400ms steps(4); }
   background: var(--cream);
   box-shadow: 0 0 0 var(--px) var(--ink);
 }
+.polaroid.is-waiting :is(img, video) { object-position: 0 -9999px; } /* not compared with the others yet (ui.js) */
 .polaroid.wide { width: calc(var(--cell, 150px) * 2 + var(--gap, 10px)); }
 .polaroid img, .polaroid video { display: block; width: 100%; height: var(--photo-h, 200px); object-fit: cover; background: var(--ink); }
 /* a clip's last picture, over the clip while it starts again (print.js, playClip) */

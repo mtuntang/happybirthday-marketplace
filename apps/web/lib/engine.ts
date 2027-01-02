@@ -2,7 +2,7 @@ import { PACK_DIRS, type CardSpec, type PackKind } from "@hbm/spec";
 
 export const ENGINE_BASE = process.env.ENGINE_BASE ?? "/play/";
 
-export const BUNDLES = { "js/before-packs.js": ["sprites", "font"], "js/after-packs.js": ["packs", "audio", "lock", "print", "ui", "party"] };
+export const BUNDLES = { "js/before-packs.js": ["sprites", "font"], "js/after-packs.js": ["packs", "audio", "lock", "print", "same", "ui", "party"] };
 
 export const scriptsFor = (picks: Pick<CardSpec, PackKind>): string[] =>
   ENGINE_BASE === "/play/" ? [] : ["js/boot.js", ...Object.keys(BUNDLES), ...packScripts(picks)].map((src) => ENGINE_BASE + src);
