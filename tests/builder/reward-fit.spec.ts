@@ -1,7 +1,6 @@
 // The recipient's reward print is all on screen, with its buttons, from the very first layout on a short phone.
 // The print is sized for the room that is left under the title, so anything that changes the room AFTER that first
-// layout leaves the print too tall until the window is resized. With more than four photos the buttons under the print
-// grow when the "1/3" between the arrows is filled in.
+// layout leaves the print too tall until the window is resized.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import demo from "../../apps/web/public/play/fixtures/demo.json" with { type: "json" };
