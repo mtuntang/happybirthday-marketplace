@@ -338,7 +338,7 @@ test("the reward plays a clip in its polaroid, with one Save button", async ({ p
   await expect(video).toHaveCount(1);
   await expect(view.locator("#collage-grid img")).toHaveCount(2);
   await expect(view.locator("#collage-grid .polaroid").nth(1)).toHaveClass(/is-clip/);
-  expect(await video.evaluate((v: HTMLVideoElement) => [v.muted, v.loop, v.paused, v.controls, v.playsInline, v.getAttribute("aria-label")])).toEqual([true, false, false, false, true, "Photo 2"]); // it goes round by itself, see below
+  expect(await video.evaluate((v: HTMLVideoElement) => [v.muted, v.loop, v.controls, v.playsInline, v.getAttribute("aria-label")])).toEqual([true, false, false, true, "Photo 2"]); // it goes round by itself, see below
   await expect.poll(() => video.evaluate((v: HTMLVideoElement) => (v.videoWidth > 0 && !v.paused && v.currentTime > 0 ? "playing" : `waiting ${v.readyState}`)), { timeout: 20_000 }).toBe("playing");
 
   const again = video.evaluate((v: HTMLVideoElement) => new Promise<number>((resolve) => { let last = 0; const look = () => { if (v.currentTime < last - 1) resolve(v.currentTime); else { last = v.currentTime; requestAnimationFrame(look); } }; look(); }));
