@@ -226,18 +226,45 @@ window.HB = window.HB || {};
   // inside its polaroid; with reduced motion it waits for the player's own controls instead.
   const OWN_ASSET = /^\/assets\/cards\//;
   const PER_PRINT = 4;
+  /** Up to four photos sit side by side; more share four frames and take turns (print.js, `timetable`). */
+  function layFrames(figures) {
+    const many = figures.length > PER_PRINT;
+    const frames = Array.from({ length: many ? PER_PRINT : 0 }, () => Object.assign(document.createElement("div"), { className: "print-stack" }));
+    figures.forEach((fig, i) => {
+      fig.toggleAttribute("data-away", i >= PER_PRINT);
+      if (many) frames[i % PER_PRINT].appendChild(fig);
+    });
+    $("collage-grid").replaceChildren(...(many ? frames : figures));
+  }
+  /* The print never shows one picture twice, though a buyer can add it twice (same.js). A photo stays blank until it has been compared
+     with the ones before it, and a copy leaves the print before it was ever seen. Saving waits for this. */
+  let checked = Promise.resolve();
+  function leaveCopiesOut(figures) {
+    const media = (fig) => fig.querySelector("img, video");
+    for (const fig of figures) {
+      const el = media(fig);
+      fig.classList.add("is-waiting");
+      el.addEventListener("error", () => { el.removeAttribute("crossorigin"); el.src = el.getAttribute("src"); }, { once: true }); // the bucket said no: show it, unchecked
+    }
+    let left = figures;
+    checked = HB.findCopies(figures.map(media), (el) => el.closest(".polaroid").classList.remove("is-waiting"), (el) => {
+      left = left.filter((fig) => media(fig) !== el);
+      layFrames(left);
+      if (print && $("collage").open) print.start(print.at());
+    });
+  }
   function buildCollage() {
     const grid = $("collage-grid");
     grid.hidden = false;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // up to four photos sit side by side; more share four frames and take turns (print.js, `timetable`)
-    const frames = reward.items.length > PER_PRINT ? Array.from({ length: PER_PRINT }, () => grid.appendChild(Object.assign(document.createElement("div"), { className: "print-stack" }))) : null;
-    reward.items.forEach((item, i) => {
+    const many = reward.items.length > 1;
+    const figures = reward.items.map((item) => {
       const clip = /\.(mp4|webm|mov)$/.test(item.src);
       const fig = document.createElement("figure");
       fig.className = "polaroid print-item" + (item.wide ? " wide" : "") + (/\.gif$/.test(item.src) ? " is-gif" : "") + (clip ? " is-clip" : "");
       if (clip) {
         const video = document.createElement("video");
+        if (many) video.crossOrigin = "anonymous"; // a stored photo or clip is behind a redirect to the bucket, and only this way may a canvas read it
         video.src = item.src;
         video.setAttribute("aria-label", item.alt);
         video.muted = true;
@@ -247,15 +274,16 @@ window.HB = window.HB || {};
         if (reduced) { video.controls = true; video.loop = true; } else fig.appendChild(Object.assign(document.createElement("canvas"), { className: "clip-last", hidden: true })); // print.js plays it
       } else {
         const img = document.createElement("img");
+        if (many) img.crossOrigin = "anonymous";
         img.src = item.src;
         img.alt = item.alt;
         img.decoding = "async";
         fig.appendChild(img);
       }
-      if (!frames) return void grid.appendChild(fig);
-      fig.toggleAttribute("data-away", i >= PER_PRINT);
-      frames[i % PER_PRINT].appendChild(fig);
+      return fig;
     });
+    layFrames(figures);
+    if (many) leaveCopiesOut(figures);
     if (reward.items[0] && OWN_ASSET.test(reward.items[0].src)) $("collage-keep").hidden = false;
   }
   // One paragraph per string; `from` (when given) replaces the sign-off.
@@ -364,6 +392,7 @@ window.HB = window.HB || {};
     markVideo();
     progress(0);
     try {
+      await checked;
       const blob = await (gif ? print.moving(progress) : print.video(progress));
       if (!$("collage").open) throw new Error("closed");
       const file = { blob, name: fileName(key, gif ? "gif" : "mp4") };

@@ -26,7 +26,7 @@ window.HB = window.HB || {};
   // Each file needs the ones before it. Only the three packs the spec names load, plus the combo's moment if it has one.
   const OPTIONAL = (name) => name.startsWith("packs/moments/");
   const BEFORE_PACKS = HB.bundled ? ["before-packs"] : ["sprites", "font"];
-  const AFTER_PACKS = HB.bundled ? ["after-packs"] : ["packs", "audio", "lock", "print", "ui", "party"];
+  const AFTER_PACKS = HB.bundled ? ["after-packs"] : ["packs", "audio", "lock", "print", "same", "ui", "party"];
   function scripts(spec) {
     const packs = Object.entries(PACK_DIRS).map(([kind, dir]) => `packs/${dir}/${spec[kind]}`);
     const moment = `packs/moments/${spec.occasion}-${spec.scenery}-${spec.character}`;
