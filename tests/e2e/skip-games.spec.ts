@@ -71,12 +71,13 @@ test.describe("on a card", () => {
     expect(await page.evaluate(() => (window as any).rewards)).toBe(1); // the card page counts the card as finished on this event
     await expect(page.locator("#btn-reward")).toHaveText("♥ Open reward");
 
-    // the party goes on behind it, and the goals list now offers the reward, no skip
+    // the party waits behind it and goes on after it, and the goals list now offers the reward, no skip
     const before = await played(page);
     await advance(page, 1000);
-    expect(await played(page)).toBeGreaterThan(before);
+    expect(await played(page)).toBe(before);
     await page.locator("#collage [data-close]").click();
     await advance(page, 500);
+    expect(await played(page)).toBeGreaterThan(before);
     await openGoals(page);
     await expect(skip(page)).toBeHidden();
     await expect(page.locator("#reward-status")).toHaveText("Reward: unlocked!");
