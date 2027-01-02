@@ -1,7 +1,7 @@
 // The builder's preview shows the reward: the buyer's own letter or photos, in the engine's real reward screen.
 import type { Page } from "@playwright/test";
 import { createCard, expect, signUpViaApi, specFor, test } from "./accounts";
-import { makePng, collageSpec, uploadFile } from "./photos";
+import { makeJpeg, makePng, collageSpec, uploadFile } from "./photos";
 import { openDesign, preview, readEngine } from "./helpers";
 
 const modes = (page: Page) => page.getByRole("group", { name: "Preview screen" });
@@ -91,6 +91,28 @@ test("Reward shows the buyer's own photos", async ({ page, baseURL }) => {
   await expect(shown.first()).toBeVisible();
   const have = await preview(page).locator(".polaroid img").evaluateAll((imgs) => imgs.map((i) => i.getAttribute("src")));
   expect(have.sort()).toEqual([...srcs].sort());
+});
+
+test("a photo that is on the card twice stays in the builder's list twice, and the reward shows it once", async ({ page, baseURL }) => {
+  await signUpViaApi(page.request, baseURL, "Sam");
+  const card = await createCard(page.request, baseURL, specFor("Mia"));
+  await page.goto("/");
+  const sky = await makeJpeg(page, 1200, 600), skyAgain = await makeJpeg(page, 600, 300); // the same picture in another file
+  const srcs: string[] = [];
+  for (const [bytes, type] of [[sky, "image/jpeg"], [makePng(), "image/png"], [skyAgain, "image/jpeg"]] as const) srcs.push(await uploadFile(page.request, baseURL, card.id, bytes, type));
+  const saved = await page.request.put(`/api/cards/${card.id}`, { headers: { origin: new URL(baseURL!).origin, "content-type": "application/json" }, data: JSON.stringify(collageSpec("Mia", srcs)) });
+  expect(saved.status()).toBe(200);
+
+  await openDesign(page, `/design?card=${card.id}`);
+  await booted(page);
+  await expect(page.locator(".photos .photo")).toHaveCount(3);
+  await button(page, "Reward").click();
+  await expect.poll(() => rewardOpen(page)).toBe(true);
+  await expect(preview(page).locator("#collage-grid .is-waiting")).toHaveCount(0);
+  const shown = preview(page).locator("#collage-grid img");
+  await expect(shown).toHaveCount(2);
+  expect(await shown.evaluateAll((imgs) => imgs.map((i) => i.getAttribute("src")))).toEqual(srcs.slice(0, 2));
+  expect(await shown.evaluateAll((imgs) => imgs.every((i) => (i as HTMLImageElement).naturalWidth > 0))).toBe(true);
 });
 
 test("from the lock screen, Reward leaves the lock and shows the reward, and Lock screen shows the lock again", async ({ page }) => {
