@@ -1675,6 +1675,22 @@
     return own ? own.game.next() : BUILTIN_NEXT[id]();
   }
 
+  /* ---- progress(): how far a goal that needs several steps has come, as [done, of], or null for a goal with no count
+     (the goals sheet shows "2/5"). A pack's game answers with its own optional progress(); the built-ins are this table. ---- */
+  const BUILTIN_PROGRESS = {
+    pop: () => [state.pops, TARGET.pop],
+    pet: () => [state.pets, TARGET.pet],
+    fw: () => [state.fireworks, TARGET.fw],
+    fetch: () => [state.fetches, TARGET.fetch],
+    gifts: () => [gifts.filter((g) => g.open).length, gifts.length],
+  };
+  function goalProgress(id) {
+    const own = games.find((g) => g.id === id);
+    const get = own ? own.game.progress : BUILTIN_PROGRESS[id];
+    const p = get && get();
+    return p && p[1] > 1 ? [Math.min(p[0], p[1]), p[1]] : null;
+  }
+
   HB.game = {
     GOALS, goals: () => state.goals, next: nextTap,
     /** Seconds of play since the title screen went, on the game's own clock: a hidden tab, where the browser stops the frames, does not count. */
@@ -1686,6 +1702,8 @@
     pause: (on) => { paused = on; },
     /** "portrait", "landscape", or null for the shape that fits the screen. */
     shape: (name) => { const next = SHAPES[name] || null; if (next !== shape) { shape = next; resize(); } },
+    /** How far a goal with a count has come: [done, of], or null when it has none (see goalProgress). */
+    progress: goalProgress,
     // this combo's moment (null when it has none) and its partner (null when the occasion has none)
     moment: moment ? { id: MOMENT.id, hint: MOMENT.hint || null, next: moment.next ? moment.next : () => null, found: () => state.momentFound } : null,
     partner: partnerApi,
