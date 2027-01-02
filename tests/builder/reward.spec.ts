@@ -42,33 +42,26 @@ test("Photos & videos opens the real reward with the sample photos and the typed
   await expect(preview(page).locator("#reward-letter p").first()).toBeVisible();
 });
 
-test("more than four photos take turns in the four frames, by themselves and with the arrows", async ({ page }) => {
+test("more than four photos take turns in the four frames, and another scenery goes on from the same moment in the same shape", async ({ page }) => {
   await landing(page);
   await choice(page, "Photos & videos").click();
   const view = preview(page);
-  const set = view.locator("#print-set");
   const shown = () => view.locator("#collage-grid .polaroid:not([data-away]) :is(img, video)").evaluateAll((els) => els.map((el) => /([a-z]+)\.\w+$/.exec(el.getAttribute("src")!)![1]));
-  await expect(set).toHaveText("1/3");
-  expect(await shown()).toEqual(["dog", "candles", "beach", "noodles"]);
-  await expect(set).toHaveText("2/3", { timeout: 15_000 }); // nobody touched it
-  await expect.poll(shown).toEqual(["cookies", "karaoke", "cake", "selfie"]);
+  await expect.poll(shown).toEqual(["dog", "candles", "beach", "noodles"]);
+  await expect.poll(shown, { timeout: 15_000 }).toEqual(["cookies", "karaoke", "cake", "selfie"]);
+  await expect(view.locator("#collage button")).toHaveText(["Tall", "Wide", "Save", "Close"]); // nothing to turn the photos by hand
 
-  const next = view.getByRole("button", { name: "More photos" });
-  await next.click();
-  await expect(set).toHaveText("3/3");
-  await expect.poll(shown).toEqual(["roadtrip", "hike", "watermelon", "selfie"]); // eleven photos: the last frame keeps its older one
-
-  // another scenery repaints the same set, in the shape they chose
-  await view.getByRole("button", { name: "Tall" }).click();
-  await expect.poll(() => readEngine(page, () => (document.getElementById("stage") as HTMLCanvasElement).width, null)).toBe(160);
+  await view.getByRole("button", { name: "Wide" }).click();
+  await expect.poll(shown, { timeout: 15_000 }).toEqual(["roadtrip", "hike", "watermelon", "selfie"]); // eleven photos: the last frame keeps its older one
+  const moment = async () => ({ at: await readEngine(page, () => (window as unknown as { HB: { ui: { rewardView(): { at: number } } } }).HB.ui.rewardView().at, null) ?? NaN, ms: Date.now() });
+  const before = await moment();
   await page.getByRole("group", { name: "Scenery", exact: true }).locator("label.pack", { hasText: "Snowy night" }).click();
   await expect.poll(() => readEngine(page, () => (window as unknown as { HB: { pack: { scenery: { id: string } } } }).HB.pack.scenery.id, null)).toBe("snowy-night");
-  await expect(set).toHaveText("3/3");
-  await expect(view.getByRole("button", { name: "Tall" })).toHaveAttribute("aria-pressed", "true");
-  await next.click();
-  await expect(set).toHaveText("1/3");
-  await view.getByRole("button", { name: "Earlier photos" }).click();
-  await expect(set).toHaveText("3/3");
+  const after = await moment(), ROUND = 90; // three shots of 30 frames of 100 ms
+  const off = (((after.at - before.at - (after.ms - before.ms) / 100) % ROUND) + ROUND) % ROUND;
+  expect(Math.min(off, ROUND - off), "frames away from where the loop would be").toBeLessThan(15);
+  await expect(view.getByRole("button", { name: "Wide" })).toHaveAttribute("aria-pressed", "true");
+  await expect.poll(shown, { timeout: 15_000 }).toEqual(["dog", "candles", "beach", "noodles"]); // and round again
 });
 
 test("a tall print is all on screen in the Desktop demo, with its buttons beside it", async ({ page }) => {

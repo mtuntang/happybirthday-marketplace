@@ -1524,9 +1524,10 @@
 
   /* fixed-step loop */
   const STEP = 1 / 60;
-  let last = performance.now(), acc = 0;
+  let last = performance.now(), acc = 0, paused = false;
   function loop(now) {
     requestAnimationFrame(loop); // first, so an error in one frame cannot stop the card for good
+    if (paused) { last = now; return; }
     acc += Math.min(0.25, (now - last) / 1000);
     last = now;
     while (acc >= STEP) { acc -= STEP; update(STEP); }
@@ -1681,6 +1682,8 @@
     blowAll, relight, snapshot, flyby, film: filmFrames, filmBase, bareScene,
     /** The pets hold still for the reward's print (true), or go about their party again (false). */
     pose: (on) => { posing = on; if (on) { holdPose(); render(); } },
+    // The live party waits while the reward plays its film, so the clouds and all else that a film takes as it finds it are the same on screen and in the file.
+    pause: (on) => { paused = on; },
     /** "portrait", "landscape", or null for the shape that fits the screen. */
     shape: (name) => { const next = SHAPES[name] || null; if (next !== shape) { shape = next; resize(); } },
     // this combo's moment (null when it has none) and its partner (null when the occasion has none)

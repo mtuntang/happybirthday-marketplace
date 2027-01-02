@@ -648,7 +648,10 @@ The rules live in `apps/web/lib/uploads.ts`, which takes the database and the bu
   nothing else about the card, and a preview hides it.
 - **The reward is a photobooth print** (`play/js/print.js`). The live stage is copied behind the photos or the
   letter, so each mix of packs prints differently. A pack adds only corner stickers: `print: { stickers: [{ sprite, swaps? }] }`.
-  More than four photos share the four frames and take turns, a set at a time.
+  More than four photos share the four frames and take turns, a set at a time. The screen plays the loop that the file holds: both take
+  their times from `timetable()`, and both draw the party with `HB.game.film()` from one starting moment.
+  The live party waits meanwhile (`HB.game.pause()`), so its clouds stay where the film found them. With reduced motion the photos
+  change with no fade over a still party, and wait while a clip plays.
   The two shape buttons, "Tall" and "Wide" (a small picture of the shape and a word), draw it in that shape on any screen:
   `HB.game.shape()` gives the party that size while the reward is open. The reward opens on Tall on every device. What the screen
   shows is what the video shows, so `layout()` keeps the print no taller than the video's room (`ROWS` in print.js).

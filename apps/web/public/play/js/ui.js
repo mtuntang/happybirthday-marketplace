@@ -217,30 +217,11 @@ window.HB = window.HB || {};
   // inside its polaroid; with reduced motion it waits for the player's own controls instead.
   const OWN_ASSET = /^\/assets\/cards\//;
   const PER_PRINT = 4;
-  /** Loop a clip with no jump and no blank frame: its last picture stays on top and fades while the clip starts again. */
-  function goRound(video) {
-    const last = document.createElement("canvas");
-    last.className = "clip-last";
-    last.hidden = true;
-    video.after(last);
-    video.addEventListener("ended", () => {
-      if (video.closest("[data-away]")) return; // `sets` starts it again when its turn comes
-      last.width = video.videoWidth; last.height = video.videoHeight;
-      last.getContext("2d").drawImage(video, 0, 0);
-      last.hidden = false;
-      // The browser can show a video's new frame before it paints the page, so go back only once the picture above is up.
-      requestAnimationFrame(() => requestAnimationFrame(() => {
-        last.animate([{ opacity: 1 }, { opacity: 0 }], 500).onfinish = () => { last.hidden = true; };
-        video.currentTime = 0;
-        if (!video.closest("[data-away]")) video.play().catch(() => {});
-      }));
-    });
-  }
   function buildCollage() {
     const grid = $("collage-grid");
     grid.hidden = false;
     const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    // up to four photos sit side by side; more share four frames and take turns (see `sets`)
+    // up to four photos sit side by side; more share four frames and take turns (print.js, `timetable`)
     const frames = reward.items.length > PER_PRINT ? Array.from({ length: PER_PRINT }, () => grid.appendChild(Object.assign(document.createElement("div"), { className: "print-stack" }))) : null;
     reward.items.forEach((item, i) => {
       const clip = /\.(mp4|webm|mov)$/.test(item.src);
@@ -254,7 +235,7 @@ window.HB = window.HB || {};
         video.playsInline = true;
         video.preload = "metadata";
         fig.appendChild(video);
-        if (reduced) { video.controls = true; video.loop = true; } else { video.autoplay = true; goRound(video); }
+        if (reduced) { video.controls = true; video.loop = true; } else fig.appendChild(Object.assign(document.createElement("canvas"), { className: "clip-last", hidden: true })); // print.js plays it
       } else {
         const img = document.createElement("img");
         img.src = item.src;
@@ -293,48 +274,16 @@ window.HB = window.HB || {};
     openDialog($("collage"));
   }
 
-  /* A reward of more than four photos is several prints: set 1 is photos 1-4, set 2 is 5-8 and so on. The frames change one
-     after another. A last set that is short keeps the older photo in the frames it cannot fill. They take turns by
-     themselves until the player uses the arrows; with reduced motion only the arrows change them. */
-  const sets = (() => {
-    const count = reward.kind === "collage" && reward.items.length > PER_PRINT ? Math.ceil(reward.items.length / PER_PRINT) : 1;
-    const HOLD_S = 4, STAGGER_MS = 260;
-    let at = 0, timer = 0, steps = [], auto = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const frames = () => [...document.querySelectorAll("#collage-grid .print-stack")];
-    const turn = (frame, set) => {
-      const show = frame.children[Math.min(set, frame.children.length - 1)];
-      for (const fig of frame.children) {
-        const away = fig !== show, clip = fig.querySelector("video");
-        fig.toggleAttribute("data-away", away);
-        if (clip && away) clip.pause();
-        else if (clip && clip.autoplay && clip.paused) { clip.currentTime = 0; clip.play().catch(() => {}); }
-      }
-    };
-    const stop = () => { clearTimeout(timer); steps.forEach(clearTimeout); steps = []; };
-    /** Long enough for the longest clip on show to play through. */
-    const hold = () => Math.max(HOLD_S, ...[...document.querySelectorAll("#collage-grid .polaroid:not([data-away]) video")].map((v) => v.duration || 0));
-    function show(set, still) {
-      stop();
-      at = (set + count) % count;
-      $("print-set").textContent = `${at + 1}/${count}`;
-      frames().forEach((frame, i) => { if (still) turn(frame, at); else steps.push(setTimeout(() => turn(frame, at), i * STAGGER_MS)); });
-      if (auto) timer = setTimeout(() => { timer = setTimeout(() => show(at + 1), hold() * 1000); }, PER_PRINT * STAGGER_MS);
-    }
-    $("print-sets").hidden = count === 1;
-    for (const [id, by] of [["print-prev", -1], ["print-next", 1]]) $(id).addEventListener("click", () => { auto = false; show(at + by); });
-    return { start: () => { if (count > 1) show(at, true); }, stop, at: () => at, go: (set) => { if (count > 1) at = set % count; } };
-  })();
-
   // The recipient's way to send a card of their own, starting from the same occasion. In a preview it would load the site inside its own frame.
   $("make-one").href = `/design?occasion=${encodeURIComponent(HB.pack.occasion.id)}&via=card`;
   $("make-one").hidden = !!HB.preview;
 
   // The print is drawn while its dialog is open: the dialog may wait its turn in the queue, so watch `open` itself.
-  let print = null, canVideo = null, nextShape = "portrait"; // the reward opens tall, on every screen; a preview may ask for the other
+  let print = null, canVideo = null, nextAt = null, nextShape = "portrait"; // the reward opens tall, on every screen; a preview may ask for the other
   const videoBtn = $("print-video"), printStatus = $("print-status");
   const made = {}; // the finished file of each shape (tall, wide), kept until the reward closes
   new MutationObserver(() => {
-    if (!$("collage").open) { if (print) print.stop(); sets.stop(); game().pose(false); game().shape(null); for (const k in made) delete made[k]; return; }
+    if (!$("collage").open) { if (print) print.stop(); game().pause(false); game().pose(false); game().shape(null); for (const k in made) delete made[k]; return; }
     print ??= HB.createPrint({
       root: $("print"), stage: $("stage"), name: params.name, from: params.from,
       title: copy.collageTitle(params.name).replace(/ ♥$/, params.name ? " ♥" : "!"), lines: copy.startTitle,
@@ -343,10 +292,11 @@ window.HB = window.HB || {};
     HB.canMakeVideo().then((ok) => { canVideo = ok; markVideo(); });
     printStatus.hidden = true;
     game().pose(true);
+    game().pause(true);
     game().shape(nextShape);
     nextShape = "portrait";
-    sets.start(); // first: its "1/3" widens the buttons below the print, and the print is sized for the room that is left
-    print.start();
+    print.start(nextAt);
+    nextAt = null;
     markShape();
   }).observe($("collage"), { attributes: true, attributeFilter: ["open"] });
   window.addEventListener("resize", () => { if (print && $("collage").open) print.layout(); });
@@ -404,7 +354,6 @@ window.HB = window.HB || {};
     making = true;
     markVideo();
     progress(0);
-    sets.stop();
     try {
       const blob = await (gif ? print.moving(progress) : print.video(progress));
       if (!$("collage").open) throw new Error("closed");
@@ -419,7 +368,7 @@ window.HB = window.HB || {};
     }
     making = false;
     markVideo();
-    if ($("collage").open) { sets.start(); print.layout(); } // the words on the button can take a row more
+    if ($("collage").open) print.layout(); // the words on the button can take a row more
     function progress(done) { videoBtn.textContent = `Making ${Math.floor(done * 100)}%`; }
   }
   videoBtn.addEventListener("click", () => {
@@ -488,7 +437,7 @@ window.HB = window.HB || {};
     document.querySelectorAll("dialog[open]").forEach((d) => d.close());
   }
   const previewOnly = HB.preview
-    ? { closeDialogs, rewardView: () => ({ set: sets.at(), shape: shapeNow() }), previewReward(still = false, view = null) { closeDialogs(); sets.go(view ? view.set : 0); nextShape = view ? view.shape : "portrait"; $("print").classList.toggle("is-still", still); openCollage(); } }
+    ? { closeDialogs, rewardView: () => ({ at: print ? print.at() : null, shape: shapeNow() }), previewReward(still = false, view = null) { closeDialogs(); nextAt = view ? view.at : null; nextShape = view ? view.shape : "portrait"; $("print").classList.toggle("is-still", still); openCollage(); } }
     : {};
 
   HB.ui = {
