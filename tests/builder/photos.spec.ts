@@ -279,11 +279,11 @@ test("with no way to cut, a clip over 15 s or that the browser cannot play is re
 /** Save the moving print and read what matters from the file: size, frames, and the block that makes it loop. */
 async function saveGif(view: Page) {
   const saved = view.waitForEvent("download", { timeout: 45_000 });
-  await view.getByRole("button", { name: "Save GIF" }).click();
+  await view.getByRole("button", { name: "Save", exact: true }).click();
   const download = await saved;
   const file = readFileSync((await download.path())!);
   expect(file.subarray(0, 6).toString("latin1")).toBe("GIF89a");
-  await expect(view.getByRole("button", { name: "Save GIF" })).toBeEnabled();
+  await expect(view.getByRole("button", { name: "Save", exact: true })).toBeEnabled();
   const controls = file.toString("latin1").match(/\x21\xf9\x04[\s\S]{4}\x00\x2c/g) ?? []; // one before each frame
   return { file, name: download.suggestedFilename(), width: file.readUInt16LE(6), height: file.readUInt16LE(8), frames: controls.length, loops: file.includes("NETSCAPE2.0\x03\x01\x00\x00", 0, "latin1") };
 }
@@ -323,7 +323,7 @@ async function paidCollage(page: Page, baseURL: string | undefined) {
   return { card, srcs, files: [png, clip, gif] };
 }
 
-test("the reward plays a clip in its polaroid, with a Save on each item and a Download all", async ({ page, browser, baseURL }) => {
+test("the reward plays a clip in its polaroid, with one Save button", async ({ page, browser, baseURL }) => {
   test.setTimeout(120_000); // it films two moving prints
   const { card, srcs, files } = await paidCollage(page, baseURL);
   seed("pay", card.id);
@@ -344,19 +344,9 @@ test("the reward plays a clip in its polaroid, with a Save on each item and a Do
   const again = video.evaluate((v: HTMLVideoElement) => new Promise<number>((resolve) => v.addEventListener("ended", () => v.addEventListener("playing", () => resolve(v.currentTime), { once: true }), { once: true })));
   expect(await again, "the clip starts again when it ends").toBeLessThan(1);
 
-  // Each item saves under its own name, and one link takes the lot.
-  const saves = view.locator("#collage-grid .polaroid-save");
-  await expect(saves).toHaveCount(3);
-  await expect(saves.nth(1)).toHaveAttribute("href", `${srcs[1]}?download=1`);
-  const saved = view.waitForEvent("download");
-  await saves.nth(1).click();
-  const clipDownload = await saved;
-  expect(clipDownload.suggestedFilename()).toBe("maya-02.webm");
-  expect(readFileSync((await clipDownload.path())!).equals(files[1]!)).toBe(true);
-
-  // The one button says what it saves. The photos are read back from the bucket, another origin, so the GIF below proves its CORS rule too.
-  await expect(view.getByRole("button", { name: "Save GIF" })).toBeVisible();
-  await expect(view.getByRole("button", { name: "Save print" })).toHaveCount(0);
+  // One button saves, and no photo has one of its own. The photos are read back from the bucket, another origin, so the GIF below proves its CORS rule too.
+  await expect(view.locator("#collage").getByText(/save/i)).toHaveText(["Save"]);
+  await expect(view.locator("#collage").getByText(/download/i)).toHaveCount(0);
 
   // The moving print: a GIF that loops for ever, in the shape they pick. The clip and photos are read back from the bucket here too.
   await expect(view.getByRole("button", { name: "Tall" })).toHaveAttribute("aria-pressed", "true"); // the reward opens tall
@@ -390,16 +380,6 @@ test("the reward plays a clip in its polaroid, with a Save on each item and a Do
   await expect(view.locator("#collage")).toBeVisible(); // the reward is still open behind it
 
   await expect(view.locator("#collage-keep")).toBeVisible();
-  const all = view.waitForEvent("download");
-  await view.getByRole("link", { name: "Download all" }).click();
-  const zipDownload = await all;
-  expect(zipDownload.suggestedFilename()).toBe("maya-pixel-party.zip");
-  const entries = zipEntries(readFileSync((await zipDownload.path())!));
-  expect(entries.map((e) => e.name)).toEqual(["01.png", "02.webm", "03.gif"]);
-  entries.forEach((e, i) => {
-    expect(e.data.equals(files[i]!)).toBe(true);
-    expect(e.crc).toBe(crc32(e.data));
-  });
 
   mkdirSync(SHOTS, { recursive: true });
   await view.setViewportSize({ width: 1280, height: 900 });
@@ -421,10 +401,10 @@ test("when a device never gives a clip's picture, saving says so and the buttons
   await view.goto(`/c/${card.slug}`);
   await view.waitForFunction(() => Boolean((window as any).HB?.game));
   await view.evaluate(() => (window as any).HB.ui.unlockReward());
-  const save = view.locator("#print-video"); // "Save video" or "Save GIF", whichever this browser can write: the clips are read the same way
+  const save = view.locator("#print-video"); // a video or a GIF, whichever this browser can write: the clips are read the same way
   await save.click();
   await expect(save).toBeDisabled();
-  await expect(view.locator("#print-status")).toHaveText("that did not work. try download all instead.", { timeout: 25_000 });
+  await expect(view.locator("#print-status")).toHaveText("that did not work. try a screenshot instead.", { timeout: 25_000 });
   await expect(save).toBeEnabled();
   await visitor.close();
 });
@@ -440,7 +420,7 @@ test("the one button saves an MP4 of the whole reward from the built engine, pho
   await view.evaluate(() => (window as any).HB.ui.unlockReward());
   test.skip(!(await view.evaluate(() => (window as any).HB.canMakeVideo())), "this browser cannot write H.264");
   const save = view.locator("#print-video");
-  await expect(save).toHaveText("Save video");
+  await expect(save).toHaveText("Save");
   const saved = view.waitForEvent("download", { timeout: 120_000 });
   await save.click();
   const download = await saved;

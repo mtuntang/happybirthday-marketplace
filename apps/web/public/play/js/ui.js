@@ -223,9 +223,8 @@ window.HB = window.HB || {};
   const rewardBtn = $("btn-reward");
 
   // "wide" items span 2 columns; GIFs get a little badge. A clip (by its extension, like the GIF) plays muted on a loop
-  // inside its polaroid; with reduced motion it waits for the player's own controls instead. Every item the card keeps
-  // in its own storage gets a Save link, and the dialog a "Download all" for the whole set.
-  const OWN_ASSET = /^\/assets\/cards\/([0-9a-f-]{36})\//;
+  // inside its polaroid; with reduced motion it waits for the player's own controls instead.
+  const OWN_ASSET = /^\/assets\/cards\//;
   const PER_PRINT = 4;
   /** Loop a clip with no jump and no blank frame: its last picture stays on top and fades while the clip starts again. */
   function goRound(video) {
@@ -272,26 +271,11 @@ window.HB = window.HB || {};
         img.decoding = "async";
         fig.appendChild(img);
       }
-      if (OWN_ASSET.test(item.src)) {
-        const save = document.createElement("a");
-        save.className = "polaroid-save";
-        save.href = `${item.src}?download=1`;
-        save.download = "";
-        save.textContent = "Save";
-        save.setAttribute("aria-label", `Save ${clip ? "clip" : "photo"} ${i + 1}`);
-        fig.appendChild(save);
-      }
       if (!frames) return void grid.appendChild(fig);
       fig.toggleAttribute("data-away", i >= PER_PRINT);
       frames[i % PER_PRINT].appendChild(fig);
     });
-    const own = OWN_ASSET.exec(reward.items[0] ? reward.items[0].src : "");
-    if (own) {
-      const all = $("collage-download");
-      all.href = `/assets/cards/${own[1]}/all.zip`;
-      all.hidden = false;
-      $("collage-keep").hidden = false;
-    }
+    if (reward.items[0] && OWN_ASSET.test(reward.items[0].src)) $("collage-keep").hidden = false;
   }
   // One paragraph per string; `from` (when given) replaces the sign-off.
   function buildLetter() {
@@ -356,7 +340,7 @@ window.HB = window.HB || {};
 
   // The print is drawn while its dialog is open: the dialog may wait its turn in the queue, so watch `open` itself.
   let print = null, canVideo = null, nextShape = "portrait"; // the reward opens tall, on every screen; a preview may ask for the other
-  const videoBtn = $("print-video"), fileBtn = $("print-file"), printStatus = $("print-status");
+  const videoBtn = $("print-video"), printStatus = $("print-status");
   const made = {}; // the finished file of each shape (tall, wide), kept until the reward closes
   new MutationObserver(() => {
     if (!$("collage").open) { if (print) print.stop(); sets.stop(); game().pose(false); game().shape(null); for (const k in made) delete made[k]; return; }
@@ -364,7 +348,7 @@ window.HB = window.HB || {};
       root: $("print"), stage: $("stage"), name: params.name, from: params.from,
       title: copy.collageTitle(params.name).replace(/ ♥$/, params.name ? " ♥" : "!"), lines: copy.startTitle,
     });
-    // Whether the button saves a video or a GIF must be known before the first tap, so its words are true.
+    // The button waits for the answer to "can this browser write video?". One that cannot saves a GIF.
     HB.canMakeVideo().then((ok) => { canVideo = ok; markVideo(); });
     printStatus.hidden = true;
     game().pose(true);
@@ -389,16 +373,15 @@ window.HB = window.HB || {};
   }
   for (const b of shapeBtns) b.addEventListener("click", () => { $("print").classList.add("is-still"); setShape(b.dataset.shape); });
 
-  /* ONE button saves the reward as a video. Its words follow what it will do for the shape on show: Save video (or Save GIF in a
-     browser that cannot write video), Making 40%, and on a phone that can share files Share video, with a quiet Save beside it. */
+  /* ONE button saves the reward, as an MP4 in the shape on show. It says Save, and Making 40% while it works. */
+  // On an iPhone or iPad a download goes to Files, and only the phone's own menu can put a video in Photos. So there the button asks
+  // for that once the video is ready. It needs a tap of its own: the phone forgets the first one after 5 seconds.
+  const apple = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   let making = false;
   function markVideo() {
     const file = made[shapeKey()];
-    if (!making) videoBtn.textContent = file && file.file ? "Share video" : canVideo === false ? "Save GIF" : "Save video";
+    if (!making) videoBtn.textContent = file && file.forPhotos ? "Save to Photos" : "Save";
     videoBtn.disabled = making || canVideo === null;
-    const keep = !!(file && file.file);
-    if (fileBtn.hidden === keep) { fileBtn.hidden = !keep; if (print && $("collage").open) print.layout(); } // a button more can take a row
-    fileBtn.disabled = making;
     for (const b of shapeBtns) b.disabled = making;
   }
   function say(text) {
@@ -414,10 +397,10 @@ window.HB = window.HB || {};
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     say("saved! look in your downloads.");
   }
-  async function share(file) {
-    videoBtn.disabled = fileBtn.disabled = true;
-    try { await navigator.share({ files: [file.file] }); } // a closed menu rejects with AbortError: that is the person's choice, not a fault
-    catch (e) { if (!e || e.name !== "AbortError") say("that did not work. try save instead."); }
+  async function askPhotos(file) {
+    videoBtn.disabled = true;
+    try { await navigator.share({ files: [file.forPhotos] }); }
+    catch (e) { if (!e || e.name !== "AbortError") download(file); } // AbortError: the person closed the menu
     markVideo();
   }
   /** `Tall` or `Wide` ends the name, so the two files sit side by side. A name of emoji only has no letters to put in it. */
@@ -435,27 +418,25 @@ window.HB = window.HB || {};
       const blob = await (gif ? print.moving(progress) : print.video(progress));
       if (!$("collage").open) throw new Error("closed");
       const file = { blob, name: fileName(key, gif ? "gif" : "mp4") };
-      // A phone's share menu needs a fresh tap, and making the video took longer than the browser remembers the last one.
-      const one = !gif && window.matchMedia("(pointer: coarse)").matches && new File([blob], file.name, { type: "video/mp4" });
-      if (one && navigator.canShare && navigator.canShare({ files: [one] })) file.file = one;
+      const photo = !gif && apple && new File([blob], file.name, { type: "video/mp4" });
+      if (photo && navigator.canShare && navigator.canShare({ files: [photo] })) file.forPhotos = photo;
       made[key] = file;
-      if (file.file) say("your video is ready. tap share.");
+      if (file.forPhotos) say("your video is ready. in the next menu, tap save video.");
       else download(file);
     } catch {
-      say($("collage-download").hidden ? "that did not work. try a screenshot instead." : "that did not work. try download all instead.");
+      say("that did not work. try a screenshot instead.");
     }
     making = false;
     markVideo();
-    if ($("collage").open) sets.start();
+    if ($("collage").open) { sets.start(); print.layout(); } // the words on the button can take a row more
     function progress(done) { videoBtn.textContent = `Making ${Math.floor(done * 100)}%`; }
   }
   videoBtn.addEventListener("click", () => {
     const file = made[shapeKey()];
     if (!file) make();
-    else if (file.file) share(file);
+    else if (file.forPhotos) askPhotos(file);
     else download(file);
   });
-  fileBtn.addEventListener("click", () => { const file = made[shapeKey()]; if (file) download(file); });
   function markUnlocked() {
     rewardOpen = true;
     rewardBtn.textContent = "♥ Open reward";

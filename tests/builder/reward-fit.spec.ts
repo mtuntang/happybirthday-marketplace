@@ -7,7 +7,7 @@ import { expect, test, type Page } from "@playwright/test";
 import demo from "../../apps/web/public/play/fixtures/demo.json" with { type: "json" };
 
 const PHOTO = readFileSync("apps/web/public/sample/dog.webp");
-const CARD = "e73dd888-75f6-4908-924e-168d9bd420ba"; // a card's stored photos: they add "Download all" and the line about keeping them
+const CARD = "e73dd888-75f6-4908-924e-168d9bd420ba"; // a card's stored photos: they add the line about keeping them
 
 const SHORT_PHONES = [
   { width: 390, height: 664 },

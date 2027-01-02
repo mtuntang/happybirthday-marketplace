@@ -2,7 +2,7 @@ import { PutBucketCorsCommand, S3Client, type CORSRule } from "@aws-sdk/client-s
 import type { StorageConfig } from "./config";
 import { BUCKET_MS } from "./storage";
 
-const METHODS = ["GET", "PUT"] as const; // PUT uploads a photo or clip, and GET reads the photos back for "Save video"
+const METHODS = ["GET", "PUT"] as const; // PUT uploads a photo or clip, and GET reads the photos back for "Save" on the reward
 
 /** What the bucket must allow so that pages of the site at `siteUrl` can use it from a browser. */
 export const siteRule = (siteUrl: string): CORSRule => ({

@@ -69,6 +69,7 @@ window.HB = window.HB || {};
     const headHeight = () => HEAD_PAD + titleRows().reduce((sum, r) => sum + rowHeight(r), 0) + 3;
 
     /* ---- size: the largest at which the whole print is on the screen, in whole screen px per world px when that costs little ---- */
+    const tallOf = (el) => el.getBoundingClientRect().height; // offsetHeight rounds, and half a pixel too much makes the print scroll
     function layout() {
       const tray = root.parentElement, dialog = root.closest("dialog");
       if (!tray.clientWidth) return;
@@ -77,7 +78,7 @@ window.HB = window.HB || {};
       const side = w < 200 && window.innerWidth > window.innerHeight; // a tall print on a wide screen: the buttons go beside it (style.css)
       dialog.classList.toggle("is-side", side);
       const room = side ? window.innerWidth * 0.94 - SIDE : tray.clientWidth;
-      const free = window.innerHeight * 0.96 - (side ? tray.offsetTop : dialog.offsetHeight - tray.offsetHeight);
+      const free = window.innerHeight * 0.96 - (side ? tray.offsetTop : tallOf(dialog) - tallOf(tray));
       const widest = Math.min(room, 800) / (w + PAPER * 2 + 2), letter = !root.querySelector(".polaroid");
       let px = widest;
       while (px > (letter ? 1.4 : 0.6) && !fit(px, free)) px -= 0.05;
@@ -109,7 +110,7 @@ window.HB = window.HB || {};
       set("--row", cols * cell + (cols - 1) * GAP + 1);
       set("--cell", cell);
       set("--photo-h", Math.round(((cell - 4) * 4) / 3));
-      return root.offsetHeight + 7 * px <= free;
+      return tallOf(root) + 7 * px <= free;
     }
     /** Where the page put an item, in world px. */
     function boxOf(el) {
