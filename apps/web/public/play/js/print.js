@@ -69,6 +69,7 @@ window.HB = window.HB || {};
     const headHeight = () => HEAD_PAD + titleRows().reduce((sum, r) => sum + rowHeight(r), 0) + 3;
 
     /* ---- size: the largest at which the whole print is on the screen, in whole screen px per world px when that costs little ---- */
+    const tallOf = (el) => el.getBoundingClientRect().height; // offsetHeight rounds, and half a pixel too much makes the print scroll
     function layout() {
       const tray = root.parentElement, dialog = root.closest("dialog");
       if (!tray.clientWidth) return;
@@ -77,7 +78,7 @@ window.HB = window.HB || {};
       const side = w < 200 && window.innerWidth > window.innerHeight; // a tall print on a wide screen: the buttons go beside it (style.css)
       dialog.classList.toggle("is-side", side);
       const room = side ? window.innerWidth * 0.94 - SIDE : tray.clientWidth;
-      const free = window.innerHeight * 0.96 - (side ? tray.offsetTop : dialog.offsetHeight - tray.offsetHeight);
+      const free = window.innerHeight * 0.96 - (side ? tray.offsetTop : tallOf(dialog) - tallOf(tray));
       const widest = Math.min(room, 800) / (w + PAPER * 2 + 2), letter = !root.querySelector(".polaroid");
       let px = widest;
       while (px > (letter ? 1.4 : 0.6) && !fit(px, free)) px -= 0.05;
@@ -109,7 +110,7 @@ window.HB = window.HB || {};
       set("--row", cols * cell + (cols - 1) * GAP + 1);
       set("--cell", cell);
       set("--photo-h", Math.round(((cell - 4) * 4) / 3));
-      return root.offsetHeight + 7 * px <= free;
+      return tallOf(root) + 7 * px <= free;
     }
     /** Where the page put an item, in world px. */
     function boxOf(el) {
@@ -176,21 +177,117 @@ window.HB = window.HB || {};
       });
     }
 
-    /* ---- the party goes on under the photos while the print is open ---- */
-    function start() {
+    /* ---- on screen: the same loop as the saved file, from the same timetable and the same party film ---- */
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches; // then the photos change with no fade, over a still party
+    let base = null, baseWidth = 0, now = null; // `now`: the moment of the loop on screen, in frames
+    /** The moment the party's film starts from. The screen and the file share it, so balloons and flames are in the same places. */
+    function filmStart() {
+      if (!base || baseWidth !== stage.width) { base = HB.game.filmBase(); baseWidth = stage.width; }
+      return base;
+    }
+    /** Show moment `at` of the loop in the page's own photos and clips. */
+    function showMoment({ all, changes, total }, at) {
+      changes.forEach((cuts, slot) => {
+        const { el, old, age } = onShow(cuts, all[0][slot], at, total);
+        const fading = old && !reduced && age < FADE;
+        for (const fig of cuts.length ? el.parentElement.children : [el]) {
+          const under = fading && fig === old.el;
+          fig.toggleAttribute("data-away", fig !== el);
+          fig.toggleAttribute("data-under", !!under);
+          fig.style.opacity = fig === el && fading ? (age + 1) / (FADE + 1) : "";
+          const clip = fig.querySelector("video");
+          if (!clip) continue;
+          if (fig === el) playClip(clip, age, !cuts.length, total);
+          else if (under) playClip(clip, since(at, old.at, total), false, total);
+          else if (!clip.paused) clip.pause();
+        }
+      });
+    }
+    /** Keep a clip on the page at its moment. While its end turns into its start, its last picture lies over it and fades. */
+    function playClip(clip, played, always, total) {
+      const frames = clipFrames(clip.duration || 0);
+      if (reduced || !frames || clip.readyState < 1) return; // with reduced motion it has its own controls
+      const { time, late, speed } = clipMoment(frames, played, always, total), cover = clip.nextElementSibling;
+      const to = (late ? late.time : time) / 10;
+      if (late && cover.hidden && clip.readyState >= 2) {
+        cover.width = clip.videoWidth; cover.height = clip.videoHeight;
+        cover.getContext("2d").drawImage(clip, 0, 0);
+        cover.hidden = false;
+      }
+      if (!late) cover.hidden = true;
+      else cover.style.opacity = 1 - late.alpha;
+      if (clip.playbackRate !== speed) clip.playbackRate = speed;
+      if (!clip.seeking && Math.abs(clip.currentTime - to) > 0.25) clip.currentTime = to;
+      if (clip.paused) clip.play().catch(() => {});
+    }
+    /** `from` is the moment to open on, for a preview that is painted again. Without it the loop opens where the file does. */
+    function start(from = null) {
       stop();
+      base = null;
       layout();
-      let last = 0;
-      const tick = (now) => {
+      let plan = timetable(shots(), secondsOf), known = "", began = null, drawn = -1;
+      now = from === null ? plan.lead : from % plan.total;
+      showMoment(plan, now);
+      const tick = (ms) => {
         timer = requestAnimationFrame(tick);
-        if (now - last < 33) return;
-        last = now;
-        if (back.width !== stage.width * k) layout(); // the stage was resized
-        scaled(back.getContext("2d"), k, (x) => { paintScene(x); paintTitle(x); }); // a tall stage reaches up behind the title
+        const lengths = [...root.querySelectorAll("video")].map((v) => v.duration || 0).join();
+        if (lengths !== known) { known = lengths; plan = timetable(shots(), secondsOf); began = null; now %= plan.total; } // a clip's length arrived
+        const watching = reduced && [...root.querySelectorAll("video")].some((v) => !v.paused);
+        if (began === null || watching) began = ms - now * FRAME_MS;
+        const frames = plan.total * SLOW, v = Math.floor(((ms - began) / 1000) * VIDEO.fps) % frames;
+        if (back.width !== stage.width * k) { layout(); drawn = -1; } // the stage was resized
+        if (v === drawn) return;
+        drawn = v;
+        now = v / SLOW;
+        const [party] = HB.game.film(frames, TOP_ROWS, 1, 1 / VIDEO.fps, reduced ? 0 : v, filmStart());
+        scaled(back.getContext("2d"), k, (x) => { paintParty(x, party, 0); paintStamp(x); paintTitle(x); }); // a tall stage reaches up behind the title
+        showMoment(plan, now);
       };
       timer = requestAnimationFrame(tick);
     }
-    function stop() { cancelAnimationFrame(timer); }
+    function stop() {
+      cancelAnimationFrame(timer);
+      for (const clip of root.querySelectorAll("video")) clip.pause();
+    }
+
+    /* ---- the timetable of the loop, for the screen and the file ---- */
+    const secondsOf = (el) => { const clip = el.querySelector("video"); return (clip && clip.duration) || 0; };
+    const since = (at, from, total) => (at - from + total) % total;
+    /**
+     * `all` is what the frames show in each shot, and `seconds(el)` the length of a clip (0 for a photo). Three seconds a shot, longer for a
+     * clip to play; two when there are many. Fifteen seconds in all at most. `changes` says for each frame of the print when it changes its
+     * photo; one that never does has no changes, and its clip must go round in `total`.
+     */
+    function timetable(all, seconds) {
+      const shot = all.length === 1 ? 40 : all.length <= 3 ? 30 : 20, most = Math.max(shot, Math.floor(150 / all.length));
+      const counts = all.map((els) => Math.min(most, Math.max(shot, ...els.map((el) => clipFrames(seconds(el))?.round ?? 0))));
+      const starts = counts.map((_, n) => counts.slice(0, n).reduce((a, b) => a + b, 0));
+      const changes = all[0].map((_, slot) => all.flatMap((els, n) => (els[slot] !== all.at(n - 1)[slot] ? [{ el: els[slot], at: starts[n] + slot * 2 }] : [])));
+      return { all, counts, starts, changes, total: counts.reduce((a, b) => a + b, 0), lead: all.length > 1 ? LEAD : 0 };
+    }
+    /** What one frame of the print shows at `at`: the item, for how many frames, and the one before it, which stays until this one covers it. */
+    function onShow(cuts, only, at, total) {
+      if (!cuts.length) return { el: only, age: at, old: null };
+      const cutNow = cuts.findLast((c) => c.at <= at) ?? cuts.at(-1);
+      return { el: cutNow.el, age: since(at, cutNow.at, total), old: cuts.at(cuts.indexOf(cutNow) - 1) };
+    }
+    /**
+     * Where a clip is after `played` frames on show, or at `played` of the whole loop when it is `always` there. Times are in frames of the clip.
+     * `late` is its start, drawn over its end with `alpha`.
+     */
+    function clipMoment(clip, played, always, total) {
+      const { fade } = clip;
+      let round = clip.round, frame = played - fade, speed = 1;
+      if (always) { // a whole number of rounds: a little faster or slower, and at most a little shorter
+        const rounds = Math.ceil((0.8 * total) / round);
+        speed = Math.min(1.25, (rounds * round) / total);
+        round = (speed * total) / rounds; frame = played * speed;
+      }
+      if (frame < 0) return { time: played, late: null, speed }; // the clip's own start, once
+      frame %= round;
+      const late = frame - (round - fade);
+      return { time: frame + fade, late: late >= 0 ? { time: late, alpha: (late + 1) / (fade + 1) } : null, speed };
+    }
 
     /* ---- saving: the same drawing, larger, with the photos in it ---- */
     const MEDIA_MS = 15000; // the longest wait for a photo or a clip before saving gives up
@@ -224,7 +321,10 @@ window.HB = window.HB || {};
     }
     function paintLetter(x, el, s) {
       const css = root.getBoundingClientRect().width / w; // css px per world px
-      paintPaper(x, boxOf(el), s);
+      const paper = boxOf(el), rule = parseFloat(getComputedStyle(el).lineHeight);
+      paintPaper(x, paper, s);
+      x.fillStyle = "rgba(255, 143, 177, 0.35)"; // the ruled lines of .reward-letter in style.css
+      for (let y = rule; y <= paper.h * css; y += rule) x.fillRect(paper.x * s, (paper.y + (y - 1) / css) * s, paper.w * s, s / css);
       for (const p of el.querySelectorAll("p")) {
         const st = getComputedStyle(p), pb = boxOf(p), line = parseFloat(st.lineHeight) / css;
         x.font = `${(parseFloat(st.fontSize) / css) * s}px ${st.fontFamily}`;
@@ -251,7 +351,7 @@ window.HB = window.HB || {};
       x.drawImage(m.el, (m.w - sw) / 2, (m.h - sh) / 2, sw, sh, box.x * s, box.y * s, box.w * s, box.h * s);
     }
     /* ---- the moving print: every set of photos in turn, over the party, as a loop ---- */
-    /** What the frames show in each shot: one shot, or as many as the fullest frame has photos (ui.js, `sets`). */
+    /** What the frames show in each shot: one shot, or as many as the fullest frame has photos. A short last shot keeps the older photo in the frames it cannot fill. */
     function shots() {
       const stacks = [...root.querySelectorAll(".print-stack")];
       if (!stacks.length) return [items()];
@@ -277,7 +377,7 @@ window.HB = window.HB || {};
       const edge = PAPER * s, width = w, all = shots();
       const still = () => { if (stage.width !== width || !root.offsetWidth) throw new Error("the print changed"); };
       // Where everything is, read now: the page may move on while this works.
-      const boxes = new Map(), pictures = new Map();
+      const boxes = new Map(), pictures = new Map(), lengths = new Map();
       for (const el of new Set(all.flat())) boxes.set(el, { paper: boxOf(el), photo: el.querySelector("img, video") && boxOf(el.querySelector("img, video")) });
       const letters = layer(w * s, h * s), top = layer(w * s, h * s), sky = layer(w * s, h * s), words = layer(w * s, h * s);
       paintFront(top.getContext("2d"), s);
@@ -289,21 +389,12 @@ window.HB = window.HB || {};
         if (clip) { const seeked = once(m.el, "seeked"); m.el.currentTime = 0.01; await seeked; }
         const face = layer(Math.round(photo.w * s), Math.round(photo.h * s)); // the photo, or the clip's first frame, at its size on the print
         paintPhoto(face.getContext("2d"), m, { x: 0, y: 0, w: photo.w, h: photo.h }, s);
-        if (!clip) m.done();
+        if (!clip) m.done(); else lengths.set(el, m.el.duration);
         pictures.set(el, { ...m, clip: clip ? clipFrames(m.el.duration) : null, face });
       }));
       still();
 
-      // Three seconds a shot, longer for a clip to play; two when there are many. Fifteen seconds in all at most.
-      const base = all.length === 1 ? 40 : all.length <= 3 ? 30 : 20, most = Math.max(base, Math.floor(150 / all.length));
-      const counts = all.map((shot) => Math.min(most, Math.max(base, ...shot.map((el) => pictures.get(el)?.clip?.round ?? 0))));
-      const total = counts.reduce((a, b) => a + b, 0);
-      still();
-
-      // When each frame of the print changes its photo. One that never does has no changes, and its clip must go round in `total`.
-      const starts = counts.map((_, n) => counts.slice(0, n).reduce((a, b) => a + b, 0));
-      const changes = all[0].map((_, slot) => all.flatMap((shot, n) => (shot[slot] !== all.at(n - 1)[slot] ? [{ el: shot[slot], at: starts[n] + slot * 2 }] : [])));
-      const since = (at, from) => (at - from + total) % total;
+      const { counts, starts, changes, total, lead } = timetable(all, (el) => lengths.get(el) ?? 0);
       async function clipAt(m, x, box, frame) {
         const to = Math.max(0.01, frame / 10);
         if (Math.abs(m.el.currentTime - to) > 0.01) { const seeked = once(m.el, "seeked"); m.el.currentTime = to; await seeked; }
@@ -313,17 +404,9 @@ window.HB = window.HB || {};
       async function pictureOf(el, played, always) {
         const m = pictures.get(el);
         if (!m.clip) return m.face;
-        const { fade } = m.clip, x = m.face.getContext("2d"), box = boxes.get(el).photo;
-        let round = m.clip.round, frame = played - fade;
-        if (always) { // a whole number of rounds: a little faster or slower, and at most a little shorter
-          const rounds = Math.ceil((0.8 * total) / round), speed = Math.min(1.25, (rounds * round) / total);
-          round = (speed * total) / rounds; frame = played * speed;
-        }
-        if (frame < 0) { await clipAt(m, x, box, played); return m.face; } // the clip's own start, once
-        frame %= round;
-        await clipAt(m, x, box, frame + fade);
-        const late = frame - (round - fade);
-        if (late >= 0) { x.globalAlpha = (late + 1) / (fade + 1); await clipAt(m, x, box, late); x.globalAlpha = 1; }
+        const x = m.face.getContext("2d"), box = boxes.get(el).photo, { time, late } = clipMoment(m.clip, played, always, total);
+        await clipAt(m, x, box, time);
+        if (late) { x.globalAlpha = late.alpha; await clipAt(m, x, box, late.time); x.globalAlpha = 1; }
         return m.face;
       }
       async function paint(x, at, party) {
@@ -333,23 +416,21 @@ window.HB = window.HB || {};
         x.drawImage(words, 0, 0);
         x.drawImage(letters, 0, 0);
         for (const [slot, cuts] of changes.entries()) {
-          const now = cuts.length ? (cuts.findLast((c) => c.at <= at) ?? cuts.at(-1)) : { el: all[0][slot], at: 0 };
-          const b = boxes.get(now.el), age = since(at, now.at);
+          const { el, old, age } = onShow(cuts, all[0][slot], at, total), b = boxes.get(el);
           if (!b.photo) continue;
           const px = Math.round(b.photo.x * s), py = Math.round(b.photo.y * s);
           paintPaper(x, b.paper, s);
-          if (cuts.length && age < FADE) { // the photo before it stays, still playing, until this one covers it
-            const old = cuts.at(cuts.indexOf(now) - 1);
-            x.drawImage(await pictureOf(old.el, since(at, old.at), false), px, py);
+          if (old && age < FADE) { // the photo before it stays, still playing, until this one covers it
+            x.drawImage(await pictureOf(old.el, since(at, old.at, total), false), px, py);
             x.globalAlpha = (age + 1) / (FADE + 1);
           }
-          x.drawImage(await pictureOf(now.el, age, !cuts.length), px, py);
+          x.drawImage(await pictureOf(el, age, !cuts.length), px, py);
           x.globalAlpha = 1;
         }
         x.drawImage(top, 0, 0);
       }
       const release = () => { for (const m of pictures.values()) if (m.clip) m.done(); };
-      return { edge, boxes, counts, starts, total, still, paint, release, lead: all.length > 1 ? LEAD : 0 };
+      return { edge, boxes, counts, starts, total, still, paint, release, lead };
     }
 
     /** The loop as a GIF. Rejects like `scene`. `progress` gets 0 to 1. */
@@ -358,7 +439,7 @@ window.HB = window.HB || {};
       const s = GIF_SCALE, edge = PAPER * s, W = w * s + edge * 2, H = h * s + edge * 2;
       const sc = await scene(s), { boxes, counts, starts, total, still } = sc;
       // The party as a true cycle: frame `total` would be frame 0, so there is no seam to hide. The engine draws it, whole, now.
-      const party = HB.game.film(total, TOP_ROWS);
+      const party = HB.game.film(total, TOP_ROWS, total, FRAME_MS / 1000, 0, filmStart());
       progress(0.3);
 
       const page = layer(W, H), x = page.getContext("2d", { willReadFrequently: true });
@@ -436,7 +517,7 @@ window.HB = window.HB || {};
         const gw = f.w / s, gh = f.h / s, cx = Math.floor((gw - w) / 2);
         const cy = Math.floor((f.top + (room - (h + 2 * PAPER) * s) / 2) / s) + PAPER;
         const lead = sc.lead * SLOW; // the file opens on the first set at rest: its last frame leads into the change
-        const base = HB.game.filmBase(), film = (from, count) => HB.game.film(frames, TOP_ROWS, count, 1 / VIDEO.fps, from, base);
+        const from0 = filmStart(), film = (from, count) => HB.game.film(frames, TOP_ROWS, count, 1 / VIDEO.fps, from, from0);
         const back = backdrop(f, s, cx, cy);
         const bitrate = Math.min(VIDEO.bitrate, Math.floor((VIDEO.megabytes * 8e6) / (rounds * roundS)));
         const out = createVideo([f.w, f.h], { ...VIDEO, bitrate, warm: Math.min(VIDEO.warm, frames) }), x = out.canvas.getContext("2d", { alpha: false });
@@ -462,7 +543,7 @@ window.HB = window.HB || {};
       }
     }
 
-    return { start, stop, layout, moving, video };
+    return { start, stop, layout, moving, video, at: () => now };
   };
 
   /** Whether this browser can write H.264 at the size of both videos, asked without loading the video maker. */

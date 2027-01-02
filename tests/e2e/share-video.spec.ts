@@ -82,7 +82,7 @@ test("the reward opens on Tall on every screen, and each shape button has a word
     await expect(wide).toHaveAttribute("aria-pressed", "false");
     expect(await stageWidth(page)).toBeLessThan(200); // the print on screen is the tall one
     await expect(tall.locator("i")).toBeVisible(); // a small picture of the shape, beside the word
-    await expect(page.locator("#print-video")).toHaveText(/^Save (video|GIF)$/); // one button, where there were two
+    await expect(page.locator("#print-video")).toHaveText("Save");
     await expect(page.getByRole("button", { name: "Save print" })).toHaveCount(0);
     await page.reload();
   }
@@ -151,14 +151,14 @@ for (const [kind, width, height] of MATRIX)
 test("a browser that cannot write video gets the GIF from the same button, and says so before the first tap", async ({ page }) => {
   await page.addInitScript(() => { delete (window as any).VideoEncoder; });
   await openReward(page);
-  await expect(page.locator("#print-video")).toHaveText("Save GIF");
+  await expect(page.locator("#print-video")).toHaveText("Save");
   const download = page.waitForEvent("download");
   await page.locator("#print-video").click();
   const file = await download;
   expect(file.suggestedFilename()).toBe("happy-birthday-Mia-tall.gif");
   expect(readFileSync((await file.path())!).toString("latin1", 0, 6)).toBe("GIF89a");
   await page.getByRole("button", { name: "Wide" }).click();
-  await expect(page.locator("#print-video")).toHaveText("Save GIF"); // the other shape has no file yet
+  await expect(page.locator("#print-video")).toHaveText("Save"); // the other shape has no file yet
   const wide = page.waitForEvent("download");
   await page.locator("#print-video").click();
   expect((await wide).suggestedFilename()).toBe("happy-birthday-Mia-wide.gif");
@@ -226,11 +226,11 @@ test.describe("with a browser that writes H.264", () => {
 
   for (const [shape, name, width, height] of [["Tall", "tall", 1080, 1920], ["Wide", "wide", 1920, 1080]] as const)
     for (const kind of ["three", "eleven", "letter"] as const)
-      test(`Save video makes one MP4 file: ${kind}, ${name}`, async ({ page }) => {
+      test(`Save makes one MP4 file: ${kind}, ${name}`, async ({ page }) => {
         test.setTimeout(180_000);
         await openReward(page, kind);
         test.skip(!(await canWriteVideo(page)), "this browser cannot write H.264");
-        await expect(page.locator("#print-video")).toHaveText("Save video");
+        await expect(page.locator("#print-video")).toHaveText("Save");
         await page.getByRole("button", { name: shape }).click();
         const download = page.waitForEvent("download", { timeout: 150_000 });
         await page.locator("#print-video").click();
@@ -267,7 +267,7 @@ test.describe("with a browser that writes H.264", () => {
     expect((await again).suggestedFilename()).toBe("happy-birthday-Mia-tall.mp4");
     expect(await encoders(page), "the same video, not a new one").toBe(made);
     await page.getByRole("button", { name: "Wide" }).click();
-    await expect(page.locator("#print-video")).toHaveText("Save video"); // the other shape has no video yet
+    await expect(page.locator("#print-video")).toHaveText("Save"); // the other shape has no video yet
     const wide = page.waitForEvent("download");
     await page.locator("#print-video").click();
     expect((await wide).suggestedFilename()).toBe("happy-birthday-Mia-wide.mp4");
@@ -280,68 +280,55 @@ test.describe("with a browser that writes H.264", () => {
   });
 });
 
-test.describe("on a phone that can share files", () => {
+test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
-  const stubShare = (page: Page, how: "ok" | "closed" | "none") =>
-    page.addInitScript((how) => {
-      const calls: unknown[] = [];
-      (window as any).__shares = calls;
-      if (how === "none") { (navigator as any).canShare = undefined; (navigator as any).share = undefined; return; }
-      (navigator as any).canShare = (data: any) => !!(data && data.files && data.files.length);
-      (navigator as any).share = async (data: any) => {
-        calls.push({ files: data.files.map((f: File) => ({ name: f.name, type: f.type, size: f.size })), tap: navigator.userActivation.isActive });
-        if (how === "closed") throw new DOMException("Share canceled", "AbortError");
-      };
-    }, how);
-  const shares = (page: Page) => page.evaluate(() => (window as any).__shares as { files: { name: string; type: string; size: number }[]; tap: boolean }[]);
 
-  test.beforeEach(async ({ page }) => {
-    await countEncoders(page);
-  });
-
-  test("the video is made on the first tap, shared only on a second one, once per tap; a closed menu is no error and opens again without a new video", async ({ page }) => {
+  test("one tap on the one Save button downloads the MP4", async ({ page }) => {
     test.setTimeout(150_000);
-    await stubShare(page, "closed");
     await openReward(page);
     test.skip(!(await canWriteVideo(page)), "this browser cannot write H.264");
-    await page.locator("#print-video").click();
-    await expect(page.locator("#print-video")).toHaveText("Share video", { timeout: 120_000 });
-    expect(await shares(page), "nothing is shared by itself").toEqual([]);
-    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeVisible();
-    const made = await encoders(page);
-    await page.locator("#print-video").click();
-    await expect.poll(async () => (await shares(page)).length).toBe(1);
-    const [call] = await shares(page);
-    expect(call!.files).toHaveLength(1);
-    expect(call!.files[0]).toMatchObject({ name: "happy-birthday-Mia-tall.mp4", type: "video/mp4" });
-    expect(call!.files[0]!.size).toBeGreaterThan(10_000);
-    expect(call!.tap, "the share starts from a tap").toBe(true);
-    await expect(page.locator("#print-video")).toHaveText("Share video");
-    await expect(page.locator("#print-video")).toBeEnabled();
-    await expect(page.locator("#print-status")).not.toContainText("did not work"); // the person closed the menu: not an error
-    await page.locator("#print-video").click();
-    await expect.poll(async () => (await shares(page)).length).toBe(2);
-    expect(await encoders(page), "the same video, not a new one").toBe(made);
-    // the quiet Save downloads the same file
-    const download = page.waitForEvent("download");
-    await page.getByRole("button", { name: "Save", exact: true }).click();
-    expect((await download).suggestedFilename()).toBe("happy-birthday-Mia-tall.mp4");
-    // another shape: back to Save video
-    await page.getByRole("button", { name: "Wide" }).click();
-    await expect(page.locator("#print-video")).toHaveText("Save video");
-    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeHidden();
-    await expect(page.locator("#print-status")).toBeHidden(); // "your video is ready" was about the tall one
-  });
-
-  test("a phone that cannot share files downloads the video by itself when it is ready", async ({ page }) => {
-    test.setTimeout(150_000);
-    await stubShare(page, "none");
-    await openReward(page);
-    test.skip(!(await canWriteVideo(page)), "this browser cannot write H.264");
+    const buttons = page.locator("#collage button:visible, #collage a:visible").filter({ hasText: /save|share|download/i });
+    await expect(buttons).toHaveText(["Save"]);
     const download = page.waitForEvent("download", { timeout: 120_000 });
-    await page.locator("#print-video").click();
+    await buttons.click();
     expect((await download).suggestedFilename()).toBe("happy-birthday-Mia-tall.mp4");
-    await expect(page.locator("#print-video")).toHaveText("Save video");
-    await expect(page.getByRole("button", { name: "Save", exact: true })).toBeHidden();
+    await expect(buttons).toHaveText(["Save"]);
+  });
+});
+
+test.describe("on an iPhone", () => {
+  test.use({
+    viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true,
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1",
+  });
+
+  test("when the video is ready, the one button asks to save it to Photos", async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.addInitScript(() => {
+      const shared: unknown[] = ((window as any).shared = []);
+      (navigator as any).canShare = (data: any) => !!data?.files?.length;
+      (navigator as any).share = async ({ files: [f] }: { files: File[] }) => {
+        shared.push({ name: f!.name, type: f!.type, tap: navigator.userActivation.isActive });
+        throw new DOMException("closed", "AbortError");
+      };
+    });
+    await openReward(page);
+    test.skip(!(await canWriteVideo(page)), "this browser cannot write H.264");
+    const buttons = page.locator("#collage button:visible, #collage a:visible").filter({ hasText: /save|share|download/i });
+    await expect(buttons).toHaveText(["Save"]);
+    await buttons.click();
+    await expect(buttons).toHaveText(["Save to Photos"], { timeout: 120_000 });
+    await expect(page.locator("#print-status")).toHaveText("your video is ready. in the next menu, tap save video.");
+    const shared = () => page.evaluate(() => (window as any).shared);
+    expect(await shared()).toEqual([]);
+    await page.screenshot({ path: "test-results/save-to-photos.png" });
+    await buttons.click();
+    await expect.poll(shared).toEqual([{ name: "happy-birthday-Mia-tall.mp4", type: "video/mp4", tap: true }]);
+    await expect(buttons).toBeEnabled(); // they closed the menu: the button still offers it
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: "test-results/save-to-photos-320.png" });
+    const low = await buttons.evaluate((el) => Math.round(el.getBoundingClientRect().bottom - innerHeight));
+    expect(low, "the button is on a small screen too").toBeLessThanOrEqual(0);
   });
 });

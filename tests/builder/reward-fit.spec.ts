@@ -1,13 +1,12 @@
 // The recipient's reward print is all on screen, with its buttons, from the very first layout on a short phone.
 // The print is sized for the room that is left under the title, so anything that changes the room AFTER that first
-// layout leaves the print too tall until the window is resized. With more than four photos the buttons under the print
-// grow when the "1/3" between the arrows is filled in.
+// layout leaves the print too tall until the window is resized.
 import { readFileSync } from "node:fs";
 import { expect, test, type Page } from "@playwright/test";
 import demo from "../../apps/web/public/play/fixtures/demo.json" with { type: "json" };
 
 const PHOTO = readFileSync("apps/web/public/sample/dog.webp");
-const CARD = "e73dd888-75f6-4908-924e-168d9bd420ba"; // a card's stored photos: they add "Download all" and the line about keeping them
+const CARD = "e73dd888-75f6-4908-924e-168d9bd420ba"; // a card's stored photos: they add the line about keeping them
 
 const SHORT_PHONES = [
   { width: 390, height: 664 },

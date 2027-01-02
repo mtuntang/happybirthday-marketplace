@@ -17,8 +17,8 @@ function useDebounced<T>(value: T, ms: number): T {
 }
 
 /** What the engine lets a parent page ask for. `previewReward` and `closeDialogs` exist only in a preview iframe (ui.js). */
-/** The set of photos the reward is on, and the print's shape. */
-type RewardView = { set: number; shape: string };
+/** The moment of its loop the reward is on, and the print's shape. */
+type RewardView = { at: number | null; shape: string };
 type EngineUi = { openCard: () => void; previewReward?: (still?: boolean, view?: RewardView) => void; rewardView?: () => RewardView; closeDialogs?: () => void };
 type EngineWindow = Window & { HB?: { game?: unknown; ui?: EngineUi } };
 const isBooted = (frame: HTMLIFrameElement | null | undefined) => Boolean((frame?.contentWindow as EngineWindow | null | undefined)?.HB?.game);
